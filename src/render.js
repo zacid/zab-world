@@ -139,9 +139,12 @@ function doing(p) {
   if (p.task && p.task.k === 'shape') return S.potShed(w) ? 'coiling a jar in the shed against the house' : 'coiling a jar by the kiln';
   if (p.task && p.task.k === 'swap') {
     const t = p.task, what = { j: 'a jar', c: 'a blanket', a: 'a jug of ale' }[t.q] || 'something', who = t.sn || 'the trade house';
-    if (t.b) return `carrying ${what} home from ${who}'s${t.pk === 'cheese' ? ', paid for with a cheese' : t.pk === 'favour' ? ', owing a day at the harvest for it' : ''}`;
+    if (t.b) return `carrying ${what} home from ${t.mk ? 'the market' : who + "'s"}${t.pk === 'cheese' ? ', paid for with a cheese' : t.pk === 'favour' ? ', owing a day at the harvest for it' : ''}`;
+    if (t.mk && t.q === 'b') return p.x === p.px && p.y === p.py ? `looking over ${who === 'the far isle' ? "the far isle's" : who + "'s"} trestle and hearing the news` : 'going over to the market on the green';
+    if (t.mk) return p.x === p.px && p.y === p.py ? `buying ${what} at ${who}'s trestle` : `going to the market for ${what}`;
     return `taking a basket of grain over to ${who}'s for ${what}`;
   }
+  if (p.task && p.task.k === 'stall') return p.x === p.px && p.y === p.py ? `minding the ${{ j: 'jars', c: 'blankets', a: 'ale' }[p.task.q] || 'goods'} on the trestle at the market` : 'carrying goods out to the market on the green';
   if (p.task && p.task.k === 'learn') {
     const T = S.TRADES.find((o) => o.k === p.task.q), o = T && T.of(w), m = o && w.people.find((q) => q.id === o.id);
     const what = { pot: 'watching the coils go round', loom: 'passing the threads', ale: 'stirring the mash' }[p.task.q] || 'learning';
@@ -169,7 +172,7 @@ function doing(p) {
   if (p.task && p.task.k === 'well') return p.x === p.px && p.y === p.py ? (p.task.key === 'wl0' ? 'down in the well shaft with a digging stick' : 'hauling baskets of clay up out of the well') : 'going to dig at the well';
   if (p.task && p.task.k === 'thorn') return p.x === p.px && p.y === p.py ? 'heaping blackthorn against the back of the goat pen' : 'dragging a load of blackthorn to the goat pen';
   if (p.task && p.task.k === 'jetty') return p.x === p.px && p.y === p.py ? (p.task.key === 'lj0' ? 'hammering an oak post into the sand for the jetty' : 'pegging planks along the jetty') : 'carrying planks down to the beach';
-  if (p.task && p.task.k === 'barter') { const B = w.land && w.land.cur, g = B && B.gs[0]; return p.x === p.px && p.y === p.py ? `haggling with ${g ? g.nm : 'the traders'} under the lean-to` : 'going down to the jetty to see what the boat has brought'; }
+  if (p.task && p.task.k === 'barter') { const B = w.land && w.land.cur, g = B && B.gs[0]; return p.x === p.px && p.y === p.py ? `haggling with ${g ? g.nm : 'the traders'} ${B && B.mk ? 'at the far-isle trestle' : 'under the lean-to'}` : B && B.mk ? 'going over to the far-isle trestle on the green' : 'going down to the jetty to see what the boat has brought'; }
   if (p.task && p.task.k === 'chop' && p.task.ax) return 'felling trees with a good grey axe from the far isle';
   if (p.task && p.task.k === 'pit') return p.x === p.px && p.y === p.py ? 'digging the bear pit by the bee logs' : 'going to dig at the bear pit';
   if (p.task && p.task.k === 'crowman') return p.x === p.px && p.y === p.py ? (p.task.o >= 0 ? 'standing the scarecrow up where the rooks have not seen it' : 'driving in the poles for a scarecrow') : p.task.o >= 0 ? 'carrying a found-out scarecrow to a new field' : 'carrying poles and an old hide out to the fields';
@@ -1704,6 +1707,7 @@ function frame() {
   const flames = drawBlaze(now);
   const canoe = drawCanoe(now);
   const jetty = drawJetty(now);
+  const market = drawMarket(now);
   const seals = drawSeals(hf, now);
   const haul = drawHaul(frac);
   // people
@@ -1936,7 +1940,7 @@ function frame() {
   const rooks = drawRooks(frac, now);
   drawBees(hf, now);
   drawVatFroth(now);
-  const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now), jetty ? [jetty] : []);
+  const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now), jetty ? [jetty] : [], market);
   const beasts = drawBeasts(frac, now);
   const goats = drawGoats(frac, now);
   const dogs = drawDogs(frac, now);
@@ -2044,6 +2048,13 @@ function frame() {
       const what = dog.pup ? (o ? `tumbling after ${esc(o.name)}` : 'tumbling about the hearth') : !o ? 'lying by the hearth' : d.lie ? `asleep across ${esc(o.name)}'s doorway` : `at ${esc(o.name)}'s heels`;
       tip.innerHTML = `<b>${esc(d.nm)}</b><br>${dog.pup ? 'pup' : `dog · ${yrs} yrs`} · ${what}`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if (guest && guest.mkt) {
+      const s = guest.s, m = s.id != null && w.people.find((q) => q.id === s.id), M = S.mktSummary(w);
+      const what = { j: 'jars', c: 'blankets', a: 'jugs of ale', f: 'hides, salt, axe stone and amber' }[s.k];
+      const pr = { j: 12, c: 32, a: 5 }[s.k];
+      tip.innerHTML = `<b>${s.k === 'f' ? 'Far-isle trestle' : `${esc(m ? m.name : 'A')}'s trestle`}</b><br>${what}${pr ? ` · ${pr} grain each, a fifth off the price at the door` : ''}<br>` +
+        `<span class="m">market day on the green · ${M.houses} of ${M.homes} houses been so far${M.tk && (M.tk.j + M.tk.c + M.tk.a) ? ` · ${M.tk.j + M.tk.c + M.tk.a} sold` : ''}</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.land) {
       const s = S.landSummary(w), B = w.land.cur, g = guest.g;
       const rate = `<span class="m">${s.year} year over there · a hide ${s.prices.h}, salt ${s.prices.s}, an axe head ${s.prices.x}, amber ${s.prices.a} grain</span>`;
@@ -2051,7 +2062,7 @@ function frame() {
         : `<b>Jetty and lean-to</b><br>${B && B.st === 'moored' ? `<span class="fest">a trading boat tied up</span>${s.cargo ? ` · ${esc(S.landGoods(s.cargo))} laid out` : ''}` : 'where the far isle ties up to trade'}<br>` +
           `<span class="m">${s.boats} ${s.boats === 1 ? 'boat' : 'boats'} · ${s.grain.toLocaleString()} grain, ${s.jars} jars, ${s.jugs} jugs sent over${s.last ? ` · last: ${esc(s.last.txt)}` : ''}</span><br>${rate}`;
       else if (guest.boat) tip.innerHTML = `<b>Trading dugout</b><br><span class="m">from the far isle · ${B && B.st === 'in' ? 'coming in to the jetty' : B && B.st === 'out' ? 'going home' : 'tied up at the jetty'}${guest.n ? ` · ${guest.n} aboard` : ''}</span>`;
-      else tip.innerHTML = `<b>${esc(g.nm)}</b><br>${g.a} yrs · ${g.k === 'stall' ? (B && B.done ? 'packing up the goods' : 'minding the goods under the lean-to') : 'carrying bundles along the jetty'}<br><span class="m">trader from the far isle</span><br>${rate}`;
+      else tip.innerHTML = `<b>${esc(g.nm)}</b><br>${g.a} yrs · ${g.k === 'stall' ? (B && B.done ? 'packing up the goods' : B && B.mk ? 'minding the far-isle trestle at the market' : 'minding the goods under the lean-to') : B && B.mk ? 'carrying bundles up to the market' : 'carrying bundles along the jetty'}<br><span class="m">trader from the far isle</span><br>${rate}`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.inc) {
       const B = guest.inc;
@@ -2485,7 +2496,7 @@ function drawJetty(now) {
   px(sc, SX - 1, SY + 1, snow ? '#e6eaee' : THATCH, 10, 2); px(sc, SX, SY, snow ? '#f2f4f6' : THATCH_DK, 8, 1);
   px(sc, SX + 1, SY + 3, 'rgba(0,0,0,0.35)', 6, 3); // shade under the roof
   const B = L.cur;
-  if (B && B.st === 'moored' && B.gs.some((g) => g.k === 'stall')) {
+  if (B && B.st === 'moored' && !B.mk && B.gs.some((g) => g.k === 'stall')) {
     let gx = SX + 1;
     for (const k of ['h', 's', 'x', 'a']) {
       const m = Math.min(2, B.done ? 0 : B.br[k]);
@@ -2520,6 +2531,39 @@ function drawLandBoat(frac, now) {
     if (moving && !B.done) { px(sc, GX - 1, GY, BUNDLE, 2, 3); px(sc, GX - 1, GY, '#c4ad7e'); } // a bundle of goods up the planks
     else if (!moving && Math.floor(now / 900 + h) % 4 === 0) px(sc, GX + 3, GY + 1, '#f1c9a5'); // pointing at the goods
     out.push({ land: true, g, x, y });
+  }
+  return out;
+}
+// ---------- market day ----------
+// trestles on the green round the hearth on the day of the full moon: two legs, a board, a striped cloth stretched
+// over two poles against the sun, and the goods laid along the board (jars, folded blankets, stoppered jugs, or the
+// far isle's hides, salt, axe heads and amber). The board empties as things are bought.
+const AWNING = { j: ['#b8643a', '#e8d8b8'], c: ['#5a7fa8', '#e6e2d8'], a: ['#7a5232', '#d8b060'], f: ['#2a4a66', '#6fa3c8'] };
+function drawMarket(now) {
+  const M = w.mkt, out = [];
+  if (!M || !M.st || !M.st.length) return out;
+  const lc = S.clock(Math.max(0, w.t - 1));
+  if (M.d !== lc.day || lc.hour < 8 || lc.hour >= 16) return out;
+  const snow = snowCover() > 0.5, B = w.land && w.land.cur;
+  for (const s of M.st) {
+    const X = s.x * TILE, Y = s.y * TILE, [a, b] = AWNING[s.k];
+    px(sc, X, Y + 1, POST, 1, 6); px(sc, X + 7, Y + 1, POST, 1, 6); // the poles
+    for (let i = 0; i < 8; i++) px(sc, X + i, Y, snow ? '#e6eaee' : (i >> 1) % 2 ? b : a, 1, 2); // the cloth, in stripes
+    px(sc, X + 1, Y + 2, 'rgba(0,0,0,0.25)', 6, 1);
+    px(sc, X + 1, Y + 5, PLANK, 6, 1); px(sc, X + 1, Y + 6, POST); px(sc, X + 6, Y + 6, POST); // the board on its trestles
+    const n = s.k === 'f' ? 0 : 3 - Math.min(2, M.tk ? M.tk[s.k] : 0); // the board thins as the day goes on
+    if (s.k === 'f') {
+      if (B && B.mk && !B.done && B.gs.some((g) => g.k === 'stall')) {
+        let gx = X + 1;
+        for (const k of ['h', 's', 'x', 'a']) for (let i = 0; i < Math.min(2, B.br[k]) && gx < X + 7; i++, gx += 2) px(sc, gx, Y + 4 - (k === 'h' ? 1 : 0), GOOD_COLS[k][(i + Math.floor(now / 2000)) % 2 && k === 'a' ? 1 : 0], k === 'h' ? 2 : 1, k === 'h' ? 2 : 1);
+      }
+    } else for (let i = 0; i < n; i++) {
+      const gx = X + 1 + i * 2;
+      if (s.k === 'j') { px(sc, gx, Y + 3, JAR, 2, 2); px(sc, gx, Y + 3, JAR_HI); }
+      else if (s.k === 'c') { px(sc, gx, Y + 4, LOOM_CLOTH[i % 2], 2, 1); px(sc, gx, Y + 3, LOOM_CLOTH[(i + 1) % 2], 2, 1); }
+      else { px(sc, gx, Y + 3, '#a4532e', 1, 2); px(sc, gx, Y + 3, '#d4c4aa'); }
+    }
+    out.push({ mkt: true, s, x: s.x + 0.5, y: s.y + 0.4 });
   }
   return out;
 }
@@ -2921,7 +2965,7 @@ function glow(c, x, y, r, col) {
 // New rows: add the row's icon key to a group here; a key not listed lands in "Other".
 const RES_CORE = ['pop', 'food', 'wood', 'house', 'field'];
 const RES_GROUPS = [
-  ['Stores & crafts', ['gran', 'spring', 'pot', 'ale', 'loom', 'swap', 'cheese', 'bee', 'copse', 'path', 'herb']],
+  ['Stores & crafts', ['gran', 'spring', 'pot', 'ale', 'loom', 'swap', 'mkt', 'cheese', 'bee', 'copse', 'path', 'herb']],
   ['Fields', ['muck', 'frost', 'tide', 'rust', 'rogue', 'smudge', 'rook', 'rat']],
   ['Beasts', ['wild', 'lone', 'bear', 'hunt', 'goat', 'dog']],
   ['Sea & sky', ['canoe', 'squall', 'seal', 'whale', 'wreck', 'wade', 'isle', 'jetty', 'raid', 'watch', 'moon', 'lore', 'fogl', 'bow', 'horn', 'blaze']],
@@ -2992,6 +3036,11 @@ function updatePanels() {
     ...(s.goatsCame ? [['goat', 'Goats', `${s.goats} <span class="m">· ${s.herder ? esc(s.herder) + ' minds them' : 'nobody minds them'}${s.lame ? ` · <span class="bad">${s.lame} lame with foot rot${s.folded ? `, ${s.folded} in the fold` : ''}</span>` : ''}${s.paring ? ` · ${s.pared} ${s.pared === 1 ? 'hoof' : 'hooves'} pared` : ''}${s.goatMilk ? ` · ${s.goatMilk} milk this year` : ''}${s.rotDied ? ` · ${s.rotDied} lost to foot rot` : ''}${s.penYear ? ` · wolves at the pen ${s.penYear}x this year` : ''}${s.thorn ? ` · thorn fold ${s.thornFull < 50 && clockNow().season >= 2 ? `<span class="bad">thin (${s.thornFull}%)</span>` : `${s.thornFull}%`}${s.thornTurned ? `, ${s.thornTurned} ${s.thornTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}` : ''}${w.goats && w.goats.gap ? ' · <span class="bad">wattle torn</span>' : ''}</span>`]] : []),
     ...(s.ale ? [['ale', 'Ale', `${s.harvestHomeNow ? '<span class="fest">harvest home</span> · ' : s.brewingNow ? '<span class="fest">mashing</span> · ' : ''}${s.aleJugs} jugs <span class="m">· ${s.aleVat ? 'a brew in the vat · ' : ''}${s.brewerAlive ? esc(s.brewer) + ' brews' + craftBit(s, 'ale') : 'nobody brews'} · ${s.harvestHomes} harvest ${s.harvestHomes === 1 ? 'home' : 'homes'}${s.aleGrainYear ? ` · ${s.aleGrainYear} grain brewed this year` : ''}</span>`]] : []),
     ...(s.swaps && s.swaps.n ? [['swap', 'Swaps', `${s.swaps.out ? `<span class="fest">${s.swaps.out} out swapping</span> · ` : ''}${s.swaps.y} <span class="m">this year${s.swaps.y ? ` (${[s.swaps.yk.c && s.swaps.yk.c + ' cloth', s.swaps.yk.j && s.swaps.yk.j + ' jars', s.swaps.yk.a && s.swaps.yk.a + ' ale'].filter(Boolean).join(', ')}) for ${s.swaps.yg} grain` : ''} · ${s.swaps.crocks}/${s.swaps.homes} houses with a crock · ${s.swaps.put} grain put by in the trade houses${s.swaps.last ? ` · last, ${esc(s.swaps.last.a)} fetched ${{ j: 'a jar', c: 'a blanket', a: 'a jug' }[s.swaps.last.k]} from ${esc(s.swaps.last.s)}'s` : ''}</span>`]] : []),
+    ...(s.market ? [['mkt', 'Market', (() => {
+      const K = s.market, sold = (t) => t.j + t.c + t.a;
+      if (K.on) return `<span class="fest">market on the green · ${K.stalls.length} ${K.stalls.length === 1 ? 'trestle' : 'trestles'}${K.far ? ' with the far isle' : ''} · ${K.houses}/${K.homes} houses been${sold(K.tk) ? ` · ${sold(K.tk)} sold` : ''}</span>`;
+      return `${K.y} <span class="m">this year · ${K.ys} bought there for ${K.yg} grain · ${K.put ? 'put off to tomorrow' : K.next === 1 ? 'next tomorrow, at the full moon' : `next at the full moon, in ${K.next} days`}${K.last ? ` · last: ${K.last.h} houses came${sold(K.last.tk) ? `, ${sold(K.last.tk)} sold` : ''}` : ''}</span>`;
+    })()]] : []),
     ...(s.loom ? [['loom', 'Blankets', `${s.weaving ? '<span class="fest">at the loom</span> · ' : ''}${s.blankets} <span class="m">· ${Math.round(s.blanketCover * 100)}% of beds · ${s.weaverAlive ? esc(s.weaver) + ' weaves' + craftBit(s, 'loom') : 'nobody weaves'} · ${s.yarn} yarn · ${s.hair} hair${s.wovenYear ? ` · ${s.wovenYear} woven this year` : ''}</span>`]] : []),
     ...(s.land ? [['jetty', 'Jetty', (() => {
       const J = s.land;
@@ -3442,6 +3491,7 @@ function omen(e) {
   if (/black clouds|storm/i.test(x) && e.k === 'bad') return { text: 'a storm', cls: 'bad' };
   if (/fog rolls/i.test(x)) return { text: 'fog off the sea', cls: 'm' };
   if (/runs up on the beach by day|in broad day a dugout comes in/i.test(x)) return { text: 'newcomers from the far isle', cls: 'good' };
+  if (/market|trestle/i.test(x) && e.k !== 'bad') return { text: 'market day', cls: 'fest' };
   if (/jetty|lean-to|word comes over with the boat|string of amber/i.test(x) && e.k !== 'bad') return { text: 'trade at the jetty', cls: 'good' };
   if (/far isle|boat .*(fire|beach)|guests/i.test(x) && e.k !== 'bad') return { text: 'guests from the far isle', cls: 'good' };
   if (/first snow|snow falls/i.test(x)) return { text: 'the first snow', cls: 'm' };

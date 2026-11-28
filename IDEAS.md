@@ -2,8 +2,6 @@
 
 ## Owner requests (do these next, one per visit)
 
-- Town 4, market day: once there are trades and regular visitors, a fixed day each month when stalls go up on the
-  green by the hearth and locals and visitors trade. Busy and visible on the map.
 - Town 5, the town spreads: a main path with houses built along it in rows, and a meeting hall for the longest
   night and the peace cup. Keep the standing stones as they are; do not extend them.
 
@@ -824,3 +822,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The far isle's harvest (w.land.fq) is rolled each summer. It could follow the island's own weather instead (a
     storm summer here is a storm summer there), and a run of thin years could bring more incomers.
   - A storm while a boat is tied up could smash the jetty (w.land.b back down) or keep the traders the night.
+- Market day is done (w.mkt, SIM_VERSION 79; mktHour/mktOpen/mktVisit/stallTask in sim.js; task 'stall', swap tasks
+  with mk, q 'b' for just looking; yearly `markets`, `mswaps`). Answers it invites:
+  - Most houses come only to look (they are already stocked). Cheese, honey, goat hair or hides could go on the
+    trestles too, so there is more to buy; a herder's or beekeeper's trestle.
+  - The far-isle traders could buy straight off the island trestles (a blanket or a jar for a hide), not only through
+    the one haggler.
+  - Market day is a natural place for matches, quarrels and making up (the peace cup), and for the town crier / the
+    eldest to give news. Town 5's meeting hall could stand on the green beside the trestles.
+  - On worlds where the jetty is far from the hearth the far isle walks a long way up; a path from the jetty to the
+    green (trodden faster on market days) would show the trade route on the map.

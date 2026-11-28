@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 78;
+export const SIM_VERSION = 79;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -641,7 +641,7 @@ export function genesis(seed, epoch) {
     beasts: [], fauna: null, fest: { y: 0, on: -1, n: 0, k: 0 }, tale: null,
     fever: { k: 0, n: 0, d: 0, all: 0 },
     wear: new Array(MAP * MAP).fill(0),
-    graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, smudge: null, moon: null, rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, surge: null, ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, roll: [],
+    graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, smudge: null, moon: null, rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, surge: null, ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, mkt: null, roll: [],
   };
   // name the island
   let nm = '';
@@ -807,6 +807,7 @@ export function step(w, fx) {
   for (const p of w.people) { p.px = p.x; p.py = p.y; }
   if (c.hour === 0) daily(w, c, fx);
   hornHour(w, c);
+  if (w.mkt !== undefined && (c.hour === MKT_PLAN || c.hour === MKT_TO)) mktHour(w, c);
   if (w.watch) watchHour(w, c);
   if (w.smudge) smudgeHour(w, c);
   if (c.hour === 19) supper(w);
@@ -871,7 +872,7 @@ function daily(w, c, fx) {
   // new year
   if (c.doy === 0) {
     if (c.year > 1) {
-      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg } : {}) });
+      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}) });
       log(w, `Year ${c.year - 1} ends: ${pop} people, ${w.stats.yb} born, ${w.stats.yd} died, ${w.stats.yh} grain harvested.`, 'year');
     }
     w.stats.yb = w.stats.yd = w.stats.yh = w.stats.ys = w.stats.yf = 0;
@@ -3287,19 +3288,22 @@ function landDay(w, c) {
 const spoilRate = (w) => (w.land && w.land.s > 0 ? SPOIL / 2 : SPOIL);
 function landBoat(w, c) {
   const L = w.land, wx = w.wx ? w.wx.k : 'clear';
-  if (c.doy < LAND_FROM || c.doy > LAND_TO || dayNo(w) < L.nd || !landCalm(wx) || (w.fest && w.fest.on === c.day)) return;
-  if ((w.isle && (w.isle.boat || w.isle.feud >= c.year)) || (w.raid && w.raid.cur)) return;
-  if (rnd(w) >= LAND_COME * (L.fq === 0 ? 1.5 : 1)) return;
+  const mk = !!(w.mkt && w.mkt.d === c.day && farStall(w)); // market day: the far isle comes whether or not it was due
+  if (!mk) {
+    if (c.doy < LAND_FROM || c.doy > LAND_TO || dayNo(w) < L.nd || !landCalm(wx) || (w.fest && w.fest.on === c.day)) return;
+    if ((w.isle && (w.isle.boat || w.isle.feud >= c.year)) || (w.raid && w.raid.cur)) return;
+    if (rnd(w) >= LAND_COME * (L.fq === 0 ? 1.5 : 1)) return;
+  }
   const n = 2 + (rnd(w) < 0.35 ? 1 : 0), gs = [];
   for (let i = 0; i < n; i++) gs.push({ nm: makeName(w), sex: rnd(w) < 0.4 ? 'f' : 'm', a: 18 + ri(w, 30), x: L.sx + 0.5, y: L.sy + 0.5, px: L.sx + 0.5, py: L.sy + 0.5, k: 'boat' });
   const q = L.fq; // a thin year over there: fewer hides, and the amber comes out of the chests
   const br = { h: q === 0 ? ri(w, 2) : 1 + ri(w, 4), s: 1 + ri(w, 4), x: ri(w, 3), a: q === 0 ? 1 + ri(w, 3) : ri(w, 2) };
-  L.cur = { x: L.sx + 0.5, y: L.sy + 0.5, px: L.sx + 0.5, py: L.sy + 0.5, st: 'in', gs, br, d: c.day, done: 0 };
+  L.cur = { x: L.sx + 0.5, y: L.sy + 0.5, px: L.sx + 0.5, py: L.sy + 0.5, st: 'in', gs, br, d: c.day, done: 0, ...(mk ? { mk: 1 } : {}) };
   L.nd = dayNo(w) + LAND_GAP;
 }
 function landHour(w, c) {
   const L = w.land, h = c.hour;
-  if (!L.cur) { if (h === LAND_IN && landBuilt(w)) landBoat(w, c); return; }
+  if (!L.cur) { if ((h === LAND_IN || (h === MKT_PLAN && w.mkt && w.mkt.d === c.day && farStall(w))) && landBuilt(w)) landBoat(w, c); return; }
   const B = L.cur, E = landEnd(L), S0 = landStall(L);
   B.px = B.x; B.py = B.y;
   for (const g of B.gs) { g.px = g.x; g.py = g.y; }
@@ -3310,15 +3314,17 @@ function landHour(w, c) {
       if (L.n === 1) milestone(w, `A dugout comes in over the flat sea in the morning and ties up at the end of the new jetty, the first to come on an ordinary day. ${B.gs.map((g) => g.nm).join(' and ')} carry bundles up the planks and lay them out under the lean-to: ${landGoods(B.br)}. They have come to trade.`);
     } else for (const g of B.gs) { g.x = B.x; g.y = B.y; }
   } else if (B.st === 'moored') {
-    if (h >= LAND_OFF || c.day !== B.d) { // pack up what is left and back down the planks
+    if (h >= (B.mk ? MKT_TO - 1 : LAND_OFF) || c.day !== B.d) { // pack up what is left and back down the planks
       if (!B.done) landTrade(w, null);
       let all = true;
       for (const g of B.gs) { g.k = 'walk'; if (!moveToward(g, E.x, E.y, GUEST_SPEED)) all = false; }
       if (all) { B.st = 'out'; for (const g of B.gs) g.k = 'boat'; }
       return;
     }
+    const fs = B.mk ? farStall(w) : null; // on market day, up to their trestle on the green
     B.gs.forEach((g, k) => {
-      const tx = S0.x + (k - (B.gs.length - 1) / 2) * 0.7 * (L.dy ? 1 : 0), ty = S0.y + (k - (B.gs.length - 1) / 2) * 0.7 * (L.dx ? 1 : 0);
+      const tx = fs ? fs.x + 0.5 + (k - (B.gs.length - 1) / 2) * 0.6 : S0.x + (k - (B.gs.length - 1) / 2) * 0.7 * (L.dy ? 1 : 0);
+      const ty = fs ? fs.y + 0.15 : S0.y + (k - (B.gs.length - 1) / 2) * 0.7 * (L.dx ? 1 : 0);
       g.k = moveToward(g, Math.round(tx * 1000) / 1000, Math.round(ty * 1000) / 1000, GUEST_SPEED) ? 'stall' : 'walk';
     });
   } else if (moveToward(B, L.sx + 0.5, L.sy + 0.5, BOAT_SPEED)) L.cur = null;
@@ -3332,9 +3338,10 @@ export function landGoods(o) {
 // down to the shelter to strike a bargain, once the goods are laid out
 function barterTask(w, p, c) {
   const L = w.land, B = L && L.cur;
-  if (!B || B.st !== 'moored' || B.done || c.hour < 9 || c.hour >= LAND_OFF - 1 || w.res.lb != null || ageY(w, p) < 18) return null;
+  if (!B || B.st !== 'moored' || B.done || c.hour < 9 || c.hour >= (B.mk ? MKT_TO - 2 : LAND_OFF - 1) || w.res.lb != null || ageY(w, p) < 18) return null;
   if (!B.gs.every((g) => g.k === 'stall')) return null;
-  return { k: 'barter', key: 'lb', x: L.bx, y: L.by, h: 2 };
+  const fs = B.mk ? farStall(w) : null;
+  return fs ? { k: 'barter', key: 'lb', x: fs.x, y: Math.round((fs.y + 0.7) * 100) / 100, h: 2 } : { k: 'barter', key: 'lb', x: L.bx, y: L.by, h: 2 };
 }
 // the bargain: what the island wants of the goods laid out, as far as its spare jars, jugs and grain will go
 function landTrade(w, p) {
@@ -3379,8 +3386,9 @@ function landTrade(w, p) {
   const pay = paid.length > 1 ? paid.slice(0, -1).join(', ') + ' and ' + paid[paid.length - 1] : paid[0] || 'a promise';
   const dear = L.fq === 0 ? ` It is a thin year over there and grain is dear: ${head} keeps looking up at the granaries.` : L.fq === 3 ? ' The far isle has had a good harvest, and its grain-sacks are full; it drives a hard bargain.' : '';
   L.last = { t: w.t, nm: who, txt: `${landGoods(got)} for ${pay}` };
+  if (B.mk && w.mkt) w.mkt.ft = `${who} got ${L.last.txt}`;
   if (L.y === 1 && L.n > 1 && L.fq !== 2) log(w, `Word comes over with the boat: the far isle has had a ${landWord(L.fq)} harvest this year.`, 'info');
-  log(w, `${who} haggles with ${head} under the lean-to at the jetty and comes back up the beach with ${landGoods(got)}, for ${pay}.${dear}`, 'good');
+  log(w, `${who} haggles with ${head} ${B.mk ? 'at the far-isle trestle on the green and carries home' : 'under the lean-to at the jetty and comes back up the beach with'} ${landGoods(got)}, for ${pay}.${dear}`, 'good');
   if (got.x && L.got.x === got.x) { log(w, `The new axe head is lashed to a handle the same evening. It is a hard, fine-grained grey stone that the island does not have, and it bites twice as deep as the old flints.`, 'good'); }
   if (got.s && L.got.s === got.s) log(w, 'The salt is rubbed into the meat and the split fish and they are packed down in the jars. Salted, they keep twice as long.', 'good');
 }
@@ -3422,6 +3430,156 @@ function amberBride(w, f) {
   if (!w.land || w.land.am < 1 || f.am) return '';
   w.land.am--; f.am = 1;
   return ` A string of amber from the far isle is hung round ${f.name}'s neck.`;
+}
+
+// ---------- market day ----------
+// Once the jetty is busy and the houses swap among themselves, the island fixes a day for it: the day of the full moon,
+// every month. In the morning trestles go up on the green round the hearth, a stall for each trade that has something to
+// spare, with the master behind it, and in the boat season one for the far isle, whose dugout comes in for the market
+// whether or not it was due. Every lived-in house sends someone over during the day: to buy what the house is short of,
+// at four fifths of the usual price, or only to look round the stalls and hear the news. The old sit by the hearth to
+// watch. Fog, a storm or snow put it off a day; a storm or snow the day after as well puts it off to the next full moon.
+// In the week before, a house waits for the market rather than swap at the trade house door (blankets in winter excepted).
+// w.mkt { at, nm, n markets ever, y this year, ys swaps at market this year, yg grain paid there this year,
+//   d day of the market under way (-1), pp day it was put off to, st [{k 'j'|'c'|'a'|'f', x, y, id keeper}],
+//   tk {j, c, a, b} today (b only looked round), hv [house ids been today], far 1 if the far isle has a stall today,
+//   last {d, h houses, tk, far} }
+const MKT_MOON = 15;          // day of the moon (the full moon)
+const MKT_PLAN = 1;           // hour the day is settled on (the far isle sets out by the full moon to be there by morning)
+const MKT_FROM = 8, MKT_TO = 16; // hour the trestles go up, hour they come down
+const MKT_PRICE = 0.8;        // of the usual price, at the market
+const MKT_SWAPS = 10;         // swaps between the houses before anyone thinks of a fixed day
+const MKT_WAIT = 7;           // days before the market that a house holds off swapping at the trade house door
+const MKT_JUGS = 2;           // jugs a house takes home from the market to keep on the shelf
+const mktOn = (w, c) => !!(w.mkt && w.mkt.d === c.day && c.hour >= MKT_FROM && c.hour < MKT_TO);
+const mktBad = (wx) => wx === 'storm' || wx === 'snow' || wx === 'fog'; // rain does not stop it
+// the far isle can come today: in the boat season, calm, nothing else going on at sea
+const landCan = (w, c) => landBuilt(w) && c.doy >= LAND_FROM && c.doy <= LAND_TO && landCalm(w.wx ? w.wx.k : 'clear') && !(w.fest && w.fest.on === c.day) &&
+  !(w.isle && (w.isle.boat || w.isle.feud >= c.year)) && !(w.raid && w.raid.cur) && !w.land.cur;
+// open grass round the hearth, nearest first, each trestle a couple of steps from the next
+function mktSpots(w, n) {
+  const fx = w.fire.x, fy = w.fire.y, cand = [];
+  for (let y = fy - 4; y <= fy + 4; y++) for (let x = fx - 4; x <= fx + 4; x++) {
+    const dd = d2(x, y, fx, fy);
+    if (dd < 4 || dd > 20 || !inMap(x, y) || tile(w, x, y) !== T.GRASS) continue;
+    if (w.spring && x === w.spring.x && y === w.spring.y) continue;
+    cand.push({ x, y, s: dd + hash(x, y, w.seed + 211) });
+  }
+  cand.sort((a, b) => a.s - b.s);
+  const out = [];
+  for (const o of cand) {
+    if (out.length >= n) break;
+    if (out.some((q) => d2(q.x, q.y, o.x, o.y) < 5)) continue;
+    out.push({ x: o.x, y: o.y });
+  }
+  return out;
+}
+// which trades have something for the trestles today, and who stands behind each
+function mktTrades(w) {
+  const out = [];
+  const ok = (m) => m && !m.sick && !m.hurt && ageY(w, m) < 70;
+  const P = w.pot, pm = P && aliveId(w, P.id);
+  if (ok(pm) && houseOf(w, pm) && P.j >= 1 && P.j > storeJars(w)) out.push({ k: 'j', id: pm.id });
+  const L = w.loom, lm = L && aliveId(w, L.id), lb = houseOf(w, lm);
+  if (ok(lm) && lb && goodsOf(lb).c > BLANKET_HOUSE) out.push({ k: 'c', id: lm.id });
+  const A = w.ale, am = A && aliveId(w, A.id);
+  if (ok(am) && houseOf(w, am) && A.a >= aleKeep(w) + 1) out.push({ k: 'a', id: am.id });
+  return out;
+}
+function mktOpen(w, c) {
+  const M = w.mkt, tr = mktTrades(w), far = landCan(w, c);
+  if (!tr.length && !far) return false;
+  const sp = mktSpots(w, tr.length + (far ? 1 : 0));
+  if (!sp.length) return false;
+  if (far) tr.unshift({ k: 'f', id: null });
+  M.st = tr.slice(0, sp.length).map((o, i) => ({ k: o.k, x: sp[i].x, y: sp[i].y, id: o.id }));
+  M.far = M.st.some((s) => s.k === 'f') ? 1 : 0;
+  M.d = c.day; M.tk = { j: 0, c: 0, a: 0, b: 0 }; M.hv = [];
+  M.n++; M.y++;
+  return true;
+}
+function learnMarket(w, c) {
+  const who = elder(w);
+  w.mkt = { at: w.t, nm: who ? who.name : null, n: 0, y: 0, ys: 0, yg: 0, d: -1, pp: -1, st: [], tk: { j: 0, c: 0, a: 0, b: 0 }, hv: [], far: 0, ft: null, last: null };
+  if (!mktOpen(w, c)) { w.mkt = null; return; }
+  const M = w.mkt, names = M.st.map((s) => (s.k === 'f' ? 'the far isle' : aliveId(w, s.id).name));
+  milestone(w, `${who ? who.name : 'The eldest'} says it at the hearth: the boats come when they like, the houses send over to the trade houses when they are short, and half the time nobody knows who has what. ` +
+    `From now on, on the day of the full moon, everything will be brought to the green. This morning trestles go up round the fire for ${names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]}, and every house sends someone over. ${w.name} holds its first market day.`);
+}
+function mktHour(w, c) {
+  const M = w.mkt, wx = w.wx ? w.wx.k : 'clear';
+  if (c.hour === MKT_PLAN) {
+    if (M && c.doy === 0) { M.y = 0; M.ys = 0; M.yg = 0; }
+    const due = moonAge(c.day) === MKT_MOON || (M && M.pp === c.day);
+    if (!due) return;
+    if (!M) {
+      if (moonAge(c.day) === MKT_MOON && landBuilt(w) && w.land.n >= 1 && w.swap && w.swap.n >= MKT_SWAPS && !mktBad(wx) && !(w.fest && w.fest.on === c.day)) learnMarket(w, c);
+      return;
+    }
+    if (w.fest && w.fest.on === c.day) return; // midsummer is market enough
+    if (M.pp !== c.day && mktBad(wx)) {
+      M.pp = c.day + 1;
+      log(w, `It is the day of the full moon, but ${wx === 'snow' ? 'snow is coming down' : wx === 'storm' ? 'a storm is blowing' : 'fog lies thick on the green'}. The trestles stay leaning against the walls: the market waits for tomorrow.`, 'info');
+      return;
+    }
+    if (wx === 'storm' || wx === 'snow') { log(w, `The ${wx} holds a second day. There will be no market this month.`, 'info'); return; } // rain or fog the next day: they hold it anyway
+    mktOpen(w, c);
+    return;
+  }
+  if (!M || M.d !== c.day || c.hour !== MKT_TO) return;
+  const k = M.tk, sold = [k.c && plural(k.c, 'blanket', 'blankets'), k.j && plural(k.j, 'jar', 'jars'), k.a && plural(k.a, 'jug of ale', 'jugs of ale')].filter(Boolean);
+  const far = M.ft || null;
+  M.last = { d: c.day, h: M.hv.length, tk: { ...k }, far };
+  if (M.n > 1 && (sold.length || M.far)) log(w, `The trestles come down off the green. ${plural(M.hv.length, 'house', 'houses')} came to the market${sold.length ? `; ${sold.length > 1 ? sold.slice(0, -1).join(', ') + ' and ' + sold[sold.length - 1] : sold[0]} changed hands` : ', but nobody needed anything'}${M.far ? (far ? '. The far-isle traders pack up lighter than they came' : ". The far-isle traders carry everything back down to their boat") : ''}.`, 'info');
+  M.d = -1; M.st = []; M.hv = []; M.far = 0; M.ft = null;
+}
+// a house that has not been yet sends someone over: to the stall for what it is short of, or only to look round
+function mktVisit(w, p, c) {
+  const M = w.mkt;
+  if (!mktOn(w, c) || c.hour < MKT_FROM + 1 || c.hour >= MKT_TO - 1 || !M.st.length) return null;
+  const wx = w.wx ? w.wx.k : 'clear';
+  if (wx === 'storm' || wx === 'snow') return null;
+  const a = ageY(w, p);
+  if (a < 14 || a > 64 || p.sick || p.hurt) return null;
+  const hb = houseOf(w, p);
+  if (!hb || M.hv.includes(hb.id) || w.res['sw' + hb.id] != null) return null;
+  if (M.st.some((s) => s.id === p.id)) return null; // minding a stall of their own
+  const g = goodsOf(hb), keeperAt = (k) => M.st.find((s) => s.k === k && s.id != null);
+  let s = null, q = 'b';
+  for (const k of ['c', 'j', 'a']) {
+    const st = keeperAt(k);
+    if (!st) continue;
+    const m = aliveId(w, st.id), mb = houseOf(w, m);
+    if (!m || mb === hb) continue;
+    if (k === 'c' ? g.c < BLANKET_HOUSE && goodsOf(mb).c > BLANKET_HOUSE : k === 'j' ? g.j < HOUSE_JARS && w.pot && w.pot.j >= 1 : g.a < MKT_JUGS && w.ale && w.ale.a >= 1) { s = st; q = k; break; }
+  }
+  if (!s) s = M.st[(hb.id + c.day) % M.st.length];
+  M.hv.push(hb.id);
+  const m = s.id != null ? aliveId(w, s.id) : null;
+  const mh = m && houseOf(w, m);
+  return { k: 'swap', key: 'sw' + hb.id, x: s.x, y: Math.round((s.y + 0.7) * 100) / 100, h: q === 'b' || !mh ? 2 : 1, q: mh ? q : 'b', s: mh ? mh.id : -1, hb: hb.id, sn: m ? m.name : 'the far isle', mk: 1 };
+}
+// the master goes to the trestle and stays behind it until the market is over
+function stallTask(w, p, c) {
+  const M = w.mkt;
+  if (!mktOn(w, c) || c.hour >= MKT_TO - 1) return null;
+  const s = M.st.find((o) => o.id === p.id);
+  if (!s || p.sick || p.hurt) return null;
+  return { k: 'stall', key: 'mk' + s.k, x: s.x, y: Math.round((s.y - 0.35) * 100) / 100, h: Math.max(1, MKT_TO - c.hour - 1), q: s.k };
+}
+// the far-isle traders mind their own trestle on market day
+const farStall = (w) => (w.mkt && w.mkt.far ? w.mkt.st.find((s) => s.k === 'f') : null);
+const mktBrowse = (w, p, t, pop) => { if (w.mkt) w.mkt.tk.b++; pop('news', 'muted'); };
+export function mktSummary(w) {
+  const M = w.mkt, c = clock(w.t), on = mktOn(w, c);
+  let next = (MKT_MOON - moonAge(c.day) + MOON_DAYS) % MOON_DAYS;
+  if (next === 0 && (c.hour >= MKT_FROM || M.d === c.day)) next = MOON_DAYS;
+  if (M.pp > c.day) next = M.pp - c.day;
+  return {
+    on, n: M.n, y: M.y, ys: M.ys, yg: M.yg, next, far: !!M.far, houses: on ? M.hv.length : 0, homes: landHomes(w), tk: on ? M.tk : null, last: M.last, nm: M.nm,
+    stalls: on ? M.st.map((s) => { const m = s.id != null ? aliveId(w, s.id) : null; return { k: s.k, x: s.x, y: s.y, nm: m ? m.name : null, at: !!(m && m.task && m.task.k === 'stall' && m.x === m.task.x + 0.5 && m.y === m.task.y + 0.5) }; }) : [],
+    put: M.pp > c.day,
+  };
 }
 
 // ---------- incomers ----------
@@ -5885,6 +6043,10 @@ function swapTask(w, p, c) {
   else if (sel.j && sel.j !== hb && g.j < HOUSE_JARS) k = 'j';
   else if (sel.a && sel.a !== hb && g.a < 1) k = 'a';
   if (!k) return null;
+  if (w.mkt) { // it is cheaper on the green: a house waits for market day unless the cold is already in the beds
+    const dd = (MKT_MOON - moonAge(c.day) + MOON_DAYS) % MOON_DAYS;
+    if (dd > 0 && dd <= MKT_WAIT && !(k === 'c' && c.season === 3)) return null;
+  }
   const sb = sel[k], m = { j: w.pot, c: w.loom, a: w.ale }[k];
   cc.swapN++;
   return { k: 'swap', key: 'sw' + hb.id, x: sb.x, y: sb.y + 1, h: 1, q: k, s: sb.id, hb: hb.id, sn: m.nm };
@@ -5897,15 +6059,17 @@ function swapTrade(w, p, t) {
   if (k === 'c') { const g = goodsOf(sb); if (g.c <= BLANKET_HOUSE) return false; g.c--; }
   else if (k === 'j') { if (!w.pot || w.pot.j < 1) return false; w.pot.j--; }
   else if (k === 'a') { if (!w.ale || w.ale.a < 1) return false; w.ale.a = Math.round((w.ale.a - 1) * 100) / 100; }
-  const price = SWAP_PRICE[k], room = PANTRY_CAP - (sb.gp || 0), C = w.cheese;
+  const price = t.mk ? Math.round(SWAP_PRICE[k] * MKT_PRICE) : SWAP_PRICE[k], room = PANTRY_CAP - (sb.gp || 0), C = w.cheese;
   let pk = 'favour';
   if (room >= price && w.food >= w.people.length * SWAP_KEEP + price) {
     w.food = Math.round((w.food - price) * 100) / 100; sb.gp = Math.round(((sb.gp || 0) + price) * 100) / 100;
     S.yg += price; S.g += price; pk = 'grain';
+    if (t.mk && w.mkt) w.mkt.yg += price;
   } else if (C && C.c > SWAP_CHEESE) { C.c--; sb.gq = (sb.gq || 0) + 1; S.q++; pk = 'cheese'; }
   else S.f++;
   hb.sd = dayNo(w);
   S.n++; S.y++; S.yk[k]++;
+  if (t.mk && w.mkt) { w.mkt.ys++; if (w.mkt.tk) w.mkt.tk[k]++; }
   t.pk = pk;
   S.last = { a: p.name, s: t.sn, k, p: pk, t: w.t };
   const first = (S.ks || (S.ks = {}));
@@ -7038,6 +7202,11 @@ function pickTask(w, p, c) {
     const nk = healerTend(w, p, c);
     if (nk) return nk;
   }
+  // market day: the masters behind their trestles on the green, and someone over from every house
+  if (w.mkt) {
+    const mk = stallTask(w, p, c) || mktVisit(w, p, c);
+    if (mk) return mk;
+  }
   // harvest
   let f = nearestFree(w, L.ripe, p, 'ripe', 'f');
   if (f) return { k: 'harvest', key: 'f' + f.id, x: f.x, y: f.y, h: 4 };
@@ -7827,6 +7996,10 @@ function act(w, p, c, fx) {
     return;
   }
   p.asleep = false;
+  if (w.mkt && w.mkt.d === c.day && !(p.task && (p.task.k === 'stall' || p.task.sea))) { // market day: the master leaves the work to stand at the trestle
+    const st = stallTask(w, p, c);
+    if (st) { release(w, p); reserve(w, p, st); }
+  }
   if (warned) {
     if (p.task && p.task.k !== 'tie' && !p.task.eve) release(w, p);
     if (!p.task) { const t = prepTask(w, p); if (t) reserve(w, p, t); }
@@ -7883,6 +8056,7 @@ function act(w, p, c, fx) {
     else if (a < 14 && w.snow && snowOk(w, c) && (p.id + c.day) % 3 < SNOW_PLAY) p.task = snowTask(w, p, c) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
     else if (a < 14 && a >= WADE_AGE && w.wade && wadeOk(w, c, h) && (p.id + c.day) % 3 < (w.wx.k === 'heat' ? 2 : 1)) p.task = wadeTask(w, p) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
     else if (a < 14) p.task = (a >= APP_AGE && learnTask(w, p)) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
+    else if (a >= 65 && !p.hurt && mktOn(w, c)) p.task = wander(w, p, w.fire.x, w.fire.y, 2, 3); // the old come out to watch the market
     else if (a >= 65 || p.hurt) p.task = wander(w, p, homeOf(w, p).x, homeOf(w, p).y, 2, 4);
     else reserve(w, p, pickTask(w, p, c));
   }
@@ -7892,7 +8066,7 @@ function act(w, p, c, fx) {
   t.h--;
   if (t.h > 0) return;
   if (t.k === 'water' && !t.b && w.spring) { t.b = 1; t.x = w.spring.x; t.y = w.spring.y; t.h = 1; return; } // filled at the pool: the long walk home
-  if (t.k === 'swap' && !t.b) { // at the trade house door: the price handed over, and home with the good
+  if (t.k === 'swap' && !t.b && t.q !== 'b') { // at the trade house door: the price handed over, and home with the good
     const hb = swapTrade(w, p, t) && w.buildings.find((o) => o.id === t.hb);
     if (hb) { t.b = 1; t.x = hb.x; t.y = hb.y + 1; t.h = 1; return; }
   }
@@ -7987,6 +8161,7 @@ function finish(w, p, t, c, fx) {
     if (t.b) wrackDone(w, p, t, pop);
   } else if (t.k === 'swap') {
     if (t.b) { swapDone(w, t); pop(SWAP_GOODS[t.q], 'muted'); }
+    else if (t.q === 'b') mktBrowse(w, p, t, pop);
   } else if (t.k === 'cheese') {
     cheeseDone(w, p, pop);
   } else if (t.k === 'weave') {
@@ -9608,6 +9783,11 @@ const MIGRATIONS = {
   77: (w) => {
     w.land = null;
   },
+  // v78 -> v79: market day (w.mkt). Not held yet: the first full moon after the jetty has had a boat and the houses
+  // have swapped ten times, the trestles go up on the green.
+  78: (w) => {
+    w.mkt = null;
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -9780,6 +9960,7 @@ export function summary(w) {
     thorn: !!w.thorn, thornFull: w.thorn ? Math.round(thornShare(w) * 100) : 0, thornTurned: w.thorn ? w.thorn.k : 0, thornYear: w.thorn ? w.thorn.y : 0,
     thornLoads: w.thorn ? w.thorn.n : 0, thornCutting: w.thorn ? w.people.filter((p) => !p.dead && p.task && p.task.k === 'thorn').length : 0,
     land: w.land ? landSummary(w) : null,
+    market: w.mkt ? mktSummary(w) : null,
     goatMilk: w.goats ? Math.round(w.goats.ym) : 0, herder: (w.goats && w.goats.hid != null && (w.people.find((p) => p.id === w.goats.hid) || {}).name) || null,
   };
 }
