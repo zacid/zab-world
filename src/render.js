@@ -168,6 +168,9 @@ function doing(p) {
   }
   if (p.task && p.task.k === 'well') return p.x === p.px && p.y === p.py ? (p.task.key === 'wl0' ? 'down in the well shaft with a digging stick' : 'hauling baskets of clay up out of the well') : 'going to dig at the well';
   if (p.task && p.task.k === 'thorn') return p.x === p.px && p.y === p.py ? 'heaping blackthorn against the back of the goat pen' : 'dragging a load of blackthorn to the goat pen';
+  if (p.task && p.task.k === 'jetty') return p.x === p.px && p.y === p.py ? (p.task.key === 'lj0' ? 'hammering an oak post into the sand for the jetty' : 'pegging planks along the jetty') : 'carrying planks down to the beach';
+  if (p.task && p.task.k === 'barter') { const B = w.land && w.land.cur, g = B && B.gs[0]; return p.x === p.px && p.y === p.py ? `haggling with ${g ? g.nm : 'the traders'} under the lean-to` : 'going down to the jetty to see what the boat has brought'; }
+  if (p.task && p.task.k === 'chop' && p.task.ax) return 'felling trees with a good grey axe from the far isle';
   if (p.task && p.task.k === 'pit') return p.x === p.px && p.y === p.py ? 'digging the bear pit by the bee logs' : 'going to dig at the bear pit';
   if (p.task && p.task.k === 'crowman') return p.x === p.px && p.y === p.py ? (p.task.o >= 0 ? 'standing the scarecrow up where the rooks have not seen it' : 'driving in the poles for a scarecrow') : p.task.o >= 0 ? 'carrying a found-out scarecrow to a new field' : 'carrying poles and an old hide out to the fields';
   if (p.task && p.task.k === 'scare') return p.x === p.px && p.y === p.py ? (w.crow && w.crow.cur ? 'swinging a clapper at the rooks' : 'keeping the rooks off the grain') : 'running out to scare the rooks';
@@ -227,6 +230,7 @@ function drawWho() {
   const dog = w.dogs && w.dogs.d.find((d) => d.own === p.id && w.t - d.b >= S.TICKS_PER_YEAR);
   if (dog) kin.push(['dog', esc(dog.nm)]);
   if (p.fi) kin.push(['came', `over from the far isle in year ${p.fi}`]);
+  if (p.am) kin.push(['wears', 'a string of amber from the far isle, given at her joining']);
   if (p.cw) { const fr = S.wreckFrom(p); kin.push(['came', `out of the sea in a wreck, ${when(p.cw)}${fr ? `, from ${esc(fr)}` : ' · has few island words yet'}`]); }
   const vg = a >= 13 && S.vigilWas(p);
   if (vg) kin.push(['the stones', p.vg ? esc(vg) : `<span class="bad">${esc(vg)}</span>`]);
@@ -1699,6 +1703,7 @@ function frame() {
   }
   const flames = drawBlaze(now);
   const canoe = drawCanoe(now);
+  const jetty = drawJetty(now);
   const seals = drawSeals(hf, now);
   const haul = drawHaul(frac);
   // people
@@ -1882,13 +1887,15 @@ function frame() {
     if (p.task && !moving && age >= 14) {
       if (p.task.k === 'shape') { px(sc, X + 3, Y + 2, JAR_WET, 2, 2); if (Math.floor(now / 450 + p.id) % 2) px(sc, X + 3, Y + 1, '#f1c9a5'); } // coiling a jar, hands on the rim
       else if (p.task.k === 'clay' && Math.floor(now / 320 + p.id) % 2) px(sc, X + 3, Y + 3, '#857e72', 2, 1); // digging at the bank
-    }
-    if (spin && !p.task && !moving && !p.sick && ((age >= 7 && age < 14) || age >= 55)) { // a drop spindle twirling on its thread
+      else if (p.task.k === 'jetty') { const up = Math.floor(now / 260 + p.id) % 2; px(sc, X + 3, Y + (up ? 0 : 2), '#8a6a4a', 1, 2); px(sc, X + 3, Y + (up ? -1 : 1), '#6f6a62', 2, 1); } // a stone maul swung at a post
+      else if (p.task.k === 'barter' && Math.floor(now / 700 + p.id) % 3 === 0) px(sc, X + 3, Y + 1, '#f1c9a5'); // a hand out over the goods
+    }    if (spin && !p.task && !moving && !p.sick && ((age >= 7 && age < 14) || age >= 55)) { // a drop spindle twirling on its thread
       const sy = age < 14 ? Y + 2 : Y + 1, g = Math.floor(now / 150 + p.id) % 2;
       px(sc, X + 3, sy - 1, LOOM_WARP, 1, 3); px(sc, X + 3 - g, sy + 2, '#8a6c4c', 2, 1);
     }
     if (p.fi && age >= 4) px(sc, X + 1, Y + 1, '#4f7fa0'); // the shell bead of the far isle, worn for life
     if (p.cw && age >= 4) px(sc, X + 1, Y + 1, '#d08a2a'); // the amber bead the sea brought in on a castaway's neck
+    if (p.am) { px(sc, X, Y + 1, '#e0a030'); px(sc, X + 2, Y + 1, '#c07818'); } // a string of far-isle amber, given at her joining
     if (p.fi && age >= 10 && w.inc && w.inc.cur && w.inc.cur.ids.includes(p.id)) { px(sc, X - 1, Y, BUNDLE, 2, 3); px(sc, X - 1, Y, '#c4ad7e'); } // still carrying their bundle about
     if (p.cl && age >= 14) { // the wolf-skin cloak: pelt over the shoulders and down the back, the ears of the hood up
       const fur = CLOAK_FUR[p.cl.nm] || '#9a9ca2';
@@ -1929,7 +1936,7 @@ function frame() {
   const rooks = drawRooks(frac, now);
   drawBees(hf, now);
   drawVatFroth(now);
-  const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now));
+  const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now), jetty ? [jetty] : []);
   const beasts = drawBeasts(frac, now);
   const goats = drawGoats(frac, now);
   const dogs = drawDogs(frac, now);
@@ -2036,6 +2043,15 @@ function frame() {
       const yrs = Math.floor((w.t - d.b) / S.TICKS_PER_YEAR);
       const what = dog.pup ? (o ? `tumbling after ${esc(o.name)}` : 'tumbling about the hearth') : !o ? 'lying by the hearth' : d.lie ? `asleep across ${esc(o.name)}'s doorway` : `at ${esc(o.name)}'s heels`;
       tip.innerHTML = `<b>${esc(d.nm)}</b><br>${dog.pup ? 'pup' : `dog · ${yrs} yrs`} · ${what}`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if (guest && guest.land) {
+      const s = S.landSummary(w), B = w.land.cur, g = guest.g;
+      const rate = `<span class="m">${s.year} year over there · a hide ${s.prices.h}, salt ${s.prices.s}, an axe head ${s.prices.x}, amber ${s.prices.a} grain</span>`;
+      if (guest.jetty) tip.innerHTML = !s.built ? `<b>Jetty</b><br>posts going in · ${s.work}% done${s.building ? ` · ${s.building} at work` : ''}<br><span class="m">for the boats of the far isle</span>`
+        : `<b>Jetty and lean-to</b><br>${B && B.st === 'moored' ? `<span class="fest">a trading boat tied up</span>${s.cargo ? ` · ${esc(S.landGoods(s.cargo))} laid out` : ''}` : 'where the far isle ties up to trade'}<br>` +
+          `<span class="m">${s.boats} ${s.boats === 1 ? 'boat' : 'boats'} · ${s.grain.toLocaleString()} grain, ${s.jars} jars, ${s.jugs} jugs sent over${s.last ? ` · last: ${esc(s.last.txt)}` : ''}</span><br>${rate}`;
+      else if (guest.boat) tip.innerHTML = `<b>Trading dugout</b><br><span class="m">from the far isle · ${B && B.st === 'in' ? 'coming in to the jetty' : B && B.st === 'out' ? 'going home' : 'tied up at the jetty'}${guest.n ? ` · ${guest.n} aboard` : ''}</span>`;
+      else tip.innerHTML = `<b>${esc(g.nm)}</b><br>${g.a} yrs · ${g.k === 'stall' ? (B && B.done ? 'packing up the goods' : 'minding the goods under the lean-to') : 'carrying bundles along the jetty'}<br><span class="m">trader from the far isle</span><br>${rate}`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.inc) {
       const B = guest.inc;
@@ -2442,6 +2458,71 @@ function drawInc(frac, now) {
   out.push({ g: {}, boat: true, inc: B, n: B.st === 'in' ? B.gs.length : 0, x: bx, y: by });
   return out;
 }
+// ---------- the trading jetty ----------
+// oak posts out from the beach below the hearth with planks pegged along the top (laid a stretch at a time while it
+// is being built), and a thatched lean-to at the top of the sand. When a trading dugout is tied up at the end, its
+// goods lie under the lean-to: hides, white salt baskets, grey axe heads and a few beads of amber.
+const PLANK = '#9a7448', PLANK_DK = '#7a5a36', POST = '#4e3622', THATCH = '#b89a5a', THATCH_DK = '#8a7040';
+const GOOD_COLS = { h: ['#7a5232', '#94683e'], s: ['#e6e2d8', '#b8b2a4'], x: ['#6f747a', '#8d9298'], a: ['#e0a030', '#c07818'] };
+function drawJetty(now) {
+  const L = w.land;
+  if (!L) return null;
+  const cx = L.bx + 0.5, cy = L.by + 0.5, horiz = L.dx !== 0;
+  const n = Math.round(Math.min(1, L.b / S.LAND_WORK) * L.len * TILE), snow = snowCover() > 0.5;
+  for (let k = 0; k <= n; k++) { // a plank a pixel at a time out over the water, posts under it every few
+    const t = 0.25 + k / TILE, X = Math.round((cx + L.dx * t) * TILE), Y = Math.round((cy + L.dy * t) * TILE);
+    const col = snow && k % 5 ? '#d8dde2' : k % 3 === 2 ? PLANK_DK : PLANK;
+    if (horiz) { px(sc, X, Y - 1, col, 1, 3); if (k % 4 === 1) { px(sc, X, Y + 2, POST, 1, 2); px(sc, X, Y - 2, POST); } }
+    else { px(sc, X - 1, Y, col, 3, 1); if (k % 4 === 1) { px(sc, X - 2, Y, POST); px(sc, X + 2, Y, POST); } }
+  }
+  if (L.b < S.LAND_WORK) { // the next post, standing alone in the water
+    const t = 0.25 + (n + 4) / TILE, X = Math.round((cx + L.dx * t) * TILE), Y = Math.round((cy + L.dy * t) * TILE);
+    if (t < L.len + 0.3) px(sc, X, Y - 1, POST, 1, 3);
+  }
+  const st = S.landStall(L), SX = Math.round(st.x * TILE) - 4, SY = Math.round(st.y * TILE) - 4;
+  // the lean-to: two posts in front, the thatch sloping down to the ground at the back
+  px(sc, SX, SY + 2, POST, 1, 4); px(sc, SX + 7, SY + 2, POST, 1, 4);
+  px(sc, SX - 1, SY + 1, snow ? '#e6eaee' : THATCH, 10, 2); px(sc, SX, SY, snow ? '#f2f4f6' : THATCH_DK, 8, 1);
+  px(sc, SX + 1, SY + 3, 'rgba(0,0,0,0.35)', 6, 3); // shade under the roof
+  const B = L.cur;
+  if (B && B.st === 'moored' && B.gs.some((g) => g.k === 'stall')) {
+    let gx = SX + 1;
+    for (const k of ['h', 's', 'x', 'a']) {
+      const m = Math.min(2, B.done ? 0 : B.br[k]);
+      for (let i = 0; i < m && gx < SX + 7; i++, gx += 2) px(sc, gx, SY + 4 + (k === 'h' ? 0 : 1), GOOD_COLS[k][(i + Math.floor(now / 2000)) % 2 && k === 'a' ? 1 : 0], k === 'h' ? 2 : 1, k === 'h' ? 2 : 1);
+    }
+  }
+  return { land: true, jetty: true, x: st.x, y: st.y };
+}
+function drawLandBoat(frac, now) {
+  const out = [], L = w.land, B = L && L.cur;
+  if (!B) return out;
+  const bx = B.px + (B.x - B.px) * frac, by = B.py + (B.y - B.py) * frac, going = B.x !== B.px || B.y !== B.py;
+  const X = sub(bx * TILE) - 4, Y = sub(by * TILE) + (L.dx ? 2 : -1);
+  if (going) px(sc, X - 2, Y + 1, 'rgba(200,220,240,0.35)', 1, 1);
+  sprite(sc, DUGOUT, X, Y, DCOLS);
+  const aboard = B.gs.filter((g) => g.k === 'boat');
+  aboard.forEach((g, i) => {
+    const gx = X + 1 + i * 2;
+    px(sc, gx, Y - 2, '#f1c9a5'); px(sc, gx, Y - 1, GUEST);
+    if (going && (Math.floor(now / 300) + i) % 2) px(sc, gx + 1, Y + 1 + ((i & 1) ? -2 : 2), '#b49a6a', 1, 2);
+  });
+  if (!aboard.length && !B.done) { px(sc, X + 2, Y, '#7a5232', 2, 1); px(sc, X + 5, Y, '#e6e2d8'); } // what is left in the bottom
+  if (B.st === 'moored') px(sc, X + 8, Y - 1, '#c4ad7e', 1, 2); // the rope round the end post
+  out.push({ land: true, boat: true, n: aboard.length, x: bx, y: by });
+  for (const g of B.gs) {
+    if (g.k === 'boat') continue;
+    const x = g.px + (g.x - g.px) * fw(g, frac, 4), y = g.py + (g.y - g.py) * fw(g, frac, 4);
+    const moving = (g.x !== g.px || g.y !== g.py) && fw(g, frac, 4) < 1, h = S.hash(g.nm.length, g.a, 9) * 10;
+    const GX = sub(x * TILE) - 1, GY = sub(y * TILE) - 3, step = moving ? Math.floor(now / 180 + h) % 2 : 0;
+    px(sc, GX + 1, GY, '#f1c9a5'); px(sc, GX, GY + 1, GUEST, 3, 2); px(sc, GX + 1, GY + 1, '#4f7fa0', 1, 1);
+    px(sc, GX + step * 2, GY + 3, '#3a3a3a', 1, 1); px(sc, GX + 2 - step * 2, GY + 3, '#3a3a3a', 1, 1);
+    if (moving && !B.done) { px(sc, GX - 1, GY, BUNDLE, 2, 3); px(sc, GX - 1, GY, '#c4ad7e'); } // a bundle of goods up the planks
+    else if (!moving && Math.floor(now / 900 + h) % 4 === 0) px(sc, GX + 3, GY + 1, '#f1c9a5'); // pointing at the goods
+    out.push({ land: true, g, x, y });
+  }
+  return out;
+}
 // ---------- midsummer ----------
 const CROWN =['#f28ab0', '#f7d34a', '#ffffff', '#b98af0', '#f28ab0'];
 const OAK = '#4f8f3a', OAK_HI = '#8fcf6e';
@@ -2843,7 +2924,7 @@ const RES_GROUPS = [
   ['Stores & crafts', ['gran', 'spring', 'pot', 'ale', 'loom', 'swap', 'cheese', 'bee', 'copse', 'path', 'herb']],
   ['Fields', ['muck', 'frost', 'tide', 'rust', 'rogue', 'smudge', 'rook', 'rat']],
   ['Beasts', ['wild', 'lone', 'bear', 'hunt', 'goat', 'dog']],
-  ['Sea & sky', ['canoe', 'squall', 'seal', 'whale', 'wreck', 'wade', 'isle', 'raid', 'watch', 'moon', 'lore', 'fogl', 'bow', 'horn', 'blaze']],
+  ['Sea & sky', ['canoe', 'squall', 'seal', 'whale', 'wreck', 'wade', 'isle', 'jetty', 'raid', 'watch', 'moon', 'lore', 'fogl', 'bow', 'horn', 'blaze']],
   ['Folk', ['by', 'race', 'tale', 'stones', 'grave']],
 ];
 const RES_KEY = 'island.stats';
@@ -2912,6 +2993,13 @@ function updatePanels() {
     ...(s.ale ? [['ale', 'Ale', `${s.harvestHomeNow ? '<span class="fest">harvest home</span> · ' : s.brewingNow ? '<span class="fest">mashing</span> · ' : ''}${s.aleJugs} jugs <span class="m">· ${s.aleVat ? 'a brew in the vat · ' : ''}${s.brewerAlive ? esc(s.brewer) + ' brews' + craftBit(s, 'ale') : 'nobody brews'} · ${s.harvestHomes} harvest ${s.harvestHomes === 1 ? 'home' : 'homes'}${s.aleGrainYear ? ` · ${s.aleGrainYear} grain brewed this year` : ''}</span>`]] : []),
     ...(s.swaps && s.swaps.n ? [['swap', 'Swaps', `${s.swaps.out ? `<span class="fest">${s.swaps.out} out swapping</span> · ` : ''}${s.swaps.y} <span class="m">this year${s.swaps.y ? ` (${[s.swaps.yk.c && s.swaps.yk.c + ' cloth', s.swaps.yk.j && s.swaps.yk.j + ' jars', s.swaps.yk.a && s.swaps.yk.a + ' ale'].filter(Boolean).join(', ')}) for ${s.swaps.yg} grain` : ''} · ${s.swaps.crocks}/${s.swaps.homes} houses with a crock · ${s.swaps.put} grain put by in the trade houses${s.swaps.last ? ` · last, ${esc(s.swaps.last.a)} fetched ${{ j: 'a jar', c: 'a blanket', a: 'a jug' }[s.swaps.last.k]} from ${esc(s.swaps.last.s)}'s` : ''}</span>`]] : []),
     ...(s.loom ? [['loom', 'Blankets', `${s.weaving ? '<span class="fest">at the loom</span> · ' : ''}${s.blankets} <span class="m">· ${Math.round(s.blanketCover * 100)}% of beds · ${s.weaverAlive ? esc(s.weaver) + ' weaves' + craftBit(s, 'loom') : 'nobody weaves'} · ${s.yarn} yarn · ${s.hair} hair${s.wovenYear ? ` · ${s.wovenYear} woven this year` : ''}</span>`]] : []),
+    ...(s.land ? [['jetty', 'Jetty', (() => {
+      const J = s.land;
+      if (!J.built) return `${J.building ? `<span class="fest">${J.building} building it</span> · ` : ''}${J.work}% <span class="m">built · posts and planks for the far isle's boats</span>`;
+      const now = J.boat === 'moored' ? `<span class="fest">${J.bartering ? 'haggling under the lean-to' : 'a trading boat tied up'}</span> · ` : J.boat === 'in' ? '<span class="fest">a trading boat coming in</span> · ' : '';
+      const kept = [J.salt >= 1 && `${Math.floor(J.salt)} salt`, J.axes > 0 && `${Math.ceil(J.axes)} good ${Math.ceil(J.axes) === 1 ? 'axe' : 'axes'}`, J.amber && `${J.amber} amber`].filter(Boolean).join(', ');
+      return `${now}${J.boatsYear} <span class="m">${J.boatsYear === 1 ? 'boat' : 'boats'} this year${J.grainYear ? `, ${J.grainYear} grain sent over` : ''} · ${J.year} year over there: a hide ${J.prices.h}, salt ${J.prices.s}, axe ${J.prices.x}, amber ${J.prices.a} grain${kept ? ` · in hand ${kept}` : ''}${J.worn ? ` · ${J.worn} ${J.worn === 1 ? 'bride wears' : 'brides wear'} amber` : ''}${J.fed ? ' · fed: no boat by night this year' : ''}</span>`;
+    })()]] : []),
     ...(s.cheese ? [['cheese', 'Cheese', `${s.cheeseFed ? '<span class="fest">shared out by the fire</span> · ' : s.cheeseMaking ? '<span class="fest">curd in the press</span> · ' : ''}${s.cheeseRack} <span class="m">${s.cheeseRack === 1 ? 'round' : 'rounds'} on the rack · ${s.cheeseYear} pressed this year · eaten on ${s.cheeseDays} bitter ${s.cheeseDays === 1 ? 'day' : 'days'}</span>`]] : []),
     ...(s.dogsCame ? [['dog', 'Dogs', s.dogs ? `${s.dogs} <span class="m">· ${w.dogs.d.filter((d) => w.t - d.b >= S.TICKS_PER_YEAR).map((d) => { const o = w.people.find((q) => q.id === d.own); return esc(d.nm) + (o ? ' with ' + esc(o.name) : ''); }).join(' · ') || 'all pups'}${s.dogsTurned ? ` · ${s.dogsTurned} ${s.dogsTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}${s.dogsFound ? ` · ${s.dogsFound} lost found` : ''}${s.dogsRats ? ` · ${s.dogsRats} rats` : ''}</span>` : '<span class="m">none left</span>']] : []),
     ...(s.canoe ? [['canoe', 'Dugout', `${s.canoeOut ? `<span class="fest">${esc(s.canoeOut)} out on the deep water</span> · ` : s.canoeOk ? '<span class="m">on the beach</span> · ' : `<span class="bad">${s.canoeDug != null ? `being hollowed, ${s.canoeDug}%` : 'none, waiting for timber'}</span> · `}<span class="m">${s.canoeYear.toLocaleString()} fish this year · ${s.canoeTrips} ${s.canoeTrips === 1 ? 'trip' : 'trips'}${s.canoeLost ? ` · ${s.canoeLost} ${s.canoeLost === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
@@ -3354,6 +3442,7 @@ function omen(e) {
   if (/black clouds|storm/i.test(x) && e.k === 'bad') return { text: 'a storm', cls: 'bad' };
   if (/fog rolls/i.test(x)) return { text: 'fog off the sea', cls: 'm' };
   if (/runs up on the beach by day|in broad day a dugout comes in/i.test(x)) return { text: 'newcomers from the far isle', cls: 'good' };
+  if (/jetty|lean-to|word comes over with the boat|string of amber/i.test(x) && e.k !== 'bad') return { text: 'trade at the jetty', cls: 'good' };
   if (/far isle|boat .*(fire|beach)|guests/i.test(x) && e.k !== 'bad') return { text: 'guests from the far isle', cls: 'good' };
   if (/first snow|snow falls/i.test(x)) return { text: 'the first snow', cls: 'm' };
   return null;

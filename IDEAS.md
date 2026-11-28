@@ -2,9 +2,6 @@
 
 ## Owner requests (do these next, one per visit)
 
-- Town 3, a landing and a trading beach: a jetty and a shelter where far-isle dugouts come regularly in summer, not
-  only at midsummer. Two-way trade: they want grain, ale and jars; they bring hides, flint, salt, amber, good axe
-  stone. Prices follow scarcity (a thin year on the far isle makes Hais grain dear). This is where the surplus goes.
 - Town 4, market day: once there are trades and regular visitors, a fixed day each month when stalls go up on the
   green by the hearth and locals and visitors trade. Busy and visible on the map.
 - Town 5, the town spreads: a main path with houses built along it in rows, and a meeting hall for the longest
@@ -816,3 +813,14 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - In a hungry spring the trade houses eat from their own store while the rest go short: a source of envy or a
     quarrel, or a trade house that shares its store out could win goodwill.
   - The landing (Town 3) could take a trade house's spare goods once every house has what it wants.
+- The trading jetty is done (w.land; tech 'landing'; tasks 'jetty', 'barter'; p.am amber; yearly `boats`, `traded`).
+  Answers it invites:
+  - Hides are hardly ever bought: hunting keeps w.hides above homes + 2. Cloaks, beds or a tanner could raise the want,
+    or the far isle could start asking for hides back in a thin year.
+  - Market day (Town 4) can hang off it: the boat that comes nearest the full moon stays the night and lays out on the
+    green by the hearth instead of under the lean-to.
+  - Salt runs out by winter (0.05 a day, at most 8 bought on hand). A salting day after the autumn kill, or salted
+    cheese that keeps through the winter, would make it count in the hungry months.
+  - The far isle's harvest (w.land.fq) is rolled each summer. It could follow the island's own weather instead (a
+    storm summer here is a storm summer there), and a run of thin years could bring more incomers.
+  - A storm while a boat is tied up could smash the jetty (w.land.b back down) or keep the traders the night.
