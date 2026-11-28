@@ -172,6 +172,8 @@ function doing(p) {
   if (p.task && p.task.k === 'well') return p.x === p.px && p.y === p.py ? (p.task.key === 'wl0' ? 'down in the well shaft with a digging stick' : 'hauling baskets of clay up out of the well') : 'going to dig at the well';
   if (p.task && p.task.k === 'thorn') return p.x === p.px && p.y === p.py ? 'heaping blackthorn against the back of the goat pen' : 'dragging a load of blackthorn to the goat pen';
   if (p.task && p.task.k === 'jetty') return p.x === p.px && p.y === p.py ? (p.task.key === 'lj0' ? 'hammering an oak post into the sand for the jetty' : 'pegging planks along the jetty') : 'carrying planks down to the beach';
+  if (p.task && p.task.k === 'street') return p.x === p.px && p.y === p.py ? (p.task.key === 'sr0' ? 'cutting the turf off the next stretch of the street' : 'beating the street flat and setting stones along its edge') : 'carrying a spade and a basket of beach stones up the street';
+  if (p.task && p.task.k === 'hall') return p.x === p.px && p.y === p.py ? (w.street && w.street.hb * 2 > S.HALL_WORK ? 'up on the hall roof, pegging down thatch' : 'raising an oak post for the hall') : 'going to work on the hall';
   if (p.task && p.task.k === 'barter') { const B = w.land && w.land.cur, g = B && B.gs[0]; return p.x === p.px && p.y === p.py ? `haggling with ${g ? g.nm : 'the traders'} ${B && B.mk ? 'at the far-isle trestle' : 'under the lean-to'}` : B && B.mk ? 'going over to the far-isle trestle on the green' : 'going down to the jetty to see what the boat has brought'; }
   if (p.task && p.task.k === 'chop' && p.task.ax) return 'felling trees with a good grey axe from the far isle';
   if (p.task && p.task.k === 'pit') return p.x === p.px && p.y === p.py ? 'digging the bear pit by the bee logs' : 'going to dig at the bear pit';
@@ -184,9 +186,10 @@ function doing(p) {
   if (p.task && p.task.k === 'tie') return p.x === p.px && p.y === p.py ? 'roping down the thatch with stones before the storm' : 'carrying stones and rope to a roof';
   if (p.task && p.task.eve) return p.x === p.px && p.y === p.py ? 'cutting ripe grain by firelight before the storm' : 'hurrying out to the ripe grain before the storm';
   if (p.task && p.task.k === 'tale') {
-    if (w.tale && w.tale.id === p.id) return 'telling a tale on the longest night';
+    const at = S.hallBuilt(w) ? 'in the hall' : 'by the hearth';
+    if (w.tale && w.tale.id === p.id) return `telling a tale on the longest night${S.hallBuilt(w) ? ', in the hall' : ''}`;
     const t = w.tale && w.people.find((q) => q.id === w.tale.id);
-    return t ? `listening to ${t.name}'s tale by the hearth` : 'sitting by the hearth on the longest night';
+    return t ? `listening to ${t.name}'s tale ${at}` : `sitting ${at} on the longest night`;
   }
   if (p.task && p.task.k === 'search') { const o = w.lost && w.lost.cur && w.people.find((q) => q.id === w.lost.cur.id); return o ? `searching for ${o.name}` : 'searching the fog'; }
   if (S.quarrelBruised(w, p)) return 'nursing a black eye from the feud';
@@ -385,8 +388,56 @@ function drawStool(X, Y, size, pal, h) {
 const isWay = (x, y) => {
   if (x < 0 || y < 0 || x >= N || y >= N) return false;
   const i = y * N + x, t = w.tiles[i];
-  return t === S.T.BUILD || t === S.T.SAND || t === S.T.FIELD || (t === S.T.GRASS && w.wear[i] >= S.PATH_AT);
+  return t === S.T.BUILD || t === S.T.SAND || t === S.T.FIELD || t === S.T.ROAD || (t === S.T.GRASS && w.wear[i] >= S.PATH_AT);
 };
+// the street: beaten earth a whole tile wide, cart-rut scuffs along it, beach pebbles set along both edges
+function drawRoad(x, y, X, Y, pal) {
+  const St = w.street, ew = !!(St && St.dx !== 0);
+  const dirt = pal.snow ? '#a59d90' : '#7a6446', dk = pal.snow ? '#948c80' : '#665238', kerb = pal.snow ? '#d4d0c8' : '#a09a8e';
+  px(tc, X, Y, dirt, 8, 8);
+  for (let k = 0; k < 4; k++) { const hh = S.hash(x * 4 + k, y * 3 + k, 313); px(tc, X + 1 + ((hh * 6) | 0), Y + 1 + ((hh * 60) | 0) % 6, dk, ew ? 2 : 1, ew ? 1 : 2); }
+  for (let k = 0; k < 4; k++) {
+    const o = k * 2 + (S.hash(x, y, 317 + k) < 0.5 ? 0 : 1);
+    if (ew) { px(tc, X + o, Y, kerb); px(tc, X + o, Y + 7, kerb); } else { px(tc, X, Y + o, kerb); px(tc, X + 7, Y + o, kerb); }
+  }
+}
+// the long hall beside the street: a thatched roof twice the length of a house with a smoke hole on the ridge,
+// plank walls on oak posts, two shutters and a wide door. Going up: posts first, then the ridge beam, then thatch
+const HALL = ['..tttttttttttt..', '.tTTTTTsTTTTTTt.', 'tTTTTTTTTTTTTTTt', 'tttttttttttttttt', '.wpwwwwwwwwwwpw.', '.wpwyywddwyywpw.', '.wpwwwwddwwwwpw.', '................'];
+const HALL_COL = { t: '#8a7040', T: '#b89a5a', s: '#2e2218', w: '#c8b48a', p: '#6e4a2a', y: '#3a3326', d: '#5a3a22' };
+function drawHallBase(pal) {
+  const St = w.street;
+  if (!St) return;
+  const X = St.hx * TILE, Y = St.hy * TILE, f = St.hb / S.HALL_WORK;
+  if (f >= 1) {
+    sprite(tc, HALL, X, Y, HALL_COL);
+    if (pal.snow) { px(tc, X + 2, Y, '#eef3f7', 12, 1); px(tc, X + 1, Y + 1, '#eef3f7', 6, 1); px(tc, X + 8, Y + 1, '#eef3f7', 6, 1); }
+    return;
+  }
+  for (const [cx, cy] of [[0, 1], [15, 1], [0, 6], [15, 6]]) px(tc, X + cx, Y + cy, POST, 1, 2); // the plot staked out at the corners
+  if (!St.hp) return;
+  const posts = Math.min(6, Math.ceil(f * 12)); // the oak posts stand up one by one along the front
+  for (let k = 0; k < posts; k++) px(tc, X + 1 + k * 3 - (k === 5 ? 1 : 0), Y + 3, '#6e4a2a', 1, 4);
+  if (f > 0.5) { px(tc, X + 2, Y + 1, '#8a5a32', 12, 1); px(tc, X + 1, Y + 2, '#9a6a3c', 1, 1); px(tc, X + 14, Y + 2, '#9a6a3c', 1, 1); } // ridge beam and rafters
+  if (f > 0.7) sprite(tc, HALL.slice(0, Math.ceil((f - 0.7) * 13)), X, Y, HALL_COL); // thatch working down from the ridge
+}
+// on the longest night the whole island is inside: firelight in the shutters and the door, smoke from the ridge
+function drawHall(now) {
+  const St = w.street;
+  if (!St) return null;
+  const X = St.hx * TILE, Y = St.hy * TILE, lc = S.clock(Math.max(0, w.t - 1));
+  const full = S.hallBuilt(w) && S.taleNow(w, lc);
+  if (full) {
+    const f = Math.floor(now / 170) % 3, glow = ['#ffcf6a', '#f5a640', '#ffe08a'];
+    for (const wx of [4, 5, 10, 11]) px(sc, X + wx, Y + 5, glow[(f + wx) % 3]);
+    px(sc, X + 7, Y + 5, glow[f], 2, 2); px(sc, X + 7, Y + 7, 'rgba(255,190,90,0.35)', 2, 1); // light out of the door onto the street
+    for (let i = 0; i < 4; i++) { // smoke from the long fire, out through the hole in the ridge
+      const life = 2600, t = ((now + i * 650) % life) / life;
+      px(sc, X + 7 + Math.round(Math.sin(now / 700 + i) * t * 2), Y - Math.round(t * 9), `rgba(190,190,190,${(0.5 * (1 - t)).toFixed(2)})`);
+    }
+  }
+  return { hall: true, full, x: St.hx + 1, y: St.hy + 0.5 };
+}
 function drawPath(x, y, X, Y, v, pal) {
   const dirt = pal.snow ? '#a1998c' : '#6f5a3e', edge = pal.snow ? '#b3ada3' : '#7f6a4a', stone = pal.snow ? '#8d8579' : '#8f8170';
   if (v < S.PATH_AT) { // scuffed: a few patches of earth, more the more it is walked
@@ -467,6 +518,7 @@ function drawTerrain() {
     if (t === S.T.FOREST && S.isStool(w, i)) drawStool(X, Y, w.wood[i] / 12, tp, h);
     else if (t === S.T.FOREST) drawTree(tc, X, Y, w.wood[i] / 12, tp, h);
     else if (t === S.T.GRASS && w.wear && w.wear[i] >= S.WEAR_SEEN) drawPath(x, y, X, Y, w.wear[i], tp);
+    else if (t === S.T.ROAD) drawRoad(x, y, X, Y, tp);
   }
   // fields
   for (const f of w.fields) {
@@ -626,6 +678,7 @@ function drawTerrain() {
     if (b.progress >= 1 && b.tr) tradeSign(b, b.x * TILE, b.y * TILE, pal);
     if (b.progress >= 1 && b.gd && b.gd.j && b.id !== herbHome) { px(tc, b.x * TILE + 6, b.y * TILE + 6, JAR, 1, 2); px(tc, b.x * TILE + 6, b.y * TILE + 6, JAR_HI); } // the house's own crock by the door
   }
+  drawHallBase(pal);
   drawLoom(pal);
   drawVat(pal);
   drawShed(pal);
@@ -1708,6 +1761,7 @@ function frame() {
   const canoe = drawCanoe(now);
   const jetty = drawJetty(now);
   const market = drawMarket(now);
+  const hall = drawHall(now);
   const seals = drawSeals(hf, now);
   const haul = drawHaul(frac);
   // people
@@ -1716,6 +1770,7 @@ function frame() {
   const fcx = w.fire.x + 0.5, fcy = w.fire.y + 0.5, WC = S.wreckNow(w);
   for (const p of w.people) {
     if (p.asleep) continue;
+    if (hall && hall.full && p.task && p.task.k === 'tale' && p.x >= w.street.hx && p.x <= w.street.hx + 2 && p.y >= w.street.hy && p.y <= w.street.hy + 1) continue; // indoors
     if (WC && WC.id === p.id && WC.st !== 'done') { // the castaway: on the sand wrapped in a cloak, or carried up slung in it between two
       let x = p.px + (p.x - p.px) * frac, y = p.py + (p.y - p.py) * frac;
       const up = WC.st === 'carry' ? 3 : 0, vert = Math.abs(WC.uy) > Math.abs(WC.ux), X = sub(x * TILE), Y = sub(y * TILE) - up;
@@ -1940,7 +1995,7 @@ function frame() {
   const rooks = drawRooks(frac, now);
   drawBees(hf, now);
   drawVatFroth(now);
-  const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now), jetty ? [jetty] : [], market);
+  const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now), jetty ? [jetty] : [], market, hall ? [hall] : []);
   const beasts = drawBeasts(frac, now);
   const goats = drawGoats(frac, now);
   const dogs = drawDogs(frac, now);
@@ -2054,6 +2109,12 @@ function frame() {
       const pr = { j: 12, c: 32, a: 5 }[s.k];
       tip.innerHTML = `<b>${s.k === 'f' ? 'Far-isle trestle' : `${esc(m ? m.name : 'A')}'s trestle`}</b><br>${what}${pr ? ` · ${pr} grain each, a fifth off the price at the door` : ''}<br>` +
         `<span class="m">market day on the green · ${M.houses} of ${M.homes} houses been so far${M.tk && (M.tk.j + M.tk.c + M.tk.a) ? ` · ${M.tk.j + M.tk.c + M.tk.a} sold` : ''}</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if (guest && guest.hall) {
+      const H = S.streetSummary(w);
+      tip.innerHTML = H.hall ? `<b>The hall</b><br>${H.inHall ? `<span class="fest">the longest night: ${H.inHall} inside round the long fire</span>` : 'room for the whole island under one roof'}<br>` +
+          `<span class="m">${H.nt} longest ${H.nt === 1 ? 'night' : 'nights'} kept here${H.nc ? ` · ${H.nc} ${H.nc === 1 ? 'quarrel' : 'quarrels'} ended at its fire` : ''} · ${H.houses} houses along the street${H.nm ? ` · paced out by ${esc(H.nm)}` : ''}</span>`
+        : `<b>Hall plot</b><br>${H.hp ? `going up · ${H.work}% done` : 'staked out; waiting for timber'}<br><span class="m">a long hall for the longest night · street ${H.n}/${H.len} laid</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.land) {
       const s = S.landSummary(w), B = w.land.cur, g = guest.g;
@@ -3007,7 +3068,8 @@ function updatePanels() {
     ['pop', 'People', `${s.pop} <span class="m">(${s.children} young${s.incomers ? `, ${s.incomers} came over` : ''})</span>` + (s.incBoat === 'in' ? ' <span class="fest">a household from the far isle coming over</span>' : '') + (s.sick ? ` <span class="bad">${s.sick} sick</span>` : '') + (s.coughing ? ` <span class="bad">${s.coughing} whooping${s.nursing ? `, ${s.nursing} sitting up with them` : ''}</span>` : '') + (s.lost ? ` <span class="bad">${esc(s.lost)} lost in the fog</span>` : '') + (s.quarrel ? ` <span class="bad">feud: ${esc(s.quarrel)}${s.bruised ? `, ${s.bruised} laid up after a fight` : ''}${s.lovers ? `; ${esc(s.lovers)} caught meeting across it` : ''}</span>` : '') + (s.loversOut ? ' <span class="fest">two out after dark</span>' : '')],
     ['food', 'Grain', s.food > s.safe ? `${s.food.toLocaleString()} <span class="m">(${(s.food - s.safe).toLocaleString()} rotting)</span>` : s.food.toLocaleString()],
     ['wood', 'Timber', s.timber.toLocaleString()],
-    ['house', 'Houses', s.roofsDown ? `${s.houses} <span class="m">(${s.roofsDown} roofless)</span>` : s.houses],
+    ['house', 'Houses', `${s.houses}${s.roofsDown ? ` <span class="m">(${s.roofsDown} roofless)</span>` : ''}${s.street ? (({ houses, n, len, hall, hp, work, building, inHall }) =>
+      ` <span class="m">· ${houses} along the street${n < len ? ` (${n}/${len} laid)` : ''} · ${hall ? 'hall' : hp ? `hall ${work}%` : 'hall plot staked'}</span>${building ? ` <span class="fest">${building} at work on the ${n < len ? 'street' : 'hall'}</span>` : ''}${inHall ? ` <span class="fest">${inHall} in the hall</span>` : ''}`)(s.street) : ''}`],
     ['field', 'Fields', s.fencing ? `${s.fields} <span class="m">(${s.fenced} fenced${s.hedging ? ` · ${s.hedges} hedged, ${s.hedgesGrown} grown` : ''})</span>` : s.fields],
     ...(s.muck ? [['muck', 'Muck', `${s.mucking ? `<span class="fest">${s.mucking} forking muck</span> · ` : ''}${s.wracking ? `<span class="fest">${s.wracking} carrying storm weed</span> · ` : ''}${s.mucked} <span class="m">${s.mucked === 1 ? 'field' : 'fields'} mucked${s.weeded ? ` (${s.weeded} with weed)` : ''} · heap for ${s.muckHeap} more${s.wrackOn ? `, weed on the strand for ${s.wrackOn}` : ''} · soil ${s.soil}%${s.soilTired ? `, ${s.soilTired} tired` : ''} · ${s.muckGrainYear.toLocaleString()} more grain this year, ${s.muckGrain.toLocaleString()} in all</span>`]] : []),
     ...(s.frosts ? [['frost', 'Frost', `${s.frostBlack ? `<span class="bad">${s.frostBlack} ${s.frostBlack === 1 ? 'field' : 'fields'} frost-black</span> · ` : ''}<span class="m">${s.frosts} late ${s.frosts === 1 ? 'frost' : 'frosts'} · ${s.frostKilled.toLocaleString()} fields killed · last ${when(w.frost.last)}</span>`]] : []),

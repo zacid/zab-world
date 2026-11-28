@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 79;
+export const SIM_VERSION = 80;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -12,7 +12,7 @@ export const TICKS_PER_YEAR = DAYS_PER_YEAR * HOURS_PER_DAY; // 8640 ticks = 1 r
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 export const MAP = 64;
 
-export const T = { WATER: 0, SAND: 1, GRASS: 2, FOREST: 3, FIELD: 4, BUILD: 5 };
+export const T = { WATER: 0, SAND: 1, GRASS: 2, FOREST: 3, FIELD: 4, BUILD: 5, ROAD: 6 };
 
 // Balance knobs
 const SPEED = 3;             // tiles per hour
@@ -101,6 +101,7 @@ export const TECHS = {
   thornfold: { name: 'Thorn fold', added: '2026-11-26T18:01Z', desc: 'Blackthorn brush cut at the wood\'s edge and heaped against the back wall of the goat pen, spines outward, where the winter wolves break in. A full fold turns nearly every wolf. It does not grow like a hedge: it rots and settles and blows about, and a wolf that forces its way through drags half of it out, so every autumn and winter it is cut again and heaped back up.', req: ['goats', 'hedges'] },
   cough:    { name: 'Whooping cough', added: '2026-11-25T00:43Z', desc: 'A cough that comes in long fits until the child cannot breathe, then a great whooping gasp. Every settler had it as a child far over the sea, and anyone who has had it never takes it again, so it waits until enough children have been born who never have. Then it goes through them in a few weeks, in the house and wherever they play together. The big children are kept by the door; a mother sits at home with a coughing baby. It is the babies it kills. Nobody has an answer for it yet.', req: ['fire'] },
   landing:  { name: 'Trading jetty', added: '2026-11-28T20:28Z', desc: 'A row of oak posts hammered into the sand at low tide below the hearth, running out into the water, with planks pegged along the top, and a thatched lean-to on the beach to keep the goods dry. On calm summer mornings a trading dugout comes over from the far isle, ties up at the end and lays its goods out under the shelter until mid-afternoon: hides, baskets of salt, axe heads of a hard grey stone the island does not have, strings of amber. They want jars and ale, which they cannot make, and grain. In a thin year over there a sack of grain buys twice as much; in a good year they drive a hard bargain. Salted meat and fish keep twice as long, a good axe fells a tree in two hours instead of three until it wears down, and amber is hung round the neck of a bride.', req: ['farisle', 'woodcut'] },
+  street:   { name: 'The street and the hall', added: '2026-11-28T21:47Z', desc: 'Once the ring of houses round the hearth is full, the eldest paces out a straight way from the fire across open ground and drives in a stake at the far end. The turf is cut off it a stretch at a time, trees in the way come down, and the bare earth is beaten flat and edged with stones from the beach. New houses no longer go wherever there is room: they are raised in rows along both sides, a doorway every other step. Beside the first stretch, nearest the fire, a long hall of oak posts goes up with a thatched roof and a fire down the middle. On the longest night the whole island sits in it out of the wind, snow or no snow, and the tale is told there; quarrels are brought to its fire for the peace cup. When every plot along the street is taken, it is run on further.', req: ['landing'] },
 };
 
 // ---------- weather ----------
@@ -641,7 +642,7 @@ export function genesis(seed, epoch) {
     beasts: [], fauna: null, fest: { y: 0, on: -1, n: 0, k: 0 }, tale: null,
     fever: { k: 0, n: 0, d: 0, all: 0 },
     wear: new Array(MAP * MAP).fill(0),
-    graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, smudge: null, moon: null, rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, surge: null, ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, mkt: null, roll: [],
+    graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, smudge: null, moon: null, rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, surge: null, ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, mkt: null, street: null, roll: [],
   };
   // name the island
   let nm = '';
@@ -747,13 +748,15 @@ function addPerson(w, sex, ageYears, mother, father, home) {
 }
 
 function findHouseSite(w) {
+  const ss = streetPlot(w); // once there is a street, the next house goes in the row along it
+  if (ss) return ss;
   let best = null, bd = 1e9;
   const { x: fx, y: fy } = w.fire;
   for (let y = 1; y < MAP - 1; y++) for (let x = 1; x < MAP - 1; x++) {
     const tt = tile(w, x, y);
     if ((tt !== T.GRASS && tt !== T.FOREST) || nearBuild(w, x, y, 1) || (tt === T.FOREST && isStool(w, idx(x, y)))) continue;
     const dd = d2(x, y, fx, fy) + hash(x, y, w.seed + 9) * 2 + (tt === T.FOREST ? 6 : 0);
-    if (dd < 5 || dd >= bd) continue;
+    if (dd < 5 || dd >= bd || onStreet(w, x, y)) continue;
     if (!lineOfLand(w, fx + 0.5, fy + 0.5, x + 0.5, y + 0.5)) continue;
     bd = dd; best = { x, y };
   }
@@ -782,7 +785,7 @@ function scanFieldSite(w) {
     const tt = tile(w, x, y);
     if (tt !== T.GRASS && tt !== T.FOREST) continue;
     const dd = d2(x, y, fx, fy);
-    if (dd < 16 || (tt === T.FOREST && isStool(w, idx(x, y)))) continue;
+    if (dd < 16 || (tt === T.FOREST && isStool(w, idx(x, y))) || onStreet(w, x, y)) continue;
     let adj = 0;
     for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (tile(w, x + ax, y + ay) === T.FIELD) adj++;
     const sc = Math.sqrt(dd) - adj * 1.6 + hash(x, y, w.seed + 5) + (tt === T.FOREST ? 4 : 0);
@@ -983,6 +986,7 @@ function daily(w, c, fx) {
   if (w.quarrel !== undefined) quarrelDay(w, c, fx);
   if (w.inc !== undefined) incDay(w, c);
   if (w.land !== undefined) landDay(w, c);
+  if (w.street !== undefined) streetDay(w, c);
   if (w.heal !== undefined) herbs(w, c);
   if (w.spring !== undefined) springDay(w, c, wx);
   if (w.well !== undefined) wellDay(w, c);
@@ -2934,6 +2938,181 @@ function midsummer(w, c, fx) {
   }
 }
 
+// ---------- the street and the hall ----------
+// Once the houses fill the ground round the hearth and the market has brought every house to the green, the
+// eldest paces out a straight street from the fire across open ground. Two islanders cut it a stretch at a time
+// (turf off, trees down, the earth beaten flat), and from then on new houses go up in rows along both sides of it.
+// Beside its first stretch a long hall is raised, two tiles wide, where the island keeps the longest night out of
+// the weather and quarrels are brought for the peace cup. When every plot along it is taken, it is run on.
+// w.street: { x0, y0 first tile, dx, dy which way it runs, len staked out, n laid, hx, hy the hall's west tile,
+//   hp timber dragged to the hall, hb work done on it, nm who paced it, at tick, ext times run on,
+//   nt longest nights kept in the hall, nc quarrels ended there }
+const STREET_MIN = 6;        // tiles of clear ground in a line before a street is worth staking out
+const STREET_MAX = 10;       // tiles staked out at first
+const STREET_RUN = 6;        // tiles more each time it is run on
+const STREET_CAP = 26;       // longest it ever gets
+const STREET_HOUSES = 10;    // houses standing before anyone thinks of it
+const STREET_ODDS = 0.04;    // daily chance on a fair spring or summer day after that
+const HALL_COST = 45;        // timber in the posts, beams and rafters
+export const HALL_WORK = 30; // sessions of work to raise it (a month or so of one pair of hands)
+const HALL_WOOD = 0.5;       // x the timber burnt on the longest night: one long fire under a roof
+const buildable = (w, x, y) => {
+  const t = tile(w, x, y);
+  return (t === T.GRASS || (t === T.FOREST && !isStool(w, idx(x, y)))) && !(w.spring && w.spring.x === x && w.spring.y === y);
+};
+export const hallBuilt = (w) => !!(w.street && w.street.hb >= HALL_WORK);
+export const streetTile = (S, k) => ({ x: S.x0 + S.dx * k, y: S.y0 + S.dy * k });
+// is (x, y) staked out for the street but not laid yet? Nothing else is put there
+function onStreet(w, x, y) {
+  const S = w.street;
+  if (!S) return false;
+  const k = S.dx ? (x - S.x0) * S.dx : (y - S.y0) * S.dy;
+  return k >= S.n && k < S.len && (S.dx ? y === S.y0 : x === S.x0);
+}
+// the two tiles of the hall beside street tile k on one side, west tile first
+function hallAt(S, k, side) {
+  const t = streetTile(S, k), qx = -S.dy * side, qy = S.dx * side;
+  const a = { x: t.x + qx, y: t.y + qy };
+  const b = S.dx === 0 ? { x: a.x + qx, y: a.y } : { x: a.x + S.dx, y: a.y };
+  return a.x <= b.x ? [a, b] : [b, a];
+}
+const inStreetBounds = (x, y) => x >= 2 && y >= 2 && x <= MAP - 3 && y <= MAP - 3;
+function streetPlan(w) {
+  const fx = w.fire.x, fy = w.fire.y;
+  let best = null;
+  for (const [dx, dy] of DIRS4) {
+    const qx = -dy, qy = dx;
+    for (const off of [0, 1, -1, 2, -2]) for (let s = 2; s <= 6; s++) {
+      // it starts at the edge of the hearth ground or straight after whatever stands in the way, never leaving a gap
+      if (s > 2 && buildable(w, fx + dx * (s - 1) + qx * off, fy + dy * (s - 1) + qy * off)) continue;
+      const S = { x0: fx + dx * s + qx * off, y0: fy + dy * s + qy * off, dx, dy, len: 0 };
+      let len = 0, plots = 0, trees = 0;
+      while (len < STREET_MAX) {
+        const { x, y } = streetTile(S, len);
+        if (!inStreetBounds(x, y) || !buildable(w, x, y)) break;
+        if (len % 2 === 0) for (const side of [1, -1]) { const px = x + qx * side, py = y + qy * side; if (buildable(w, px, py) && !nearBuild(w, px, py, 1)) plots++; }
+        if (tile(w, x, y) === T.FOREST) trees++;
+        len++;
+      }
+      if (len < STREET_MIN) continue;
+      const sc = plots * 2 + len - s * 1.5 - Math.abs(off) * 2 - trees * 0.3 + hash(dx + 2 * dy + 5, off * 7 + s, w.seed + 307);
+      if (best && sc <= best.sc) continue;
+      if (!lineOfLand(w, fx + 0.5, fy + 0.5, S.x0 + 0.5, S.y0 + 0.5)) continue;
+      S.len = len;
+      let hall = null;
+      for (let k = 0; k < 4 && !hall; k++) for (const side of [1, -1]) {
+        const [a, b] = hallAt(S, k, side);
+        if (buildable(w, a.x, a.y) && buildable(w, b.x, b.y) && !nearBuild(w, a.x, a.y, 1) && !nearBuild(w, b.x, b.y, 1)) { hall = a; break; }
+      }
+      if (hall) best = { x0: S.x0, y0: S.y0, dx, dy, len, hx: hall.x, hy: hall.y, sc, trees };
+    }
+  }
+  return best;
+}
+// the next plot in the rows: beside the street nearest the fire first, a door every other step
+function streetPlot(w) {
+  const S = w.street;
+  if (!S) return null;
+  const qx = -S.dy, qy = S.dx;
+  for (let k = 0; k < S.len; k++) {
+    const t = streetTile(S, k);
+    for (const side of (k & 1 ? [-1, 1] : [1, -1])) {
+      const x = t.x + qx * side, y = t.y + qy * side;
+      if (inStreetBounds(x, y) && buildable(w, x, y) && !nearBuild(w, x, y, 1)) return { x, y };
+    }
+  }
+  return null;
+}
+function learnStreet(w) {
+  const P = streetPlan(w);
+  if (!P) return;
+  const who = elder(w);
+  w.street = { x0: P.x0, y0: P.y0, dx: P.dx, dy: P.dy, len: P.len, n: 0, hx: P.hx, hy: P.hy, hp: 0, hb: 0, nm: who ? who.name : null, at: w.t, ext: 0, nt: 0, nc: 0 };
+  for (const x of [P.hx, P.hx + 1]) { const i = idx(x, P.hy); w.timber = Math.round((w.timber + w.wood[i]) * 100) / 100; w.wood[i] = 0; setTile(w, i, T.BUILD); }
+  w.techs.push('street');
+  let houses = 0;
+  for (const b of w.buildings) if (b.kind === 'house') houses++;
+  const end = streetTile(P, P.len - 1), side = sideOf(w, end.x, end.y), nm = who ? who.name : 'The eldest';
+  milestone(w, `${nm} walks out from the hearth with an armful of stakes. ${houses} houses stand close about the fire now, and the next would have to go in among the fields or the trees. ` +
+    `${who ? Cap(pron(who)) : 'They'} paces a straight line out to the ${side} ${P.trees * 2 > P.len ? 'into the trees' : P.trees ? 'across the open ground and in among the first trees' : 'across the open ground'}, ${P.len} long strides, and drives a stake in at the far end: the turf is to come off between, and new houses will go up in rows along both sides, a door every other step. ` +
+    `Beside the first stretch ${who ? pron(who) : 'they'} marks out a long hall, where the whole island can sit out of the wind on the longest night. ${w.name} lays out a street.`);
+}
+function streetDay(w, c) {
+  const S = w.street, wx = w.wx ? w.wx.k : 'clear';
+  if (!S) {
+    if (!w.mkt || !w.mkt.n || c.season > 1 || wx === 'storm' || wx === 'snow' || wx === 'fog' || w.timber < HOUSE_COST * 2) return;
+    let houses = 0;
+    for (const b of w.buildings) if (b.kind === 'house') houses++;
+    if (houses >= STREET_HOUSES && rnd(w) < STREET_ODDS) learnStreet(w);
+    return;
+  }
+  if (!S.hp && S.n >= 2 && w.timber >= HALL_COST + HOUSE_COST) {
+    w.timber = Math.round((w.timber - HALL_COST) * 100) / 100;
+    S.hp = 1;
+    log(w, 'Oak trunks are rolled down the street on logs to the hall plot, and holes are dug for the posts.', 'info');
+  }
+  // every plot along it taken and somebody still needs a roof: the stake at the end is moved on
+  if (S.n >= S.len && S.len < STREET_CAP && c.season < 3 && needHouse(w) && !streetPlot(w)) {
+    let more = 0;
+    while (more < STREET_RUN && S.len + more < STREET_CAP) {
+      const t = streetTile(S, S.len + more);
+      if (!inStreetBounds(t.x, t.y) || !buildable(w, t.x, t.y)) break;
+      more++;
+    }
+    if (more >= 2) {
+      S.len += more; S.ext++;
+      log(w, `Every plot along the street has a house on it. The stake at the end is pulled up and driven in again ${more} strides further on.`, 'info');
+    }
+  }
+}
+// two grown hands by day outside winter: one cuts the street on, the other works on the hall once its timber is in
+function streetTask(w, p, c) {
+  const S = w.street;
+  if (!S || c.season === 3 || c.hour < 8 || c.hour > 15) return null;
+  const road = S.n < S.len, hall = S.hp && S.hb < HALL_WORK;
+  if (!road && !hall) return null;
+  const wx = w.wx ? w.wx.k : 'clear';
+  if (wx === 'storm' || wx === 'snow' || wx === 'fog') return null;
+  const a = ageY(w, p);
+  if (a < 15 || a > 55) return null;
+  if (road && w.res.sr0 == null) { const t = streetTile(S, S.n); return { k: 'street', key: 'sr0', x: t.x, y: t.y, h: 4 }; }
+  if (w.res.sr1 != null) return null;
+  if (hall) return { k: 'hall', key: 'sr1', x: S.hx + (p.id & 1), y: S.hy, h: 4 };
+  const t = streetTile(S, Math.min(S.len - 1, S.n + 1));
+  return { k: 'street', key: 'sr1', x: t.x, y: t.y, h: 4 };
+}
+function streetDone(w, p, t, pop) {
+  const S = w.street;
+  if (!S || S.n >= S.len) return;
+  const { x, y } = streetTile(S, S.n), i = idx(x, y);
+  if (!buildable(w, x, y)) { S.len = S.n; return; } // something has been put in the way since: the street stops short of it
+  w.timber = Math.round((w.timber + w.wood[i]) * 100) / 100; w.wood[i] = 0;
+  setTile(w, i, T.ROAD);
+  S.n++;
+  pop('+street', 'wood');
+  if (S.n === S.len && !S.ext) log(w, `${p.name} beats down the last stretch of the street and stands at the stake looking back at the fire. It runs straight from the hearth for ${S.len} strides, edged with stones from the beach.`, 'good');
+}
+function hallDone(w, p, t, pop) {
+  const S = w.street;
+  if (!S || !S.hp || S.hb >= HALL_WORK) return;
+  S.hb++;
+  pop(S.hb * 2 > HALL_WORK ? '+thatch' : '+post', 'wood');
+  if (S.hb === HALL_WORK) milestone(w, `${p.name} pegs the last bundle of thatch onto the ridge of the long hall beside the street, and climbs down to look at it. It is twice the length of any house, with a door onto the street, a smoke hole at the top and a hearth-trench down the middle for one long fire. ` +
+    `There is room for all of ${w.name} under its roof at once. From now on the longest night is kept in the hall, out of the wind and the snow, and quarrels are brought to its fire. ${w.name} has a meeting hall.`);
+}
+export function streetSummary(w) {
+  const S = w.street, qx = -S.dy, qy = S.dx, on = new Set();
+  for (let k = 0; k < S.len; k++) { const t = streetTile(S, k); for (const s of [1, -1]) on.add(idx(t.x + qx * s, t.y + qy * s)); }
+  let houses = 0;
+  for (const b of w.buildings) if (b.kind === 'house' && on.has(idx(b.x, b.y))) houses++;
+  const c = clock(w.t);
+  return {
+    len: S.len, n: S.n, houses, nm: S.nm, ext: S.ext, hall: hallBuilt(w), hp: !!S.hp, work: Math.round((S.hb / HALL_WORK) * 100),
+    building: w.people.filter((p) => !p.dead && p.task && (p.task.k === 'street' || p.task.k === 'hall')).length,
+    nt: S.nt, nc: S.nc, inHall: hallBuilt(w) && taleNow(w, c) ? w.people.filter((p) => !p.dead && p.task && p.task.k === 'tale').length : 0,
+  };
+}
+
 // ---------- the longest night ----------
 // On the longest night of the year the whole village sits close round the hearth, children in front,
 // and the eldest tells a tale from the island's own past (w.tale: y last year kept, on day, n tales told,
@@ -2952,7 +3131,7 @@ function taleDay(w, c) {
     w.tale = { y: 0, on: -1, n: 0, k: 0, j: 0, id: null, told: [], lore: 0 };
   }
   const F = w.tale, wx = w.wx ? w.wx.k : 'clear';
-  if (F.y >= c.year || wx === 'storm' || (wx === 'snow' && c.doy < TALE_LAST)) return;
+  if (F.y >= c.year || (!hallBuilt(w) && (wx === 'storm' || (wx === 'snow' && c.doy < TALE_LAST)))) return; // under the hall roof the weather does not matter
   F.y = c.year; F.on = c.day;
 }
 function teller(w) {
@@ -2965,6 +3144,12 @@ function teller(w) {
 // children in a tight ring round the fire, the grown-ups in wider rings behind; the teller stands on the far side
 function taleSpot(w, p) {
   const F = w.tale, fx = w.fire.x, fy = w.fire.y, r3 = (v) => Math.round(v * 1000) / 1000;
+  if (hallBuilt(w)) { // packed along the benches either side of the long fire, the teller at the far end
+    const S = w.street;
+    if (p.id === F.id) return { k: 'tale', x: r3(S.hx + 1.42 - 0.5), y: r3(S.hy - 0.05), h: 99 };
+    const n = F.k++, col = n % 8, row = ((n >> 3) % 4);
+    return { k: 'tale', x: r3(S.hx - 0.38 + col * 0.22), y: r3(S.hy - 0.32 + row * 0.18), h: 99 };
+  }
   if (p.id === F.id) return { k: 'tale', x: fx, y: r3(fy - 1.5), h: 99 };
   const kid = ageY(w, p) < 14;
   let n = kid ? F.j++ : F.k++, ring = 0, list;
@@ -2984,13 +3169,18 @@ function longNight(w, c, fx) {
     const t = teller(w);
     F.id = t ? t.id : null;
     F.kids = w.people.filter((p) => !p.dead && !p.sick && ageY(w, p) < 14).length;
-    const wood = Math.min(TALE_WOOD, Math.floor(w.timber / 6));
+    const hall = hallBuilt(w), wood = Math.min(TALE_WOOD * (hall ? HALL_WOOD : 1), Math.floor(w.timber / 6));
     w.timber = Math.round((w.timber - wood) * 100) / 100;
-    if (fx) fx.push({ x: w.fire.x + 0.5, y: w.fire.y - 1, text: 'the longest night', color: 'food' });
+    if (hall) w.street.nt++;
+    if (fx) fx.push(hall ? { x: w.street.hx + 1, y: w.street.hy - 1, text: 'the longest night in the hall', color: 'food' } : { x: w.fire.x + 0.5, y: w.fire.y - 1, text: 'the longest night', color: 'food' });
   } else if (h === TALE_TELL) {
     const t = aliveId(w, F.id);
     if (t && !t.sick) tellTale(w, t);
-    if (w.quarrel && w.quarrel.cur) quarrelMend(w, c, 'tale', false);
+    if (w.quarrel && w.quarrel.cur) {
+      const m = w.quarrel.m;
+      quarrelMend(w, c, 'tale', false);
+      if (hallBuilt(w) && w.quarrel.m > m) w.street.nc++;
+    }
   } else if (h === TALE_TO) {
     F.id = null; F.k = 0; F.j = 0;
     delete F.kids;
@@ -3030,17 +3220,18 @@ function taleChoices(w, t) {
 function tellTale(w, t) {
   const F = w.tale, first = !w.techs.includes('tales'), who = `${t.name}${byname(t) ? ' ' + byname(t) : ''}`;
   const all = taleChoices(w, t), fresh = all.filter((o) => !F.told.includes(o.key));
+  const at = hallBuilt(w) ? 'in the hall round the long fire' : 'round the hearth';
   F.n++;
   if (!fresh.length) {
-    log(w, `On the longest night ${w.name} sits close round the hearth, and ${who} tells the old tales again. The children know every word and say them along with ${t.sex === 'f' ? 'her' : 'him'}.`, 'good');
+    log(w, `On the longest night ${w.name} sits close ${at}, and ${who} tells the old tales again. The children know every word and say them along with ${t.sex === 'f' ? 'her' : 'him'}.`, 'good');
     return;
   }
   const o = rnd(w) < 0.6 ? fresh[0] : fresh[ri(w, fresh.length)];
   F.told.push(o.key);
   if (F.told.length > TALE_KEEP) F.told.shift();
   let text = first
-    ? `The nights are long and black, and ${who}, the eldest, says the old days must not be forgotten. On the longest night all of ${w.name} sits close round the hearth, the children in front, and ${t.name} tells ${o.text}`
-    : `On the longest night all of ${w.name} sits close round the hearth, the children in front, and ${who} tells ${o.text}`;
+    ? `The nights are long and black, and ${who}, the eldest, says the old days must not be forgotten. On the longest night all of ${w.name} sits close ${at}, the children in front, and ${t.name} tells ${o.text}`
+    : `On the longest night all of ${w.name} sits close ${at}, the children in front, and ${who} tells ${o.text}`;
   if (!/[.!?"]$/.test(text)) text += '.';
   if (o.lore && !F.lore) { F.lore = 1; text += ` Since that night the children of ${w.name} keep close to the houses when the fog comes in.`; }
   if (first) { w.techs.push('tales'); text += ' From now on a tale is told every year on the longest night.'; }
@@ -3461,7 +3652,7 @@ function mktSpots(w, n) {
   const fx = w.fire.x, fy = w.fire.y, cand = [];
   for (let y = fy - 4; y <= fy + 4; y++) for (let x = fx - 4; x <= fx + 4; x++) {
     const dd = d2(x, y, fx, fy);
-    if (dd < 4 || dd > 20 || !inMap(x, y) || tile(w, x, y) !== T.GRASS) continue;
+    if (dd < 4 || dd > 20 || !inMap(x, y) || (tile(w, x, y) !== T.GRASS && tile(w, x, y) !== T.ROAD)) continue;
     if (w.spring && x === w.spring.x && y === w.spring.y) continue;
     cand.push({ x, y, s: dd + hash(x, y, w.seed + 211) });
   }
@@ -4507,7 +4698,7 @@ function quarrelMend(w, c, at, mead) {
   const days = c.day - C.d, long = days >= QUARREL_LONG * DAYS_PER_YEAR;
   const L = loveOf(w, C), known = !!(L && L.s);
   const odds = (Q.cup != null ? QUARREL_CUP : QUARREL_MEND + (mead ? QUARREL_MEAD : 0)) * (known ? LOVE_STUBBORN : 1);
-  const night = at === 'fest' ? 'midsummer night' : 'the longest night';
+  const night = at === 'fest' ? 'midsummer night' : hallBuilt(w) ? 'the longest night, in the hall,' : 'the longest night';
   if (!long && rnd(w) >= odds) {
     if (known && !L.go) { // the bowl was not shared, and the two of them give up waiting for it
       L.go = 1;
@@ -7308,6 +7499,9 @@ function pickTask(w, p, c) {
   // posts and planks for the landing
   const ljk = w.land ? jettyTask(w, p, c) : null;
   if (ljk) return ljk;
+  // the street cut on a stretch at a time, and the hall raised beside it
+  const stk = w.street ? streetTask(w, p, c) : null;
+  if (stk) return stk;
   // timber
   if (w.timber < woodTarget(w)) {
     const bt = nearestTimber(w, p);
@@ -8180,6 +8374,10 @@ function finish(w, p, t, c, fx) {
     thornDone(w, p, t, pop);
   } else if (t.k === 'jetty') {
     jettyDone(w, p, t, pop);
+  } else if (t.k === 'street') {
+    streetDone(w, p, t, pop);
+  } else if (t.k === 'hall') {
+    hallDone(w, p, t, pop);
   } else if (t.k === 'barter') {
     barterDone(w, p, t, pop);
   } else if (t.k === 'water') {
@@ -9788,6 +9986,11 @@ const MIGRATIONS = {
   78: (w) => {
     w.mkt = null;
   },
+  // v79 -> v80: the street and the hall (w.street, tile T.ROAD). Not laid out yet: once a market has been held
+  // and ten houses stand, a fair spring or summer day brings it. Every house and field stays where it is.
+  79: (w) => {
+    w.street = null;
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -9961,6 +10164,7 @@ export function summary(w) {
     thornLoads: w.thorn ? w.thorn.n : 0, thornCutting: w.thorn ? w.people.filter((p) => !p.dead && p.task && p.task.k === 'thorn').length : 0,
     land: w.land ? landSummary(w) : null,
     market: w.mkt ? mktSummary(w) : null,
+    street: w.street ? streetSummary(w) : null,
     goatMilk: w.goats ? Math.round(w.goats.ym) : 0, herder: (w.goats && w.goats.hid != null && (w.people.find((p) => p.id === w.goats.hid) || {}).name) || null,
   };
 }

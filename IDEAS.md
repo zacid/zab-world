@@ -2,8 +2,6 @@
 
 ## Owner requests (do these next, one per visit)
 
-- Town 5, the town spreads: a main path with houses built along it in rows, and a meeting hall for the longest
-  night and the peace cup. Keep the standing stones as they are; do not extend them.
 
 Loose, unordered. Take whatever the island needs most; add new ideas at the bottom.
 
@@ -832,3 +830,17 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     eldest to give news. Town 5's meeting hall could stand on the green beside the trestles.
   - On worlds where the jetty is far from the hearth the far isle walks a long way up; a path from the jetty to the
     green (trodden faster on market days) would show the trade route on the map.
+- The street and the hall are done (w.street: x0/y0/dx/dy/len/n, hall hx/hy/hp/hb, nt/nc; tile T.ROAD; streetPlan,
+  streetPlot, streetDay, streetTask, hallAt in sim.js; tech 'street'). Answers they invite:
+  - The street is one straight line. When it is blocked (stones, fields, shore) a second street could branch off
+    at right angles from its far end or from the hearth on the other side, so the town becomes a crossroads.
+  - The tiles between the hearth and the first stretch are left as they are (houses or fields stood there). If one
+    of them is ever cleared (a house burns, a field is given up) the street could be joined to the hearth.
+  - The hall stands empty most of the year. It could hold the market in rain or snow, the harvest home, a wake for
+    the dead the night before burial, or the incomers' first nights instead of sleeping "where there is space".
+  - A hall fire could catch the thatch on the longest night (sparks, a packed hall), giving the wildfire code a
+    reason to reach the village.
+  - Houses along the street are closer together than the old ring: crowding there could spread fever and cough
+    faster, and neighbours on the street are the natural people to fall out (feuds) or marry.
+  - The street drives straight through woods on some seeds; the trees on the plots go to timber. A visible "town
+    edge" (a fence or ditch at the far stake) would show where the village ends.
