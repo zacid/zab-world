@@ -17,7 +17,7 @@ const BARE = { grass: ['#56593f', '#62654a', '#4a4d36'], tree: ['#24443a', '#2f5
 function snowCover() { return w.lie ? Math.min(1, w.lie.d / S.LIE_FULL) : clockNow().season === 3 ? 1 : 0; }
 function scenePal(season, cover) { return cover >= 0.5 ? PAL[3] : season === 3 ? BARE : PAL[season]; }
 function tilePal(season, cover, x, y) { return cover > 0 && S.hash(x, y, 97) < cover ? PAL[3] : season === 3 ? BARE : PAL[season]; }
-const ROLE = { harvest: '#f2cd4c', plant: '#f2cd4c', clear: '#f2cd4c', chop: '#e07b45', build: '#5fb4f0', forage: '#c08ae8', fish: '#5fd0c8', paddle: '#5fd0c8', dig: '#5fb4f0', hunt: '#d0574a', haul: '#d0574a', seal: '#d0574a', fest: '#e889b8', race: '#f0f0a0', mourn: '#7f86a8', idle: '#d9d9d9', gather: '#d9d9d9', tend: '#8fcf7e', herb: '#8fcf7e', herd: '#e3d6b0', horn: '#e9dcc0', tale: '#c9a77a', rogue: '#e08a2c', muck: '#f2cd4c', cheese: '#e3d6b0', shore: '#5fd0c8', honey: '#f2b52c', clay: '#c08a5a', shape: '#c08a5a', fire: '#c08a5a', blaze: '#ff8a3c', stone: '#b9b4aa', weave: '#c9bfa8', brew: '#d9a650', vigil: '#b9b4aa' };
+const ROLE = { harvest: '#f2cd4c', plant: '#f2cd4c', clear: '#f2cd4c', chop: '#e07b45', build: '#5fb4f0', forage: '#c08ae8', fish: '#5fd0c8', paddle: '#5fd0c8', dig: '#5fb4f0', hunt: '#d0574a', haul: '#d0574a', seal: '#d0574a', fest: '#e889b8', race: '#f0f0a0', mourn: '#7f86a8', idle: '#d9d9d9', gather: '#d9d9d9', tend: '#8fcf7e', herb: '#8fcf7e', herd: '#e3d6b0', horn: '#e9dcc0', tale: '#c9a77a', rogue: '#e08a2c', muck: '#f2cd4c', cheese: '#e3d6b0', shore: '#5fd0c8', honey: '#f2b52c', clay: '#c08a5a', shape: '#c08a5a', fire: '#c08a5a', blaze: '#ff8a3c', stone: '#b9b4aa', weave: '#c9bfa8', brew: '#d9a650', learn: '#c9a77a', vigil: '#b9b4aa' };
 const FX = { food: '#f2cd4c', wood: '#e07b45', build: '#5fb4f0', fish: '#5fd0c8', meat: '#e8796b', muted: '#9aa', sick: '#b7c98a', herb: '#8fcf7e', pot: '#d08a5a' };
 // the kiln: a dome of turf and clay, the stoking mouth at the front; jars drying beside it
 const KILN = ['..kkkk..', '.kKKKKk.', 'kKKKKKKk', 'kKKKKKKk', 'kKKmmKKk', 'kKmmmmKk', 'kkmmmmkk', '........'];
@@ -136,7 +136,12 @@ function doing(p) {
   if (p.task && p.task.k === 'gather' && S.aleNight(w, S.clock(w.t))) return 'drinking ale at the harvest home';
   if (!p.task && !p.asleep && S.spinning(w)) { const a2 = S.ageY(w, p); if ((a2 >= 7 && a2 < 14) || a2 >= 55) return 'spinning goat hair on a drop spindle'; }
   if (p.task && p.task.k === 'clay') return 'digging clay at the bank';
-  if (p.task && p.task.k === 'shape') return 'coiling a jar by the kiln';
+  if (p.task && p.task.k === 'shape') return S.potShed(w) ? 'coiling a jar in the shed against the house' : 'coiling a jar by the kiln';
+  if (p.task && p.task.k === 'learn') {
+    const T = S.TRADES.find((o) => o.k === p.task.q), o = T && T.of(w), m = o && w.people.find((q) => q.id === o.id);
+    const what = { pot: 'watching the coils go round', loom: 'passing the threads', ale: 'stirring the mash' }[p.task.q] || 'learning';
+    return p.x === p.px && p.y === p.py ? `${what} beside ${m ? m.name : 'the ' + (T ? T.who : 'master')}` : `going to ${T ? T.at : 'the work'} to learn`;
+  }
   if (p.task && p.task.k === 'fire') return 'firing the kiln';
   if (p.task && p.task.k === 'lost') return 'lost in the fog';
   if (p.task && p.task.k === 'whale') return p.x === p.px && p.y === p.py ? 'cutting blubber from the whale' : 'running down to the whale';
@@ -220,6 +225,16 @@ function drawWho() {
   if (p.cw) { const fr = S.wreckFrom(p); kin.push(['came', `out of the sea in a wreck, ${when(p.cw)}${fr ? `, from ${esc(fr)}` : ' · has few island words yet'}`]); }
   const vg = a >= 13 && S.vigilWas(p);
   if (vg) kin.push(['the stones', p.vg ? esc(vg) : `<span class="bad">${esc(vg)}</span>`]);
+  for (const T of S.TRADES) {
+    const o = T.of(w);
+    if (!o) continue;
+    const sk = Math.floor(S.skillOf(p, T.k));
+    if (o.id === p.id) kin.push(['trade', `${T.who}, ${S.skillWord(sk)} <span class="m">(${sk})</span>${o.ap != null ? ` · teaching ${link(o.ap)}` : ''}`]);
+    else if (o.ap === p.id) kin.push(['learning', `the ${T.who}'s trade from ${link(o.id)} <span class="m">(${sk})</span>`]);
+    else if (sk >= 15) kin.push(['knows', `the ${T.who}'s work, ${S.skillWord(sk)} <span class="m">(${sk})</span>`]);
+  }
+  const ht = p.home != null && S.houseTrade(w, w.buildings.find((b) => b.id === p.home));
+  if (ht) kin.push(['lives in', `the ${ht.now ? '' : 'old '}${ht.n >= 2 ? ht.T.house + "'" : ht.T.who + "'s"} house`]);
   if (p.cl) kin.push(['wears', esc(`the pelt of ${p.cl.nm}` + (p.cl.by !== p.name ? `, killed by ${p.cl.by} in year ${p.cl.y}` : `, killed in year ${p.cl.y}`))]);
   el.innerHTML = `<div class="hd">Following <span class="x" data-close>✕</span></div>` +
     `<b>${esc(p.name)}</b>${by ? ` <span class="by">${esc(by)}</span>` : ''} <span class="m">${p.sex === 'f' ? 'woman' : 'man'}${a < 14 ? ' (child)' : ''}, ${a} yrs</span>` +
@@ -596,9 +611,55 @@ function drawTerrain() {
         px(tc, hx, hy, '#6e5238', 1, 1); px(tc, hx, hy + 1, ['#7aa860', '#a5b86a', '#6e9a58'][k], 1, 2);
       }
     }
+    if (b.progress >= 1 && b.tr) tradeSign(b, b.x * TILE, b.y * TILE, pal);
   }
   drawLoom(pal);
   drawVat(pal);
+  drawShed(pal);
+}
+// the potter's shed: a lean-to of thatch on two posts against the potter's wall, sloping away from it, with a plank
+// shelf underneath where the coiled jars stand to stiffen before the firing
+const SHED_THATCH = '#b08a4a', SHED_DARK = '#8a6a3a', SHED_POST = '#6e4a2a';
+function shedRect() {
+  const at = w.pot && S.potShed(w);
+  return at ? { x: at.x * TILE, y: at.y * TILE, at } : null;
+}
+function drawShed(pal) {
+  const r = shedRect();
+  if (!r) return;
+  const { x: X, y: Y } = r, s = r.at.s, roof = pal.snow ? '#eef3f7' : SHED_THATCH;
+  if (s) { // against a side wall: the roof drops away from the house
+    for (let k = 0; k < 8; k++) { const xx = s === 1 ? X + k : X + 7 - k, yy = Y + 1 + (k >> 2); px(tc, xx, yy, roof); px(tc, xx, yy + 1, SHED_DARK); }
+    px(tc, s === 1 ? X + 7 : X, Y + 3, SHED_POST, 1, 5);
+  } else { px(tc, X, Y + 1, roof, 8, 1); px(tc, X, Y + 2, SHED_DARK, 8, 1); px(tc, X, Y + 3, SHED_POST, 1, 5); px(tc, X + 7, Y + 3, SHED_POST, 1, 5); }
+  px(tc, X + 1, Y + 7, '#8a5a32', 6, 1); // the shelf
+  const wet = Math.min(3, w.pot.wet);
+  for (let k = 0; k < wet; k++) { const jx = X + 1 + k * 2 + (s === -1 ? 1 : 0); px(tc, jx, Y + 5, JAR_WET, 2, 2); px(tc, jx, Y + 5, '#d4c4aa'); }
+}
+// a master's skill and apprentice, for the stats rows: " (skilled, Bamor learning)"
+function craftBit(s, k) {
+  const c = s.crafts && s.crafts[k];
+  return c ? ` (${c.word}${c.ap ? `, ${esc(c.ap)} learning` : ''})` : '';
+}
+function tradeSpotAt(mx, my) {
+  const tx = Math.floor(mx), ty = Math.floor(my), r = shedRect();
+  if (r && r.at.x === tx && r.at.y === ty) return 'shed';
+  return w.pot && w.pot.kx === tx && w.pot.ky === ty ? 'kiln' : null;
+}
+function houseAt(mx, my) {
+  const tx = Math.floor(mx), ty = Math.floor(my);
+  return w.buildings.find((b) => b.x === tx && b.y === ty && b.kind !== 'granary' && b.progress >= 1) || null;
+}
+// the sign of a trade hung from the eaves: a little jar for the potters, a hank of cloth for the weavers and a green
+// bough on a stick for the brewers (an ale-stake: there is ale in this house)
+function tradeSign(b, X, Y, pal) {
+  const ht = S.houseTrade(w, b);
+  if (!ht) return;
+  const k = ht.T.k, sx = X, sy = Y + 4;
+  px(tc, sx, sy, '#3e2e1e'); // the peg
+  if (k === 'pot') { px(tc, sx, sy + 1, JAR, 2, 2); px(tc, sx, sy + 1, JAR_HI); }
+  else if (k === 'loom') { px(tc, sx, sy + 1, LOOM_CLOTH[0], 2, 3); px(tc, sx + 1, sy + 2, LOOM_CLOTH[1]); }
+  else { px(tc, sx, sy + 1, pal.snow ? '#9aa890' : '#4f7a3a', 2, 2); px(tc, sx, sy + 3, pal.snow ? '#b8c2b0' : '#6e9a58'); }
 }
 // the ale vat: a hollowed log tub against the brewer's wall, banded with withies; pale froth on top while a brew is
 // working, dark ale when it is still; stoppered jugs in a row beside it, one for every fifteen in store
@@ -931,7 +992,7 @@ function drawKiln(pal) {
   const X = P.kx * TILE, Y = P.ky * TILE;
   sprite(tc, KILN, X, Y, KCOL);
   if (pal.snow) px(tc, X + 2, Y, '#eef3f7', 4, 1);
-  const wet = Math.min(4, P.wet); // shaped jars set out to stiffen beside the kiln
+  const wet = S.potShed(w) ? 0 : Math.min(4, P.wet); // shaped jars set out to stiffen beside the kiln (on the shed shelf once there is one)
   for (let k = 0; k < wet; k++) { const jx = X + 8 + (k % 2) * 3, jy = Y + 2 + ((k / 2) | 0) * 4; px(tc, jx, jy, JAR_WET, 2, 3); px(tc, jx, jy, '#d4c4aa', 1, 1); }
 }
 // the bee garden: hollow logs stood on end with a flat stone on top and a dark slit for the bees;
@@ -2088,11 +2149,11 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (vatAt(mx, my)) {
       const s = S.summary(w);
-      tip.innerHTML = `<b>Ale vat</b><br>${s.brewingNow ? '<span class="fest">' + esc(s.brewer) + ' is mashing a brew</span>' : s.aleVat ? 'a brew frothing under the cloth' : s.aleJugs >= s.aleCap - 20 ? 'scrubbed out, the jugs are full' : 'scrubbed out, waiting for spare grain'} · ${s.aleJugs} ${s.aleJugs === 1 ? 'jug' : 'jugs'} in store<br><span class="m">${s.brews} brews (${s.aleGrain.toLocaleString()} grain) since ${esc(w.ale.by)} sprouted the first ${when(w.ale.at)} · ${s.harvestHomes} harvest ${s.harvestHomes === 1 ? 'home' : 'homes'} kept${s.aleWater ? ` · ${s.aleWater} cups drunk for want of water` : ''}${s.aleSour ? ` · ${s.aleSour} jugs gone sour` : ''}</span>`;
+      tip.innerHTML = `<b>Ale vat</b><br>${s.brewingNow ? '<span class="fest">' + esc(s.brewer) + ' is mashing a brew</span>' : s.aleVat ? 'a brew frothing under the cloth' : s.aleJugs >= s.aleCap - 20 ? 'scrubbed out, the jugs are full' : 'scrubbed out, waiting for spare grain'} · ${s.aleJugs} ${s.aleJugs === 1 ? 'jug' : 'jugs'} in store<br><span class="m">${s.brews} brews (${s.aleGrain.toLocaleString()} grain) since ${esc(w.ale.by)} sprouted the first ${when(w.ale.at)} · ${s.harvestHomes} harvest ${s.harvestHomes === 1 ? 'home' : 'homes'} kept${s.aleWater ? ` · ${s.aleWater} cups drunk for want of water` : ''}${s.aleSour ? ` · ${s.aleSour} jugs gone sour` : ''}${s.brewerAlive ? ` · ${esc(s.brewer)}${craftBit(s, 'ale')}` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (loomAt(mx, my)) {
       const s = S.summary(w);
-      tip.innerHTML = `<b>Loom</b><br>${s.weaving ? '<span class="fest">' + esc(s.weaver) + ' at the loom</span>' : s.onLoom ? 'a blanket half woven on the frame' : s.yarn >= 3 ? 'warped up, waiting for a wet day' : 'bare warp, waiting for yarn'} · ${s.yarn} yarn · ${s.hair} hair to spin<br><span class="m">${s.blankets} ${s.blankets === 1 ? 'blanket' : 'blankets'} on the beds (${Math.round(s.blanketCover * 100)}% of beds covered) · ${s.woven} woven since ${esc(w.loom.by)} spun the first thread ${when(w.loom.at)}</span>`;
+      tip.innerHTML = `<b>Loom</b><br>${s.weaving ? '<span class="fest">' + esc(s.weaver) + ' at the loom</span>' : s.onLoom ? 'a blanket half woven on the frame' : s.yarn >= 3 ? 'warped up, waiting for a wet day' : 'bare warp, waiting for yarn'} · ${s.yarn} yarn · ${s.hair} hair to spin<br><span class="m">${s.blankets} ${s.blankets === 1 ? 'blanket' : 'blankets'} on the beds (${Math.round(s.blanketCover * 100)}% of beds covered) · ${s.woven} woven since ${esc(w.loom.by)} spun the first thread ${when(w.loom.at)}${s.weaverAlive ? ` · ${esc(s.weaver)}${craftBit(s, 'loom')}` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (rackAt(mx, my)) {
       const s = S.summary(w);
@@ -2139,6 +2200,21 @@ function frame() {
     } else if ((best = graveAt(mx, my))) {
       const kin = [best.m, best.f].map((id) => id != null && known.get(id)).filter(Boolean).map((k) => k.name);
       tip.innerHTML = `<b>${esc(best.n)}</b>${best.by ? ` <span class="by">${esc(best.by)}</span>` : ''}<br>${esc(best.why)}, aged ${Math.floor((best.d - best.b) / S.TICKS_PER_YEAR)}<br><span class="m">laid to rest ${when(best.d)}${kin.length ? `<br>child of ${kin.map(esc).join(' &amp; ')}` : ''}</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if ((best = tradeSpotAt(mx, my))) {
+      const s = S.summary(w), P = w.pot, cr = s.crafts.pot;
+      const who = cr ? `${esc(cr.nm)}, ${cr.word} (${cr.sk})${cr.ap ? ` · ${esc(cr.ap)} learning (${cr.apSk})` : ''}` : 'no potter';
+      tip.innerHTML = best === 'shed'
+        ? `<b>Potter's shed</b><br>a lean-to against the house wall where the jars are coiled · ${s.jarsWet ? `${s.jarsWet} ${s.jarsWet === 1 ? 'jar' : 'jars'} stiffening on the shelf` : 'the shelf is bare'}<br><span class="m">${who}</span>`
+        : `<b>Kiln</b><br>a dome of turf and clay · ${s.firings} ${s.firings === 1 ? 'firing' : 'firings'} · ${s.jars} jars whole in the stores<br><span class="m">${who} · ${P.made} made, ${P.broke} cracked or broken in all</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if ((best = houseAt(mx, my))) {
+      const b = best, ht = S.houseTrade(w, b), in_ = w.people.filter((p) => p.home === b.id);
+      const eld = in_.slice().sort((x, y) => x.born - y.born || x.id - y.id)[0];
+      const name = ht ? `The ${ht.now ? '' : 'old '}${ht.n >= 2 ? ht.T.house + "'" : ht.T.who + "'s"} house` : eld ? `${esc(eld.name)}'s house` : 'Empty house';
+      const cr = ht && ht.now && S.summary(w).crafts[ht.T.k];
+      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : 'nobody lives here now'}${b.dmg ? ' · <span class="bad">roof down</span>' : ''}` +
+        (ht ? `<br><span class="m">${cr ? `${esc(cr.nm)} is the ${ht.T.who}, ${cr.word}${cr.ap ? ` · ${esc(cr.ap)} learning beside them` : ''} · ` : ''}${ht.n >= 2 ? `${ht.n} ${ht.T.who}s in the family line${ht.now ? '' : ', who worked from here once'}` : ht.now ? `the trade came to this house with ${cr ? esc(cr.nm) : 'the last master'}` : ''}</span>` : '');
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else tip.hidden = true;
   }
@@ -2814,11 +2890,11 @@ function updatePanels() {
     ...(w.techs.includes('paths') ? [['path', 'Paths', `${s.paths} <span class="m">tiles trodden bare</span>`]] : []),
     ...(w.techs.includes('herbs') ? [['herb', 'Herbs', `${s.herbs} <span class="m">bundles · ${s.healer ? esc(s.healer) + ' heals' : 'no healer'}</span>`]] : []),
     ...(s.ratsCame ? [['rat', 'Rats', s.rats ? `${s.rats} <span class="m">· ${s.ratsAte.toLocaleString()} grain eaten this year</span>` : '<span class="m">none in the stores</span>']] : []),
-    ...(w.pot ? [['pot', 'Jars', `${s.jars} <span class="m">· ${s.jarsSealed.toLocaleString()} grain sealed · ${s.potter ? esc(s.potter) + ' pots' : 'no potter'}${s.jarsWet ? ` · ${s.jarsWet} drying` : ''}</span>`]] : []),
+    ...(w.pot ? [['pot', 'Jars', `${s.jars} <span class="m">· ${s.jarsSealed.toLocaleString()} grain sealed · ${s.potter ? esc(s.potter) + ' pots' + craftBit(s, 'pot') : 'no potter'}${s.jarsWet ? ` · ${s.jarsWet} drying` : ''}</span>`]] : []),
     ...(s.bees ? [['bee', 'Bees', `${s.hives} <span class="m">${s.hives === 1 ? 'hive' : 'hives'}${s.hiveLogs > s.hives ? ` (${s.hiveLogs - s.hives} empty ${s.hiveLogs - s.hives === 1 ? 'log' : 'logs'})` : ''} · ${s.honey} honey kept${s.honeyYear ? ` · ${s.honeyYear} taken this year` : ''}${s.meads ? ` · mead at ${s.meads} ${s.meads === 1 ? 'midsummer' : 'midsummers'}` : ''}</span>${s.honeyTaking ? ' · <span class="fest">taking the honey</span>' : ''}`]] : []),
     ...(s.goatsCame ? [['goat', 'Goats', `${s.goats} <span class="m">· ${s.herder ? esc(s.herder) + ' minds them' : 'nobody minds them'}${s.lame ? ` · <span class="bad">${s.lame} lame with foot rot${s.folded ? `, ${s.folded} in the fold` : ''}</span>` : ''}${s.paring ? ` · ${s.pared} ${s.pared === 1 ? 'hoof' : 'hooves'} pared` : ''}${s.goatMilk ? ` · ${s.goatMilk} milk this year` : ''}${s.rotDied ? ` · ${s.rotDied} lost to foot rot` : ''}${s.penYear ? ` · wolves at the pen ${s.penYear}x this year` : ''}${s.thorn ? ` · thorn fold ${s.thornFull < 50 && clockNow().season >= 2 ? `<span class="bad">thin (${s.thornFull}%)</span>` : `${s.thornFull}%`}${s.thornTurned ? `, ${s.thornTurned} ${s.thornTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}` : ''}${w.goats && w.goats.gap ? ' · <span class="bad">wattle torn</span>' : ''}</span>`]] : []),
-    ...(s.ale ? [['ale', 'Ale', `${s.harvestHomeNow ? '<span class="fest">harvest home</span> · ' : s.brewingNow ? '<span class="fest">mashing</span> · ' : ''}${s.aleJugs} jugs <span class="m">· ${s.aleVat ? 'a brew in the vat · ' : ''}${s.brewerAlive ? esc(s.brewer) + ' brews' : 'nobody brews'} · ${s.harvestHomes} harvest ${s.harvestHomes === 1 ? 'home' : 'homes'}${s.aleGrainYear ? ` · ${s.aleGrainYear} grain brewed this year` : ''}</span>`]] : []),
-    ...(s.loom ? [['loom', 'Blankets', `${s.weaving ? '<span class="fest">at the loom</span> · ' : ''}${s.blankets} <span class="m">· ${Math.round(s.blanketCover * 100)}% of beds · ${s.weaverAlive ? esc(s.weaver) + ' weaves' : 'nobody weaves'} · ${s.yarn} yarn · ${s.hair} hair${s.wovenYear ? ` · ${s.wovenYear} woven this year` : ''}</span>`]] : []),
+    ...(s.ale ? [['ale', 'Ale', `${s.harvestHomeNow ? '<span class="fest">harvest home</span> · ' : s.brewingNow ? '<span class="fest">mashing</span> · ' : ''}${s.aleJugs} jugs <span class="m">· ${s.aleVat ? 'a brew in the vat · ' : ''}${s.brewerAlive ? esc(s.brewer) + ' brews' + craftBit(s, 'ale') : 'nobody brews'} · ${s.harvestHomes} harvest ${s.harvestHomes === 1 ? 'home' : 'homes'}${s.aleGrainYear ? ` · ${s.aleGrainYear} grain brewed this year` : ''}</span>`]] : []),
+    ...(s.loom ? [['loom', 'Blankets', `${s.weaving ? '<span class="fest">at the loom</span> · ' : ''}${s.blankets} <span class="m">· ${Math.round(s.blanketCover * 100)}% of beds · ${s.weaverAlive ? esc(s.weaver) + ' weaves' + craftBit(s, 'loom') : 'nobody weaves'} · ${s.yarn} yarn · ${s.hair} hair${s.wovenYear ? ` · ${s.wovenYear} woven this year` : ''}</span>`]] : []),
     ...(s.cheese ? [['cheese', 'Cheese', `${s.cheeseFed ? '<span class="fest">shared out by the fire</span> · ' : s.cheeseMaking ? '<span class="fest">curd in the press</span> · ' : ''}${s.cheeseRack} <span class="m">${s.cheeseRack === 1 ? 'round' : 'rounds'} on the rack · ${s.cheeseYear} pressed this year · eaten on ${s.cheeseDays} bitter ${s.cheeseDays === 1 ? 'day' : 'days'}</span>`]] : []),
     ...(s.dogsCame ? [['dog', 'Dogs', s.dogs ? `${s.dogs} <span class="m">· ${w.dogs.d.filter((d) => w.t - d.b >= S.TICKS_PER_YEAR).map((d) => { const o = w.people.find((q) => q.id === d.own); return esc(d.nm) + (o ? ' with ' + esc(o.name) : ''); }).join(' · ') || 'all pups'}${s.dogsTurned ? ` · ${s.dogsTurned} ${s.dogsTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}${s.dogsFound ? ` · ${s.dogsFound} lost found` : ''}${s.dogsRats ? ` · ${s.dogsRats} rats` : ''}</span>` : '<span class="m">none left</span>']] : []),
     ...(s.canoe ? [['canoe', 'Dugout', `${s.canoeOut ? `<span class="fest">${esc(s.canoeOut)} out on the deep water</span> · ` : s.canoeOk ? '<span class="m">on the beach</span> · ' : `<span class="bad">${s.canoeDug != null ? `being hollowed, ${s.canoeDug}%` : 'none, waiting for timber'}</span> · `}<span class="m">${s.canoeYear.toLocaleString()} fish this year · ${s.canoeTrips} ${s.canoeTrips === 1 ? 'trip' : 'trips'}${s.canoeLost ? ` · ${s.canoeLost} ${s.canoeLost === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),

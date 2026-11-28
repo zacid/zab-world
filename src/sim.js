@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 75;
+export const SIM_VERSION = 76;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -716,13 +716,13 @@ function findShore(w) {
 const personShape = (o) => ({
   id: o.id, name: o.name, sex: o.sex, born: o.born, mother: o.mother, father: o.father, partner: o.partner, home: o.home,
   wants: o.wants, lastBirth: o.lastBirth, hunger: o.hunger, x: o.x, y: o.y, px: o.px, py: o.py, task: o.task, asleep: o.asleep,
-  haul: o.haul, dd: o.dd, sick: o.sick, imm: o.imm, tend: o.tend, hurt: o.hurt, mourn: o.mourn, cl: o.cl, cg: o.cg, cgi: o.cgi, fi: o.fi, vg: o.vg, vr: o.vr, cw: o.cw, cf: o.cf,
+  haul: o.haul, dd: o.dd, sick: o.sick, imm: o.imm, tend: o.tend, hurt: o.hurt, mourn: o.mourn, cl: o.cl, cg: o.cg, cgi: o.cgi, fi: o.fi, vg: o.vg, vr: o.vr, cw: o.cw, cf: o.cf, sk: o.sk, skb: o.skb,
 });
 const fieldShape = (o) => ({
   id: o.id, x: o.x, y: o.y, stage: o.stage, growth: o.growth, rg: o.rg, rl: o.rl, ru: o.ru, fr: o.fr, burnt: o.burnt,
   lost: o.lost, root: o.root, flat: o.flat, mk: o.mk, fence: o.fence, hg: o.hg, sa: o.sa, sw: o.sw, sl: o.sl,
 });
-const buildingShape = (o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, progress: o.progress, hands: o.hands, dmg: o.dmg, tie: o.tie, burnt: o.burnt });
+const buildingShape = (o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, progress: o.progress, hands: o.hands, dmg: o.dmg, tie: o.tie, burnt: o.burnt, tr: o.tr });
 // rebuild a list loaded from JSON in the shared shape, keeping any key the shape does not know about
 function reshape(list, make) {
   if (!list) return list;
@@ -984,6 +984,7 @@ function daily(w, c, fx) {
   if (w.goats !== undefined) goatDay(w, c);
   if (w.loom !== undefined) loomDay(w, c, wx);
   if (w.ale !== undefined) aleDay(w, c, wx);
+  if (w.pot || w.loom || w.ale) tradesDay(w);
   if (w.muck) { muckDay(w); wrackDay(w); }
   soilDay(w);
   if (w.dogs !== undefined) dogDay(w, c);
@@ -4426,7 +4427,7 @@ function pickPotter(w, old) {
     const a = ageY(w, p);
     if (p.dead || p === old || a < 16 || a > 45 || p.sick || busy.includes(p.id)) continue;
     const tier = old && (p.mother === old.id || p.father === old.id) ? 0 : old && old.home != null && p.home === old.home ? 1 : 2;
-    const sc = tier * 100 + Math.abs(a - 24);
+    const sc = tier * 100 + Math.abs(a - 24) - tradeEdge(w, TRADES[0], p);
     if (sc < bs) { bs = sc; best = p; }
   }
   return best;
@@ -4472,14 +4473,17 @@ function potTask(w, p, c) {
   if ((P.wet >= POT_BATCH || (late && P.wet >= 3)) && c.hour <= 10 && wx !== 'cold' && w.timber >= POT_WOOD * 2) return { k: 'fire', x: P.kx, y: P.ky + 1, h: 6 };
   const want = Math.min(POT_MAX, Math.ceil(w.food / JAR_HOLD));
   if (P.j + P.wet >= want || P.wet >= POT_BATCH * 2 || c.day - P.sd < POT_GAP || late) return null;
-  if (P.c >= 1) return { k: 'shape', x: P.kx, y: P.ky + 1, h: 4 };
+  const sh = potShed(w); // at the shed against the house wall, once there is one
+  if (P.c >= 1) return { k: 'shape', x: sh ? sh.x : P.kx, y: sh ? sh.y : P.ky + 1, h: 4 };
   return { k: 'clay', x: P.cx, y: P.cy, h: 3 };
 }
 function fireKiln(w, p) {
   const P = w.pot, n = P.wet;
   if (!n || w.timber < POT_WOOD) return 0;
   let ok = 0;
-  for (let k = 0; k < n; k++) if (rnd(w) >= POT_CRACK) ok++;
+  const crack = POT_CRACK * (1 - POT_CRACK_SKILL * skillOf(p, 'pot') / 100);
+  for (let k = 0; k < n; k++) if (rnd(w) >= crack) ok++;
+  practise(w, p, 'pot', SKILL_GAIN.fire, true);
   w.timber = Math.round((w.timber - POT_WOOD) * 100) / 100;
   P.wet = 0; P.j += ok; P.made += ok; P.broke += n - ok; P.f++; P.lf = w.t;
   if (P.f === 1) milestone(w, `${p.name} rakes the embers off the kiln and lifts out the first jars, still warm: ${ok} of ${n} come out whole and ring like stone when tapped. The grain is poured in and the lids are sealed with wet clay. For the first time the rats run over the jars and cannot get in.`);
@@ -5171,7 +5175,7 @@ function pickWeaver(w, old) {
     const a = ageY(w, p);
     if (p.dead || p === old || a < 16 || a >= LOOM_OLD - 5 || p.sick || p.home == null || busy.includes(p.id)) continue;
     const tier = old && (p.mother === old.id || p.father === old.id) ? 0 : old && old.home != null && p.home === old.home ? 1 : 2;
-    const sc = tier * 100 + Math.abs(a - 40);
+    const sc = tier * 100 + Math.abs(a - 40) - tradeEdge(w, TRADES[1], p);
     if (sc < bs) { bs = sc; best = p; }
   }
   return best;
@@ -5245,7 +5249,8 @@ function loomDone(w, p, pop) {
   if (!L || L.id !== p.id) return;
   if (!L.wv) { if (L.y < BLANKET_YARN) return; L.y = Math.round((L.y - BLANKET_YARN) * 100) / 100; }
   L.wv++;
-  if (L.wv < BLANKET_WORK) { pop('weaving', 'muted'); return; }
+  practise(w, p, 'loom', SKILL_GAIN.weave, true);
+  if (L.wv < BLANKET_WORK - (skillOf(p, 'loom') >= LOOM_QUICK ? 1 : 0)) { pop('weaving', 'muted'); return; }
   L.wv = 0; L.b++; L.n++; L.yb++;
   pop('a blanket', 'muted');
   if (L.n === 1) milestone(w, `${p.name} cuts the first blanket down off the loom: goat hair, grey and brown, rough as a dog's back and as warm. It goes on the bed where the youngest sleep. Nobody on ${w.name} has slept under cloth before.`);
@@ -5305,7 +5310,7 @@ function pickBrewer(w, old) {
     const a = ageY(w, p);
     if (p.dead || p === old || a < 18 || a >= ALE_OLD - 5 || p.sick || p.home == null || busy.includes(p.id)) continue;
     const tier = old && (p.mother === old.id || p.father === old.id) ? 0 : old && old.home != null && p.home === old.home ? 1 : 2;
-    const sc = tier * 100 + Math.abs(a - 35) + (p.sex === 'f' ? 0 : 4);
+    const sc = tier * 100 + Math.abs(a - 35) + (p.sex === 'f' ? 0 : 4) - tradeEdge(w, TRADES[2], p);
     if (sc < bs) { bs = sc; best = p; }
   }
   return best;
@@ -5326,11 +5331,11 @@ function aleDay(w, c, wx) {
   if (w.ale === null) { learnAle(w, c, wx); return; }
   const L = w.ale;
   if (L.v && dayNo(w) >= L.v) { // the vat has worked: into the jugs
-    L.v = 0; L.a += ALE_BREW;
+    L.v = 0; L.a += L.vj || ALE_BREW; L.vj = 0;
     if (L.n === 1) log(w, `${L.nm}'s vat has stopped frothing. The ale is ladled out into ${plural(ALE_BREW, 'jug', 'jugs')} and stoppered with clay. It will keep until the harvest is in.`, 'good');
   }
   if (c.season === 1 && L.a > 0) { // the summer heat sours it a little every day
-    const s = Math.round(L.a * ALE_SOUR * 100) / 100;
+    const s = Math.round(L.a * ALE_SOUR * (1 - skillOf(aliveId(w, L.id), 'ale') / 200) * 100) / 100; // a good brewer's ale keeps
     L.a = Math.round((L.a - s) * 100) / 100; L.s = Math.round((L.s + s) * 100) / 100;
   }
   // the day after the last sheaf is in: the harvest home, if there is ale for it
@@ -5410,9 +5415,176 @@ function brewDone(w, p, pop) {
   if (!L || L.id !== p.id || L.v || w.food < BREW_GRAIN) return;
   w.food = Math.round((w.food - BREW_GRAIN) * 100) / 100;
   L.v = dayNo(w) + ALE_DAYS; L.n++; L.g += BREW_GRAIN; L.yg += BREW_GRAIN;
+  L.vj = ALE_BREW + Math.floor(skillOf(p, 'ale') / ALE_SKILL_JUGS); // jugs this brew will fill
+  practise(w, p, 'ale', SKILL_GAIN.brew, true);
   pop('mashing', 'muted');
   if (L.n === 1) log(w, `${p.name} heats stones in the fire and drops them hissing into the vat, stirring a sack of sprouted grain into the water with a paddle. A sweet steam hangs round ${poss(p)} doorway all afternoon.`, 'info');
   else if (L.n === 50 || L.n === 200 || L.n === 1000) log(w, `${L.n} brews have been mashed in the ale vat.`, 'info');
+}
+// ---------- trades: skill, apprentices and the houses known by them ----------
+// The potter, the weaver and the brewer each work from their own house: the loom and the vat lean on its walls, and
+// the potter keeps a lean-to shed there for shaping, with the kiln built beside it (moved when the trade goes to a
+// new house). Skill (p.sk { pot, loom, ale }, 0..100) grows with every jar, sitting and brew, slower near the top: a
+// practised potter cracks fewer jars, a practised weaver gets a blanket off the loom in fewer sittings, a practised
+// brewer gets more jugs from a sack and lets fewer go sour. Each trade keeps one apprentice (T.ap), a child of 8 or more
+// from the master's own house, own children first: while the master is at the work the apprentice stands beside them
+// and learns at half pace. When the master gives it up, the apprentice who is old enough comes first, skill and all.
+// A trade that passes to the apprentice or a child stays in the family (T.gn masters in the line), and the house it
+// is worked from is known by it (b.tr { pot, loom, ale }: the line's count while it was worked there).
+// T.hm id and T.hn name of the master last seen (to notice a change of hands); p.skb { pot, ... } who taught them.
+export const TRADES = [
+  { k: 'pot', of: (w) => w.pot, who: 'potter', house: 'potters', at: 'the kiln' },
+  { k: 'loom', of: (w) => w.loom, who: 'weaver', house: 'weavers', at: 'the loom' },
+  { k: 'ale', of: (w) => w.ale, who: 'brewer', house: 'brewers', at: 'the vat' },
+];
+const TRADE_WORK = { shape: 'pot', fire: 'pot', weave: 'loom', brew: 'ale' }; // the master's tasks, by trade
+const SKILL_GAIN = { shape: 0.8, fire: 1, weave: 1, brew: 3 }; // skill a master gains from each
+const APP_AGE = 8;           // youngest an apprentice can be
+const APP_PICK = 20;         // the oldest who is taken on as one
+const APP_TOP = 45;          // an apprentice still waiting at this age gives up on the trade
+const APP_SHARE = 0.6;     // an apprentice gains this share of the master's gain for each two hours beside them
+const POT_CRACK_SKILL = 0.7; // a master potter cracks this much fewer jars in the fire
+const LOOM_QUICK = 60;       // at this skill a blanket takes one sitting fewer
+const ALE_SKILL_JUGS = 10;   // a jug more from each brew for every 10 skill
+export const skillOf = (p, k) => (p && p.sk && p.sk[k]) || 0;
+export const skillWord = (s) => (s < 15 ? 'new to it' : s < 40 ? 'still learning' : s < 70 ? 'practised' : s < 90 ? 'skilled' : 'a master');
+const SKILL_MARKS = [
+  [50, { pot: (p) => `${p.name}'s coils have grown even and thin-walled, and fewer of ${poss(p)} jars crack in the fire now.`,
+    loom: (p) => `${p.name}'s hands fly over the threads now. A blanket comes off the loom a whole sitting sooner than it did.`,
+    ale: (p) => `${p.name} can tell by the smell of the mash when the vat is ready. More jugs come out of every sack than before.` }],
+  [85, { pot: (p) => `People come to watch ${p.name} at the wheel of coils. Hardly a jar of ${poss(p)} cracks in the kiln any more.`,
+    loom: (p) => `${p.name}'s cloth is so close and even that the far-isle folk at midsummer finger it and ask who made it.`,
+    ale: (p) => `${p.name}'s ale is talked of round every hearth: clear, strong, and it keeps through the summer.` }],
+];
+function practise(w, p, k, g, master) {
+  const s = skillOf(p, k), n = Math.min(100, Math.round((s + g * (1 - s / 110)) * 100) / 100);
+  (p.sk || (p.sk = {}))[k] = n;
+  if (!master) return;
+  for (const [m, t] of SKILL_MARKS) if (s < m && n >= m) log(w, t[k](p), 'good');
+}
+const tradeBusy = (w, p) => TRADES.some((T) => { const o = T.of(w); return o && o.id === p.id; }) ||
+  (w.heal && w.heal.id === p.id) || (w.goats && w.goats.hid === p.id) || (w.horn && w.horn.hid === p.id);
+const apOf = (w, p) => TRADES.find((T) => { const o = T.of(w); return o && o.ap === p.id; });
+// score bonus in the pickers: the apprentice first, then whoever has the most skill
+const tradeEdge = (w, T, p) => { const o = T.of(w); return (o && o.ap === p.id ? 300 : 0) + skillOf(p, T.k); };
+const houseOf = (w, p) => (p && p.home != null ? w.buildings.find((b) => b.id === p.home && b.progress >= 1) : null);
+// what a house is known as: the trade it holds now, or one it held for two masters or more
+export function houseTrade(w, b) {
+  if (!b || !b.tr) return null;
+  for (const T of TRADES) {
+    const o = T.of(w), m = o && aliveId(w, o.id);
+    if (m && m.home === b.id && b.tr[T.k]) return { T, now: true, n: b.tr[T.k] };
+  }
+  for (const T of TRADES) if (b.tr[T.k] >= 2) return { T, now: false, n: b.tr[T.k] };
+  return null;
+}
+// the potter's shed: against the potter's house wall, on a side the loom and the vat leave open
+export function potShed(w) {
+  const P = w.pot, p = P && aliveId(w, P.id), b = houseOf(w, p);
+  if (!b) return null;
+  const lm = w.loom ? loomAt(w) : null, vt = w.ale ? aleAt(w) : null;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const x = b.x + dx, y = b.y + dy, t = inMap(x, y) ? tile(w, x, y) : T.WATER;
+    if (t === T.BUILD || t === T.WATER || (lm && lm.x === x && lm.y === y) || (vt && vt.x === x && vt.y === y)) continue;
+    return { x, y, b: b.id, s: dx };
+  }
+  return null;
+}
+// a new kiln beside the shed, on open grass within two steps of the house
+function moveKiln(w, p, b, sh) {
+  const P = w.pot, lm = w.loom ? loomAt(w) : null, vt = w.ale ? aleAt(w) : null;
+  let best = null, bs = 1e9;
+  for (let y = b.y - 2; y <= b.y + 2; y++) for (let x = b.x - 2; x <= b.x + 2; x++) {
+    if (!inMap(x, y + 1) || tile(w, x, y + 1) === T.WATER || tile(w, x, y + 1) === T.BUILD) continue;
+    const tt = tile(w, x, y);
+    if (tt !== T.GRASS && !(tt === T.FOREST && !isStool(w, idx(x, y)))) continue;
+    if ((x === sh.x && y === sh.y) || (lm && lm.x === x && lm.y === y) || (vt && vt.x === x && vt.y === y)) continue;
+    if (w.spring && d2(x, y, w.spring.x, w.spring.y) < 4) continue;
+    const ds = d2(x, y, sh.x, sh.y);
+    const sc = ds + d2(x, y, b.x, b.y) * 0.5 + hash(x, y, w.seed + 97) + (tt === T.FOREST ? 3 : 0); // beside the shed if it can be
+    if (sc < bs) { bs = sc; best = { x, y }; }
+  }
+  if (!best) return false;
+  const cb = clayBank(w, best);
+  if (!cb) return false;
+  if (tile(w, P.kx, P.ky) === T.BUILD && !w.buildings.some((o) => o.x === P.kx && o.y === P.ky)) setTile(w, idx(P.kx, P.ky), T.GRASS);
+  const i = idx(best.x, best.y);
+  w.timber += w.wood[i]; w.wood[i] = 0;
+  setTile(w, i, T.BUILD);
+  P.kx = best.x; P.ky = best.y; P.cx = cb.x; P.cy = cb.y;
+  log(w, `${p.name} knocks down the old kiln and heaps a new dome of turf and clay beside ${poss(p)} own house, with a lean-to against the wall where the wet jars stand to stiffen. The clay goes to the door now, not the door to the clay.`, 'good');
+  return true;
+}
+function pickApprentice(w, m, T) {
+  let best = null, bs = 1e9;
+  for (const q of w.people) {
+    if (q.dead || q === m || q.home !== m.home || tradeBusy(w, q)) continue;
+    const a = ageY(w, q), o = apOf(w, q);
+    if (a < APP_AGE || a >= APP_PICK || (o && o !== T)) continue;
+    const sc = (q.mother === m.id || q.father === m.id ? 0 : 50) - a - skillOf(q, T.k) * 0.5;
+    if (sc < bs) { bs = sc; best = q; }
+  }
+  return best;
+}
+function tradesDay(w) {
+  for (const T of TRADES) {
+    const o = T.of(w);
+    if (!o) continue;
+    const m = aliveId(w, o.id);
+    if (o.ap === undefined) o.ap = null;
+    if (!m) continue;
+    const b = houseOf(w, m);
+    if (o.hm !== m.id) { // the trade has changed hands: it stays in the line if it went to the apprentice or a child
+      const was = o.hn, ap = o.ap === m.id, kin = o.hm != null && (m.mother === o.hm || m.father === o.hm);
+      o.gn = o.hm != null && (ap || kin) ? (o.gn || 1) + 1 : 1;
+      const by = m.skb && m.skb[T.k];
+      const line = o.gn === 2 ? `The ${T.who}'s trade stays in the family: people have started calling them the ${T.house}.` : o.gn > 2 ? `${m.name} is the ${ORD[o.gn] || `${o.gn}th`} of the ${T.house} in a row.` : '';
+      if (o.hm != null && was && by && skillOf(m, T.k) >= 15) log(w, `${m.name} learned the work as a child at ${by}'s elbow, and takes it up where ${was} left off.${line ? ' ' + line : ''}`, 'good');
+      else if (o.gn >= 2) log(w, `The ${T.who}'s trade passes from ${was} to ${m.name}. ${line}`, 'good');
+      o.hm = m.id; o.hn = m.name;
+      if (ap) o.ap = null;
+    }
+    if (b) { const tr = b.tr || (b.tr = {}); if (tr[T.k] !== (o.gn || 1)) tr[T.k] = o.gn || 1; } // the house the trade is worked from
+    const ap = o.ap != null ? aliveId(w, o.ap) : null;
+    if (ap && (ageY(w, ap) >= APP_TOP || tradeBusy(w, ap))) o.ap = null; // once taken on, an apprentice stays one after leaving home
+    if (o.ap == null || !ap) {
+      const n = pickApprentice(w, m, T);
+      o.ap = n ? n.id : null;
+      if (n) log(w, `${n.name} starts going to ${T.at} with ${m.name}, to learn the ${T.who}'s trade.`, 'info');
+    }
+    if (T.k === 'pot' && b) { // the kiln goes to the potter's house
+      const sh = potShed(w);
+      if (sh && Math.max(Math.abs(o.kx - b.x), Math.abs(o.ky - b.y)) > 2 && w.pot.wet === 0) moveKiln(w, m, b, sh);
+    }
+  }
+}
+// the apprentice: beside the master while the master is at the work
+function learnTask(w, p) {
+  const T = apOf(w, p);
+  if (!T) return null;
+  const o = T.of(w), m = aliveId(w, o.id), t = m && m.task;
+  if (!t || TRADE_WORK[t.k] !== T.k || Math.abs(m.x - t.x - 0.5) > 0.3 || Math.abs(m.y - t.y - 0.5) > 0.3) return null;
+  return { k: 'learn', x: Math.round((t.x + 0.55) * 100) / 100, y: Math.round((t.y + 0.2) * 100) / 100, h: 2, q: T.k, g: SKILL_GAIN[t.k] };
+}
+// each trade now: its master's skill and the apprentice's (for the stats panel and the tooltips)
+export function craftsNow(w) {
+  const out = {};
+  for (const T of TRADES) {
+    const o = T.of(w), m = o && aliveId(w, o.id), a = o && o.ap != null ? aliveId(w, o.ap) : null;
+    if (!m) continue;
+    const b = houseOf(w, m), h = houseTrade(w, b);
+    out[T.k] = { nm: m.name, sk: Math.floor(skillOf(m, T.k)), word: skillWord(skillOf(m, T.k)), ap: a ? a.name : null, apSk: a ? Math.floor(skillOf(a, T.k)) : 0,
+      gen: h && h.T === T ? h.n : 1 };
+  }
+  return out;
+}
+function learnDone(w, p, t, pop) {
+  const T = apOf(w, p);
+  if (!T || T.k !== t.q) return;
+  practise(w, p, T.k, (t.g || 1) * APP_SHARE, false);
+  const o = T.of(w);
+  if (o && o.nm) (p.skb || (p.skb = {}))[T.k] = o.nm; // who taught them
+  pop('learning', 'muted');
 }
 // ---------- foot rot ----------
 // A long wet spell turns a full pen into a wallow of mud and dung, and the hooves go soft in it. One goat
@@ -6504,6 +6676,9 @@ function pickTask(w, p, c) {
     const bk = brewTask(w, p, c);
     if (bk) return bk;
   }
+  // an apprentice, beside the master at the work
+  const apk = learnTask(w, p);
+  if (apk) return apk;
   // the honey, from the logs that hold more than the bees need for the winter
   const ek = beeTask(w, p, c);
   if (ek) return ek;
@@ -7287,7 +7462,7 @@ function act(w, p, c, fx) {
     else if (a >= 5 && a < 14 && w.wx.bow && w.wx.bow.x != null && bowOn(w, c) && (p.id + c.day) % 3 < BOW_CHASE) p.task = bowTask(w, p) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
     else if (a < 14 && w.snow && snowOk(w, c) && (p.id + c.day) % 3 < SNOW_PLAY) p.task = snowTask(w, p, c) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
     else if (a < 14 && a >= WADE_AGE && w.wade && wadeOk(w, c, h) && (p.id + c.day) % 3 < (w.wx.k === 'heat' ? 2 : 1)) p.task = wadeTask(w, p) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
-    else if (a < 14) p.task = wander(w, p, w.fire.x, w.fire.y, 6, 2);
+    else if (a < 14) p.task = (a >= APP_AGE && learnTask(w, p)) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
     else if (a >= 65 || p.hurt) p.task = wander(w, p, homeOf(w, p).x, homeOf(w, p).y, 2, 4);
     else reserve(w, p, pickTask(w, p, c));
   }
@@ -7391,6 +7566,8 @@ function finish(w, p, t, c, fx) {
     loomDone(w, p, pop);
   } else if (t.k === 'brew') {
     brewDone(w, p, pop);
+  } else if (t.k === 'learn') {
+    learnDone(w, p, t, pop);
   } else if (t.k === 'crowman') {
     scareDone(w, p, t, pop);
   } else if (t.k === 'pit') {
@@ -7433,6 +7610,7 @@ function finish(w, p, t, c, fx) {
     const P = w.pot;
     if (!P || P.c < 1) return;
     P.c--; P.wet++; P.sd = c.day;
+    practise(w, p, 'pot', SKILL_GAIN.shape, true);
     pop('a jar', 'pot');
   } else if (t.k === 'fire') {
     if (!w.pot) return;
@@ -8961,6 +9139,25 @@ const MIGRATIONS = {
   74: (w) => {
     if (w.muck && w.muck.wr === undefined) w.muck.wr = null;
   },
+  // v75 -> v76: trades (p.sk, b.tr, T.ap/hm/hn, w.ale.vj). The masters at work now get the skill their work so far has
+  // taught them (shared out over however many have held the trade); no apprentices yet, they are chosen the next day.
+  75: (w) => {
+    const work = { pot: (o) => [o.f * POT_BATCH, SKILL_GAIN.shape, o.f, SKILL_GAIN.fire], loom: (o) => [o.n * BLANKET_WORK, SKILL_GAIN.weave, 0, 0], ale: (o) => [o.n, SKILL_GAIN.brew, 0, 0] };
+    for (const T of TRADES) {
+      const o = T.of(w);
+      if (!o) continue;
+      o.ap = null; o.hm = o.id; o.hn = o.nm; o.gn = 1;
+      const m = o.id != null && w.people.find((p) => p.id === o.id);
+      if (!m) continue;
+      const [n1, g1, n2, g2] = work[T.k](o), k = Math.max(1, o.k || 1);
+      const p = { sk: {} };
+      for (let i = 0; i < Math.round(n1 / k); i++) practise(w, p, T.k, g1, false);
+      for (let i = 0; i < Math.round(n2 / k); i++) practise(w, p, T.k, g2, false);
+      (m.sk || (m.sk = {}))[T.k] = p.sk[T.k] || 0;
+      const b = m.home != null && w.buildings.find((x) => x.id === m.home && x.progress >= 1);
+      if (b) (b.tr || (b.tr = {}))[T.k] = 1;
+    }
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -9025,6 +9222,7 @@ export function summary(w) {
     gifts: (w.raid && w.raid.peace) || 0, giftGrain: (w.raid && w.raid.pg) || 0, gifted: !!(w.raid && w.raid.gift === c.year),
     incomers: w.inc ? w.inc.p : 0, incHouses: w.inc ? w.inc.n : 0, incBoat: w.inc && w.inc.cur ? w.inc.cur.st : null, incDue: !!(w.inc && w.inc.on != null),
     raiders: w.raid && w.raid.cur ? w.raid.cur.st : null, feud: !!(w.isle && w.isle.feud >= c.year),
+    crafts: craftsNow(w), learning: w.people.filter((p) => p.task && p.task.k === 'learn').length,
     jars: w.pot ? w.pot.j : 0, jarsWet: w.pot ? w.pot.wet : 0, jarsSealed: Math.round(sealed(w)), potter: (w.pot && w.pot.id != null && w.pot.nm) || null, firings: w.pot ? w.pot.f : 0,
     snowmen: w.snow ? w.snow.men.filter((m) => m.s >= 3).length : 0, snowmenEver: w.snow ? w.snow.n : 0,
     blaze: blazeOn(w), blazeAlight: blazeOn(w) ? w.blaze.cur.b.length : 0, blazeFires: w.blaze ? w.blaze.n : 0, blazeBurnt: w.blaze ? w.blaze.burnt : 0,

@@ -2,10 +2,6 @@
 
 ## Owner requests (do these next, one per visit)
 
-- Town 1, workshops and trades: give each craft a building on the map run by one household (a potter's shed with
-  the kiln beside it, a loom house, a brew house, later others). Skill grows with practice, so the potter cracks
-  fewer jars over the years; the trade passes to a child who works beside them. Households become known by it.
-  Land is finite (about 1,100 land tiles), so build compactly: a workshop joins the house it belongs to.
 - Town 2, trade inside the village: a household with a trade makes more than it needs and swaps the rest with the
   other households (jars for grain, cloth for cheese). Show the flow in the stats panel and in the diaries.
 - Town 3, a landing and a trading beach: a jetty and a shelter where far-isle dugouts come regularly in summer, not
@@ -804,3 +800,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Weed as winter fodder for the goats when the snow lies (they eat it on real islands), so fewer goats starve or go thin.
   - Burnt weed ash (kelp) for the potter's glaze, much later.
   - Housekeeping: scripts/_wrack.mjs, _wrack2.mjs, _wrack3.mjs (probes) could not be deleted.
+- Trades are done (p.sk skill, p.skb teacher, T.ap apprentice, T.gn generations in the line, b.tr house known by it,
+  potShed + moveKiln). Answers they invite:
+  - Town 2 can read skill: a master potter's spare jars, a master weaver's spare cloth are what the house swaps.
+  - Skill for the healer (fewer fevers lost), the herder (more kids, less foot rot) and the dugout paddler.
+  - A grudge when the trade skips the family (the master's own child passed over for a more skilled apprentice).
+  - The shed and the kiln are drawn on any free tile next to the house; a shared yard behind trade houses would
+    keep them tidier as the village fills in.
