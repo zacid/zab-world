@@ -2,8 +2,6 @@
 
 ## Owner requests (do these next, one per visit)
 
-- Town 2, trade inside the village: a household with a trade makes more than it needs and swaps the rest with the
-  other households (jars for grain, cloth for cheese). Show the flow in the stats panel and in the diaries.
 - Town 3, a landing and a trading beach: a jetty and a shelter where far-isle dugouts come regularly in summer, not
   only at midsummer. Two-way trade: they want grain, ale and jars; they bring hides, flint, salt, amber, good axe
   stone. Prices follow scarcity (a thin year on the far isle makes Hais grain dear). This is where the surplus goes.
@@ -807,3 +805,14 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A grudge when the trade skips the family (the master's own child passed over for a more skilled apprentice).
   - The shed and the kiln are drawn on any free tile next to the house; a shared yard behind trade houses would
     keep them tidier as the village fills in.
+- Swaps between houses are done (w.swap; b.gd { j, c, a } goods in each house, b.gp/b.gq grain and cheese put by in
+  trade houses, b.sd/b.dk; swapTask/swapTrade/swapDay/pantrySupper/houseGuard in sim.js). Answers they invite:
+  - Ale is most of the flow (a jug per house per bitter night). Jars and blankets only move when a house is new or one
+    breaks or wears. Smoked fish, honey or hides as more swap goods would make it more even.
+  - Prices are fixed (SWAP_PRICE). Town 3 could make them follow scarcity: dear ale in a thin year, cheap jars when
+    the stack is high. Skill could raise the price of a master's work.
+  - Favours ("a day at the harvest") are counted (w.swap.f) but never called in. The trade house could later ask for
+    hands on its own fields, or a house that owes too much could fall out with it (a quarrel cause).
+  - In a hungry spring the trade houses eat from their own store while the rest go short: a source of envy or a
+    quarrel, or a trade house that shares its store out could win goodwill.
+  - The landing (Town 3) could take a trade house's spare goods once every house has what it wants.

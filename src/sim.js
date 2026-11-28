@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 76;
+export const SIM_VERSION = 77;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -640,7 +640,7 @@ export function genesis(seed, epoch) {
     beasts: [], fauna: null, fest: { y: 0, on: -1, n: 0, k: 0 }, tale: null,
     fever: { k: 0, n: 0, d: 0, all: 0 },
     wear: new Array(MAP * MAP).fill(0),
-    graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, smudge: null, moon: null, rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, surge: null, ale: null, vigil: null, well: null, wreck: null, roll: [],
+    graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, smudge: null, moon: null, rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, surge: null, ale: null, swap: null, vigil: null, well: null, wreck: null, roll: [],
   };
   // name the island
   let nm = '';
@@ -722,7 +722,7 @@ const fieldShape = (o) => ({
   id: o.id, x: o.x, y: o.y, stage: o.stage, growth: o.growth, rg: o.rg, rl: o.rl, ru: o.ru, fr: o.fr, burnt: o.burnt,
   lost: o.lost, root: o.root, flat: o.flat, mk: o.mk, fence: o.fence, hg: o.hg, sa: o.sa, sw: o.sw, sl: o.sl,
 });
-const buildingShape = (o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, progress: o.progress, hands: o.hands, dmg: o.dmg, tie: o.tie, burnt: o.burnt, tr: o.tr });
+const buildingShape = (o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, progress: o.progress, hands: o.hands, dmg: o.dmg, tie: o.tie, burnt: o.burnt, tr: o.tr, gd: o.gd, gp: o.gp, gq: o.gq, sd: o.sd, dk: o.dk });
 // rebuild a list loaded from JSON in the shared shape, keeping any key the shape does not know about
 function reshape(list, make) {
   if (!list) return list;
@@ -848,10 +848,11 @@ function supper(w) {
   // everyone shares what there is; hunger builds with the shortfall
   const n = w.people.length;
   if (!n) return;
-  const share = Math.min(1, w.food / n);
-  w.food = Math.max(0, Math.round((w.food - share * n) * 100) / 100);
-  for (const p of w.people) p.hunger = share >= 1 ? Math.max(0, p.hunger - 2) : Math.round((p.hunger + (1 - share)) * 100) / 100;
-  const hungry = share < 1 ? n : 0;
+  const fed = pantrySupper(w, w.food < n), m = n - (fed ? fed.size : 0); // a trade house eats from its own store first
+  const share = m ? Math.min(1, w.food / m) : 1;
+  w.food = Math.max(0, Math.round((w.food - share * m) * 100) / 100);
+  for (const p of w.people) { const s = fed && fed.has(p.id) ? 1 : share; p.hunger = s >= 1 ? Math.max(0, p.hunger - 2) : Math.round((p.hunger + (1 - s)) * 100) / 100; }
+  const hungry = share < 1 ? m : 0;
   if (hungry && !w.stats.hungry) { w.stats.hungry = true; log(w, share > 0.5 ? 'Rations are cut. Bowls are half full.' : 'The stores are empty. The village goes hungry.', 'bad'); }
   if (!hungry && w.stats.hungry) { w.stats.hungry = false; log(w, 'There is food on every plate again.', 'good'); }
 }
@@ -868,7 +869,7 @@ function daily(w, c, fx) {
   // new year
   if (c.doy === 0) {
     if (c.year > 1) {
-      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}) });
+      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}) });
       log(w, `Year ${c.year - 1} ends: ${pop} people, ${w.stats.yb} born, ${w.stats.yd} died, ${w.stats.yh} grain harvested.`, 'year');
     }
     w.stats.yb = w.stats.yd = w.stats.yh = w.stats.ys = w.stats.yf = 0;
@@ -984,7 +985,7 @@ function daily(w, c, fx) {
   if (w.goats !== undefined) goatDay(w, c);
   if (w.loom !== undefined) loomDay(w, c, wx);
   if (w.ale !== undefined) aleDay(w, c, wx);
-  if (w.pot || w.loom || w.ale) tradesDay(w);
+  if (w.pot || w.loom || w.ale) { tradesDay(w); if (!w.swap) w.swap = newSwap(); swapDay(w, c); }
   if (w.muck) { muckDay(w); wrackDay(w); }
   soilDay(w);
   if (w.dogs !== undefined) dogDay(w, c);
@@ -4471,7 +4472,7 @@ function potTask(w, p, c) {
   if (wx === 'rain' || wx === 'storm' || wx === 'fog' || wx === 'snow') return null;
   const late = c.doy >= DAYS_PER_SEASON * 3 - 10; // fire what is left before the winter damp gets into it
   if ((P.wet >= POT_BATCH || (late && P.wet >= 3)) && c.hour <= 10 && wx !== 'cold' && w.timber >= POT_WOOD * 2) return { k: 'fire', x: P.kx, y: P.ky + 1, h: 6 };
-  const want = Math.min(POT_MAX, Math.ceil(w.food / JAR_HOLD));
+  const want = Math.min(POT_MAX, Math.ceil(w.food / JAR_HOLD)) + crocksWanted(w); // and a crock for every house without one
   if (P.j + P.wet >= want || P.wet >= POT_BATCH * 2 || c.day - P.sd < POT_GAP || late) return null;
   const sh = potShed(w); // at the shed against the house wall, once there is one
   if (P.c >= 1) return { k: 'shape', x: sh ? sh.x : P.kx, y: sh ? sh.y : P.ky + 1, h: 4 };
@@ -5199,7 +5200,9 @@ function loomDay(w, c, wx) {
   if (c.doy === 0) {
     L.yb = 0;
     let worn = 0;
-    for (let k = 0; k < L.b; k++) if (rnd(w) < BLANKET_WEAR) worn++;
+    if (w.swap) { // worn through on the beds of each house
+      for (const b of w.buildings) if (b.gd && b.gd.c) for (let k = b.gd.c; k > 0; k--) if (rnd(w) < BLANKET_WEAR) { b.gd.c--; worn++; }
+    } else for (let k = 0; k < L.b; k++) if (rnd(w) < BLANKET_WEAR) worn++;
     L.b -= worn; L.wo += worn;
     if (worn && L.b < livedIn(w) * BLANKET_HOUSE) log(w,`${plural(worn, 'blanket has', 'blankets have')} worn through over the year and gone for rags. ${L.b} still lie on the beds.`, 'info');
   }
@@ -5221,7 +5224,11 @@ function loomDay(w, c, wx) {
     const s = Math.min(L.h, Math.round(n * SPIN_HAND * 100) / 100);
     L.h = Math.round((L.h - s) * 100) / 100; L.y = Math.round((L.y + s) * 100) / 100;
   }
-  L.cv = Math.round(Math.min(1, L.b / Math.max(1, livedIn(w) * BLANKET_HOUSE)) * 100) / 100;
+  if (w.swap) { // only the blankets on a house's own beds keep it warm; the weaver's spares wait to be fetched
+    let beds = 0, n = 0;
+    for (const b of livedHouses(w)) { n++; if (b.gd) beds += Math.min(BLANKET_HOUSE, b.gd.c); }
+    L.cv = Math.round(Math.min(1, beds / Math.max(1, n * BLANKET_HOUSE)) * 100) / 100;
+  } else L.cv = Math.round(Math.min(1, L.b / Math.max(1, livedIn(w) * BLANKET_HOUSE)) * 100) / 100;
   // a new weaver when the old one dies, grows too stiff, or takes on other work
   const cur = aliveId(w, L.id);
   const busy = cur && ((w.heal && w.heal.id === cur.id) || (w.goats && w.goats.hid === cur.id) || (w.horn && w.horn.hid === cur.id) || (w.pot && w.pot.id === cur.id));
@@ -5252,6 +5259,8 @@ function loomDone(w, p, pop) {
   practise(w, p, 'loom', SKILL_GAIN.weave, true);
   if (L.wv < BLANKET_WORK - (skillOf(p, 'loom') >= LOOM_QUICK ? 1 : 0)) { pop('weaving', 'muted'); return; }
   L.wv = 0; L.b++; L.n++; L.yb++;
+  const hb = w.swap && houseOf(w, p);
+  if (hb) goodsOf(hb).c++; // on the weaver's own beds, or on the pile by the loom until a house comes for it
   pop('a blanket', 'muted');
   if (L.n === 1) milestone(w, `${p.name} cuts the first blanket down off the loom: goat hair, grey and brown, rough as a dog's back and as warm. It goes on the bed where the youngest sleep. Nobody on ${w.name} has slept under cloth before.`);
   else if (L.n === 50 || L.n === 200 || L.n === 1000) log(w, `${L.n} blankets have come off the loom.`, 'good');
@@ -5457,6 +5466,7 @@ const SKILL_MARKS = [
     ale: (p) => `${p.name}'s ale is talked of round every hearth: clear, strong, and it keeps through the summer.` }],
 ];
 function practise(w, p, k, g, master) {
+  if (master && w.swap) { const b = houseOf(w, p); if (b && b.gp >= PANTRY_KEEP) g *= PANTRY_LEARN; } // grain put by: whole days for the work
   const s = skillOf(p, k), n = Math.min(100, Math.round((s + g * (1 - s / 110)) * 100) / 100);
   (p.sk || (p.sk = {}))[k] = n;
   if (!master) return;
@@ -5585,6 +5595,181 @@ function learnDone(w, p, t, pop) {
   const o = T.of(w);
   if (o && o.nm) (p.skb || (p.skb = {}))[T.k] = o.nm; // who taught them
   pop('learning', 'muted');
+}
+// ---------- swaps between the houses ----------
+// What the trades make no longer goes straight into one heap for all. A new blanket stays in the weaver's house until
+// a house short of one sends someone over for it; the potter keeps a few jars beyond what the stores need, and every
+// house wants one crock of its own by the door; in autumn and winter a house fetches a jug of ale from the brewer's
+// for a bitter night. Whoever goes carries the price over: a basket of grain, or a round off the cheese rack when
+// grain is short and the rack is full, or (when the trade house's own store is full) only a promise of help.
+// The grain goes into the trade house's own store (b.gp): it eats from it once the store is over PANTRY_KEEP,
+// and keeps the rest put by for a hungry spring, when it still eats while the common bowls are half empty.
+// A master whose house has grain put by can give whole days to the work and learns faster.
+// b.gd { j crock, c blankets on the beds, a jugs } what a house holds; b.gp grain put by, b.gq cheese rounds put by,
+// b.sd day it last sent anyone out, b.dk day it last drank its jug or ate its cheese on a bitter night.
+// w.swap { n swaps ever, y this year, yk { j, c, a } this year, yg grain paid this year, g ever, q cheese ever,
+//   f favours ever, h day a trade house was seen eating its own store while the village went short, last { a, s, k, p, t } }
+const SWAP_PRICE = { j: 15, c: 40, a: 6 }; // grain a jar, a blanket and a jug of ale fetch
+const SWAP_KEEP = 150;       // grain per islander in the common store before anyone has grain to pay with
+const SWAP_CHEESE = 20;      // rounds on the rack before one goes over instead of grain
+const SWAP_HANDS = 1;        // out on a swap at once, plus one per 30 islanders
+const PANTRY_KEEP = 40;      // grain a trade house keeps put by; over this it eats from its own store
+const PANTRY_CAP = 120;      // most it keeps
+const PANTRY_LEARN = 1.25;   // a master with grain put by learns this much faster
+const HOUSE_JARS = 1;        // a crock by the door
+const JUG_GUARD = 0.85;      // on a bitter night a jug by the fire keeps the cold off the frail this much
+const newSwap = () => ({ n: 0, y: 0, yk: { j: 0, c: 0, a: 0 }, yg: 0, g: 0, q: 0, f: 0, h: -9, last: null, ks: {} });
+const SWAP_GOODS = { j: 'a jar', c: 'a blanket', a: 'a jug of ale' };
+const goodsOf = (b) => b.gd || (b.gd = { j: 0, c: 0, a: 0 });
+const livedHouses = (w) => w.buildings.filter((b) => isHouse(b) && b.progress >= 1 && w.people.some((p) => p.home === b.id));
+const storeJars = (w) => Math.min(POT_MAX, Math.ceil(w.food / JAR_HOLD));
+const aleKeep = (w) => Math.ceil(w.people.length * ALE_CUP) + 2;
+// houses still waiting for a crock (the potter's own house takes one off the stack)
+function crocksWanted(w) {
+  if (!w.swap || !w.pot) return 0;
+  let n = 0;
+  for (const b of livedHouses(w)) if ((b.gd ? b.gd.j : 0) < HOUSE_JARS) n++;
+  return n;
+}
+// the house each trade works from and whether it has anything to spare
+function swapSellers(w) {
+  const cc = cacheOf(w);
+  if (cc.swapSt === w.t) return cc.swapS;
+  const s = {}, c = clock(w.t);
+  const P = w.pot, pm = P && aliveId(w, P.id), pb = houseOf(w, pm);
+  if (pb && P.j >= 1 && P.j > storeJars(w)) s.j = pb;
+  const L = w.loom, lm = L && aliveId(w, L.id), lb = houseOf(w, lm);
+  if (lb && goodsOf(lb).c > BLANKET_HOUSE) s.c = lb;
+  const A = w.ale, am = A && aliveId(w, A.id), ab = houseOf(w, am);
+  if (ab && c.season >= 2 && A.a >= aleKeep(w) + 1) s.a = ab;
+  cc.swapSt = w.t; cc.swapS = s;
+  return s;
+}
+function swapTask(w, p, c) {
+  const S = w.swap;
+  if (!S || c.hour < 9 || c.hour > 16) return null;
+  const wx = w.wx ? w.wx.k : 'clear';
+  if (wx === 'snow' || wx === 'storm') return null;
+  const a = ageY(w, p);
+  if (a < 14 || a > 60) return null;
+  const hb = houseOf(w, p), day = dayNo(w);
+  if (!hb || hb.sd === day || w.res['sw' + hb.id] != null) return null;
+  const cc = cacheOf(w);
+  if (cc.swapNone === w.t) return null;
+  if (cc.swapT !== w.t) { cc.swapT = w.t; cc.swapN = 0; for (const o of w.people) if (o.task && o.task.k === 'swap') cc.swapN++; }
+  if (cc.swapN >= SWAP_HANDS + Math.floor(w.people.length / 30)) return null;
+  const sel = swapSellers(w);
+  if (!sel.j && !sel.c && !sel.a) { cc.swapNone = w.t; return null; }
+  const g = goodsOf(hb);
+  let k = null;
+  if (sel.c && sel.c !== hb && g.c < BLANKET_HOUSE) k = 'c';
+  else if (sel.j && sel.j !== hb && g.j < HOUSE_JARS) k = 'j';
+  else if (sel.a && sel.a !== hb && g.a < 1) k = 'a';
+  if (!k) return null;
+  const sb = sel[k], m = { j: w.pot, c: w.loom, a: w.ale }[k];
+  cc.swapN++;
+  return { k: 'swap', key: 'sw' + hb.id, x: sb.x, y: sb.y + 1, h: 1, q: k, s: sb.id, hb: hb.id, sn: m.nm };
+}
+// at the trade house door: the price is handed over and the good taken
+function swapTrade(w, p, t) {
+  const S = w.swap, sb = w.buildings.find((o) => o.id === t.s), hb = w.buildings.find((o) => o.id === t.hb);
+  if (!S || !sb || !hb) return false;
+  const k = t.q;
+  if (k === 'c') { const g = goodsOf(sb); if (g.c <= BLANKET_HOUSE) return false; g.c--; }
+  else if (k === 'j') { if (!w.pot || w.pot.j < 1) return false; w.pot.j--; }
+  else if (k === 'a') { if (!w.ale || w.ale.a < 1) return false; w.ale.a = Math.round((w.ale.a - 1) * 100) / 100; }
+  const price = SWAP_PRICE[k], room = PANTRY_CAP - (sb.gp || 0), C = w.cheese;
+  let pk = 'favour';
+  if (room >= price && w.food >= w.people.length * SWAP_KEEP + price) {
+    w.food = Math.round((w.food - price) * 100) / 100; sb.gp = Math.round(((sb.gp || 0) + price) * 100) / 100;
+    S.yg += price; S.g += price; pk = 'grain';
+  } else if (C && C.c > SWAP_CHEESE) { C.c--; sb.gq = (sb.gq || 0) + 1; S.q++; pk = 'cheese'; }
+  else S.f++;
+  hb.sd = dayNo(w);
+  S.n++; S.y++; S.yk[k]++;
+  t.pk = pk;
+  S.last = { a: p.name, s: t.sn, k, p: pk, t: w.t };
+  const first = (S.ks || (S.ks = {}));
+  if (!first[k]) {
+    first[k] = 1;
+    const pay = pk === 'grain' ? `a basket of grain` : pk === 'cheese' ? 'a round of cheese' : 'a promise of a day at the harvest';
+    const what = { j: `one of ${t.sn}'s jars, for a crock by the door of ${poss(p)} own house`, c: `a blanket off ${t.sn}'s loom for the beds at home`, a: `a stoppered jug of ${t.sn}'s ale for the cold nights` }[k];
+    log(w, S.n === 1
+      ? `${p.name} walks over to ${t.sn}'s house with ${pay} on ${poss(p)} hip, and walks home with ${what}. It is the first swap between two houses on ${w.name}: what one house makes past its own needs goes to the others, and something comes back for it.`
+      : `${p.name} takes ${pay} to ${t.sn}'s door and comes back with ${what}.`, 'good');
+  }
+  return true;
+}
+function swapDone(w, t) {
+  const hb = w.buildings.find((o) => o.id === t.hb);
+  if (hb) goodsOf(hb)[t.q]++;
+}
+// once a day: blankets counted, crocks, jugs and cheese for the bitter nights, empty houses' stores back to the heap
+function swapDay(w, c) {
+  const S = w.swap, day = dayNo(w), wx = w.wx ? w.wx.k : 'clear';
+  if (!S) return;
+  const bitter = (wx === 'cold' && c.season === 3) || w.stats.cold;
+  if (c.doy === 0) {
+    if (S.y) log(w, `Over the year ${plural(S.y, 'swap', 'swaps')} went between the houses: ${[S.yk.c && plural(S.yk.c, 'blanket', 'blankets'), S.yk.j && plural(S.yk.j, 'jar', 'jars'), S.yk.a && plural(S.yk.a, 'jug', 'jugs') + ' of ale'].filter(Boolean).join(', ')}, for ${S.yg} grain.`, 'info');
+    S.y = 0; S.yg = 0; S.yk = { j: 0, c: 0, a: 0 };
+  }
+  const P = w.pot, pb = P && houseOf(w, aliveId(w, P.id));
+  const A = w.ale, ab = A && houseOf(w, aliveId(w, A.id));
+  let blank = 0;
+  for (const b of w.buildings) {
+    if (!isHouse(b) || b.progress < 1) continue;
+    const g = b.gd;
+    if (g) blank += g.c;
+    if (b === pb && P.j >= 1 && (!g || g.j < HOUSE_JARS)) { P.j--; goodsOf(b).j++; } // the potter's own crock
+    const home = w.people.some((p) => p.home === b.id);
+    if (!home) { // nobody left: what was put by goes back to the common store
+      if (b.gp) { w.food = Math.round((w.food + b.gp) * 100) / 100; b.gp = 0; }
+      if (b.gq && w.cheese) { w.cheese.c = Math.min(CHEESE_RACK, w.cheese.c + b.gq); b.gq = 0; }
+      continue;
+    }
+    if (c.doy === 0 && g && g.j > 0) for (let k = g.j; k > 0; k--) if (rnd(w) < POT_BREAK) { g.j--; if (P) P.broke++; }
+    if (bitter && b.dk !== day) { // a bitter night: the jug comes down off the shelf, the cheese out of the crock
+      if (b === ab && A.a >= 1) b.dk = day; // the brewer's house drinks from the vat
+      else if (g && g.a > 0) { g.a--; b.dk = day; if (A) { A.yd++; A.d++; } }
+      if (b.gq > 0) { b.gq--; b.dk = day; }
+    }
+  }
+  if (w.loom) w.loom.b = blank;
+}
+// supper from a house's own store: once it is over what they keep put by, or when the common bowls are short
+function pantrySupper(w, short) {
+  if (!w.swap) return null;
+  let fed = null;
+  for (const b of w.buildings) {
+    if (!b.gp || b.gp < 1) continue;
+    if (!short && b.gp <= PANTRY_KEEP) continue;
+    const ps = w.people.filter((p) => p.home === b.id);
+    const n = Math.min(ps.length, Math.floor(short ? b.gp : b.gp - PANTRY_KEEP));
+    if (n <= 0) continue;
+    b.gp = Math.round((b.gp - n) * 100) / 100;
+    fed ||= new Set();
+    for (let k = 0; k < n; k++) fed.add(ps[k].id);
+    if (short && w.swap.h !== dayNo(w) - 1 && w.swap.h !== dayNo(w)) {
+      const ht = houseTrade(w, b);
+      if (ht) log(w, `The bowls are short at every hearth, but the ${ht.n >= 2 ? ht.T.house : ht.T.who + "'s household"} still eat${ht.n >= 2 ? '' : 's'} their fill: the grain the other houses paid for their ${{ pot: 'jars', loom: 'blankets', ale: 'ale' }[ht.T.k]} is put by under their own roof.`, 'info');
+    }
+    if (short) w.swap.h = dayNo(w);
+  }
+  return fed;
+}
+// how well a house keeps the cold off its frail: blankets on its own beds, and its jug or its cheese on a bitter night
+export function houseGuard(w, b) {
+  if (!w.swap || !b) return 1;
+  const g = b.gd, cv = g ? Math.min(1, g.c / BLANKET_HOUSE) : 0;
+  return (1 - cv * BLANKET_GUARD) * (b.dk === dayNo(w) ? JUG_GUARD : 1);
+}
+export function swapsNow(w) {
+  const S = w.swap;
+  if (!S) return null;
+  let gp = 0, crocks = 0, homes = 0, beds = 0;
+  for (const b of livedHouses(w)) { gp += b.gp || 0; homes++; if (b.gd) { if (b.gd.j) crocks++; beds += Math.min(BLANKET_HOUSE, b.gd.c); } }
+  return { n: S.n, y: S.y, yk: S.yk, yg: S.yg, g: S.g, q: S.q, f: S.f, out: w.people.filter((p) => p.task && p.task.k === 'swap').length,
+    put: Math.floor(gp), crocks, homes, beds: homes ? Math.round(beds / (homes * BLANKET_HOUSE) * 100) / 100 : 0, last: S.last };
 }
 // ---------- foot rot ----------
 // A long wet spell turns a full pen into a wallow of mud and dung, and the hooves go soft in it. One goat
@@ -6440,7 +6625,8 @@ function lifeAndDeath(w, c) {
   const pop = w.people.length;
   const wx = w.wx ? w.wx.k : 'clear';
   const bitter = wx === 'cold' && c.season === 3; // a deep frost reaches the frail even by the fire
-  const fed = (cheeseFed(w) ? CHEESE_GUARD : 1) * (1 - loomCover(w) * BLANKET_GUARD); // a wedge of cheese by the fire on the bitter days, a blanket on the bed
+  const fed0 = (cheeseFed(w) ? CHEESE_GUARD : 1), fed1 = fed0 * (1 - loomCover(w) * BLANKET_GUARD); // a wedge of cheese by the fire on the bitter days, a blanket on the bed
+  const guard = w.swap && (w.stats.cold || bitter) ? new Map() : null; // once blankets are swapped, each house's own beds count
   const dry = thirst(w) * SPRING_THIRST * (wx === 'heat' ? 2 : 1); // too little water carried up from the pool yesterday
   for (const p of w.people) {
     if (p.dead) continue;
@@ -6450,6 +6636,11 @@ function lifeAndDeath(w, c) {
     if (dry && frail) risk += dry;
     if (a > 45) { const k = (a - 45) / 30; risk += k * k * k * 0.012; }
     if (a < 2) risk += 0.0002;
+    let fed = fed1;
+    if (guard && frail && p.home != null) {
+      if (!guard.has(p.home)) guard.set(p.home, houseGuard(w, w.buildings.find((b) => b.id === p.home)));
+      fed = fed0 * guard.get(p.home);
+    }
     if (w.stats.cold && frail) risk += 0.006 * fed;
     if (bitter && frail) risk += 0.0008 * fed;
     if (wx === 'heat' && a > 65) risk += 0.0006;
@@ -6576,6 +6767,7 @@ function release(w, p) {
     p.x = w.canoe.bx + 0.5; p.y = w.canoe.by + 0.5; w.canoe.at = null;
   }
   if (p.task && p.task.k === 'wrack' && p.task.b === 1) wrackDone(w, p, p.task, () => {}); // called in with a full basket: it is tipped on the field on the way home
+  if (p.task && p.task.k === 'swap' && p.task.b === 1) swapDone(w, p.task); // called in on the way home: the good still goes home with them
   if (p.task && p.task.k === 'water' && w.spring) { // back with the water, or the carry is given up
     if (w.spring.o > 0) w.spring.o--;
     if (p.task.b === 1) { w.spring.c++; w.spring.n++; w.spring.yc++; } // called in on the way home: the water still comes in with them
@@ -6733,6 +6925,9 @@ function pickTask(w, p, c) {
   // the summer milk in the pails: curdled, pressed and set out on the rack
   const zk = cheeseTask(w);
   if (zk) return zk;
+  // over to a trade house with a basket of grain, for a blanket, a crock or a jug of ale
+  const swk = swapTask(w, p, c);
+  if (swk) return swk;
   // a scarecrow for the fields, or a found-out one moved where the rooks have not seen it
   const sck = scareTask(w, c);
   if (sck) return sck;
@@ -7472,6 +7667,10 @@ function act(w, p, c, fx) {
   t.h--;
   if (t.h > 0) return;
   if (t.k === 'water' && !t.b && w.spring) { t.b = 1; t.x = w.spring.x; t.y = w.spring.y; t.h = 1; return; } // filled at the pool: the long walk home
+  if (t.k === 'swap' && !t.b) { // at the trade house door: the price handed over, and home with the good
+    const hb = swapTrade(w, p, t) && w.buildings.find((o) => o.id === t.hb);
+    if (hb) { t.b = 1; t.x = hb.x; t.y = hb.y + 1; t.h = 1; return; }
+  }
   if (t.k === 'wrack' && !t.b) { // the basket is full of weed: up the beach to the field
     const f = w.fields.find((o) => o.id === t.f);
     if (f && !f.mk) { t.b = 1; t.x = f.x; t.y = f.y; t.h = MUCK_WORK; return; }
@@ -7560,6 +7759,8 @@ function finish(w, p, t, c, fx) {
     muckDone(w, p, t, pop);
   } else if (t.k === 'wrack') {
     if (t.b) wrackDone(w, p, t, pop);
+  } else if (t.k === 'swap') {
+    if (t.b) { swapDone(w, t); pop(SWAP_GOODS[t.q], 'muted'); }
   } else if (t.k === 'cheese') {
     cheeseDone(w, p, pop);
   } else if (t.k === 'weave') {
@@ -9158,6 +9359,20 @@ const MIGRATIONS = {
       if (b) (b.tr || (b.tr = {}))[T.k] = 1;
     }
   },
+  // v76 -> v77: swaps between the houses (w.swap, b.gd/gp/gq/sd/dk). The blankets already woven are shared out over the
+  // lived-in houses, two to a house, the weaver's own first; any over that stay in the weaver's house to be fetched.
+  // Nobody has a crock or a jug at home yet, and no trade house has grain put by.
+  76: (w) => {
+    w.swap = w.pot || w.loom || w.ale ? newSwap() : null;
+    if (!w.swap || !w.loom || !w.loom.b) return;
+    const L = w.loom, m = L.id != null && w.people.find((p) => p.id === L.id);
+    const wb = m && m.home != null ? w.buildings.find((b) => b.id === m.home && b.progress >= 1) : null;
+    const homes = livedHouses(w).sort((a, b) => (a === wb ? -1 : b === wb ? 1 : a.id - b.id));
+    let left = L.b;
+    for (const b of homes) { const n = Math.min(BLANKET_HOUSE, left); goodsOf(b).c = n; left -= n; if (!left) break; }
+    if (left && (wb || homes[0])) goodsOf(wb || homes[0]).c += left;
+    else if (left) L.b -= left;
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -9242,6 +9457,7 @@ export function summary(w) {
     wrecks: w.wreck ? w.wreck.n : 0, wreckSaved: w.wreck ? w.wreck.s : 0, wreckDrowned: w.wreck ? w.wreck.dr : 0,
     wreckNow: w.wreck && w.wreck.cur ? w.wreck.cur.st : null, wreckWho: w.wreck && w.wreck.cur ? (w.wreck.cur.st === 'carry' || w.wreck.cur.k === 'saved' ? w.wreck.cur.nm : null) : null,
     wreckLast: (w.wreck && w.wreck.last) || null,
+    swaps: swapsNow(w),
     frosts: w.frost ? w.frost.n : 0, frostKilled: w.frost ? w.frost.k : 0, frostYear: w.frost ? w.frost.y : 0,
     frostBlack: w.fields.filter((f) => f.fr != null).length,
     surges: w.surge ? w.surge.n : 0, saltNow: w.surge && w.surge.s ? w.fields.filter((f) => f.sa != null).length : 0,
