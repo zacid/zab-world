@@ -2,13 +2,6 @@
 
 ## Owner requests (do these next, one per visit)
 
-- Labour, part 1, trades for people: every adult has a main trade (woodcutter, farmer, herder, fisher, hunter,
-  builder, potter, weaver, brewer, healer). They do that work first and fall back to general work when the village
-  needs it (everyone still turns out for the harvest). Around 13-14, after the night at the stones, a young islander
-  takes a trade: apprenticed to a parent, to someone they already work beside, or to what the village is short of.
-  Skill grows with practice and slows with age, and shows in the work (a skilled woodcutter fells faster, a skilled
-  potter cracks fewer jars). Show the trade and skill in the person panel ("Hamor, woodcutter, skilled") and in the
-  diaries. Fit it to the workshops that already exist; do not rebuild them.
 - Labour, part 2, wood as real work: felled logs are carried to a woodyard by the village (people walk back with logs
   on their shoulders), split and stacked there into two stocks, firewood for the hearths and timber for building that
   must season a year before use. Draw the woodyard stacks at their real size. Rain on an open stack spoils a little
@@ -872,3 +865,14 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A baby who lives past forty days could be named at the hearth (a naming day), instead of named at birth.
 - Speed: on an idle machine seed 4242 runs ~1.9 s per year at ~200 people around Y80 (check.mjs averages
   ~2 s/yr over 100 years). That is above the 1.5 s target and was so before the midwife; worth a profiling visit.
+- Trades are done (w.jobs; p.tr, p.ty, p.sk[farm|wood|build|fish|hunt|herd]; jobTask/jobFirst/jobHands/jobPractise,
+  thatchTask in sim.js). Follow-ups:
+  - Woodcutters keep the pile at 1.5x woodTarget, so timber reaches 3000-4000 by Y100 on test seeds. Part 2 (woodyard,
+    firewood vs seasoned timber) should give that wood a use or slow the felling.
+  - Fishers practise far more often than anyone (about 200 casts a year) and the beach is everyone's fallback. A fisher
+    trade could own the shore once the dugout or nets come, and others fish only in lean times.
+  - The spring change of trade rarely fires (gap must be 1.5 people each way). A widow or a hurt hunter could change
+    trade too. A craft master's apprentice could keep their work trade until the craft passes to them.
+  - A skilled builder's houses could last longer between roofs; a master farmer could read the soil and leave a
+    tired field fallow before it fails.
+  - Fresh thatch (b.th) holds a storm roof half the time. Could be drawn as a paler gold roof for a year.

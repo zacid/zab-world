@@ -96,7 +96,15 @@ function moveCam(target) {
   if (!target && Math.abs(t.x - cam.x) + Math.abs(t.y - cam.y) < 0.5) { cam = null; returning = false; }
   applyView();
 }
+// what they are at, and whether it is their own trade's work or a hand lent to another's
 function doing(p) {
+  const text = doingNow(p), t = p.task, k = t && S.JOB_OF[t.k];
+  if (!k || !p.tr || p.asleep || p.sick || t.eve) return text;
+  const tr = S.tradeOf(w, p), a = S.ageY(w, p);
+  if (!tr || tr.craft || tr.k === k || a < 14 || a >= 65) return text;
+  return text + (t.k === 'harvest' ? `, out with everyone for the harvest` : `, lending a hand (${tr.who})`);
+}
+function doingNow(p) {
   const a = Math.floor(S.ageY(w, p));
   if (p.sick) return p.asleep ? 'tossing with fever' : 'laid up with fever';
   if (p.cg && a < 14) return p.asleep ? 'whooping in the night' : a < 1 ? 'a baby with the whooping cough' : 'kept by the door with the whooping cough';
@@ -177,6 +185,7 @@ function doing(p) {
   if (p.task && p.task.k === 'street') return p.x === p.px && p.y === p.py ? (p.task.key === 'sr0' ? 'cutting the turf off the next stretch of the street' : 'beating the street flat and setting stones along its edge') : 'carrying a spade and a basket of beach stones up the street';
   if (p.task && p.task.k === 'hall') return p.x === p.px && p.y === p.py ? (w.street && w.street.hb * 2 > S.HALL_WORK ? 'up on the hall roof, pegging down thatch' : 'raising an oak post for the hall') : 'going to work on the hall';
   if (p.task && p.task.k === 'barter') { const B = w.land && w.land.cur, g = B && B.gs[0]; return p.x === p.px && p.y === p.py ? `haggling with ${g ? g.nm : 'the traders'} ${B && B.mk ? 'at the far-isle trestle' : 'under the lean-to'}` : B && B.mk ? 'going over to the far-isle trestle on the green' : 'going down to the jetty to see what the boat has brought'; }
+  if (p.task && p.task.k === 'thatch') { const b = w.buildings.find((o) => 'rt' + o.id === p.task.key); return p.x === p.px && p.y === p.py ? (b && b.tp ? 'up on a roof, pegging down new thatch' : 'up on a roof, raking off the old grey thatch') : 'carrying bundles of reed to a roof'; }
   if (p.task && p.task.k === 'chop' && p.task.ax) return 'felling trees with a good grey axe from the far isle';
   if (p.task && p.task.k === 'pit') return p.x === p.px && p.y === p.py ? 'digging the bear pit by the bee logs' : 'going to dig at the bear pit';
   if (p.task && p.task.k === 'crowman') return p.x === p.px && p.y === p.py ? (p.task.o >= 0 ? 'standing the scarecrow up where the rooks have not seen it' : 'driving in the poles for a scarecrow') : p.task.o >= 0 ? 'carrying a found-out scarecrow to a new field' : 'carrying poles and an old hide out to the fields';
@@ -255,11 +264,17 @@ function drawWho() {
     else if (o.ap === p.id) kin.push(['learning', `the ${T.who}'s trade from ${link(o.id)} <span class="m">(${sk})</span>`]);
     else if (sk >= 15) kin.push(['knows', `the ${T.who}'s work, ${S.skillWord(sk)} <span class="m">(${sk})</span>`]);
   }
+  const tr = S.tradeOf(w, p);
+  if (tr && !tr.craft) {
+    const sk = Math.floor(tr.sk), by = p.skb && p.skb[tr.k];
+    kin.push(['trade', `${tr.who}, ${S.skillWord(sk)} <span class="m">(${sk}) · since year ${p.ty}${by ? ` · went into it with ${esc(by)}` : ''}${a >= 65 ? ' · too old for the work now' : ''}</span>`]);
+  }
+  for (const k of Object.keys(S.JOBS)) { const sk = Math.floor(S.skillOf(p, k)); if (k !== p.tr && sk >= 15) kin.push(['knows', `the ${S.JOBS[k].who}'s work, ${S.skillWord(sk)} <span class="m">(${sk})</span>`]); }
   const ht = p.home != null && S.houseTrade(w, w.buildings.find((b) => b.id === p.home));
   if (ht) kin.push(['lives in', `the ${ht.now ? '' : 'old '}${ht.n >= 2 ? ht.T.house + "'" : ht.T.who + "'s"} house`]);
   if (p.cl) kin.push(['wears', esc(`the pelt of ${p.cl.nm}` + (p.cl.by !== p.name ? `, killed by ${p.cl.by} in year ${p.cl.y}` : `, killed in year ${p.cl.y}`))]);
   el.innerHTML = `<div class="hd">Following <span class="x" data-close>✕</span></div>` +
-    `<b>${esc(p.name)}</b>${by ? ` <span class="by">${esc(by)}</span>` : ''} <span class="m">${p.sex === 'f' ? 'woman' : 'man'}${a < 14 ? ' (child)' : ''}, ${a} yrs</span>` +
+    `<b>${esc(p.name)}</b>${by ? ` <span class="by">${esc(by)}</span>` : ''}${tr && tr.sk != null ? `, ${tr.who}, ${S.skillWord(Math.floor(tr.sk))}` : ''} <span class="m">${p.sex === 'f' ? 'woman' : 'man'}${a < 14 ? ' (child)' : ''}, ${a} yrs</span>` +
     (w.heal && w.heal.id === p.id ? ` <span class="herb">${p.sex === 'f' ? 'herb-woman' : 'herb-man'}</span>` : '') +
     (w.goats && w.goats.hid === p.id ? ' <span class="goat">goatherd</span>' : '') +
     `<div class="do">${doing(p)}${!track ? ' · <a data-id="' + p.id + '">find</a>' : ''} · <a class="tree" data-tree="${p.id}">family tree</a></div>` +
@@ -2323,7 +2338,9 @@ function frame() {
       const cr = ht && ht.now && S.summary(w).crafts[ht.T.k];
       const g = b.gd, has = w.swap ? [g && g.c ? `${g.c} ${g.c === 1 ? 'blanket' : 'blankets'}` : 'no blanket', g && g.j ? 'a crock' : null, g && g.a ? `${g.a === 1 ? 'a jug' : g.a + ' jugs'} of ale` : null,
         b.gp >= 1 ? `${Math.floor(b.gp)} grain put by` : null, b.gq ? `${b.gq} ${b.gq === 1 ? 'cheese' : 'cheeses'} put by` : null].filter(Boolean) : [];
-      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : 'nobody lives here now'}${b.dmg ? ' · <span class="bad">roof down</span>' : ''}` +
+      const thatcher = w.people.find((p) => p.task && p.task.k === 'thatch' && p.task.key === 'rt' + b.id && p.x === p.px && p.y === p.py);
+      const roof = b.dmg ? '' : thatcher ? ` · <span class="fest">${esc(thatcher.name)} ${b.tp ? 'pegging new thatch on' : 'stripping the old thatch off'} the roof</span>` : b.th != null ? ` · ${S.thatchFresh(w, b) ? 'new thatch' : 'thatched'} in year ${b.th}` : '';
+      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : 'nobody lives here now'}${b.dmg ? ' · <span class="bad">roof down</span>' : ''}${roof}` +
         (has.length && in_.length ? `<br><span class="m">${has.join(' · ')}</span>` : '') +
         (ht ? `<br><span class="m">${cr ? `${esc(cr.nm)} is the ${ht.T.who}, ${cr.word}${cr.ap ? ` · ${esc(cr.ap)} learning beside them` : ''} · ` : ''}${ht.n >= 2 ? `${ht.n} ${ht.T.who}s in the family line${ht.now ? '' : ', who worked from here once'}` : ht.now ? `the trade came to this house with ${cr ? esc(cr.nm) : 'the last master'}` : ''}</span>` : '');
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
@@ -3037,7 +3054,7 @@ const RES_GROUPS = [
   ['Fields', ['muck', 'frost', 'tide', 'rust', 'rogue', 'smudge', 'rook', 'rat']],
   ['Beasts', ['wild', 'lone', 'bear', 'hunt', 'goat', 'dog']],
   ['Sea & sky', ['canoe', 'squall', 'seal', 'whale', 'wreck', 'wade', 'isle', 'jetty', 'raid', 'watch', 'moon', 'lore', 'fogl', 'bow', 'horn', 'blaze']],
-  ['Folk', ['by', 'race', 'tale', 'stones', 'grave']],
+  ['Folk', ['trade', 'by', 'race', 'tale', 'stones', 'grave']],
 ];
 const RES_KEY = 'island.stats';
 let resOpen = (() => { try { return localStorage.getItem(RES_KEY) === 'open'; } catch { return false; } })();
@@ -3132,6 +3149,7 @@ function updatePanels() {
     ...(s.whales ? [['whale', 'Whales', `${s.whaleLeft != null ? `<span class="fest">a whale on the beach · ${s.whaleCutting} cutting</span> · ` : ''}<span class="m">${s.whales} stranded · ${s.whaleMeat.toLocaleString()} meat cut${w.whale.last ? ` · last ${when(w.whale.last)}` : ''}</span>`]] : []),
     ...(s.wrecks ? [['wreck', 'Wrecks', `${s.wreckNow === 'lie' ? '<span class="bad">someone lying in the surf by a wreck</span> · ' : s.wreckNow === 'carry' ? `<span class="fest">carrying ${esc(s.wreckWho)} up from the beach</span> · ` : ''}<span class="m">${s.wrecks} washed up · ${s.wreckSaved} carried in alive${s.wreckDrowned ? ` · ${s.wreckDrowned} dead` : ''}${w.wreck.last ? ` · last ${when(w.wreck.last)}` : ''}</span>`]] : []),
     ...(s.blazeFires ? [['blaze', 'Fire', `${s.blaze ? `<span class="bad">the woods are burning · ${s.blazeAlight} alight · ${s.blazeFighting} beating</span> · ` : ''}<span class="m">${s.blazeFires} ${s.blazeFires === 1 ? 'fire' : 'fires'} · ${s.blazeBurnt.toLocaleString()} acres burnt${!s.blaze && w.blaze.last >= 0 ? ` · last ${when(w.blaze.last)}` : ''}</span>`]] : []),
+    ...(s.jobs ? [['trade', 'Trades', `${Object.keys(S.JOBS).filter((k) => s.jobs.have[k]).map((k) => `${s.jobs.have[k]} ${s.jobs.have[k] === 1 ? S.JOBS[k].who : S.JOBS[k].many}`).join(' · ')}${s.jobs.skilled ? ` <span class="m">(${s.jobs.skilled} skilled)</span>` : ''}${s.thatching ? ` <span class="fest">${s.thatching} on the roofs, thatching</span>` : ''}`]] : []),
     ...(named.length ? [['by', 'Named', `<span class="by">${named.map((p) => esc(p.name + ' ' + S.byname(p))).join(' · ')}</span>`]] : []),
     ...(s.race || s.racing ? [['race', 'Race', `${s.racing ? `<span class="fest">${s.racing} out to the stake and back</span> · ` : s.raceWin ? `<span class="fest">${esc(s.raceWin)} in the oak wreath</span> · ` : ''}<span class="m">${s.races} run at midsummer${s.raceLast ? ` · last won by ${esc(s.raceLast.nm)}, ${s.raceLast.a}, in year ${s.raceLast.y}` : ''}</span>`]] : []),
     ...(s.tales ? [['tale', 'Tales', `${s.tales} <span class="m">told on the longest night${w.tale.lore ? ' · the children heed the fog' : ''}</span>`]] : []),

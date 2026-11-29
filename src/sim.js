@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 82;
+export const SIM_VERSION = 83;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -642,7 +642,7 @@ export function genesis(seed, epoch) {
     beasts: [], fauna: null, fest: { y: 0, on: -1, n: 0, k: 0 }, tale: null,
     fever: { k: 0, n: 0, d: 0, all: 0 },
     wear: new Array(MAP * MAP).fill(0),
-    graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, smudge: null, moon: null, rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, surge: null, ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, mkt: null, street: null, roll: [],
+    graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, smudge: null, moon: null, rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, surge: null, ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, mkt: null, street: null, jobs: null, roll: [],
   };
   // name the island
   let nm = '';
@@ -718,13 +718,13 @@ function findShore(w) {
 const personShape = (o) => ({
   id: o.id, name: o.name, sex: o.sex, born: o.born, mother: o.mother, father: o.father, partner: o.partner, home: o.home,
   wants: o.wants, lastBirth: o.lastBirth, hunger: o.hunger, x: o.x, y: o.y, px: o.px, py: o.py, task: o.task, asleep: o.asleep,
-  haul: o.haul, dd: o.dd, sick: o.sick, imm: o.imm, tend: o.tend, hurt: o.hurt, mourn: o.mourn, cl: o.cl, cg: o.cg, cgi: o.cgi, fi: o.fi, vg: o.vg, vr: o.vr, cw: o.cw, cf: o.cf, sk: o.sk, skb: o.skb, am: o.am, mw: o.mw,
+  haul: o.haul, dd: o.dd, sick: o.sick, imm: o.imm, tend: o.tend, hurt: o.hurt, mourn: o.mourn, cl: o.cl, cg: o.cg, cgi: o.cgi, fi: o.fi, vg: o.vg, vr: o.vr, cw: o.cw, cf: o.cf, sk: o.sk, skb: o.skb, am: o.am, mw: o.mw, tr: o.tr, ty: o.ty,
 });
 const fieldShape = (o) => ({
   id: o.id, x: o.x, y: o.y, stage: o.stage, growth: o.growth, rg: o.rg, rl: o.rl, ru: o.ru, fr: o.fr, burnt: o.burnt,
   lost: o.lost, root: o.root, flat: o.flat, mk: o.mk, fence: o.fence, hg: o.hg, sa: o.sa, sw: o.sw, sl: o.sl,
 });
-const buildingShape = (o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, progress: o.progress, hands: o.hands, dmg: o.dmg, tie: o.tie, burnt: o.burnt, tr: o.tr, gd: o.gd, gp: o.gp, gq: o.gq, sd: o.sd, dk: o.dk });
+const buildingShape = (o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, progress: o.progress, hands: o.hands, dmg: o.dmg, tie: o.tie, burnt: o.burnt, th: o.th, tp: o.tp, tr: o.tr, gd: o.gd, gp: o.gp, gq: o.gq, sd: o.sd, dk: o.dk });
 // rebuild a list loaded from JSON in the shared shape, keeping any key the shape does not know about
 function reshape(list, make) {
   if (!list) return list;
@@ -995,6 +995,7 @@ function daily(w, c, fx) {
   if (w.goats !== undefined) goatDay(w, c);
   if (w.loom !== undefined) loomDay(w, c, wx);
   if (w.ale !== undefined) aleDay(w, c, wx);
+  if (w.jobs !== undefined) jobsDay(w, c);
   if (w.pot || w.loom || w.ale) { tradesDay(w); if (!w.swap) w.swap = newSwap(); swapDay(w, c); }
   if (w.muck) { muckDay(w); wrackDay(w); }
   soilDay(w);
@@ -1180,6 +1181,7 @@ function storm(w) {
     if (standing.length) {
       const b = standing[ri(w, standing.length)];
       if (b.tie && rnd(w) < LORE_HOLD) { s.held = (s.held || 0) + 1; w.lore.s++; w.lore.y++; }
+      else if (thatchFresh(w, b) && rnd(w) < THATCH_HOLD) { s.th = (s.th || 0) + 1; } // new thatch, pegged tight: the wind cannot get under it
       else { b.progress = 0.75; b.dmg = 1; b.tie = undefined; s.r++; }
     }
   }
@@ -1309,6 +1311,7 @@ function endSpell(w, s) {
     text = n === 1 ? `A storm tears across ${w.name}` : `${len} of storms ${v('batter')} ${w.name}`;
     text += hurt.length ? `: ${hurt.join(', ')}.` : ', but the village holds.';
     if (s.held) text += ` The stones on the thatch held ${s.held === 1 ? 'a roof' : plural(s.held, 'roof', 'roofs')} the wind tried to lift.`;
+    if (s.th) text += ` The builders' new thatch held ${s.th === 1 ? 'a roof' : plural(s.th, 'roof', 'roofs')} the wind tried to lift.`;
     big = n >= 7 || s.r >= 3 || s.f >= Math.max(10, w.fields.length >> 3);
   } else if (s.k === 'heat' && n >= 7) {
     text = `${len} of blazing heat ${v('break')} at last. The grain stood still in the sun.`;
@@ -4442,6 +4445,7 @@ function hunt(w, p, c) {
     return { k: 'hunt', key: 'h1', x: t.x, y: t.y, h: HUNT_WORK + 2, q: t.q };
   }
   if ((F.hunt || 0) > w.t || (w.wx && w.wx.k === 'fog')) return null; // no trail can be followed in fog
+  if (!jobFirst(w, p, 'hunt')) return null; // the hunters lead, the rest may follow
   const q = quarry(w, c);
   if (!q) return null;
   const at = q === 'lone' ? w.lone.cur.at : q === 'wolf' ? F.den : q === 'deer' ? F.mead : F.lair;
@@ -4457,10 +4461,11 @@ function strike(w, p, t) {
   if (herd.length < (q === 'deer' ? DEER_KEEP : HUNT_KEEP)) return;
   const mate = w.people.find((o) => o !== p && !o.dead && o.task && o.task.key === 'h1' && d2(o.x, o.y, p.x, p.y) < 9);
   const trail = trailOf(w, q); // fresh prints in the snow lead them straight to it
-  const odds = (q === 'boar' ? 0.5 : q === 'deer' ? 0.45 : 0.35) * (mate ? 1 : 0.55) * (trail ? TRK_ODDS : 1);
+  const hs = jobSkill(w, p, 'hunt'); // a practised hunter gets closer, and keeps out of the way of tusks
+  const odds = (q === 'boar' ? 0.5 : q === 'deer' ? 0.45 : 0.35) * (mate ? 1 : 0.55) * (trail ? TRK_ODDS : 1) * (1 + hs / 250);
   const onTrail = trail ? ` ${mate ? 'They' : p.sex === 'f' ? 'She' : 'He'} followed the prints in the fresh snow straight to it.` : '';
   if (trail) w.trk.t++;
-  const harm = (q === 'boar' ? 0.08 : q === 'deer' ? 0.02 : 0.1) * (mate ? 1 : 2);
+  const harm = (q === 'boar' ? 0.08 : q === 'deer' ? 0.02 : 0.1) * (mate ? 1 : 2) * (1 - hs / 250);
   const r = rnd(w), who = mate ? `${p.name} and ${mate.name}` : p.name;
   if (q === 'deer') {
     if (r < odds) {
@@ -6303,6 +6308,209 @@ function learnDone(w, p, t, pop) {
   if (o && o.nm) (p.skb || (p.skb = {}))[T.k] = o.nm; // who taught them
   pop('learning', 'muted');
 }
+// ---------- trades for everyone: farmer, woodcutter, builder, fisher, hunter, herder ----------
+// Beside the three crafts (and the healer, who has the herbs), every grown islander has a main trade. They do its work
+// first and fall back to whatever the village needs when there is none; everyone still turns out for the harvest.
+// After the night at the stones (or at 14 before there are stones, or on coming over the sea) a young islander takes
+// a trade: the one a parent works, or a grown housemate's, or the one the village is short of. Skill in it (p.sk[k],
+// 0..100, the same scale as the crafts) grows with every piece of its work, fast when young and slower with age.
+// Practised hands (50+) get a job done an hour sooner (a master's two on the longest jobs); a skilled fisher lands
+// more, a skilled hunter brings down more and is hurt less. Each spring, if one trade has far too few hands and another
+// far too many, the least practised of the crowded trade changes over.
+// w.jobs { n trades taken ever, sw changed over ever, d day set up, nm eldest who set it up };
+// p.tr trade key, p.ty year taken, p.skb[k] the parent or housemate they followed into it
+export const JOBS = {
+  farm: { who: 'farmer', many: 'farmers', w: 3, into: 'into the fields', mark: (p) => `${p.name} can tell by the feel of the soil in ${poss(p)} fist when a field is ready to sow. The others wait for ${poss(p)} word in spring.` },
+  wood: { who: 'woodcutter', many: 'woodcutters', w: 2, into: 'to the woods with an axe', mark: (p) => `${p.name} drops a tree exactly where ${pron(p)} means it to fall now, and the woodpile grows faster for it.` },
+  build: { who: 'builder', many: 'builders', w: 1.5, into: 'to the building', mark: (p) => `${p.name}'s joints sit tight without pegs now. A wall goes up an hour sooner when ${pron(p)} is on it.` },
+  fish: { who: 'fisher', many: 'fishers', w: 1.5, into: 'down to the shore', need: (w) => w.techs.includes('fishing'), mark: (p) => `${p.name} reads the water like a face: where the fish lie in the cold, where they rise at dusk. ${Cap(pron(p))} comes home with more than anyone.` },
+  hunt: { who: 'hunter', many: 'hunters', w: 1, into: 'out on the trails', need: (w) => w.techs.includes('hunting'), mark: (p) => `${p.name} can follow a trail over bare rock now, and the spear goes where ${pron(p)} looks.` },
+  herd: { who: 'herder', many: 'herders', w: 1, into: 'to the goats', need: (w) => !!w.goats, mark: (p) => `The goats come to ${p.name}'s whistle now, and ${pron(p)} can tell a sick one across the pen.` },
+};
+const JOB_KEYS = Object.keys(JOBS);
+export const JOB_OF = { harvest: 'farm', plant: 'farm', clear: 'farm', muck: 'farm', wrack: 'farm', hedge: 'farm', crowman: 'farm', rogue: 'farm',
+  chop: 'wood', dig: 'wood', build: 'build', thatch: 'build', fence: 'build', street: 'build', hall: 'build', jetty: 'build', well: 'build', pit: 'build',
+  fish: 'fish', paddle: 'fish', seal: 'fish', hunt: 'hunt', haul: 'hunt', pare: 'herd', cheese: 'herd', thorn: 'herd' };
+const JOB_QUICK = new Set(['harvest', 'plant', 'clear', 'muck', 'hedge', 'chop', 'dig', 'build', 'thatch', 'fence', 'street', 'hall', 'jetty', 'cheese', 'pare', 'thorn']);
+// skill from each piece of the trade's work, at full pace: the fisher casts all day, the hunter goes out a few times a season
+const JOB_GAIN = { fish: 0.03, farm: 0.5, wood: 0.4, build: 0.5, hunt: 1.2, herd: 0.6 };
+const JOB_WOOD = 1.5;        // the woodcutters keep the pile this far over what the village asks for
+const JOB_SKILLED = 50;      // an hour sooner from here
+const JOB_MASTER = 90;       // and two on the longest jobs
+const JOB_START = 3, JOB_KIN = 8; // skill on the first day: picked up at a parent's elbow, or not
+const jobAge = (a) => (a < 25 ? 1.2 : a < 40 ? 1 : a < 55 ? 0.6 : 0.3);
+// what an islander is known for: a craft or the herbs first, then their trade
+export function tradeOf(w, p) {
+  if (!p || p.dead) return null;
+  for (const T of TRADES) { const o = T.of(w); if (o && o.id === p.id) return { k: T.k, who: T.who, sk: skillOf(p, T.k), craft: true }; }
+  if (w.heal && w.heal.id === p.id) return { k: 'heal', who: p.sex === 'f' ? 'herb-woman' : 'herb-man', sk: null, craft: true };
+  if (!p.tr || !JOBS[p.tr]) return null;
+  return { k: p.tr, who: JOBS[p.tr].who, sk: skillOf(p, p.tr), craft: false };
+}
+// the trade they work at: none for a craft master, the healer, a child or the old
+function jobOf(w, p) {
+  if (!p.tr || tradeBusy(w, p)) return null;
+  const a = ageY(w, p);
+  return a >= 14 && a < 65 ? p.tr : null;
+}
+function jobCounts(w) {
+  const have = {}, want = {};
+  let n = 0, tw = 0;
+  for (const k of JOB_KEYS) { have[k] = 0; if (!JOBS[k].need || JOBS[k].need(w)) tw += JOBS[k].w; }
+  for (const q of w.people) { const k = jobOf(w, q); if (k) { have[k]++; n++; } }
+  for (const k of JOB_KEYS) want[k] = !JOBS[k].need || JOBS[k].need(w) ? (n + 1) * JOBS[k].w / tw : 0;
+  return { have, want };
+}
+function takeTrade(w, p, first) {
+  const { have, want } = jobCounts(w), a = ageY(w, p);
+  const par = [p.sex === 'f' ? p.mother : p.father, p.sex === 'f' ? p.father : p.mother].map((id) => (id != null ? aliveId(w, id) : null)).filter((q) => q && jobOf(w, q));
+  const mates = p.home != null ? w.people.filter((q) => q !== p && q.home === p.home && !par.includes(q) && jobOf(w, q) && ageY(w, q) >= 18) : [];
+  const dd = p.dd || {};
+  let best = null, bs = -1e9, why = 'short', by = null;
+  for (const k of JOB_KEYS) {
+    if (!want[k]) continue;
+    let s = want[k] - have[k] + rnd(w) * 0.9, wy = 'short', wb = null;
+    const pq = par.find((q) => q.tr === k), mq = mates.find((q) => q.tr === k);
+    if (pq) { s += 1.2; wy = 'kin'; wb = pq; } else if (mq) { s += 0.6; wy = 'mate'; wb = mq; }
+    if (first) { // already grown: the work they are known for
+      if ((k === 'fish' && dd.f >= 300) || (k === 'farm' && dd.g >= 3000) || (k === 'build' && dd.h >= 3) || (k === 'hunt' && (dd.w || 0) + (dd.b || 0) + (dd.d || 0) >= 2)) { s += 1.5; wy = 'known'; }
+    }
+    if (s > bs) { bs = s; best = k; why = wy; by = wb; }
+  }
+  if (!best) return null;
+  p.tr = best; p.ty = clock(w.t).year;
+  const sk = first ? Math.min(55, Math.max(JOB_START, (a - 14) * 2.5) + (why === 'known' ? 10 : 0)) : why === 'kin' ? JOB_KIN : JOB_START;
+  (p.sk || (p.sk = {}))[best] = Math.max(skillOf(p, best), Math.round(sk * 100) / 100);
+  if (by) (p.skb || (p.skb = {}))[best] = by.name;
+  w.jobs.n++;
+  if (first) return best;
+  const J = JOBS[best], par1 = by && (by.id === p.mother || by.id === p.father) ? (by.sex === 'f' ? 'mother' : 'father') : null;
+  const text = why === 'kin' ? `${p.name} follows ${poss(p)} ${par1} ${J.into}. From now on ${pron(p)} is a ${J.who}, like ${by.name}.`
+    : why === 'mate' ? `${p.name} goes ${J.into} with ${by.name}, who shares ${poss(p)} roof, and takes up the ${J.who}'s work.`
+    : p.fi || p.cw ? `${p.name}, who came over the sea, is given a trade: ${w.name} is short of ${J.many}, and ${pron(p)} goes ${J.into}.`
+    : `${p.name} is grown now, and ${w.name} is short of ${J.many}. ${Cap(pron(p))} goes ${J.into}.`;
+  log(w, text, 'info');
+  return best;
+}
+function jobsDay(w, c) {
+  if (!w.jobs) { // the eldest gives every grown islander a trade
+    const grown = w.people.filter((q) => !q.dead && ageY(w, q) >= 14);
+    if (c.year < 3 || grown.length < 8) return;
+    const ld = elder(w);
+    w.jobs = { n: 0, sw: 0, d: c.day, nm: ld ? ld.name : null };
+    grown.sort((a, b) => a.born - b.born || a.id - b.id);
+    for (const q of grown) if (!q.tr && !tradeBusy(w, q)) takeTrade(w, q, true);
+    const { have } = jobCounts(w), list = JOB_KEYS.filter((k) => have[k]).map((k) => `${have[k]} ${have[k] === 1 ? JOBS[k].who : JOBS[k].many}`);
+    milestone(w, `${ld ? ld.name : 'The eldest'} says that on an island this size nobody can do a little of everything any more, and goes round the fire naming each grown islander for the work they do best: ${andJoin(list.join('; '))}. ` +
+      `Each does that first and lends a hand elsewhere when the village needs it; everyone still turns out for the harvest. From now on, a child who comes home from the stones takes up a trade.`);
+    return;
+  }
+  for (const q of w.people) {
+    if (q.dead || q.tr || tradeBusy(w, q)) continue; // a craft master or the healer has their trade
+    const a = ageY(w, q);
+    if (a < 14 || (w.vigil && !q.vg && a < 18 && !q.fi && !q.cw)) continue; // the stones first, unless they came from over the sea
+    takeTrade(w, q, false);
+  }
+  if (c.doy !== 1) return;
+  const { have, want } = jobCounts(w); // spring: one change of trade, from the most crowded to the most short
+  let lo = null, hi = null;
+  for (const k of JOB_KEYS) {
+    if (want[k] && (!lo || want[k] - have[k] > want[lo] - have[lo])) lo = k;
+    if (!hi || have[k] - want[k] > have[hi] - want[hi]) hi = k;
+  }
+  if (!lo || !hi || lo === hi || want[lo] - have[lo] < 1.5 || have[hi] - want[hi] < 1.5) return;
+  let mv = null;
+  for (const q of w.people) if (jobOf(w, q) === hi && (!mv || skillOf(q, hi) < skillOf(mv, hi) || (skillOf(q, hi) === skillOf(mv, hi) && q.id < mv.id))) mv = q;
+  if (!mv) return;
+  mv.tr = lo; mv.ty = c.year; w.jobs.sw++;
+  (mv.sk || (mv.sk = {}))[lo] = Math.max(skillOf(mv, lo), JOB_START);
+  log(w, `There are too many ${JOBS[hi].many} and too few ${JOBS[lo].many}. ${mv.name} puts down the ${JOBS[hi].who}'s work and goes ${JOBS[lo].into}.`, 'info');
+}
+// the trade's own work, before the general list
+function jobTask(w, p, c) {
+  const k = jobOf(w, p);
+  if (!k) return null;
+  if (k === 'farm') {
+    if (c.season <= 1 && needFields(w)) {
+      const s = findFieldSite(w);
+      if (s) { const key = 'c' + idx(s.x, s.y); if (w.res[key] == null) return { k: 'clear', key, x: s.x, y: s.y, h: tile(w, s.x, s.y) === T.FOREST ? 9 : 6 }; }
+    }
+    return muckTask(w, p) || wrackTask(w, p, c) || hedgeTask(w, p, c) || scareTask(w, c);
+  }
+  if (k === 'wood') {
+    if (w.timber >= woodTarget(w) * JOB_WOOD) return null;
+    const bt = nearestTimber(w, p);
+    return bt ? (w.land && w.land.x >= AXE_WEAR ? { k: 'chop', key: 't' + bt.i, x: bt.x, y: bt.y, h: 2, ax: 1 } : { k: 'chop', key: 't' + bt.i, x: bt.x, y: bt.y, h: 3 }) : null;
+  }
+  if (k === 'build') {
+    const L = workLists(w), b = nearest(L.raw, p, (o) => o.progress < 1 && w.res['b' + o.id] == null);
+    if (b) return { k: 'build', key: 'b' + b.id, x: b.x, y: b.y, h: 4 };
+    return (w.street ? streetTask(w, p, c) : null) || (w.land ? jettyTask(w, p, c) : null) || fenceTask(w, p, c) || thatchTask(w, p, c);
+  }
+  if (k === 'fish') return canoeTask(w, p, c) || sealTask(w, p, c) || fish(w, p);
+  if (k === 'hunt') return hunt(w, p, c) || sealTask(w, p, c);
+  if (k === 'herd') return pareTask(w, p) || cheeseTask(w) || thornTask(w, p, c) || muckTask(w, p);
+  return null;
+}
+// the builders' slack season: every roof is stripped of its old thatch and pegged with new every few years, in two
+// sittings, from late summer to the end of autumn. b.th year it was last done, b.tp sittings into the next.
+// A roof done in the last two years holds in a storm more often.
+const THATCH_YEARS = 3, THATCH_WORK = 2;
+export const THATCH_HOLD = 0.5;
+export const thatchFresh = (w, b) => b.th != null && clock(w.t).year - b.th <= 1;
+function thatchTask(w, p, c) {
+  if (c.doy < DAYS_PER_SEASON * 1.5 || c.season > 2 || c.hour < 8 || c.hour > 15) return null;
+  const wx = w.wx ? w.wx.k : 'clear';
+  if (wx !== 'clear' && wx !== 'heat' && wx !== 'cold') return null; // not with the roof open to the rain
+  let best = null;
+  for (const b of w.buildings) {
+    if (b.progress < 1 || b.dmg || (b.th != null && c.year - b.th < THATCH_YEARS) || w.res['rt' + b.id] != null) continue;
+    if (!best || (b.th ?? -1) < (best.th ?? -1)) best = b; // the oldest roof first, then the first raised
+  }
+  return best ? { k: 'thatch', key: 'rt' + best.id, x: best.x, y: best.y, h: 4 } : null;
+}
+function thatchDone(w, p, t, c, pop) {
+  const b = w.buildings.find((o) => 'rt' + o.id === t.key);
+  if (!b || b.progress < 1 || b.dmg) return;
+  b.tp = (b.tp || 0) + 1;
+  if (b.tp < THATCH_WORK) { pop('old thatch off', 'build'); return; }
+  b.tp = undefined; b.th = c.year;
+  pop('new thatch', 'build');
+  if (!w.jobs.th) { w.jobs.th = 1; log(w, `${p.name} pegs the last bundle of new reed on a roof that had gone grey and soft, and throws the old thatch on the muck heap. From now on the builders go round every roof on ${w.name} once in three years, in the dry weeks after midsummer.`, 'good'); }
+}
+// practised hands: the trade's own work done an hour sooner
+function jobHands(w, p, t) {
+  if (!t || !p.tr || JOB_OF[t.k] !== p.tr || !JOB_QUICK.has(t.k) || t.h < 3 || tradeBusy(w, p)) return t;
+  const s = skillOf(p, p.tr);
+  if (s >= JOB_MASTER && t.h >= 5) t.h -= 2;
+  else if (s >= JOB_SKILLED) t.h -= 1;
+  return t;
+}
+function jobPractise(w, p, kind) {
+  const k = JOB_OF[kind];
+  if (!k || p.tr !== k || tradeBusy(w, p)) return;
+  const s = skillOf(p, k), g = JOB_GAIN[k] * jobAge(ageY(w, p)), n = Math.min(100, Math.round((s + g * (1 - s / 110)) * 100) / 100);
+  (p.sk || (p.sk = {}))[k] = n;
+  if (s < 70 && n >= 70) log(w, JOBS[k].mark(p), 'good');
+}
+// the trade's own work waits for its own hands: true if p may take it, being of the trade or with nobody fit in it today
+function jobFirst(w, p, k) {
+  if (!w.jobs || jobOf(w, p) === k) return true;
+  const c = cacheOf(w);
+  if (c.jfT !== w.t) { // once an hour, so a reloaded world asks the same question at the same moment
+    c.jfT = w.t; c.jf = {};
+    for (const q of w.people) { const j = !q.dead && !q.sick && !q.hurt && jobOf(w, q); if (j) c.jf[j] = 1; }
+  }
+  return !c.jf[k];
+}
+const jobSkill = (w, p, k) => (p && p.tr === k && !tradeBusy(w, p) ? skillOf(p, k) : 0);
+export function jobsNow(w) {
+  if (!w.jobs) return null;
+  const { have } = jobCounts(w);
+  let skilled = 0;
+  for (const q of w.people) { const k = jobOf(w, q); if (k && skillOf(q, k) >= 70) skilled++; }
+  return { have, skilled, sw: w.jobs.sw };
+}
 // ---------- swaps between the houses ----------
 // What the trades make no longer goes straight into one heap for all. A new blanket stays in the weaver's house until
 // a house short of one sends someone over for it; the potter keeps a few jars beyond what the stores need, and every
@@ -7559,7 +7767,7 @@ function pickTask(w, p, c) {
   const rk = rogueTask(w, p);
   if (rk) return rk;
   // a limping goat: catch it, pare the hoof and put it in the fold
-  const vk = pareTask(w, p);
+  const vk = jobFirst(w, p, 'herd') ? pareTask(w, p) : null;
   if (vk) return vk;
   // a whale on the beach: knives out before it turns
   const wk = whaleTask(w, p);
@@ -7575,6 +7783,11 @@ function pickTask(w, p, c) {
   if (w.food < w.people.length * 20) {
     const tk = fish(w, p);
     if (tk) return tk;
+  }
+  // their own trade's work first: the woodcutter to the trees, the fisher to the shore
+  if (p.tr && w.jobs) {
+    const jk = jobTask(w, p, c);
+    if (jk) return jk;
   }
   // then out to the wood's edge if the bundles are running low
   if (w.heal && w.heal.id === p.id) {
@@ -7603,7 +7816,8 @@ function pickTask(w, p, c) {
   const ek = beeTask(w, p, c);
   if (ek) return ek;
   // construction
-  let b = nearest(L.raw, p, (o) => o.progress < 1 && free('b' + o.id));
+  const bAll = jobFirst(w, p, 'build') || needHouse(w); // a roof somebody is waiting for: all hands; otherwise the builders'
+  let b = nearest(L.raw, p, (o) => o.progress < 1 && free('b' + o.id) && (bAll || !!o.dmg));
   if (b) return { k: 'build', key: 'b' + b.id, x: b.x, y: b.y, h: 4 };
   const building = L.raw.some((o) => o.progress < 1);
   if (w.timber >= HOUSE_COST && !building && needHouse(w)) {
@@ -7657,7 +7871,7 @@ function pickTask(w, p, c) {
   const qk = hedgeTask(w, p, c);
   if (qk) return qk;
   // the summer milk in the pails: curdled, pressed and set out on the rack
-  const zk = cheeseTask(w);
+  const zk = jobFirst(w, p, 'herd') ? cheeseTask(w) : null;
   if (zk) return zk;
   // over to a trade house with a basket of grain, for a blanket, a crock or a jug of ale
   const swk = swapTask(w, p, c);
@@ -8405,7 +8619,7 @@ function act(w, p, c, fx) {
     else if (a < 14) p.task = (a >= APP_AGE && learnTask(w, p)) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
     else if (a >= 65 && !p.hurt && mktOn(w, c)) p.task = wander(w, p, w.fire.x, w.fire.y, 2, 3); // the old come out to watch the market
     else if (a >= 65 || p.hurt) p.task = wander(w, p, homeOf(w, p).x, homeOf(w, p).y, 2, 4);
-    else reserve(w, p, pickTask(w, p, c));
+    else reserve(w, p, w.jobs ? jobHands(w, p, pickTask(w, p, c)) : pickTask(w, p, c));
   }
   const t = p.task;
   if (!walk(w, p, t.x + 0.5, t.y + 0.5)) return;
@@ -8426,6 +8640,7 @@ function act(w, p, c, fx) {
 }
 
 function finish(w, p, t, c, fx) {
+  if (p.tr && w.jobs) jobPractise(w, p, t.k);
   const pop = (text, color) => fx && fx.push({ x: t.x + 0.5, y: t.y, text, color });
   if (t.k === 'harvest') {
     const f = w.fields.find((o) => 'f' + o.id === t.key);
@@ -8498,6 +8713,8 @@ function finish(w, p, t, c, fx) {
     w.fauna.fences = (w.fauna.fences || 0) + 1;
     pop('fenced', 'wood');
     if (w.fauna.fences === 1) milestone(w, `${p.name} ties off the last hazel rod. The first fence on ${w.name} stands between the grain and the woods.`);
+  } else if (t.k === 'thatch') {
+    thatchDone(w, p, t, c, pop);
   } else if (t.k === 'rogue') {
     rogueDone(w, p, t, pop);
   } else if (t.k === 'pare') {
@@ -8605,7 +8822,7 @@ function finish(w, p, t, c, fx) {
     w.food += n; p.haul = undefined;
     pop('+' + n, 'meat');
   } else if (t.k === 'fish') {
-    const got = Math.min(w.fish, 3 + ri(w, 4));
+    const got = Math.min(w.fish, 3 + ri(w, 4) + Math.floor(jobSkill(w, p, 'fish') / 35)); // a skilled fisher knows where they lie
     w.fish -= got; w.food += got;
     deed(w, p, 'f', got);
     if (got > 0) pop('+' + got, 'fish');
@@ -9111,6 +9328,7 @@ function vigilDawn(w, c, fx) {
     (C.ran.length ? ` ${C.ran.join(' and ')} ${C.ran.length === 1 ? 'keeps' : 'keep'} to the house all day.` : '');
   if (V.n === n) milestone(w, text);
   else log(w, text, 'good');
+  if (w.jobs) for (const id of ids) { const p = aliveId(w, id); if (p && !p.tr && ageY(w, p) >= 14) takeTrade(w, p, false); } // and with the first bowl, a trade
 }
 // sitting the night out: by a stone, cloak round the shoulders. The eldest walks them out and turns home at 21:00
 function vigilAct(w, p, c) {
@@ -10159,6 +10377,11 @@ const MIGRATIONS = {
     if (w.heal) w.heal.mw = null;
     w.stats.ybd = 0;
   },
+  // v82 -> v83: trades for everyone (w.jobs, p.tr, p.ty, p.sk[farm|wood|build|fish|hunt|herd]). At the next daily
+  // reckoning the eldest names every grown islander for a trade; every person, house and field stays as it is.
+  82: (w) => {
+    w.jobs = null;
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -10225,7 +10448,7 @@ export function summary(w) {
     gifts: (w.raid && w.raid.peace) || 0, giftGrain: (w.raid && w.raid.pg) || 0, gifted: !!(w.raid && w.raid.gift === c.year),
     incomers: w.inc ? w.inc.p : 0, incHouses: w.inc ? w.inc.n : 0, incBoat: w.inc && w.inc.cur ? w.inc.cur.st : null, incDue: !!(w.inc && w.inc.on != null),
     raiders: w.raid && w.raid.cur ? w.raid.cur.st : null, feud: !!(w.isle && w.isle.feud >= c.year),
-    crafts: craftsNow(w), learning: w.people.filter((p) => p.task && p.task.k === 'learn').length,
+    crafts: craftsNow(w), jobs: jobsNow(w), thatching: w.people.filter((p) => p.task && p.task.k === 'thatch' && p.x === p.px && p.y === p.py).length, learning: w.people.filter((p) => p.task && p.task.k === 'learn').length,
     jars: w.pot ? w.pot.j : 0, jarsWet: w.pot ? w.pot.wet : 0, jarsSealed: Math.round(sealed(w)), potter: (w.pot && w.pot.id != null && w.pot.nm) || null, firings: w.pot ? w.pot.f : 0,
     snowmen: w.snow ? w.snow.men.filter((m) => m.s >= 3).length : 0, snowmenEver: w.snow ? w.snow.n : 0,
     blaze: blazeOn(w), blazeAlight: blazeOn(w) ? w.blaze.cur.b.length : 0, blazeFires: w.blaze ? w.blaze.n : 0, blazeBurnt: w.blaze ? w.blaze.burnt : 0,
