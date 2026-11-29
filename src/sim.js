@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 81;
+export const SIM_VERSION = 82;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -718,7 +718,7 @@ function findShore(w) {
 const personShape = (o) => ({
   id: o.id, name: o.name, sex: o.sex, born: o.born, mother: o.mother, father: o.father, partner: o.partner, home: o.home,
   wants: o.wants, lastBirth: o.lastBirth, hunger: o.hunger, x: o.x, y: o.y, px: o.px, py: o.py, task: o.task, asleep: o.asleep,
-  haul: o.haul, dd: o.dd, sick: o.sick, imm: o.imm, tend: o.tend, hurt: o.hurt, mourn: o.mourn, cl: o.cl, cg: o.cg, cgi: o.cgi, fi: o.fi, vg: o.vg, vr: o.vr, cw: o.cw, cf: o.cf, sk: o.sk, skb: o.skb, am: o.am,
+  haul: o.haul, dd: o.dd, sick: o.sick, imm: o.imm, tend: o.tend, hurt: o.hurt, mourn: o.mourn, cl: o.cl, cg: o.cg, cgi: o.cgi, fi: o.fi, vg: o.vg, vr: o.vr, cw: o.cw, cf: o.cf, sk: o.sk, skb: o.skb, am: o.am, mw: o.mw,
 });
 const fieldShape = (o) => ({
   id: o.id, x: o.x, y: o.y, stage: o.stage, growth: o.growth, rg: o.rg, rl: o.rl, ru: o.ru, fr: o.fr, burnt: o.burnt,
@@ -876,7 +876,7 @@ function daily(w, c, fx) {
   // new year
   if (c.doy === 0) {
     if (c.year > 1) {
-      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}) });
+      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, ...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}) });
       log(w, `Year ${c.year - 1} ends: ${pop} people, ${w.stats.yb} born, ${w.stats.yd} died, ${w.stats.yh} grain harvested.`, 'year');
     }
     w.stats.yb = w.stats.yd = w.stats.yh = w.stats.ys = w.stats.yf = 0;
@@ -884,7 +884,8 @@ function daily(w, c, fx) {
     if (w.harvest < 0.8) log(w, 'A dry spring. The elders fear a thin harvest.', 'bad');
     else if (w.harvest > 1.15) log(w, 'Warm rains this spring. The soil feels rich.', 'good');
     for (const f of w.fields) { if (f.stage === 'harvested') f.stage = 'fallow'; if (f.flat) f.flat = undefined; f.root = f.lost = f.burnt = f.fr = f.ru = f.rl = f.rg = undefined; }
-    w.stats.yw = w.stats.yr = w.stats.yk = w.stats.yi = w.stats.yg = 0;
+    w.stats.yw = w.stats.yr = w.stats.yk = w.stats.yi = w.stats.yg = w.stats.ybd = 0;
+    if (w.heal && w.heal.mw) w.heal.mw.y = 0;
     if (w.rats) {
       if (w.rats.y >= 50) log(w, `Rats ate ${Math.round(w.rats.y)} grain from the stores last year.`, 'bad');
       w.rats.y = 0;
@@ -5342,7 +5343,7 @@ function learnHerbs(w) {
   const F = w.fever, who = heir(w, null);
   if (!who) return;
   w.techs.push('herbs');
-  w.heal = { id: who.id, nm: who.name, s: 6, n: 0, k: 1 };
+  w.heal = { id: who.id, nm: who.name, s: 6, n: 0, k: 1, mw: null };
   const lost = (w.graves || []).filter((g) => g.why === 'died of the fever').pop();
   milestone(w, `${lost ? `After ${lost.n} is laid in the earth, ${who.name}` : `Worn out by nursing the fever, ${who.name}`} walks to the edge of the woods and comes back with willow bark and bitter leaves. ${who.sex === 'f' ? 'She' : 'He'} steeps them by the fire and spoons the brew into the sick. ${w.name} learns the herb lore, and has a healer.`);
   if (F) F.t = 0;
@@ -5366,14 +5367,52 @@ function herbs(w, c) {
 // the healer's own work: the sick first, then the woods when the bundles run low
 function healerTend(w, p, c) {
   const H = w.heal;
-  if (!H || H.id !== p.id || H.s < 1) return null;
+  if (!H || H.id !== p.id) return null;
+  if (H.s < 1) return midwifeTask(w, p, c);
   let best = null, bd = 1e9;
   for (const o of w.people) {
     if (o === p || o.dead || !(o.sick || o.hurt) || o.tend === c.day || w.res['n' + o.id] != null) continue;
     const h = homeOf(w, o), dd = d2(h.x, h.y, p.x, p.y);
     if (dd < bd) { bd = dd; best = { o, h }; }
   }
-  return best && { k: 'tend', key: 'n' + best.o.id, x: best.h.x, y: best.h.y + 1, h: 1, o: best.o.id };
+  return best ? { k: 'tend', key: 'n' + best.o.id, x: best.h.x, y: best.h.y + 1, h: 1, o: best.o.id } : midwifeTask(w, p, c);
+}
+// ---------- the midwife ----------
+// Most babies who die on the island die in their first weeks. Once the healer has seen enough of them
+// buried, she is there at every birth and looks in on the child each morning until it is forty days old:
+// a newborn seen yesterday is far less likely to slip away in the night.
+export const MW_DAYS = 40;          // days a newborn is looked in on
+export const NEWBORN_RISK = 0.0025; // daily, in the first forty days
+export const INFANT_RISK = 0.0001;  // daily, from then until two
+export const MW_GUARD = 0.35;       // a newborn seen yesterday carries this much of the risk
+export const MW_LEARN = 2;          // babies in the burying ground before the healer takes it on
+export const newborn = (w, p) => w.t - p.born < MW_DAYS * TICKS_PER_DAY;
+const babyGraves = (w) => (w.graves || []).filter((g) => g.d - g.b < 2 * TICKS_PER_YEAR).length;
+function midwifeTask(w, p, c) {
+  const M = w.heal && w.heal.mw;
+  if (!M || c.hour < 7 || c.hour > 18) return null;
+  let best = null, bd = 1e9;
+  for (const o of w.people) {
+    if (o.dead || o.home == null || !newborn(w, o) || (o.mw != null && o.mw >= c.day) || w.res['mw' + o.id] != null) continue;
+    const h = homeOf(w, o), dd = d2(h.x, h.y, p.x, p.y);
+    if (dd < bd) { bd = dd; best = { o, h }; }
+  }
+  return best && { k: 'tend', key: 'mw' + best.o.id, x: best.h.x, y: best.h.y + 1, h: 1, o: best.o.id, mw: 1 };
+}
+// a child is born: the healer comes if she can, and the first time she takes it on as her own work
+function midwifeBirth(w, mom, dad, k, c) {
+  const H = w.heal, hl = H && aliveId(w, H.id);
+  if (!hl || hl === mom || hl.sick || !w.techs.includes('herbs')) return false;
+  if (!H.mw) {
+    const n = babyGraves(w);
+    if (n < MW_LEARN) return false;
+    H.mw = { n: 0, v: 0, y: 0, l: 0 };
+    const she = pron(hl), She = she[0].toUpperCase() + she.slice(1);
+    milestone(w, `${mom.name}'s time comes in the night, and ${hl.name} sits up with her by the fire until the baby comes: ${k.sex === 'f' ? 'a daughter' : 'a son'}, ${k.name}, small and loud. ${hl.name} has stood at the graveside of ${n} babies on ${w.name}, and has not forgotten one of them. ${She} says the first weeks are the worst, when a child can slip away in the night without a sound. From now on ${she} will be there whenever a child is born, and every morning until it is forty days old ${she} will look in at the door, feel its forehead and see that it is feeding. ${w.name} has a midwife.`);
+  }
+  H.mw.n++;
+  k.mw = c.day - 1; // still to be looked in on today
+  return true;
 }
 function healerGather(w, p, c) {
   const H = w.heal;
@@ -7286,6 +7325,7 @@ function die(w, p, why) {
   p.dead = true;
   release(w, p);
   w.stats.deaths++; w.stats.yd++;
+  if (ageY(w, p) < 2) w.stats.ybd = (w.stats.ybd || 0) + 1;
   const by = byname(p);
   unname(w, p);
   if (by) {
@@ -7311,7 +7351,9 @@ function lifeAndDeath(w, c) {
     let risk = 0.00003;
     if (dry && frail) risk += dry;
     if (a > 45) { const k = (a - 45) / 30; risk += k * k * k * 0.012; }
-    if (a < 2) risk += 0.0002;
+    const nb = a < 2 && newborn(w, p);
+    if (nb) risk += NEWBORN_RISK * (p.mw != null && c.day - p.mw <= 1 ? MW_GUARD : 1);
+    else if (a < 2) risk += INFANT_RISK;
     let fed = fed1;
     if (guard && frail && p.home != null) {
       if (!guard.has(p.home)) guard.set(p.home, houseGuard(w, w.buildings.find((b) => b.id === p.home)));
@@ -7325,6 +7367,7 @@ function lifeAndDeath(w, c) {
       const why = p.hunger > 12 ? 'starved' : (w.stats.cold || bitter) && frail ? 'died of the cold' : dry && frail && dry * 2 >= risk ? 'died of thirst' : wx === 'heat' && a > 65 ? 'died in the heat' : 'passed away';
       if (why === 'died of thirst') { w.spring.d++; }
       else if (why !== 'passed away' && w.wx) w.wx.d++;
+      if (nb && w.heal && w.heal.mw) w.heal.mw.l++;
       die(w, p, why);
     }
   }
@@ -7342,8 +7385,9 @@ function lifeAndDeath(w, c) {
       k.x = k.px = p.x; k.y = k.py = p.y;
       p.lastBirth = w.t;
       w.stats.births++; w.stats.yb++;
+      const first = w.heal && w.heal.mw ? 0 : 1, mw = midwifeBirth(w, p, dad, k, c);
       if (w.stats.births === 1) milestone(w, `${k.name}, the first child born on ${w.name}, arrives to ${p.name} and ${dad.name}.`);
-      else log(w, `${p.name} and ${dad.name} welcome ${k.sex === 'f' ? 'a daughter' : 'a son'}, ${k.name}.`, 'birth');
+      else if (!(mw && first)) log(w, `${p.name} and ${dad.name} welcome ${k.sex === 'f' ? 'a daughter' : 'a son'}, ${k.name}.${mw ? ` ${w.heal.nm} was with ${p.name} for the birth.` : ''}`, 'birth');
     }
   }
   w.people = w.people.filter((p) => !p.dead);
@@ -8497,6 +8541,11 @@ function finish(w, p, t, c, fx) {
     f.hg = w.t; w.hedge.n++; w.hedge.y++;
     pop('hedge', 'food');
     if (w.hedge.n === 1) milestone(w, `${p.name} comes back from the woods with a basket of thorny slips and torn hands, and heels them into a trench along the field by the trees, a hand apart. They look like nothing at all. The first hedge is planted on ${w.name}.`);
+  } else if (t.k === 'tend' && t.mw) {
+    const o = w.people.find((q) => q.id === t.o), M = w.heal && w.heal.mw;
+    if (!o || o.dead || !M) return;
+    o.mw = c.day; M.v++; M.y++;
+    pop('looked in', 'herb');
   } else if (t.k === 'tend') {
     const o = w.people.find((q) => q.id === t.o), H = w.heal;
     if (!o || o.dead || !(o.sick || o.hurt) || !H || H.s < 1) return;
@@ -10104,6 +10153,12 @@ const MIGRATIONS = {
   80: (w) => {
     if (w.street) { w.street.wk = null; w.street.nw = 0; w.street.wl = null; }
   },
+  // v81 -> v82: the midwife (w.heal.mw {n births, v visits, y this year, l newborns lost}, p.mw last day looked in on).
+  // Not yet: the healer takes it on at the next birth once enough babies lie in the burying ground.
+  81: (w) => {
+    if (w.heal) w.heal.mw = null;
+    w.stats.ybd = 0;
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -10154,6 +10209,8 @@ export function summary(w) {
     paths: w.paths || 0,
     graves: (w.yard && w.yard.n) || 0, lying: (w.graves || []).length,
     herbs: w.heal ? w.heal.s : 0, healer: (w.heal && w.heal.id != null && w.heal.nm) || null, tended: (w.heal && w.heal.n) || 0,
+    midwife: !!(w.heal && w.heal.mw), mwBirths: (w.heal && w.heal.mw && w.heal.mw.n) || 0, mwVisits: (w.heal && w.heal.mw && w.heal.mw.v) || 0, mwLost: (w.heal && w.heal.mw && w.heal.mw.l) || 0,
+    newborns: w.heal && w.heal.mw ? w.people.filter((p) => newborn(w, p)).map((p) => p.name) : [],
     rats: w.rats ? w.rats.n : 0, ratsAte: w.rats ? Math.round(w.rats.y) : 0, ratsCame: !!w.rats,
     goats: w.goats ? w.goats.herd.length : 0, goatsCame: !!w.goats, goatsLost: w.goats ? w.goats.lost : 0, penRaids: w.goats ? w.goats.pr || 0 : 0, penTaken: w.goats ? w.goats.pk || 0 : 0, penYear: w.goats ? w.goats.yp || 0 : 0,
     horn: (hornOn(w) && (aliveId(w, w.horn.hid) || {}).name) || null, hornFound: w.horn ? w.horn.f : 0,

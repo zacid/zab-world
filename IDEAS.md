@@ -851,3 +851,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The dead could be laid out on a bier in the hall (seen through the door) and carried down the street to the
     burying ground next morning in a small procession, instead of everyone walking there on their own.
   - What is said at a wake could be remembered: the line becomes a tale choice for later longest nights.
+- The midwife is done (w.heal.mw {n births, v visits, y yearly, l newborns lost}, p.mw last day looked in on;
+  NEWBORN_RISK/INFANT_RISK/MW_GUARD in sim.js; yearly `infants`, `mwSeen`). Answers it invites:
+  - There is no danger to the mother at all. A small childbed risk that the midwife cuts would give births weight.
+  - The healer is one person: a newborn on the far side of the street can wait while she gathers herbs or
+    tends the sick. An apprentice midwife (a daughter of the healer, like the craft apprentices) could share it.
+  - Most deaths under two after the first 40 days are now fever and whooping cough. Goat milk or cheese for
+    weaned babies, or keeping babies away from a coughing house, would be the next link.
+  - A baby who lives past forty days could be named at the hearth (a naming day), instead of named at birth.
+- Speed: on an idle machine seed 4242 runs ~1.9 s per year at ~200 people around Y80 (check.mjs averages
+  ~2 s/yr over 100 years). That is above the 1.5 s target and was so before the midwife; worth a profiling visit.

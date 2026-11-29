@@ -106,12 +106,14 @@ function doing(p) {
   if (WC && WC.id === p.id && WC.st !== 'done') return WC.st === 'carry' ? 'carried up from the beach in a cloak, half dead with cold' : 'lying in the surf by the wreck, a cloak thrown over them';
   if (p.task && p.task.k === 'wreck' && WC) return WC.st === 'carry' ? `carrying ${WC.nm} up from the ${WC.side} beach` : p.x === p.px && p.y === p.py ? 'kneeling over the stranger in the surf' : `running down to the wreck on the ${WC.side} beach`;
   if (p.asleep) return 'asleep at home';
+  if (w.heal && w.heal.mw && a < 1 && S.newborn(w, p)) return `a newborn, ${Math.floor((w.t - p.born) / S.TICKS_PER_DAY)} days old${p.mw != null && p.mw >= S.clock(w.t).day ? `; ${w.heal.nm} has looked in today` : ''}`;
   if (p.hurt && p.cw && w.t - p.cw < S.TICKS_PER_DAY * 20) return 'warming through by the fire after the wreck';
   if (!p.task && w.cough && w.cough.nu.includes(p.id)) return 'sitting up with a coughing child';
   if (p.task && p.task.k === 'mourn') {
     const g = w.yard && p.mourn && w.graves.find((o) => o.s === p.mourn[1]);
     return g ? `mourning at ${g.n}'s grave` : 'mourning at a graveside';
   }
+  if (p.task && p.task.k === 'tend' && p.task.mw) { const o = w.people.find((q) => q.id === p.task.o); return o ? (p.x === p.px && p.y === p.py ? `looking in on the baby ${o.name}` : `going to look in on the baby ${o.name}`) : 'looking in on a newborn'; }
   if (p.task && p.task.k === 'tend') { const o = w.people.find((q) => q.id === p.task.o); return o ? `tending ${o.name}` : 'tending the sick'; }
   if (p.task && p.task.k === 'herb') return "gathering herbs at the wood's edge";
   if (p.task && p.task.k === 'watch') return p.x === p.px && p.y === p.py ? 'keeping watch on the beach by a driftwood fire' : 'going down to keep the beach watch';
@@ -3096,7 +3098,7 @@ function updatePanels() {
     ...(s.rainbows ? [['bow', 'Rainbows', `${s.rainbows} <span class="m">seen${s.rainbowYear ? ` · ${s.rainbowYear} this year` : ''} · the children reached the end of ${s.rainbowReached}</span>${s.rainbow ? ' · <span class="fest">one stands now</span>' : ''}`]] : []),
     ...(s.copse ? [['copse', 'Coppice', `${s.copseStools} <span class="m">stools · ${s.copseReady} ready to cut · ${s.copseYear.toLocaleString()} timber this year</span>`]] : []),
     ...(w.techs.includes('paths') ? [['path', 'Paths', `${s.paths} <span class="m">tiles trodden bare</span>`]] : []),
-    ...(w.techs.includes('herbs') ? [['herb', 'Herbs', `${s.herbs} <span class="m">bundles · ${s.healer ? esc(s.healer) + ' heals' : 'no healer'}</span>`]] : []),
+    ...(w.techs.includes('herbs') ? [['herb', 'Herbs', `${s.herbs} <span class="m">bundles · ${s.healer ? esc(s.healer) + ' heals' : 'no healer'}${s.midwife ? ` · midwife at ${s.mwBirths} ${s.mwBirths === 1 ? 'birth' : 'births'}, ${s.mwLost} newborn${s.mwLost === 1 ? '' : 's'} lost` : ''}</span>${s.midwife && s.newborns.length ? ` · <span class="fest">watching over ${s.newborns.map(esc).join(', ')}</span>` : ''}`]] : []),
     ...(s.ratsCame ? [['rat', 'Rats', s.rats ? `${s.rats} <span class="m">· ${s.ratsAte.toLocaleString()} grain eaten this year</span>` : '<span class="m">none in the stores</span>']] : []),
     ...(w.pot ? [['pot', 'Jars', `${s.jars} <span class="m">· ${s.jarsSealed.toLocaleString()} grain sealed · ${s.potter ? esc(s.potter) + ' pots' + craftBit(s, 'pot') : 'no potter'}${s.jarsWet ? ` · ${s.jarsWet} drying` : ''}</span>`]] : []),
     ...(s.bees ? [['bee', 'Bees', `${s.hives} <span class="m">${s.hives === 1 ? 'hive' : 'hives'}${s.hiveLogs > s.hives ? ` (${s.hiveLogs - s.hives} empty ${s.hiveLogs - s.hives === 1 ? 'log' : 'logs'})` : ''} · ${s.honey} honey kept${s.honeyYear ? ` · ${s.honeyYear} taken this year` : ''}${s.meads ? ` · mead at ${s.meads} ${s.meads === 1 ? 'midsummer' : 'midsummers'}` : ''}</span>${s.honeyTaking ? ' · <span class="fest">taking the honey</span>' : ''}`]] : []),
@@ -3256,7 +3258,7 @@ const HARD = [
   ['fields', (h) => (h.flattened || 0) + (h.frosted || 0) + (h.rusted || 0) + (h.salted || 0) + (h.burnt ? 1 : 0), (h) => [h.frosted && pl(h.frosted, 'field killed by frost', 'fields killed by frost'), h.salted && pl(h.salted, 'field drowned by the sea', 'fields drowned by the sea'), h.rusted && pl(h.rusted, 'field rusted', 'fields rusted'), h.burnt && pl(h.burnt, 'acre burnt', 'acres burnt')]],
   ['grain', (h) => (h.rats || 0) + (h.stolen || 0) + (h.rooks || 0), (h) => [h.rats && `${h.rats} grain to rats`, h.stolen && `${h.stolen} grain stolen`, h.rooks && `${h.rooks} grain to rooks`]],
   ['feuds', (h) => (h.spats || 0) + (h.fights || 0) * 2, (h) => [h.spats && pl(h.spats, 'spat between feuding houses', 'spats between feuding houses'), h.fights && pl(h.fights, 'fight', 'fights')]],
-  ['deaths', (h) => h.deaths || 0, (h) => [h.deaths && pl(h.deaths, 'death', 'deaths')]],
+  ['deaths', (h) => h.deaths || 0, (h) => [h.deaths && pl(h.deaths, 'death', 'deaths'), h.infants && pl(h.infants, 'of them a baby under two', 'of them babies under two'), h.mwSeen && pl(h.mwSeen, 'morning the midwife looked in on a newborn', 'mornings the midwife looked in on a newborn')]],
 ];
 // ---------- good years: the same strip in green, for what went well ----------
 // Births and grain count for most; the rest are the island's small riches (sea, hunt, larder, play).
