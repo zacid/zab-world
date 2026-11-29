@@ -2,6 +2,17 @@
 
 ## Owner requests (do these next, one per visit)
 
+- Labour, part 1, trades for people: every adult has a main trade (woodcutter, farmer, herder, fisher, hunter,
+  builder, potter, weaver, brewer, healer). They do that work first and fall back to general work when the village
+  needs it (everyone still turns out for the harvest). Around 13-14, after the night at the stones, a young islander
+  takes a trade: apprenticed to a parent, to someone they already work beside, or to what the village is short of.
+  Skill grows with practice and slows with age, and shows in the work (a skilled woodcutter fells faster, a skilled
+  potter cracks fewer jars). Show the trade and skill in the person panel ("Hamor, woodcutter, skilled") and in the
+  diaries. Fit it to the workshops that already exist; do not rebuild them.
+- Labour, part 2, wood as real work: felled logs are carried to a woodyard by the village (people walk back with logs
+  on their shoulders), split and stacked there into two stocks, firewood for the hearths and timber for building that
+  must season a year before use. Draw the woodyard stacks at their real size. Rain on an open stack spoils a little
+  until someone builds a woodshed. Migrate the live world in place: the current woodpile becomes seasoned timber.
 
 Loose, unordered. Take whatever the island needs most; add new ideas at the bottom.
 
