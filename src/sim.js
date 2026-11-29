@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 80;
+export const SIM_VERSION = 81;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -821,6 +821,7 @@ export function step(w, fx) {
   if (w.blaze && w.blaze.cur) blazeHour(w, c);
   if (w.stones && w.stones.cur) stoneHour(w, c, fx);
   if (w.vigil && w.vigil.cur) vigilHour(w, c, fx);
+  if (w.street && w.street.wk) wakeHour(w, c, fx);
   if (w.wreck && w.wreck.cur) wreckHour(w, c);
   for (const p of w.people) if (!p.dead) act(w, p, c, fx);
   if (w.beasts) prowl(w, c);
@@ -3027,7 +3028,7 @@ function learnStreet(w) {
   const P = streetPlan(w);
   if (!P) return;
   const who = elder(w);
-  w.street = { x0: P.x0, y0: P.y0, dx: P.dx, dy: P.dy, len: P.len, n: 0, hx: P.hx, hy: P.hy, hp: 0, hb: 0, nm: who ? who.name : null, at: w.t, ext: 0, nt: 0, nc: 0 };
+  w.street = { x0: P.x0, y0: P.y0, dx: P.dx, dy: P.dy, len: P.len, n: 0, hx: P.hx, hy: P.hy, hp: 0, hb: 0, nm: who ? who.name : null, at: w.t, ext: 0, nt: 0, nc: 0, wk: null, nw: 0, wl: null };
   for (const x of [P.hx, P.hx + 1]) { const i = idx(x, P.hy); w.timber = Math.round((w.timber + w.wood[i]) * 100) / 100; w.wood[i] = 0; setTile(w, i, T.BUILD); }
   w.techs.push('street');
   let houses = 0;
@@ -3110,7 +3111,106 @@ export function streetSummary(w) {
     len: S.len, n: S.n, houses, nm: S.nm, ext: S.ext, hall: hallBuilt(w), hp: !!S.hp, work: Math.round((S.hb / HALL_WORK) * 100),
     building: w.people.filter((p) => !p.dead && p.task && (p.task.k === 'street' || p.task.k === 'hall')).length,
     nt: S.nt, nc: S.nc, inHall: hallBuilt(w) && taleNow(w, c) ? w.people.filter((p) => !p.dead && p.task && p.task.k === 'tale').length : 0,
+    nw: S.nw || 0, wake: wakeNow(w, c) ? { nm: S.wk.dead.map((o) => o.nm), n: w.people.filter((p) => !p.dead && p.task && p.task.k === 'wake').length } : null,
+    wl: S.wl || null,
   };
+}
+
+// ---------- the wake ----------
+// Once the hall stands, the night after a death is kept in it. The family, the eldest and the neighbours (the whole
+// island for one who was old or had a name) sit up along the benches round the long fire with the dead, someone
+// who knew them best gets up and speaks of them, and a jug goes round if the brewer has one. At 23:00 they go home;
+// the burial at the graveside is next morning, as before.
+// w.street.wk null | { d day, dead [{ id, nm, by, dd deeds, a age, x sex, pt partner, why }], ids [who comes],
+//   k seats taken, lit, said }; w.street.nw wakes kept ever, wl { nm, n, y } the last one
+const WAKE_FROM = 19, WAKE_SPEAK = 20, WAKE_TO = 23; // hours in the hall; a death after 20:00 is sat with at home
+const WAKE_WOOD = 3;        // timber on the long fire for a wake
+const WAKE_ALL = 40;        // dead this old (or with a byname): the whole island comes
+const WAKE_COME = 0.35;     // otherwise each grown neighbour comes with this chance
+export const wakeNow = (w, c) => !!(w.street && w.street.wk && w.street.wk.lit && w.street.wk.d === c.day && c.hour >= WAKE_FROM && c.hour < WAKE_TO);
+function wakeCall(w, p, why, kin) {
+  const S = w.street, c = clock(w.t);
+  if (!hallBuilt(w) || c.hour >= WAKE_SPEAK + 1) return;
+  if ((w.tale && w.tale.on === c.day) || (w.fest && w.fest.on === c.day)) return; // the whole island is together already
+  const a = ageY(w, p), me = { id: p.id, nm: p.name, by: byname(p), dd: p.dd ? deedsText(p.dd) : '', a, x: p.sex, pt: p.partner, m: p.mother, f: p.father, why };
+  let W = S.wk;
+  if (W && W.d === c.day) W.dead.push(me); // a second death the same day: one wake for both
+  else W = S.wk = { d: c.day, dead: [me], ids: [], k: 0, lit: 0, said: 0 };
+  const all = a >= WAKE_ALL || !!me.by, ld = elder(w), ids = new Set(W.ids);
+  for (const o of w.people) {
+    if (o.dead || o === p || ids.has(o.id)) continue;
+    if (kin.has(o.id) || o === ld || (ageY(w, o) >= 14 && (all || rnd(w) < WAKE_COME))) ids.add(o.id);
+  }
+  W.ids = [...ids].sort((x, y) => x - y);
+}
+// along the benches either side of the long fire, the one who will speak at the far end
+function wakeSpot(w, p) {
+  const S = w.street, W = S.wk, r3 = (v) => Math.round(v * 1000) / 1000;
+  if (p.id === W.sp) return { k: 'wake', x: r3(S.hx + 1.42 - 0.5), y: r3(S.hy - 0.05), h: 99 };
+  const n = W.k++, col = n % 8, row = (n >> 3) % 4;
+  return { k: 'wake', x: r3(S.hx - 0.38 + col * 0.22), y: r3(S.hy - 0.32 + row * 0.18), h: 99 };
+}
+// who gets up to speak: the partner, else the eldest grown child, else the eldest in the hall
+function wakeSpeaker(w, W) {
+  const here = W.ids.map((id) => aliveId(w, id)).filter((o) => o && !o.sick && !o.hurt && ageY(w, o) >= 14);
+  const D = W.dead[0];
+  const pt = here.find((o) => o.id === D.pt);
+  if (pt) return pt;
+  if (D.a < 14) { // a child: the mother, else the father
+    const par = here.find((o) => o.id === D.m) || here.find((o) => o.id === D.f);
+    if (par) return par;
+  }
+  const kids = here.filter((o) => o.mother === D.id || o.father === D.id).sort((a, b) => a.born - b.born || a.id - b.id);
+  if (kids.length) return kids[0];
+  here.sort((a, b) => a.born - b.born || a.id - b.id);
+  return here[0] || null;
+}
+function wakeHour(w, c, fx) {
+  const S = w.street, W = S.wk;
+  if (W.d !== c.day || c.hour >= WAKE_TO) { S.wk = null; return; }
+  if (c.hour < WAKE_FROM) return;
+  if (!W.lit) {
+    W.lit = 1;
+    const sp = wakeSpeaker(w, W);
+    W.sp = sp ? sp.id : null;
+    const wood = Math.min(WAKE_WOOD, Math.floor(w.timber / 6));
+    w.timber = Math.round((w.timber - wood) * 100) / 100;
+    S.nw = (S.nw || 0) + 1;
+    S.wl = { nm: W.dead.map((o) => o.nm).join(' and '), n: W.ids.length, y: c.year };
+    if (fx) fx.push({ x: S.hx + 1, y: S.hy - 1, text: `the wake for ${W.dead[0].nm}`, color: 'food' });
+  }
+  if (W.said || c.hour < WAKE_SPEAK) return;
+  W.said = 1;
+  const sp = aliveId(w, W.sp);
+  const n = W.ids.filter((id) => { const o = aliveId(w, id); return o && o.task && o.task.k === 'wake'; }).length;
+  const text = wakeText(w, W, sp, n, c);
+  if (S.nw === 1) milestone(w, text);
+  else log(w, text, 'death');
+}
+function wakeText(w, W, sp, n, c) {
+  const D = W.dead[0], him = D.x === 'f' ? 'her' : 'him', he = D.x === 'f' ? 'she' : 'he', his = D.x === 'f' ? 'her' : 'his';
+  const full = D.nm + (D.by ? ' ' + D.by : ''), both = W.dead.length > 1 ? W.dead.map((o) => o.nm).join(' and ') : full;
+  const first = w.street.nw === 1;
+  let t = first
+    ? `Nobody wants ${both} to lie alone in the dark the night before the burying. ${n || 'A few'} of ${w.name} carry ${W.dead.length > 1 ? 'them' : him} into the hall on a hurdle, lay ${W.dead.length > 1 ? 'them' : him} by the long fire, and sit up along the benches.`
+    : `In the hall that night ${n || 'a few'} of ${w.name} sit up round the long fire with ${both}.`;
+  if (!sp) t += ' Nobody can find the words, and the fire does the talking.';
+  else if (D.a < 2) t += ` Nobody speaks. ${sp.name} holds the little bundle until the fire is low.`;
+  else if (D.a < 14) t += ` ${sp.name} tells how ${D.nm} ${['raced the others down to the shore every morning', 'followed the goats about and named every one', 'asked for the tale twice every longest night', 'was always first to the snowmen'][D.id % 4]}. After that nobody says anything for a long time.`;
+  else {
+    const kin = sp.id === D.pt ? '' : sp.mother === D.id || sp.father === D.id ? `, ${his} ${sp.sex === 'f' ? 'daughter' : 'son'},` : '';
+    const life = D.dd ? `how ${he} ${andJoin(D.dd)}` : `of ${D.a} years on ${w.name}, and ${['the fields ' + he + ' cleared', 'the roofs ' + he + ' helped thatch', 'what ' + he + ' used to say at the fire', 'the children ' + he + ' carried on ' + his + ' shoulders'][D.id % 4]}`;
+    t += ` ${sp.name}${kin} gets up and speaks of ${him}: ${life}.`;
+    if (sp.id === D.pt && D.a >= 30) t += ` ${sp.name}'s voice goes at the end.`;
+  }
+  if (w.ale && w.ale.a >= 1) {
+    const j = Math.min(Math.floor(w.ale.a), Math.max(1, Math.round(n / 6)));
+    w.ale.a = Math.round((w.ale.a - j) * 100) / 100; w.ale.d += j; w.ale.yd += j;
+    t += ` ${j === 1 ? `A jug of ${w.ale.nm}'s ale goes` : `${j} jugs of ${w.ale.nm}'s ale go`} round the benches.`;
+  }
+  t += [' When the fire is low they walk home along the street, quieter than they came.', ' Somebody starts one of the old songs, and the rest take it up.', ' Outside, the street is dark and still.'][(D.id + c.day) % 3];
+  if (first) t += ` From now on nobody on ${w.name} is left alone the night before the burying.`;
+  return t;
 }
 
 // ---------- the longest night ----------
@@ -7087,11 +7187,13 @@ function bury(w, p, why) {
   // the morning after, the family stands at the graveside
   const day = clock(w.t).day + 1;
   let kin = 0;
+  const kinIds = new Set();
   for (const o of w.people) {
     if (o.dead || o === p) continue;
     if (o.id === p.partner || o.mother === p.id || o.father === p.id || p.mother === o.id || p.father === o.id ||
-      sibling(o, p) || (p.home != null && o.home === p.home)) { o.mourn = [day, s]; kin++; }
+      sibling(o, p) || (p.home != null && o.home === p.home)) { o.mourn = [day, s]; kin++; kinIds.add(o.id); }
   }
+  if (w.street) wakeCall(w, p, why, kinIds);
   if (first) {
     w.techs.push('burial');
     const dx = Y.x + YARD_W / 2 - w.fire.x, dy = Y.y + YARD_H / 2 - w.fire.y;
@@ -8176,6 +8278,13 @@ function act(w, p, c, fx) {
     walk(w, p, p.task.x + 0.5, p.task.y + 0.5);
     return;
   }
+  if (wakeNow(w, c) && !p.sick && !p.hurt && w.street.wk.ids.includes(p.id)) { // sitting up in the hall with the dead
+    if (p.task && p.task.k !== 'wake') release(w, p);
+    if (!p.task) p.task = wakeSpot(w, p);
+    p.asleep = false;
+    walk(w, p, p.task.x + 0.5, p.task.y + 0.5);
+    return;
+  }
   const kept = w.cough != null && coughKept(w, p); // a whooping child, or the parent sitting with a small one
   if (night || storm || p.sick || kept) { // in a storm nobody works outdoors: they wait it out at home. The sick keep to their beds
     if (p.task && p.task.k !== 'home') release(w, p);
@@ -8230,7 +8339,7 @@ function act(w, p, c, fx) {
     }
   }
   if (w.squall && w.squall.cur && shoreWatch(w, p, a)) return; // the dugout is out in a squall: down to the landing to watch
-  if (p.task && (p.task.k === 'shore' || p.task.k === 'gather' || p.task.k === 'home' || p.task.k === 'fest' || p.task.k === 'race' ||p.task.k === 'tale' || p.task.k === 'mourn' || p.task.k === 'search' || p.task.k === 'lost' || p.task.k === 'horn' || p.task.k === 'watch' || p.task.k === 'smudge' || p.task.k === 'blaze' || p.task.k === 'stone' || p.task.k === 'vigil' || p.task.k === 'wreck' || (p.task.k === 'herd' && !(w.goats && w.goats.hid === p.id)))) p.task = null;
+  if (p.task && (p.task.k === 'shore' || p.task.k === 'gather' || p.task.k === 'home' || p.task.k === 'fest' || p.task.k === 'race' ||p.task.k === 'tale' || p.task.k === 'wake' || p.task.k === 'mourn' || p.task.k === 'search' || p.task.k === 'lost' || p.task.k === 'horn' || p.task.k === 'watch' || p.task.k === 'smudge' || p.task.k === 'blaze' || p.task.k === 'stone' || p.task.k === 'vigil' || p.task.k === 'wreck' || (p.task.k === 'herd' && !(w.goats && w.goats.hid === p.id)))) p.task = null;
   if (w.stones && w.stones.cur && stoneRope(w, p, c)) return; // on the ropes, dragging this summer's stone up to the ring
   // daytime
   if (w.goats && w.goats.hid === p.id) { // the herder goes where the goats are grazing
@@ -9990,6 +10099,10 @@ const MIGRATIONS = {
   // and ten houses stand, a fair spring or summer day brings it. Every house and field stays where it is.
   79: (w) => {
     w.street = null;
+  },
+  // v80 -> v81: the wake (w.street.wk, nw, wl). Once the hall stands, the night after a death is kept in it.
+  80: (w) => {
+    if (w.street) { w.street.wk = null; w.street.nw = 0; w.street.wl = null; }
   },
 };
 export function migrate(w) {

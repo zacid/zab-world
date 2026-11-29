@@ -844,3 +844,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     faster, and neighbours on the street are the natural people to fall out (feuds) or marry.
   - The street drives straight through woods on some seeds; the trees on the plots go to timber. A visible "town
     edge" (a fence or ditch at the far stake) would show where the village ends.
+- The wake is done (w.street.wk, nw, wl; wakeCall/wakeHour/wakeText in sim.js; task 'wake'). Answers it invites:
+  - Most wakes in the live-world probe are for babies under two. Infant deaths look high: a midwife, the healer
+    sitting with new mothers, or warmer houses for winter births could bring that down (check the yearly history).
+  - Quarrellers who both sit up at a wake could make up there (quarrelMend), the way they do on the longest night.
+  - The dead could be laid out on a bier in the hall (seen through the door) and carried down the street to the
+    burying ground next morning in a small procession, instead of everyone walking there on their own.
+  - What is said at a wake could be remembered: the line becomes a tale choice for later longest nights.
