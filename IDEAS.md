@@ -2,10 +2,6 @@
 
 ## Owner requests (do these next, one per visit)
 
-- Labour, part 2, wood as real work: felled logs are carried to a woodyard by the village (people walk back with logs
-  on their shoulders), split and stacked there into two stocks, firewood for the hearths and timber for building that
-  must season a year before use. Draw the woodyard stacks at their real size. Rain on an open stack spoils a little
-  until someone builds a woodshed. Migrate the live world in place: the current woodpile becomes seasoned timber.
 
 Loose, unordered. Take whatever the island needs most; add new ideas at the bottom.
 
@@ -876,3 +872,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A skilled builder's houses could last longer between roofs; a master farmer could read the soil and leave a
     tired field fallow before it fails.
   - Fresh thatch (b.th) holds a storm roof half the time. Could be drawn as a paler gold roof for a year.
+- Woodyard is done (w.wy: lg logs, fw firewood, gr green stacks [[day, n]], sh woodshed; p.lg logs on the shoulder;
+  fuelOf/burnFuel/logsIn/fuelIn in sim.js; seasoned timber is still w.timber). Answers it invites:
+  - Green timber could be used in a hurry (a storm-torn roof, a house for a couple waiting) at the cost of a roof that
+    sags and needs mending sooner.
+  - Seasoned oak for the dugout and the hall posts (longer seasoning), hazel rods for fences straight from the copse.
+  - A woodcutter could take a child along to carry the small stuff; a sledge or a hand cart once the street is laid.
+  - The firewood stack could catch from a spark in a dry summer (ties into the wildfire).
+  - Charcoal burning at the yard for the kiln (hotter firing, fewer cracked jars).

@@ -186,6 +186,9 @@ function doingNow(p) {
   if (p.task && p.task.k === 'hall') return p.x === p.px && p.y === p.py ? (w.street && w.street.hb * 2 > S.HALL_WORK ? 'up on the hall roof, pegging down thatch' : 'raising an oak post for the hall') : 'going to work on the hall';
   if (p.task && p.task.k === 'barter') { const B = w.land && w.land.cur, g = B && B.gs[0]; return p.x === p.px && p.y === p.py ? `haggling with ${g ? g.nm : 'the traders'} ${B && B.mk ? 'at the far-isle trestle' : 'under the lean-to'}` : B && B.mk ? 'going over to the far-isle trestle on the green' : 'going down to the jetty to see what the boat has brought'; }
   if (p.task && p.task.k === 'thatch') { const b = w.buildings.find((o) => 'rt' + o.id === p.task.key); return p.x === p.px && p.y === p.py ? (b && b.tp ? 'up on a roof, pegging down new thatch' : 'up on a roof, raking off the old grey thatch') : 'carrying bundles of reed to a roof'; }
+  if (p.task && p.task.k === 'logs') return `carrying ${p.lg > 4 ? 'logs' : 'a log'} on the shoulder to the woodyard`;
+  if (p.task && p.task.k === 'split') return p.x === p.px && p.y === p.py ? 'splitting logs at the block in the woodyard' : 'going to the woodyard to split logs';
+  if (p.task && p.task.k === 'shed') return p.x === p.px && p.y === p.py ? (w.wy && w.wy.sh > 0.5 ? 'up on the woodshed, pegging down thatch' : 'sinking a post for the woodshed') : 'going to work on the woodshed';
   if (p.task && p.task.k === 'chop' && p.task.ax) return 'felling trees with a good grey axe from the far isle';
   if (p.task && p.task.k === 'pit') return p.x === p.px && p.y === p.py ? 'digging the bear pit by the bee logs' : 'going to dig at the bear pit';
   if (p.task && p.task.k === 'crowman') return p.x === p.px && p.y === p.py ? (p.task.o >= 0 ? 'standing the scarecrow up where the rooks have not seen it' : 'driving in the poles for a scarecrow') : p.task.o >= 0 ? 'carrying a found-out scarecrow to a new field' : 'carrying poles and an old hide out to the fields';
@@ -607,6 +610,7 @@ function drawTerrain() {
   drawYard(pal);
   drawPen(pal);
   drawKiln(pal);
+  drawWoodyard(pal);
   drawHives(pal);
   drawPit(pal);
   drawSpring(pal);
@@ -637,7 +641,7 @@ function drawTerrain() {
   for (let k = 0; k < 6; k++) px(tc, fx + [1, 6, 1, 6, 3, 4][k], fy + [2, 2, 5, 5, 1, 6][k], '#9b9b9b', 1, 1);
   const sacks = Math.min(4, Math.ceil(w.food / 400));
   for (let k = 0; k < sacks; k++) { px(tc, fx + 9 + (k % 2) * 3, fy + 2 + ((k / 2) | 0) * 3, '#d9c08a', 3, 3); px(tc, fx + 10 + (k % 2) * 3, fy + 2 + ((k / 2) | 0) * 3, '#b49a64'); }
-  const logs = Math.min(4, Math.ceil(w.timber / 60));
+  const logs = Math.min(4, Math.ceil((w.wy ? w.wy.fw : w.timber) / 60)); // an armful of firewood by the hearth
   for (let k = 0; k < logs; k++) { px(tc, fx - 7, fy + 6 - k * 2, '#8a5a32', 6, 2); px(tc, fx - 7, fy + 6 - k * 2, '#c09060', 1, 2); }
   // drying rack above the hearth: one stretched hide per pelt in store, up to three
   if (w.techs.includes('hunting')) {
@@ -1070,6 +1074,59 @@ function foldAt(mx, my) {
   if (!r) return null;
   const X = mx * TILE, Y = my * TILE;
   return X >= r.x && X < r.x + r.s && Y >= r.y && Y < r.y + r.s ? r : null;
+}
+// the woodyard, four tiles in a row: the oak block with the logs waiting beside it, the firewood stack, the green
+// timber seasoning (fresh stacks greener, older ones paler, oldest at the bottom) and the seasoned timber. Every
+// stack is its real size: one row of pixels for so much wood, up to the eaves of the shed
+const WY_LOG = 8, WY_FW = 40, WY_TM = 30, WY_MAXH = 20;
+function drawWoodyard(pal) {
+  const Y = w.wy;
+  if (!Y) return;
+  const X = Y.x * TILE, B = Y.y * TILE + 7, snow = pal.snow, rot = !(Y.sh >= 1) && Y.yw > 0;
+  px(tc, X, B - 1, '#6b5638', S.WY_W * TILE, 2); // chips and bark trodden into the ground
+  px(tc, X + 1, B - 3, '#5e4026', 3, 3); px(tc, X + 1, B - 3, '#a07850', 3, 1); // the block
+  const logs = Math.min(WY_MAXH / 2, Math.ceil(Y.lg / WY_LOG));
+  for (let k = 0; k < logs; k++) { const lx = X + 4 - (k & 1), ly = B - 2 - k * 2; px(tc, lx, ly, '#7a4e2a', 4, 2); px(tc, lx + 3, ly, '#c09060', 1, 2); }
+  // firewood: split billets end-on, bark and pale wood
+  const fh = Math.min(WY_MAXH, Math.ceil(Y.fw / WY_FW));
+  if (fh) {
+    const fx = X + TILE, top = B - fh;
+    px(tc, fx, top, '#6e4a2a', 7, fh);
+    for (let r = 0; r < fh; r++) for (let c = (r & 1); c < 7; c += 2) px(tc, fx + c, top + r, r === fh - 1 && rot ? '#4a3a2a' : '#c8a070');
+    if (snow) px(tc, fx, top - 1, '#eef3f7', 7, 1);
+  }
+  // green timber, a band per stack, oldest at the bottom, paling as it seasons
+  const day = Math.floor(w.t / S.TICKS_PER_DAY);
+  let gy = B;
+  for (const [d, n] of Y.gr) {
+    const h = Math.max(1, Math.ceil(n / WY_TM)), age = Math.min(1, (day - d) / S.SEASON_DAYS);
+    const h2 = Math.min(h, gy - (B - WY_MAXH));
+    if (h2 <= 0) break;
+    gy -= h2;
+    px(tc, X + TILE * 2, gy, age < 0.33 ? '#7d8a4a' : age < 0.66 ? '#9a9258' : '#b4a06a', 7, h2);
+    px(tc, X + TILE * 2, gy, 'rgba(0,0,0,0.25)', 7, 1);
+    if (gy + h2 === B && rot) px(tc, X + TILE * 2, B - 1, '#4a3a2a', 7, 1);
+  }
+  if (gy < B) { px(tc, X + TILE * 2 + 1, gy, '#3d2a19', 1, B - gy); px(tc, X + TILE * 2 + 5, gy, '#3d2a19', 1, B - gy); if (snow) px(tc, X + TILE * 2, gy - 1, '#eef3f7', 7, 1); }
+  // seasoned timber: pale planks with a dark line between
+  const th = Math.min(WY_MAXH, Math.ceil(w.timber / WY_TM));
+  if (th) {
+    const sx = X + TILE * 3;
+    for (let r = 0; r < th; r++) px(tc, sx, B - 1 - r, r % 3 === 2 ? '#a8926a' : '#d2bf94', 7, 1);
+    px(tc, sx + 1, B - th, '#6e5238', 1, th); px(tc, sx + 5, B - th, '#6e5238', 1, th);
+    if (snow) px(tc, sx, B - th - 1, '#eef3f7', 7, 1);
+  }
+  // the shed: corner posts, and once it is finished a long thatched roof over the stacks
+  if (Y.sh != null) {
+    const W = S.WY_W * TILE, top = B - WY_MAXH - 2;
+    px(tc, X - 1, top, '#4a3322', 1, B - top + 1); px(tc, X + W, top, '#4a3322', 1, B - top + 1);
+    const done = Math.min(W + 2, Math.round((W + 2) * Y.sh));
+    if (done) { px(tc, X - 1, top - 2, '#b89a5a', done, 2); px(tc, X - 1, top, '#7a6038', done, 1); if (snow && Y.sh >= 1) px(tc, X - 1, top - 3, '#eef3f7', done, 1); }
+  }
+}
+function woodyardAt(mx, my) {
+  const Y = w.wy, x = Math.floor(mx), y = Math.floor(my);
+  return Y && x >= Y.x && x < Y.x + S.WY_W && y <= Y.y && y >= Y.y - 3 ? Y : null;
 }
 // the kiln and the clay bank above the beach where the potter digs
 function drawKiln(pal) {
@@ -1914,7 +1971,8 @@ function frame() {
       }
     } else {
       px(sc, X + 1, Y, '#f1c9a5'); px(sc, X, Y + 1, col, 3, 2); px(sc, X + step * 2, Y + 3, '#3a3a3a', 1, 1); px(sc, X + 2 - step * 2, Y + 3, '#3a3a3a', 1, 1);
-      if (p.task && !moving) work(p.task.k === 'well' && p.task.key === 'wl1' ? 'haul' : p.task.k, p.id, X, Y, now);
+      if (p.task && !moving) work(p.task.k === 'well' && p.task.key === 'wl1' ? 'haul' : p.task.k === 'split' ? 'chop' : p.task.k === 'shed' ? 'build' : p.task.k, p.id, X, Y, now);
+      if (p.lg > 0 && moving) { px(sc, X - 2, Y - 1, '#7a4e2a', 7, 2); px(sc, X + 4, Y - 1, '#c09060', 1, 2); px(sc, X - 2, Y - 1, '#c09060'); } // logs on the shoulder
       if (p.task && p.task.k === 'fish' && !moving) { // rod held out toward the water, line bobbing
         const bob = Math.floor(now / 500 + p.id) % 3 === 0 ? 1 : 0;
         px(sc, X + 3, Y, '#8a5a32', 1, 1); px(sc, X + 4, Y - 1, '#8a5a32', 1, 1);
@@ -2323,6 +2381,17 @@ function frame() {
     } else if ((best = graveAt(mx, my))) {
       const kin = [best.m, best.f].map((id) => id != null && known.get(id)).filter(Boolean).map((k) => k.name);
       tip.innerHTML = `<b>${esc(best.n)}</b>${best.by ? ` <span class="by">${esc(best.by)}</span>` : ''}<br>${esc(best.why)}, aged ${Math.floor((best.d - best.b) / S.TICKS_PER_YEAR)}<br><span class="m">laid to rest ${when(best.d)}${kin.length ? `<br>child of ${kin.map(esc).join(' &amp; ')}` : ''}</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if ((best = woodyardAt(mx, my))) {
+      const s = S.summary(w), Yd = s.yard, c = clockNow(), Y = w.wy;
+      const ready = Y.gr.length ? Math.max(0, S.SEASON_DAYS - (c.day - Y.gr[0][0])) : null;
+      const low = Yd.firewood < Yd.fuelWant / 2 && c.season >= 2;
+      const busy = [Yd.splitting && `${Yd.splitting} at the block`, Yd.carrying && `${Yd.carrying} bringing logs in`].filter(Boolean).join(' · ');
+      tip.innerHTML = `<b>${Y.sh >= 1 ? 'Woodshed' : 'Woodyard'}</b><br>${busy ? `<span class="fest">${busy}</span><br>` : ''}` +
+        `${Yd.logs} logs by the block · ${low ? '<span class="bad">' : ''}${Yd.firewood} firewood of ${Yd.fuelWant} wanted for the winter${low ? '</span>' : ''}<br>` +
+        `${Yd.green} timber seasoning${Yd.stacks ? ` in ${Yd.stacks} ${Yd.stacks === 1 ? 'stack' : 'stacks'}, the oldest dry in ${ready} days` : ''} · ${s.timber} seasoned for building<br>` +
+        `<span class="m">${Yd.carried.toLocaleString()} logs carried in · ${Yd.split.toLocaleString()} split · ${Yd.seasoned.toLocaleString()} seasoned` +
+        `${Yd.rotted ? ` · ${Yd.rotted} rotted in the rain` : ''}${Y.sh == null ? ' · open to the weather' : Y.sh < 1 ? ` · shed going up, ${Yd.shed}%` : ' · under a thatched roof'}${Yd.timberBurnt ? ` · ${Yd.timberBurnt} building timber burnt in cold winters` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = tradeSpotAt(mx, my))) {
       const s = S.summary(w), P = w.pot, cr = s.crafts.pot;
@@ -3091,7 +3160,11 @@ function updatePanels() {
   $('res').innerHTML = resPanel([
     ['pop', 'People', `${s.pop} <span class="m">(${s.children} young${s.incomers ? `, ${s.incomers} came over` : ''})</span>` + (s.incBoat === 'in' ? ' <span class="fest">a household from the far isle coming over</span>' : '') + (s.sick ? ` <span class="bad">${s.sick} sick</span>` : '') + (s.coughing ? ` <span class="bad">${s.coughing} whooping${s.nursing ? `, ${s.nursing} sitting up with them` : ''}</span>` : '') + (s.lost ? ` <span class="bad">${esc(s.lost)} lost in the fog</span>` : '') + (s.quarrel ? ` <span class="bad">feud: ${esc(s.quarrel)}${s.bruised ? `, ${s.bruised} laid up after a fight` : ''}${s.lovers ? `; ${esc(s.lovers)} caught meeting across it` : ''}</span>` : '') + (s.loversOut ? ' <span class="fest">two out after dark</span>' : '')],
     ['food', 'Grain', s.food > s.safe ? `${s.food.toLocaleString()} <span class="m">(${(s.food - s.safe).toLocaleString()} rotting)</span>` : s.food.toLocaleString()],
-    ['wood', 'Timber', s.timber.toLocaleString()],
+    ['wood', 'Timber', !s.yard ? s.timber.toLocaleString() : (() => { // seasoned for building, green on the stacks, and the firewood for the hearths
+      const Yd = s.yard, low = Yd.firewood < Yd.fuelWant / 2 && (s.season === 'Autumn' || s.season === 'Winter');
+      const fw = low ? `<span class="bad">${Yd.firewood.toLocaleString()} firewood</span>` : `${Yd.firewood.toLocaleString()} firewood`;
+      return `${s.timber.toLocaleString()} <span class="m">seasoned · ${Yd.green.toLocaleString()} green · ${fw}${Yd.timberBurnt && s.season === 'Winter' && low ? ' · timber on the hearths' : ''}${Yd.shed != null && Yd.shed < 100 ? ` · <span class="fest">woodshed going up, ${Yd.shed}%</span>` : ''}</span>`;
+    })()],
     ['house', 'Houses', `${s.houses}${s.roofsDown ? ` <span class="m">(${s.roofsDown} roofless)</span>` : ''}${s.street ? (({ houses, n, len, hall, hp, work, building, inHall, wake, nw }) =>
       ` <span class="m">· ${houses} along the street${n < len ? ` (${n}/${len} laid)` : ''} · ${hall ? `hall${nw ? `, ${nw} ${nw === 1 ? 'wake' : 'wakes'}` : ''}` : hp ? `hall ${work}%` : 'hall plot staked'}</span>${building ? ` <span class="fest">${building} at work on the ${n < len ? 'street' : 'hall'}</span>` : ''}${inHall ? ` <span class="fest">${inHall} in the hall</span>` : ''}${wake ? ` <span class="bad">wake for ${esc(wake.nm.join(' and '))}: ${wake.n} in the hall</span>` : ''}`)(s.street) : ''}`],
     ['field', 'Fields', s.fencing ? `${s.fields} <span class="m">(${s.fenced} fenced${s.hedging ? ` · ${s.hedges} hedged, ${s.hedgesGrown} grown` : ''})</span>` : s.fields],

@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 83;
+export const SIM_VERSION = 84;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -102,6 +102,7 @@ export const TECHS = {
   cough:    { name: 'Whooping cough', added: '2026-11-25T00:43Z', desc: 'A cough that comes in long fits until the child cannot breathe, then a great whooping gasp. Every settler had it as a child far over the sea, and anyone who has had it never takes it again, so it waits until enough children have been born who never have. Then it goes through them in a few weeks, in the house and wherever they play together. The big children are kept by the door; a mother sits at home with a coughing baby. It is the babies it kills. Nobody has an answer for it yet.', req: ['fire'] },
   landing:  { name: 'Trading jetty', added: '2026-11-28T20:28Z', desc: 'A row of oak posts hammered into the sand at low tide below the hearth, running out into the water, with planks pegged along the top, and a thatched lean-to on the beach to keep the goods dry. On calm summer mornings a trading dugout comes over from the far isle, ties up at the end and lays its goods out under the shelter until mid-afternoon: hides, baskets of salt, axe heads of a hard grey stone the island does not have, strings of amber. They want jars and ale, which they cannot make, and grain. In a thin year over there a sack of grain buys twice as much; in a good year they drive a hard bargain. Salted meat and fish keep twice as long, a good axe fells a tree in two hours instead of three until it wears down, and amber is hung round the neck of a bride.', req: ['farisle', 'woodcut'] },
   street:   { name: 'The street and the hall', added: '2026-11-28T21:47Z', desc: 'Once the ring of houses round the hearth is full, the eldest paces out a straight way from the fire across open ground and drives in a stake at the far end. The turf is cut off it a stretch at a time, trees in the way come down, and the bare earth is beaten flat and edged with stones from the beach. New houses no longer go wherever there is room: they are raised in rows along both sides, a doorway every other step. Beside the first stretch, nearest the fire, a long hall of oak posts goes up with a thatched roof and a fire down the middle. On the longest night the whole island sits in it out of the wind, snow or no snow, and the tale is told there; quarrels are brought to its fire for the peace cup. When every plot along the street is taken, it is run on further.', req: ['landing'] },
+  woodshed: { name: 'The woodshed', added: '2026-12-01T20:02Z', desc: 'Felled trees are carried home on the shoulder to the woodyard and split at an oak block: billets for the hearths, and planks and beams stacked green to season for a year before they are built with. Rain on the open stacks rots their bottom rows, so once enough has been lost the builders sink posts round the yard and put a long thatched roof over it, open at the sides for the wind. Under it nothing more rots.', req: ['woodcut', 'shelter'] },
 };
 
 // ---------- weather ----------
@@ -632,7 +633,7 @@ export function genesis(seed, epoch) {
   const w = {
     v: SIM_VERSION, seed, epoch, t: 0, rng: seed | 0,
     name: '', tiles: new Array(MAP * MAP).fill(T.WATER), wood: new Array(MAP * MAP).fill(0),
-    fire: { x: 0, y: 0 }, food: 500, timber: 30, wild: 200, harvest: 1,
+    fire: { x: 0, y: 0 }, food: 500, timber: 30, wy: null, wild: 200, harvest: 1,
     buildings: [], fields: [], people: [], nextId: 1, res: {}, prog: {},
     techs: ['fire', 'shelter', 'gather', 'farming', 'woodcut'],
     learned: { fire: 0, shelter: 0, gather: 0, farming: 0, woodcut: 0 },
@@ -718,7 +719,7 @@ function findShore(w) {
 const personShape = (o) => ({
   id: o.id, name: o.name, sex: o.sex, born: o.born, mother: o.mother, father: o.father, partner: o.partner, home: o.home,
   wants: o.wants, lastBirth: o.lastBirth, hunger: o.hunger, x: o.x, y: o.y, px: o.px, py: o.py, task: o.task, asleep: o.asleep,
-  haul: o.haul, dd: o.dd, sick: o.sick, imm: o.imm, tend: o.tend, hurt: o.hurt, mourn: o.mourn, cl: o.cl, cg: o.cg, cgi: o.cgi, fi: o.fi, vg: o.vg, vr: o.vr, cw: o.cw, cf: o.cf, sk: o.sk, skb: o.skb, am: o.am, mw: o.mw, tr: o.tr, ty: o.ty,
+  haul: o.haul, dd: o.dd, sick: o.sick, imm: o.imm, tend: o.tend, hurt: o.hurt, mourn: o.mourn, cl: o.cl, cg: o.cg, cgi: o.cgi, fi: o.fi, vg: o.vg, vr: o.vr, cw: o.cw, cf: o.cf, sk: o.sk, skb: o.skb, am: o.am, mw: o.mw, tr: o.tr, ty: o.ty, lg: o.lg,
 });
 const fieldShape = (o) => ({
   id: o.id, x: o.x, y: o.y, stage: o.stage, growth: o.growth, rg: o.rg, rl: o.rl, ru: o.ru, fr: o.fr, burnt: o.burnt,
@@ -765,7 +766,7 @@ function findHouseSite(w) {
 function addBuilding(w, progress, kind = 'house') {
   const s = findHouseSite(w);
   if (!s) return null;
-  w.timber += w.wood[idx(s.x, s.y)];
+  logsIn(w, w.wood[idx(s.x, s.y)]);
   w.wood[idx(s.x, s.y)] = 0;
   setTile(w, idx(s.x, s.y), T.BUILD);
   const b = buildingShape({ id: w.nextId++, kind, x: s.x, y: s.y, progress });
@@ -876,7 +877,7 @@ function daily(w, c, fx) {
   // new year
   if (c.doy === 0) {
     if (c.year > 1) {
-      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, ...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}) });
+      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, ...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}) });
       log(w, `Year ${c.year - 1} ends: ${pop} people, ${w.stats.yb} born, ${w.stats.yd} died, ${w.stats.yh} grain harvested.`, 'year');
     }
     w.stats.yb = w.stats.yd = w.stats.yh = w.stats.ys = w.stats.yf = 0;
@@ -971,11 +972,12 @@ function daily(w, c, fx) {
     const homes = w.buildings.filter((b) => isHouse(b) && b.progress >= 1 && w.people.some((p) => p.home === b.id)).length;
     const warm = (homes ? Math.min(HIDE_WARM, ((w.hides || 0) / homes) * HIDE_WARM) : 0) + loomCover(w) * BLANKET_WARM;
     const need = Math.round(homes * FUEL_PER_HOUSE * burn * (1 - warm) * 100) / 100;
-    if (w.timber >= need) { w.timber = Math.round((w.timber - need) * 100) / 100; if (w.stats.cold) { w.stats.cold = false; log(w, 'Every hearth is lit again.', 'good'); } }
-    else { w.timber = 0; if (!w.stats.cold) { w.stats.cold = true; log(w, 'The woodpile is bare. Homes go cold.', 'bad'); } }
+    if (hearths(w, need, c)) { if (w.stats.cold) { w.stats.cold = false; log(w, 'Every hearth is lit again.', 'good'); } }
+    else if (!w.stats.cold) { w.stats.cold = true; log(w, w.wy ? 'The woodyard is bare. Homes go cold.' : 'The woodpile is bare. Homes go cold.', 'bad'); }
   } else w.stats.cold = false;
 
   if (w.rats !== undefined) rats(w, c);
+  if (w.wy !== undefined) wyDay(w, c);
   if (w.pot !== undefined) potDay(w, c);
   if (w.bees !== undefined) beeDay(w, c);
   if (w.canoe !== undefined) canoeDay(w, c);
@@ -1257,7 +1259,7 @@ function surgeDay(w, c, wx) {
   const first = !w.surge, who = elder(w), n = hit.length, wood = SURGE_DRIFT + ri(w, SURGE_DRIFT) + n * SURGE_WRACK;
   const S = w.surge || (w.surge = { n: 0, k: 0, y: 0, yt: 0, s: 0, g: 0, b: 0, last: 0, lv: 0, nm: who ? who.name : '', at: w.t });
   S.n++; S.yt++; S.k += n; S.y += n; S.s += n; S.g += wood; S.last = w.t; S.lv = lv;
-  w.timber = Math.round((w.timber + wood) * 100) / 100;
+  logsIn(w, wood);
   const K = w.canoe, boat = !!(K && K.ok && K.at == null && R[idx(K.bx, K.by)] <= lv && rnd(w) < SURGE_BOAT);
   if (boat) { K.ok = 0; K.wk = -1; K.lost++; S.b++; }
   const bed = !!(w.wade && w.wade.c >= 1);
@@ -1865,11 +1867,11 @@ function smudgeHour(w, c) {
   const crew = Math.min(SMUDGE_CREW, can.length), on = [];
   let k = S.k % can.length;
   for (const f of risk) {
-    if (on.length >= crew || w.timber < SMUDGE_WOOD) break;
+    if (on.length >= crew || fuelOf(w) < SMUDGE_WOOD) break;
     if (on.some((o) => d2(o.x, o.y, f.x, f.y) <= SMUDGE_R)) continue;
     on.push({ x: f.x, y: f.y, id: can[k].id });
     k = (k + 1) % can.length;
-    w.timber = Math.round((w.timber - SMUDGE_WOOD) * 100) / 100;
+    burnFuel(w, SMUDGE_WOOD);
   }
   if (!on.length) return;
   S.k = (S.k + on.length) % 9973;
@@ -2904,8 +2906,8 @@ function midsummer(w, c, fx) {
     F.k = 0; F.pairs = [];
     F.mead = meadPoured(w, pop);
     F.ale = alePoured(w, pop, ALE_FEST);
-    F.wood = Math.min(FEST_WOOD, Math.floor(w.timber / 4));
-    w.timber = Math.round((w.timber - F.wood) * 100) / 100;
+    F.wood = Math.min(FEST_WOOD, Math.floor(fuelOf(w) / 4));
+    burnFuel(w, F.wood);
     if (fx) fx.push({ x: w.fire.x + 0.5, y: w.fire.y - 1, text: 'midsummer', color: 'food' });
   } else if (h === 19) { // after the plain supper, a feast from what the stores can spare
     F.feast = Math.max(0, Math.min(pop * FEST_FEAST, Math.floor(w.food - pop * 60)));
@@ -3033,7 +3035,7 @@ function learnStreet(w) {
   if (!P) return;
   const who = elder(w);
   w.street = { x0: P.x0, y0: P.y0, dx: P.dx, dy: P.dy, len: P.len, n: 0, hx: P.hx, hy: P.hy, hp: 0, hb: 0, nm: who ? who.name : null, at: w.t, ext: 0, nt: 0, nc: 0, wk: null, nw: 0, wl: null };
-  for (const x of [P.hx, P.hx + 1]) { const i = idx(x, P.hy); w.timber = Math.round((w.timber + w.wood[i]) * 100) / 100; w.wood[i] = 0; setTile(w, i, T.BUILD); }
+  for (const x of [P.hx, P.hx + 1]) { const i = idx(x, P.hy); logsIn(w, w.wood[i]); w.wood[i] = 0; setTile(w, i, T.BUILD); }
   w.techs.push('street');
   let houses = 0;
   for (const b of w.buildings) if (b.kind === 'house') houses++;
@@ -3091,7 +3093,7 @@ function streetDone(w, p, t, pop) {
   if (!S || S.n >= S.len) return;
   const { x, y } = streetTile(S, S.n), i = idx(x, y);
   if (!buildable(w, x, y)) { S.len = S.n; return; } // something has been put in the way since: the street stops short of it
-  w.timber = Math.round((w.timber + w.wood[i]) * 100) / 100; w.wood[i] = 0;
+  logsIn(w, w.wood[i]); w.wood[i] = 0;
   setTile(w, i, T.ROAD);
   S.n++;
   pop('+street', 'wood');
@@ -3177,8 +3179,8 @@ function wakeHour(w, c, fx) {
     W.lit = 1;
     const sp = wakeSpeaker(w, W);
     W.sp = sp ? sp.id : null;
-    const wood = Math.min(WAKE_WOOD, Math.floor(w.timber / 6));
-    w.timber = Math.round((w.timber - wood) * 100) / 100;
+    const wood = Math.min(WAKE_WOOD, Math.floor(fuelOf(w) / 6));
+    burnFuel(w, wood);
     S.nw = (S.nw || 0) + 1;
     S.wl = { nm: W.dead.map((o) => o.nm).join(' and '), n: W.ids.length, y: c.year };
     if (fx) fx.push({ x: S.hx + 1, y: S.hy - 1, text: `the wake for ${W.dead[0].nm}`, color: 'food' });
@@ -3273,8 +3275,8 @@ function longNight(w, c, fx) {
     const t = teller(w);
     F.id = t ? t.id : null;
     F.kids = w.people.filter((p) => !p.dead && !p.sick && ageY(w, p) < 14).length;
-    const hall = hallBuilt(w), wood = Math.min(TALE_WOOD * (hall ? HALL_WOOD : 1), Math.floor(w.timber / 6));
-    w.timber = Math.round((w.timber - wood) * 100) / 100;
+    const hall = hallBuilt(w), wood = Math.min(TALE_WOOD * (hall ? HALL_WOOD : 1), Math.floor(fuelOf(w) / 6));
+    burnFuel(w, wood);
     if (hall) w.street.nt++;
     if (fx) fx.push(hall ? { x: w.street.hx + 1, y: w.street.hy - 1, text: 'the longest night in the hall', color: 'food' } : { x: w.fire.x + 0.5, y: w.fire.y - 1, text: 'the longest night', color: 'food' });
   } else if (h === TALE_TELL) {
@@ -3361,7 +3363,7 @@ function landAt(w, x, y, out) {
   return { bx, by, lx: bx + off[0], ly: by + off[1], sx, sy };
 }
 function boatComes(w, c) {
-  if (c.year < ISLE_YEAR || Math.min(FEST_WOOD, Math.floor(w.timber / 4)) < 6 || (w.isle && w.isle.boat)) return; // only a towering fire is seen
+  if (c.year < ISLE_YEAR || Math.min(FEST_WOOD, Math.floor(fuelOf(w) / 4)) < 6 || (w.isle && w.isle.boat)) return; // only a towering fire is seen
   if (w.isle && w.isle.feud >= c.year) return; // the summer after a raid, nobody from the far isle dares show their face
   if (rnd(w) >= (w.isle ? ISLE_COME * (w.raid && w.raid.lean === c.year ? ISLE_HUNGRY : 1) : ISLE_SEEN)) return;
   const L = landing(w);
@@ -3902,7 +3904,7 @@ export const incBoat = (w) => (w.inc && w.inc.cur) || null;
 function incDay(w, c) {
   const I = w.inc;
   if (I && I.cur && I.cur.st === 'beached' && c.day >= I.cur.d + INC_BEACHED) { // the dugout is broken up for roof-beams
-    w.timber = Math.round((w.timber + INC_WOOD) * 100) / 100;
+    logsIn(w, INC_WOOD);
     log(w, `The dugout ${I.cur.nm} came over in is dragged up the beach and broken up. Its sides will be roof-beams.`, 'info');
     I.cur = null;
   }
@@ -4162,7 +4164,7 @@ function watchHour(w, c) {
   }
   if (h !== WATCH_FROM || !raidSeason(c)) return;
   const wx = w.wx && w.wx.k;
-  if (wx === 'storm' || wx === 'snow' || w.timber < WATCH_WOOD || (w.tale && w.tale.on === c.day)) return;
+  if (wx === 'storm' || wx === 'snow' || fuelOf(w) < WATCH_WOOD || (w.tale && w.tale.on === c.day)) return;
   const g = raidTarget(w), L = g && landAt(w, g.x, g.y, RAID_OUT);
   if (!L) return;
   if (w.moon && wx !== 'fog' && !moonDark(c.day)) { w.moon.s++; return; } // a bright moon keeps the watch: everyone sleeps
@@ -4172,7 +4174,7 @@ function watchHour(w, c) {
   const p = can[W.k % can.length];
   W.k = (W.k + 1) % 9973;
   W.x = L.bx; W.y = L.by; W.hid = p.id; W.n++;
-  w.timber = Math.round((w.timber - WATCH_WOOD) * 100) / 100;
+  burnFuel(w, WATCH_WOOD);
 }
 // ---------- moon lore ----------
 // Twenty nights and more at the beach fire, and the watchers see what the far isle has always known: a dugout
@@ -5112,7 +5114,7 @@ function learnPottery(w, c) {
   const who = pickPotter(w, null), k = findKilnSite(w), cb = k && clayBank(w, k);
   if (!who || !k || !cb) return;
   const i = idx(k.x, k.y);
-  w.timber += w.wood[i]; w.wood[i] = 0;
+  logsIn(w, w.wood[i]); w.wood[i] = 0;
   setTile(w, i, T.BUILD);
   w.pot = { id: who.id, nm: who.name, k: 1, kx: k.x, ky: k.y, cx: cb.x, cy: cb.y, c: 0, wet: 0, sd: -1, j: 0, made: 0, broke: 0, f: 0, lf: -1 };
   w.techs.push('pottery');
@@ -5145,7 +5147,7 @@ function potTask(w, p, c) {
   const wx = w.wx ? w.wx.k : 'clear';
   if (wx === 'rain' || wx === 'storm' || wx === 'fog' || wx === 'snow') return null;
   const late = c.doy >= DAYS_PER_SEASON * 3 - 10; // fire what is left before the winter damp gets into it
-  if ((P.wet >= POT_BATCH || (late && P.wet >= 3)) && c.hour <= 10 && wx !== 'cold' && w.timber >= POT_WOOD * 2) return { k: 'fire', x: P.kx, y: P.ky + 1, h: 6 };
+  if ((P.wet >= POT_BATCH || (late && P.wet >= 3)) && c.hour <= 10 && wx !== 'cold' && fuelOf(w) >= POT_WOOD * 2) return { k: 'fire', x: P.kx, y: P.ky + 1, h: 6 };
   const want = Math.min(POT_MAX, Math.ceil(w.food / JAR_HOLD)) + crocksWanted(w) + (landBuilt(w) ? LAND_JARS : 0); // and a crock for every house without one, and a few for the boat
   if (P.j + P.wet >= want || P.wet >= POT_BATCH * 2 || c.day - P.sd < POT_GAP || late) return null;
   const sh = potShed(w); // at the shed against the house wall, once there is one
@@ -5154,12 +5156,12 @@ function potTask(w, p, c) {
 }
 function fireKiln(w, p) {
   const P = w.pot, n = P.wet;
-  if (!n || w.timber < POT_WOOD) return 0;
+  if (!n || fuelOf(w) < POT_WOOD) return 0;
   let ok = 0;
   const crack = POT_CRACK * (1 - POT_CRACK_SKILL * skillOf(p, 'pot') / 100);
   for (let k = 0; k < n; k++) if (rnd(w) >= crack) ok++;
   practise(w, p, 'pot', SKILL_GAIN.fire, true);
-  w.timber = Math.round((w.timber - POT_WOOD) * 100) / 100;
+  burnFuel(w, POT_WOOD);
   P.wet = 0; P.j += ok; P.made += ok; P.broke += n - ok; P.f++; P.lf = w.t;
   if (P.f === 1) milestone(w, `${p.name} rakes the embers off the kiln and lifts out the first jars, still warm: ${ok} of ${n} come out whole and ring like stone when tapped. The grain is poured in and the lids are sealed with wet clay. For the first time the rats run over the jars and cannot get in.`);
   else if (!ok) log(w, `${p.name} opens the kiln to a heap of sherds: all ${n} jars cracked in the fire.`, 'bad');
@@ -5220,7 +5222,7 @@ function newHive(w, c0) {
   const s = findHiveSite(w);
   if (!s) return null;
   const i = idx(s.x, s.y);
-  w.timber += w.wood[i]; w.wood[i] = 0;
+  logsIn(w, w.wood[i]); w.wood[i] = 0;
   setTile(w, i, T.BUILD);
   const h = { x: s.x, y: s.y, c: c0, a: 1, s: 0 };
   w.bees.h.push(h);
@@ -5479,7 +5481,7 @@ function goatsCome(w, c) {
   if (!land) land = { x: w.fire.x, y: w.fire.y + 2 };
   for (let y = s.y; y < s.y + PEN_H; y++) for (let x = s.x; x < s.x + PEN_W; x++) {
     const i = idx(x, y);
-    w.timber += w.wood[i]; w.wood[i] = 0;
+    logsIn(w, w.wood[i]); w.wood[i] = 0;
     setTile(w, i, T.BUILD);
   }
   w.goats = { pen: { x: s.x, y: s.y }, herd: [], hid: null, at: null, ah: 0, n: 0, lost: 0, eaten: 0, milk: 0, ym: 0, yf: 0, yl: 0, ate: 0, nib: 0, pr: 0, pk: 0, yp: 0, gap: 0 };
@@ -5612,7 +5614,7 @@ function learnCheese(w, c, grown) {
   if (!who) return;
   const mk = ageY(w, who) >= 14 ? who : old;
   const r = rackSite(w);
-  if (r) { const i = idx(r.x, r.y); w.timber += w.wood[i]; w.wood[i] = 0; setTile(w, i, T.BUILD); }
+  if (r) { const i = idx(r.x, r.y); logsIn(w, w.wood[i]); w.wood[i] = 0; setTile(w, i, T.BUILD); }
   w.cheese = { r, p: 0, c: 0, n: 0, y: 0, e: 0, ye: 0, d: 0, f: -1, nm: who.name, mk: mk ? mk.name : who.name, at: w.t, told: 0 };
   w.techs.push('cheese');
   const M = mk && mk !== who ? mk.name : Cap(pron(who));
@@ -5658,7 +5660,7 @@ function placeSpring(w) {
   const s = springSite(w);
   if (!s) return;
   const i = idx(s.x, s.y);
-  w.timber += w.wood[i]; w.wood[i] = 0; setTile(w, i, T.BUILD);
+  logsIn(w, w.wood[i]); w.wood[i] = 0; setTile(w, i, T.BUILD);
   w.spring = { x: s.x, y: s.y, l: SPRING_FULL, dry: 0, px: null, py: null, nd: 0, c: 0, o: 0, sh: 0, n: 0, f: 0, k: 0, dd: 0, th: 0, d: 0, yd: 0, yt: 0, yc: 0, at: null, nm: null, tk: 0 };
 }
 const carryFor = (w) => (w.techs.includes('pottery') ? SPRING_JAR : SPRING_SKIN);
@@ -5700,7 +5702,7 @@ function springFails(w, c, wx) {
   S.dry = 1; S.f++; S.k = 0;
   if (S.px == null) {
     const p = poolSite(w);
-    if (p) { const i = idx(p.x, p.y); w.timber += w.wood[i]; w.wood[i] = 0; setTile(w, i, T.BUILD); S.px = p.x; S.py = p.y; }
+    if (p) { const i = idx(p.x, p.y); logsIn(w, w.wood[i]); w.wood[i] = 0; setTile(w, i, T.BUILD); S.px = p.x; S.py = p.y; }
   }
   if (S.f === 1) {
     const old = elder(w), who = old ? old.name : 'The eldest';
@@ -6231,7 +6233,7 @@ function moveKiln(w, p, b, sh) {
   if (!cb) return false;
   if (tile(w, P.kx, P.ky) === T.BUILD && !w.buildings.some((o) => o.x === P.kx && o.y === P.ky)) setTile(w, idx(P.kx, P.ky), T.GRASS);
   const i = idx(best.x, best.y);
-  w.timber += w.wood[i]; w.wood[i] = 0;
+  logsIn(w, w.wood[i]); w.wood[i] = 0;
   setTile(w, i, T.BUILD);
   P.kx = best.x; P.ky = best.y; P.cx = cb.x; P.cy = cb.y;
   log(w, `${p.name} knocks down the old kiln and heaps a new dome of turf and clay beside ${poss(p)} own house, with a lean-to against the wall where the wet jars stand to stiffen. The clay goes to the door now, not the door to the clay.`, 'good');
@@ -6329,9 +6331,9 @@ export const JOBS = {
 };
 const JOB_KEYS = Object.keys(JOBS);
 export const JOB_OF = { harvest: 'farm', plant: 'farm', clear: 'farm', muck: 'farm', wrack: 'farm', hedge: 'farm', crowman: 'farm', rogue: 'farm',
-  chop: 'wood', dig: 'wood', build: 'build', thatch: 'build', fence: 'build', street: 'build', hall: 'build', jetty: 'build', well: 'build', pit: 'build',
+  chop: 'wood', dig: 'wood', split: 'wood', logs: 'wood', shed: 'build', build: 'build', thatch: 'build', fence: 'build', street: 'build', hall: 'build', jetty: 'build', well: 'build', pit: 'build',
   fish: 'fish', paddle: 'fish', seal: 'fish', hunt: 'hunt', haul: 'hunt', pare: 'herd', cheese: 'herd', thorn: 'herd' };
-const JOB_QUICK = new Set(['harvest', 'plant', 'clear', 'muck', 'hedge', 'chop', 'dig', 'build', 'thatch', 'fence', 'street', 'hall', 'jetty', 'cheese', 'pare', 'thorn']);
+const JOB_QUICK = new Set(['harvest', 'plant', 'clear', 'muck', 'hedge', 'chop', 'split', 'shed', 'dig', 'build', 'thatch', 'fence', 'street', 'hall', 'jetty', 'cheese', 'pare', 'thorn']);
 // skill from each piece of the trade's work, at full pace: the fisher casts all day, the hunter goes out a few times a season
 const JOB_GAIN = { fish: 0.03, farm: 0.5, wood: 0.4, build: 0.5, hunt: 1.2, herd: 0.6 };
 const JOB_WOOD = 1.5;        // the woodcutters keep the pile this far over what the village asks for
@@ -6438,14 +6440,15 @@ function jobTask(w, p, c) {
     return muckTask(w, p) || wrackTask(w, p, c) || hedgeTask(w, p, c) || scareTask(w, c);
   }
   if (k === 'wood') {
-    if (w.timber >= woodTarget(w) * JOB_WOOD) return null;
+    if (w.wy && w.wy.lg >= SPLIT_LOGS * 2) { const sk = splitTask(w, p); if (sk) return sk; } // logs piling up: to the block first
+    if (!woodShort(w, JOB_WOOD)) return w.wy ? splitTask(w, p) : null;
     const bt = nearestTimber(w, p);
     return bt ? (w.land && w.land.x >= AXE_WEAR ? { k: 'chop', key: 't' + bt.i, x: bt.x, y: bt.y, h: 2, ax: 1 } : { k: 'chop', key: 't' + bt.i, x: bt.x, y: bt.y, h: 3 }) : null;
   }
   if (k === 'build') {
     const L = workLists(w), b = nearest(L.raw, p, (o) => o.progress < 1 && w.res['b' + o.id] == null);
     if (b) return { k: 'build', key: 'b' + b.id, x: b.x, y: b.y, h: 4 };
-    return (w.street ? streetTask(w, p, c) : null) || (w.land ? jettyTask(w, p, c) : null) || fenceTask(w, p, c) || thatchTask(w, p, c);
+    return shedTask(w, c) || (w.street ? streetTask(w, p, c) : null) || (w.land ? jettyTask(w, p, c) : null) || fenceTask(w, p, c) || thatchTask(w, p, c);
   }
   if (k === 'fish') return canoeTask(w, p, c) || sealTask(w, p, c) || fish(w, p);
   if (k === 'hunt') return hunt(w, p, c) || sealTask(w, p, c);
@@ -6774,7 +6777,7 @@ function learnPare(w) {
   const f = foldSite(w);
   if (f) {
     const i = idx(f.x, f.y);
-    w.timber += w.wood[i]; w.wood[i] = 0;
+    logsIn(w, w.wood[i]); w.wood[i] = 0;
     setTile(w, i, T.BUILD);
   }
   w.timber = Math.max(0, w.timber - PARE_TIMBER);
@@ -7414,7 +7417,7 @@ function bury(w, p, why) {
     if (!s) return; // nowhere fit yet: the body is given to the sea, and the next death tries again
     for (let y = s.y; y < s.y + YARD_H; y++) for (let x = s.x; x < s.x + YARD_W; x++) {
       const i = idx(x, y);
-      w.timber += w.wood[i]; w.wood[i] = 0;
+      logsIn(w, w.wood[i]); w.wood[i] = 0;
       setTile(w, i, T.BUILD);
     }
     w.yard = { x: s.x, y: s.y, n: 0, sunk: 0 };
@@ -7682,6 +7685,175 @@ function needGranary(w) {
   return c.g < 1 + Math.floor(w.people.length / 12) && w.food >= storeCap(w) * 0.85;
 }
 function woodTarget(w) { return HOUSE_COST * 2 + w.buildings.length * 25; }
+
+// ---------- the woodyard ----------
+// w.wy { x, y left end of three tiles in a row, lg logs carried in and not yet split, fw split firewood,
+//   gr green timber stacks [[day stacked, amount], ...] oldest first, in logs carried ever, sp split ever, ss timber
+//   seasoned ever, wet wood spoiled by rain ever, yw this year, ys split this year, sh woodshed (null none planned,
+//   0..1 going up, 1 standing), bt seasoned timber burnt on the hearths ever, bw year that was last told, wt year
+//   the rain was last told }. Null until the yard is staked out at a daily reckoning.
+// Felled trees come home on the shoulder (p.lg), a few cuts at a time. At the yard idle hands, the woodcutters
+// first, split them at the block into firewood for the hearths or timber for building. Timber is stacked green and
+// seasons a year before the builders may take it. Wood from land cleared for fields and buildings is dragged in by
+// the village. Rain on the open stacks spoils a little of them until the builders roof the yard over.
+export const WY_W = 4;      // tiles along the yard: the block and logs, firewood, green timber, seasoned timber
+const LOG_LOAD = 8;         // logs one islander carries home at a time
+const SPLIT_LOGS = 6;       // logs split at one sitting
+const SPLIT_H = 2;          // hours at the block
+export const SEASON_DAYS = DAYS_PER_YEAR;
+const STACK_DAYS = 30;      // timber split within this many days goes on the same stack
+const WY_WET = 0.0015;      // share of open firewood and green timber spoiled on a wet day (half that in snow)
+const TIMBER_HOLD = 4;      // x the builders' want: past this, spare logs go to the firewood
+const FUEL_DAYS = 100;      // the yard keeps firewood for this many winter days in every house
+const FUEL_SPARE = 40;      // and this much more for the bonfire, the kiln, the wakes and the watch
+const SHED_AT = 80;   // wood lost to the rain before the village roofs the yard
+const SHED_COST = 12;       // seasoned timber in the posts and roof
+const SHED_WORK = 24;       // hours
+const r2 = (x) => Math.round(x * 100) / 100;
+export const wyGreen = (Y) => { let s = 0; for (const g of Y.gr) s += g[1]; return r2(s); };
+const housesUp = (w) => { let n = 0; for (const b of w.buildings) if (isHouse(b) && b.progress >= 1) n++; return n; };
+export const fuelTarget = (w) => Math.round(housesUp(w) * FUEL_PER_HOUSE * FUEL_DAYS + FUEL_SPARE);
+export const timberTarget = (w) => HOUSE_COST * 4 + w.buildings.length * 6;
+// wood felled or dragged in; before there is a yard it goes straight on the pile
+function logsIn(w, n) {
+  if (!n) return;
+  if (w.wy) { w.wy.lg = r2(w.wy.lg + n); w.wy.in = r2(w.wy.in + n); } else w.timber = r2(w.timber + n);
+}
+// blubber and the like, ready to burn
+function fuelIn(w, n) {
+  if (w.wy) w.wy.fw = r2(w.wy.fw + n); else w.timber = r2(w.timber + n);
+}
+// what the fires may take: the split firewood and any logs still waiting at the block
+export const fuelOf = (w) => (w.wy ? w.wy.fw + w.wy.lg : w.timber);
+function burnFuel(w, n) {
+  if (!w.wy) { w.timber = Math.max(0, r2(w.timber - n)); return; }
+  const Y = w.wy, a = Math.min(Y.fw, n);
+  Y.fw = r2(Y.fw - a);
+  Y.lg = Math.max(0, r2(Y.lg - (n - a)));
+}
+// the winter hearths: firewood, then logs, and when both are gone the seasoned timber meant for building
+function hearths(w, need, c) {
+  if (!w.wy) {
+    if (w.timber >= need) { w.timber = r2(w.timber - need); return true; }
+    w.timber = 0; return false;
+  }
+  const Y = w.wy;
+  let left = need;
+  const a = Math.min(Y.fw, left); Y.fw = r2(Y.fw - a); left = r2(left - a);
+  const b = Math.min(Y.lg, left); Y.lg = r2(Y.lg - b); left = r2(left - b);
+  if (left > 0 && w.timber > 0) {
+    const t = Math.min(w.timber, left);
+    w.timber = r2(w.timber - t); left = r2(left - t); Y.bt = r2(Y.bt + t);
+    if (Y.bw !== c.year) { Y.bw = c.year; log(w, 'The firewood stack is gone. The seasoned timber meant for building goes on the hearths, a beam at a time.', 'bad'); }
+  }
+  return left <= 0;
+}
+// short of wood: the firewood (with the logs) under what the hearths want, or the timber (with the green stacks)
+// under what the builders want
+function woodShort(w, k) {
+  const Y = w.wy;
+  if (!Y) return w.timber < woodTarget(w) * k;
+  return Y.fw + Y.lg < fuelTarget(w) * k || w.timber + wyGreen(Y) < timberTarget(w) * k;
+}
+function wySite(w) {
+  let best = null, bs = 1e9;
+  const { x: fx, y: fy } = w.fire;
+  for (let y = 2; y < MAP - 2; y++) for (let x = 2; x < MAP - 2 - WY_W; x++) {
+    const dd = d2(x + 1, y, fx, fy);
+    if (dd < 16 || dd > 100) continue;
+    let ok = true, wood = 0;
+    for (let k = 0; k < WY_W && ok; k++) {
+      const tt = tile(w, x + k, y), i = idx(x + k, y);
+      if ((tt !== T.GRASS && tt !== T.FOREST) || isStool(w, i) || nearBuild(w, x + k, y, 1) || onStreet(w, x + k, y)) ok = false;
+      if (tt === T.FOREST) wood++;
+    }
+    if (!ok) continue;
+    const sc = Math.abs(Math.sqrt(dd) - 6) + wood + hash(x, y, w.seed + 41) * 2;
+    if (sc >= bs || !lineOfLand(w, fx + 0.5, fy + 0.5, x + 1.5, y + 0.5)) continue;
+    bs = sc; best = { x, y };
+  }
+  return best;
+}
+function wyFound(w, c) {
+  const s = wySite(w);
+  if (!s) return;
+  for (let k = 0; k < WY_W; k++) { const i = idx(s.x + k, s.y); w.timber = r2(w.timber + w.wood[i]); w.wood[i] = 0; setTile(w, i, T.BUILD); }
+  w.wy = { x: s.x, y: s.y, lg: 0, fw: 0, gr: [], in: 0, sp: 0, ss: 0, wet: 0, yw: 0, ys: 0, sh: null, bt: 0, bw: -1, wt: -1 };
+  const ld = elder(w);
+  log(w, `${ld ? ld.name : 'The eldest'} paces out a woodyard ${sideOf(w, s.x + 1, s.y)} of the hearth, with a chopping block of oak at one end. From now on felled trees are carried in on the shoulder and split there: firewood for the hearths, and timber stacked to season a year before it is built with. The old woodpile is all dry; it goes to the builders.`, 'good');
+}
+function splitTask(w, p) {
+  const Y = w.wy;
+  if (!Y || Y.lg < 2) return null;
+  const slots = Math.min(WY_W, Math.max(1, Math.floor(Y.lg / SPLIT_LOGS)));
+  for (let k = 0; k < slots; k++) if (w.res['wy' + k] == null) return { k: 'split', key: 'wy' + k, x: Y.x + k, y: Y.y, h: SPLIT_H };
+  return null;
+}
+function shedTask(w, c) {
+  const Y = w.wy;
+  if (!Y || Y.sh == null || Y.sh >= 1 || w.res.wysh != null) return null;
+  const wx = w.wx ? w.wx.k : 'clear';
+  if (wx === 'storm' || wx === 'snow') return null;
+  return { k: 'shed', key: 'wysh', x: Y.x + 1, y: Y.y, h: 4 };
+}
+function wyDone(w, p, t, c, pop) {
+  const Y = w.wy;
+  if (!Y) return;
+  if (t.k === 'logs') {
+    const n = p.lg || 0;
+    p.lg = undefined;
+    if (!n) return;
+    Y.lg = r2(Y.lg + n); Y.in = r2(Y.in + n);
+    pop('+' + n + ' logs', 'wood');
+  } else if (t.k === 'split') {
+    const n = Math.min(Y.lg, SPLIT_LOGS);
+    if (n <= 0) return;
+    Y.lg = r2(Y.lg - n); Y.sp = r2(Y.sp + n); Y.ys = r2(Y.ys + n);
+    const fuel = Y.fw, ft = fuelTarget(w), timb = w.timber + wyGreen(Y), tt = timberTarget(w);
+    // the hearths first in winter or when the stack is low; then timber while the builders are short; then the
+    // hearths up to what they want; past that, timber to season, until there is four years of building in hand
+    const toFire = c.season === 3 || fuel < ft / 2 ? true : timb < tt ? false : fuel < ft ? true : timb >= tt * TIMBER_HOLD;
+    if (toFire) { Y.fw = r2(Y.fw + n); pop('+' + n + ' firewood', 'wood'); return; }
+    const last = Y.gr[Y.gr.length - 1];
+    if (last && c.day - last[0] < STACK_DAYS) last[1] = r2(last[1] + n);
+    else Y.gr.push([c.day, n]);
+    pop('+' + n + ' green', 'wood');
+  } else if (t.k === 'shed') {
+    if (Y.sh == null || Y.sh >= 1) return;
+    Y.sh = Math.min(1, Math.round((Y.sh + 4 / SHED_WORK) * 1000) / 1000);
+    pop('+' + Math.round(Y.sh * 100) + '%', 'build');
+    if (Y.sh < 1) return;
+    if (!w.techs.includes('woodshed')) w.techs.push('woodshed');
+    milestone(w, `${p.name} pegs the last bundle of thatch onto the long low roof over the woodyard. The firewood and the green timber are stacked under it out of the rain, open at the sides for the wind to go through. Nothing more rots at the bottom of the stacks. ${w.name} has a woodshed.`);
+  }
+}
+function wyDay(w, c) {
+  if (w.wy === null) { wyFound(w, c); return; }
+  const Y = w.wy;
+  if (c.doy === 0) { Y.yw = 0; Y.ys = 0; }
+  // a stack split a year ago is seasoned: the builders may have it
+  while (Y.gr.length && c.day - Y.gr[0][0] >= SEASON_DAYS) {
+    const [d, n] = Y.gr.shift();
+    w.timber = r2(w.timber + n); Y.ss = r2(Y.ss + n);
+    if (n >= 10) log(w, `The timber stacked last ${SEASONS[Math.floor((d % DAYS_PER_YEAR) / DAYS_PER_SEASON)].toLowerCase()} has seasoned. ${Math.round(n)} goes to the builders, dry and light.`, 'info');
+  }
+  // rain on the open stacks
+  const wx = w.wx ? w.wx.k : 'clear';
+  if (!(Y.sh >= 1) && (wx === 'rain' || wx === 'storm' || wx === 'snow')) {
+    const f = wx === 'snow' ? WY_WET / 2 : WY_WET;
+    let lost = Y.fw * f;
+    Y.fw = r2(Y.fw - Y.fw * f);
+    for (const g of Y.gr) { lost += g[1] * f; g[1] = r2(g[1] - g[1] * f); }
+    lost = r2(lost);
+    Y.wet = r2(Y.wet + lost); Y.yw = r2(Y.yw + lost);
+    if (Y.wet >= SHED_AT / 3 && Y.wt < 0) { Y.wt = c.year; log(w, 'Water has got into the woodyard. The bottom of every stack is black and soft, and the green timber has a grey bloom on it.', 'bad'); }
+  }
+  // the builders are told to roof it over
+  if (Y.sh == null && Y.wet >= SHED_AT && w.timber >= SHED_COST + HOUSE_COST && c.season <= 2) {
+    w.timber = r2(w.timber - SHED_COST); Y.sh = 0;
+    log(w, `${Math.round(Y.wet)} wood has rotted in the open stacks. Posts are sunk at the woodyard for a roof.`, 'info');
+  }
+}
 function needFields(w) {
   const expect = soilWorth(w) * FIELD_YIELD * 0.9;
   const pop = w.people.length;
@@ -7838,6 +8010,9 @@ function pickTask(w, p, c) {
       return { k: 'build', key: 'b' + b.id, x: b.x, y: b.y, h: 4 };
     }
   }
+  // a roof over the woodyard, once the rain has spoiled enough of the stacks
+  const shk = shedTask(w, c);
+  if (shk) return shk;
   // the bear pit by the bee logs, dug in the year after a bear has been at them
   const bpk = pitTask(w, p, c);
   if (bpk) return bpk;
@@ -7862,8 +8037,10 @@ function pickTask(w, p, c) {
   // the street cut on a stretch at a time, and the hall raised beside it
   const stk = w.street ? streetTask(w, p, c) : null;
   if (stk) return stk;
-  // timber
-  if (w.timber < woodTarget(w)) {
+  // the logs at the woodyard split and stacked; then timber
+  const yk = w.wy ? splitTask(w, p) : null;
+  if (yk) return yk;
+  if (woodShort(w, 1)) {
     const bt = nearestTimber(w, p);
     if (bt) return w.land && w.land.x >= AXE_WEAR ? { k: 'chop', key: 't' + bt.i, x: bt.x, y: bt.y, h: 2, ax: 1 } : { k: 'chop', key: 't' + bt.i, x: bt.x, y: bt.y, h: 3 };
   }
@@ -8049,7 +8226,7 @@ function learnCopse(w, c) {
   near.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   let got = 0;
   for (const [, i] of near.slice(0, COPSE_FIRST)) { got += w.wood[i]; w.wood[i] = 0; keepStool(w, i % MAP, (i - (i % MAP)) / MAP, i); }
-  w.timber = Math.round((w.timber + got) * 100) / 100;
+  logsIn(w, got);
   const P = pron(who), Pc = P[0].toUpperCase() + P.slice(1);
   milestone(w, `Out at the edge of the woods ${who.name} stops by a hazel ${P} cut down two winters ago. The stump has not died: a ring of straight green poles has sprung up from it, taller than a child. ${Pc} says a tree cut low grows back faster than a seedling ever could, and that the stumps nearest the village must be left in the ground and fenced from the goats. That day ${plural(near.slice(0, COPSE_FIRST).length, 'tree is', 'trees are')} cut to the stool. ${w.name} learns to coppice.`);
 }
@@ -8118,7 +8295,7 @@ function canoeDay(w, c) {
     if (storm || split) {
       K.ok = 0; K.wk = -1; K.lost++;
       const yrs = Math.max(1, Math.floor((w.t - K.sp) / TICKS_PER_YEAR));
-      if (split) w.timber = Math.round((w.timber + 4) * 100) / 100;
+      if (split) logsIn(w, 4);
       log(w, storm
         ? `In the night the storm drags the dugout off the sand. In the morning its halves lie on the rocks below the landing.`
         : `The dugout has split along the grain after ${plural(yrs, 'year', 'years')} of sun and salt, too far to mend. It is broken up for the fire.`, 'bad');
@@ -8428,7 +8605,7 @@ function sealDone(w, p, c, pop) {
   W.n--; W.k++; W.yk++;
   if (W.p > 0) W.p--;
   p.haul = 'seal';
-  w.timber = Math.round((w.timber + SEAL_OIL) * 100) / 100;
+  fuelIn(w, SEAL_OIL);
   if (W.s < SEAL_SKINS) W.s++; else w.hides = (w.hides || 0) + 1;
   pop('a seal', 'meat');
   if (W.k === 1) log(w, `${p.name} comes up from the ${sideOf(w, W.x, W.y)} beach bent under the first seal: meat for the pot, a slab of blubber for the fire, and a thick grey skin pegged out to dry.`, 'good');
@@ -8611,6 +8788,7 @@ function act(w, p, c, fx) {
     if (p.task && p.task.k === 'herd') p.task = null;
   }
   if (!p.task && p.haul && !p.hurt) p.task = { k: 'haul', x: w.fire.x, y: w.fire.y - 1, h: 1, q: p.haul };
+  if (!p.task && p.lg && w.wy && !p.hurt) p.task = { k: 'logs', x: w.wy.x + (p.id % WY_W), y: w.wy.y, h: 1 }; // the logs on the shoulder, to the woodyard
   if (!p.task) {
     if (a < 5) p.task = wander(w, p, homeOf(w, p).x, homeOf(w, p).y, 2, 3);
     else if (a >= 5 && a < 14 && w.wx.bow && w.wx.bow.x != null && bowOn(w, c) && (p.id + c.day) % 3 < BOW_CHASE) p.task = bowTask(w, p) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
@@ -8626,6 +8804,13 @@ function act(w, p, c, fx) {
   if (t.k === 'paddle') { t.sea = 1; w.canoe.at = p.id; return; } // down at the boat: push off
   t.h--;
   if (t.h > 0) return;
+  if (t.k === 'chop' && w.wy) { // another cut at the same tree while the shoulder can take more
+    finish(w, p, t, c, fx);
+    const i = idx(t.x, t.y);
+    if ((p.lg || 0) < LOG_LOAD && w.tiles[i] === T.FOREST && w.wood[i] > 0) { t.h = t.ax ? 2 : 3; return; }
+    release(w, p);
+    return;
+  }
   if (t.k === 'water' && !t.b && w.spring) { t.b = 1; t.x = w.spring.x; t.y = w.spring.y; t.h = 1; return; } // filled at the pool: the long walk home
   if (t.k === 'swap' && !t.b && t.q !== 'b') { // at the trade house door: the price handed over, and home with the good
     const hb = swapTrade(w, p, t) && w.buildings.find((o) => o.id === t.hb);
@@ -8694,15 +8879,19 @@ function finish(w, p, t, c, fx) {
     const stool = !!w.copse && isStool(w, i);
     let got = stool ? w.wood[i] : Math.min(CHOP, w.wood[i]);
     if (!stool && w.copse && w.wood[i] - got < 6 && keepStool(w, t.x, t.y, i)) got = w.wood[i];
-    w.wood[i] -= got; w.timber += got;
+    w.wood[i] -= got;
+    if (w.wy) p.lg = Math.round(((p.lg || 0) + got) * 100) / 100; // on the shoulder, for the woodyard
+    else w.timber += got;
     if (t.ax && w.land) w.land.x = Math.max(0, Math.round((w.land.x - AXE_WEAR) * 1000) / 1000); // the good stone axe wears down
     if (stool) { w.copse.n++; w.copse.y += got; }
     if (w.wood[i] <= 0) { w.wood[i] = 0; if (!isStool(w, i)) setTile(w, i, T.GRASS); }
     pop('+' + got, 'wood');
+  } else if (t.k === 'logs' || t.k === 'split' || t.k === 'shed') {
+    wyDone(w, p, t, c, pop);
   } else if (t.k === 'clear') {
     const tt = tile(w, t.x, t.y);
     if ((tt !== T.GRASS && tt !== T.FOREST) || !needFields(w)) return;
-    if (tt === T.FOREST) { const got = w.wood[idx(t.x, t.y)]; w.timber += got; w.wood[idx(t.x, t.y)] = 0; if (got) pop('+' + got, 'wood'); }
+    if (tt === T.FOREST) { const got = w.wood[idx(t.x, t.y)]; logsIn(w, got); w.wood[idx(t.x, t.y)] = 0; if (got) pop('+' + got, 'wood'); }
     const f = addField(w, { x: t.x, y: t.y });
     if (f && w.muck) { const yr = clock(w.t).year; if (w.muck.fy !== yr) { w.muck.fy = yr; w.muck.fn = 0; } w.muck.fn++; }
     if (f && w.fields.length % 10 === 0) log(w, `${w.fields.length} fields now ring the village.`, 'good');
@@ -9110,7 +9299,7 @@ function learnStones(w, c) {
   for (let y = at.y - 3; y <= at.y + 3; y++) for (let x = at.x - 3; x <= at.x + 3; x++) {
     if (d2(x, y, at.x, at.y) > STONE_R2) continue;
     const i = idx(x, y);
-    w.timber += w.wood[i]; w.wood[i] = 0;
+    logsIn(w, w.wood[i]); w.wood[i] = 0;
     setTile(w, i, T.BUILD);
   }
   w.stones = { cx: at.x, cy: at.y, sx: sh.x, sy: sh.y, s: [], cur: null, n: 0, y: 0, hurt: 0, at: w.t, nm: who.name, done: null };
@@ -9500,7 +9689,7 @@ function whaleCut(w, p, pop) {
   const got = Math.min(C.m, WHALE_CUT + ri(w, 10));
   C.m -= got; C.g += got; w.whale.g += got;
   w.food += got;
-  w.timber = Math.round((w.timber + got * WHALE_OIL) * 100) / 100;
+  fuelIn(w, got * WHALE_OIL);
   if (!C.hands.includes(p.id)) C.hands.push(p.id);
   pop('+' + got, 'meat');
   if (C.m <= 0) whaleDone(w, 'cut');
@@ -9682,7 +9871,7 @@ function wreckDay(w, c) {
       W.dr++; W.lo = { nm: null, k: 'sea', y: c.year };
       log(w, `The tide comes back for the stranger on the ${C.side} beach before anyone could get down to ${C.sex === 'f' ? 'her' : 'him'}.`, 'death');
     }
-    w.timber = Math.round((w.timber + C.wood) * 100) / 100;
+    logsIn(w, C.wood);
     W.hulks.push({ x: C.x, y: C.y, dx: C.dx, dy: C.dy, t: C.at, nm: C.k === 'saved' ? C.nm : null });
     if (W.hulks.length > WRECK_HULKS) W.hulks.shift();
     log(w, `The planks of the wreck on the ${C.side} beach are dragged up above the tide line: ${C.wood} timber of good split oak. Its ribs are left in the sand.`, 'info');
@@ -10382,6 +10571,11 @@ const MIGRATIONS = {
   82: (w) => {
     w.jobs = null;
   },
+  // v83 -> v84: the woodyard (w.wy, p.lg). It is staked out at the next daily reckoning; the woodpile as it stands is
+  // all seasoned timber, and the firewood stack starts empty (the hearths take seasoned timber until it fills).
+  83: (w) => {
+    w.wy = null;
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -10404,6 +10598,10 @@ export function summary(w) {
     name: w.name, year: c.year, season: SEASONS[c.season], day: c.dos, hour: c.hour,
     pop: w.people.length, adults, children: w.people.length - adults,
     food: Math.floor(w.food), timber: Math.floor(w.timber),
+    yard: w.wy ? { logs: Math.round(w.wy.lg), firewood: Math.round(w.wy.fw), fuelWant: fuelTarget(w), green: Math.round(wyGreen(w.wy)), stacks: w.wy.gr.length,
+      timberWant: timberTarget(w), carried: Math.round(w.wy.in), split: Math.round(w.wy.sp), seasoned: Math.round(w.wy.ss), rotted: Math.round(w.wy.wet),
+      rottedYear: Math.round(w.wy.yw), shed: w.wy.sh == null ? null : Math.round(w.wy.sh * 100), timberBurnt: Math.round(w.wy.bt),
+      carrying: w.people.filter((p) => p.lg > 0 && p.task && p.task.k === 'logs').length, splitting: w.people.filter((p) => p.task && p.task.k === 'split' && p.x === p.px && p.y === p.py).length } : null,
     houses: w.buildings.filter((b) => b.progress >= 1 && isHouse(b)).length, fields: w.fields.length,
     granaries: w.buildings.filter((b) => b.progress >= 1 && b.kind === 'granary').length, safe: storeCap(w),
     births: w.stats.births, deaths: w.stats.deaths, peak: w.stats.peak,
