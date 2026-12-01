@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 85;
+export const SIM_VERSION = 86;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -3562,7 +3562,7 @@ function learnLanding(w, c) {
   const who = elder(w), I = w.isle;
   w.timber = Math.round((w.timber - LAND_COST) * 100) / 100;
   w.land = { bx: A.bx, by: A.by, dx, dy, len, sx: A.sx, sy: A.sy, b: 0, nm: who ? who.name : null, at: w.t, n: 0, y: 0, g: 0, yg: 0, j: 0, a: 0,
-    got: { h: 0, s: 0, x: 0, a: 0 }, s: 0, x: 0, am: 0, fy: c.year, fq: w.raid && w.raid.lean === c.year ? 0 : 2, nd: 0, fed: -1, cur: null, last: null };
+    got: { h: 0, s: 0, x: 0, a: 0 }, s: 0, x: 0, am: 0, ask: null, wy: -1, wd: 0, fy: c.year, fq: w.raid && w.raid.lean === c.year ? 0 : 2, nd: 0, fed: -1, cur: null, last: null };
   w.techs.push('landing');
   milestone(w, `${who ? who.name : 'The eldest'} stands on the beach below the hearth and counts on ${who ? poss(who) : 'their'} fingers: the far isle has come over to the midsummer fire ${I.n} times now, and every time it trades ${I.hides ? 'hides' : 'what it has'} for grain and goes home asking for more. ` +
     `Once a year is not enough. Oak posts are sharpened and hammered into the sand at low tide, out into the water, and a thatch lean-to goes up on the beach to keep the goods dry. ${w.name} builds a jetty for the boats of the far isle.`);
@@ -3594,6 +3594,8 @@ function landBoat(w, c) {
   }
   const n = 2 + (rnd(w) < 0.35 ? 1 : 0), gs = [];
   for (let i = 0; i < n; i++) gs.push({ nm: makeName(w), sex: rnd(w) < 0.4 ? 'f' : 'm', a: 18 + ri(w, 30), x: L.sx + 0.5, y: L.sy + 0.5, px: L.sx + 0.5, py: L.sy + 0.5, k: 'boat' });
+  const m = wordMatch(w, c);
+  if (m) gs.push({ ...m, x: L.sx + 0.5, y: L.sy + 0.5, px: L.sx + 0.5, py: L.sy + 0.5, k: 'boat' });
   const q = L.fq; // a thin year over there: fewer hides, and the amber comes out of the chests
   const br = { h: q === 0 ? ri(w, 2) : 1 + ri(w, 4), s: 1 + ri(w, 4), x: ri(w, 3), a: q === 0 ? 1 + ri(w, 3) : ri(w, 2) };
   L.cur = { x: L.sx + 0.5, y: L.sy + 0.5, px: L.sx + 0.5, py: L.sy + 0.5, st: 'in', gs, br, d: c.day, done: 0, ...(mk ? { mk: 1 } : {}) };
@@ -3609,11 +3611,13 @@ function landHour(w, c) {
     if (moveToward(B, E.x, E.y, BOAT_SPEED)) {
       B.st = 'moored'; L.n++; L.y++;
       B.gs.forEach((g) => { g.k = 'walk'; });
+      wordSend(w, B);
       if (L.n === 1) milestone(w, `A dugout comes in over the flat sea in the morning and ties up at the end of the new jetty, the first to come on an ordinary day. ${B.gs.map((g) => g.nm).join(' and ')} carry bundles up the planks and lay them out under the lean-to: ${landGoods(B.br)}. They have come to trade.`);
     } else for (const g of B.gs) { g.x = B.x; g.y = B.y; }
   } else if (B.st === 'moored') {
     if (h >= (B.mk ? MKT_TO - 1 : LAND_OFF) || c.day !== B.d) { // pack up what is left and back down the planks
       if (!B.done) landTrade(w, null);
+      if (B.gs.some((g) => g.wb != null)) wordWed(w, B, c);
       let all = true;
       for (const g of B.gs) { g.k = 'walk'; if (!moveToward(g, E.x, E.y, GUEST_SPEED)) all = false; }
       if (all) { B.st = 'out'; for (const g of B.gs) g.k = 'boat'; }
@@ -3728,6 +3732,72 @@ function amberBride(w, f) {
   if (!w.land || w.land.am < 1 || f.am) return '';
   w.land.am--; f.am = 1;
   return ` A string of amber from the far isle is hung round ${f.name}'s neck.`;
+}
+
+// ---------- word over the water ----------
+// When a grown islander has nobody on the island to marry (all widowed, or too many girls and too few boys of an
+// age), the eldest asks the traders at the jetty to carry word home. A boat some weeks later may bring somebody
+// from the far isle to meet them, who stays and is joined at the fire. One such joining a year.
+// L.ask {id, d, by}: who word went over for, the day, and who sent it. L.wy: year of the last joining, L.wd: how many.
+const WORD_WAIT = 20;    // days before an answer can come back over the water
+const WORD_MATCH = 0.5;  // chance the first boat after that brings somebody; otherwise the answer is no, for this year
+function wordFit(w, p) {
+  if (!p || p.dead || p.partner != null || p.home == null || isLost(w, p) || inLove(w, p) || vigilShy(p)) return false;
+  const a = ageY(w, p);
+  return a >= 18 && a <= 45 && alone(w, p);
+}
+export const wordFor = (w) => (w.land && w.land.ask ? w.land.ask.id : null);
+function wordSend(w, B) {
+  const L = w.land, y = clock(w.t).year;
+  if (L.wy === y || B.gs.some((g) => g.wb != null)) return;
+  if (L.ask && wordFit(w, w.people.find((o) => o.id === L.ask.id))) return;
+  L.ask = null;
+  if (w.food < w.people.length * 250) return;
+  let p = null;
+  for (const o of w.people) if (wordFit(w, o) && (!p || o.born < p.born)) p = o; // the one who has waited longest
+  if (!p) return;
+  const e = elder(w), head = B.gs[0] ? B.gs[0].nm : 'the traders';
+  L.ask = { id: p.id, d: dayNo(w), by: e ? e.name : p.name };
+  log(w, e && e !== p
+    ? `${e.name} takes ${head} aside at the jetty and asks a favour: to carry word home that ${p.name}, ${Math.floor(ageY(w, p))}, has nobody on ${w.name} to marry.`
+    : `${p.name} takes ${head} aside at the jetty and asks a favour: to carry word home that there is nobody on ${w.name} for ${p.sex === 'f' ? 'her' : 'him'} to marry.`, 'love');
+}
+function wordMatch(w, c) {
+  const L = w.land, A = L.ask;
+  if (!A || L.wy === c.year || dayNo(w) - A.d < WORD_WAIT) return null;
+  const p = w.people.find((o) => o.id === A.id);
+  if (!wordFit(w, p)) { L.ask = null; return null; }
+  if (rnd(w) >= WORD_MATCH) { // the answer comes back with this boat: not this year
+    L.ask = null; L.wy = c.year;
+    log(w, `The traders bring an answer to the word ${A.by === p.name ? `${p.name} sent` : `sent for ${p.name}`}: nobody on the far isle will come over this year.`, 'info');
+    return null;
+  }
+  const a = Math.floor(ageY(w, p)), sex = p.sex === 'f' ? 'm' : 'f';
+  const ga = sex === 'f' ? Math.min(38, Math.max(18, a - 2 - ri(w, 10))) : Math.min(50, Math.max(18, a - 1 + ri(w, 8)));
+  return { nm: makeName(w), sex, a: ga, wb: p.id };
+}
+function wordWed(w, B, c) {
+  const L = w.land, g = B.gs.find((o) => o.wb != null), p = w.people.find((o) => o.id === g.wb);
+  delete g.wb;
+  if (!wordFit(w, p)) {
+    log(w, `${g.nm} came over on the boat to meet ${p && !p.dead ? p.name : 'somebody who is no longer here'}, and goes home again with the traders.`, 'info');
+    if (L.ask && L.ask.id === (p && p.id)) L.ask = null;
+    return;
+  }
+  const q = addPerson(w, g.sex, g.a, null, null, null);
+  q.name = g.nm; q.x = q.px = g.x; q.y = q.py = g.y; q.fi = c.year;
+  q.partner = p.id; p.partner = q.id;
+  if (occupants(w, p.home) < HOUSE_CAP) q.home = p.home;
+  else (p.sex === 'f' ? p : q).wants = true;
+  B.gs.splice(B.gs.indexOf(g), 1);
+  const by = L.ask ? L.ask.by : null;
+  L.wy = c.year; L.wd = (L.wd || 0) + 1; L.ask = null;
+  if (w.isle) w.isle.wed++;
+  const amber = amberBride(w, p.sex === 'f' ? p : q);
+  if (L.wd === 1) milestone(w, `The word ${by && by !== p.name ? `${by} sent` : 'that went'} over with the traders has gone round the far isle. This morning's boat brings ${g.nm}, ${g.a}, who has come to meet ${p.name}. ` +
+    `The two of them walk up and down the beach all afternoon, and when the traders go back down the planks at evening ${g.nm} does not go with them. ${g.nm} and ${p.name} are joined at the fire that night.${amber} ` +
+    `Now, when somebody on ${w.name} has nobody to marry, word goes over the water with the boats.`);
+  else log(w, `${g.nm} of the far isle came over on the trading boat to meet ${p.name}, and stays. They are joined at the fire that evening.${amber}`, 'love');
 }
 
 // ---------- market day ----------
@@ -10656,6 +10726,10 @@ const MIGRATIONS = {
   84: (w) => {
     w.stats.ylv = 0; w.stats.yjn = 0;
   },
+  // v85 -> v86: word over the water (w.land.ask, wy, wd; a jetty guest may carry wb, the islander they came to meet)
+  85: (w) => {
+    if (w.land) { w.land.ask = null; w.land.wy = -1; w.land.wd = 0; }
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -10716,7 +10790,8 @@ export function summary(w) {
     goats: w.goats ? w.goats.herd.length : 0, goatsCame: !!w.goats, goatsLost: w.goats ? w.goats.lost : 0, penRaids: w.goats ? w.goats.pr || 0 : 0, penTaken: w.goats ? w.goats.pk || 0 : 0, penYear: w.goats ? w.goats.yp || 0 : 0,
     horn: (hornOn(w) && (aliveId(w, w.horn.hid) || {}).name) || null, hornFound: w.horn ? w.horn.f : 0,
     lost: (w.lost && w.lost.cur && (aliveId(w, w.lost.cur.id) || {}).name) || null, lostEver: w.lost ? w.lost.n : 0,
-    isleVisits: w.isle ? w.isle.n : 0, isleWed: w.isle ? w.isle.wed : 0, isleGone: w.isle ? w.isle.gone : 0,
+    isleVisits: w.isle ? w.isle.n : 0, isleWed: w.isle ? w.isle.wed : 0, wordWed: w.land ? w.land.wd || 0 : 0,
+    wordFor: (() => { const id = wordFor(w), p = id != null && w.people.find((o) => o.id === id); return p ? p.name : null; })(), isleGone: w.isle ? w.isle.gone : 0,
     guests: w.isle && w.isle.boat ? w.isle.boat.gs.filter((g) => !g.isl).length : 0,
     dogs: w.dogs ? w.dogs.d.length : 0, dogsCame: !!w.dogs, dogsTurned: w.dogs ? w.dogs.k : 0, dogsFound: w.dogs ? w.dogs.f : 0, dogsRats: w.dogs ? w.dogs.r : 0,
     tales: (w.tale && w.tale.n) || 0, teller: (taleNow(w, c) && (aliveId(w, w.tale.id) || {}).name) || null,

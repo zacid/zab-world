@@ -886,6 +886,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   age on a small island), ~8% the food bar (food < pop*250 right after winter, though harvests are big). Ideas:
   - The food bar could look at the coming harvest or at the stores after the harvest, not the spring low.
   - Widows and widowers could remarry more readily; a matchmaker at midsummer or the far isle's boat.
+    (Done for "nobody on the island to marry": word over the water at the jetty. Still open: the 14-year age gap
+    rule in matches() keeps older widowers from marrying young islanders; a dowry or bride-gift in hides or amber
+    could pay for the match, and the answer could depend on the far isle's harvest year L.fq.)
+- Word over the water could go the other way: when Hais is crowded and the far isle sends word, a grown islander
+  could go over to marry there (w.isle.gone already exists), and families on both shores could visit each other.
+- check.mjs on seed 20261114 averages ~3 s/yr over 100 years at ~300 people, well above the 1.5 s target; a speed
+  pass is due.
   - Houses with a loft or a lean-to (HOUSE_CAP 6 -> 8) once the woodyard has seasoned timber to spare.
   - Grown children who left could still eat at their mother's fire, and visit; old parents could move in with a child.
   - Couples have still been found under two roofs; the cause is unknown (maybe an old migration or a rare pairing path).
