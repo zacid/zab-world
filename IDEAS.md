@@ -896,3 +896,16 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Houses with a loft or a lean-to (HOUSE_CAP 6 -> 8) once the woodyard has seasoned timber to spare.
   - Grown children who left could still eat at their mother's fire, and visit; old parents could move in with a child.
   - Couples have still been found under two roofs; the cause is unknown (maybe an old migration or a rare pairing path).
+- Speed findings (seed 20261114 saved at Y95, ~320 people): on this host wall time is ~2x CPU time, so check.mjs
+  ms/year overstates the cost. The same year costs ~5 s CPU in a fresh process but ~1.3-1.8 s once V8 is warm: act,
+  pickTask, finish and swapTask are recompiled 10-30 times in the first year ("Maps became deprecated", "dependency
+  change": const fields turning mutable, Smi x/y turning double). personShape already fixes key order; giving x/y/px/py
+  a double from the start, or splitting act into smaller functions, might cut the warm-up. Measure with
+  process.cpuUsage(), not wall time.
+- Fostering is done (childrenHome: a little one goes back to a living mother with room; a house with nobody 16+ gives
+  its children to kin, else to the house with room; p.fo, p.fy; yearly `fostered`). Follow-ups:
+  - A baby under two whose mother dies could need a nursing mother (a woman with a child under two) or goat milk, or
+    face the infant risk doubled.
+  - Foster children could take the fosterer's trade, or be named "foster-son of X" in tales.
+  - The old (60+) living alone could move in with a grown child, and be looked after in bitter weather.
+  - Teenagers 14-15 left alone keep their house; they could be fostered too if it matters.

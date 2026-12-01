@@ -247,13 +247,16 @@ function drawWho() {
   const kids = w.people.filter((o) => o.mother === p.id || o.father === p.id).sort((x, y) => x.born - y.born);
   if (kids.length) kin.push([kids.length === 1 ? 'child' : 'children', kids.map((o) => link(o.id)).join(', ')]);
   if (p.home != null) {
-    const mates = w.people.filter((o) => o.home === p.home && o.id !== p.id && o.id !== p.partner && !kids.includes(o));
+    const mates = w.people.filter((o) => o.home === p.home && o.id !== p.id && o.id !== p.partner && !kids.includes(o) && o.fo !== p.id);
     if (mates.length) kin.push(['shares a roof with', mates.map((o) => link(o.id)).join(', ')]);
     const pt = p.partner != null && w.people.find((o) => o.id === p.partner);
     if (pt && pt.home != null && pt.home !== p.home) kin.push(['home', `<span class="bad">apart from ${esc(pt.name)}${p.wants || pt.wants ? ', waiting for a house' : ''}</span>`]);
     else if (p.wants) kin.push(['home', '<span class="bad">waiting for a house of their own</span>']);
   } else kin.push(['home', '<span class="bad">none yet</span>']);
   if (p.lv) kin.push(['left home', `in year ${p.lv}, to make room for a cradle`]);
+  if (p.fo != null) { const by = link(p.fo); kin.push(['taken in', `${by ? `by ${by} ` : ''}in year ${p.fy}, with nobody grown left at home`]); }
+  const fos = w.people.filter((o) => o.fo === p.id && o.home === p.home);
+  if (fos.length) kin.push(['fostering', fos.map((o) => link(o.id)).join(', ')]);
   if (S.wordFor(w) === p.id) kin.push(['waiting', '<span class="fest">word has gone to the far isle: nobody here to marry</span>']);
   const ev = mentions(p.name, 3), by = S.byname(p), deeds = S.deedsText(p.dd);
   if (deeds) kin.push(['so far', esc(deeds)]);
