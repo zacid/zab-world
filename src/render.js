@@ -249,7 +249,11 @@ function drawWho() {
   if (p.home != null) {
     const mates = w.people.filter((o) => o.home === p.home && o.id !== p.id && o.id !== p.partner && !kids.includes(o));
     if (mates.length) kin.push(['shares a roof with', mates.map((o) => link(o.id)).join(', ')]);
+    const pt = p.partner != null && w.people.find((o) => o.id === p.partner);
+    if (pt && pt.home != null && pt.home !== p.home) kin.push(['home', `<span class="bad">apart from ${esc(pt.name)}${p.wants || pt.wants ? ', waiting for a house' : ''}</span>`]);
+    else if (p.wants) kin.push(['home', '<span class="bad">waiting for a house of their own</span>']);
   } else kin.push(['home', '<span class="bad">none yet</span>']);
+  if (p.lv) kin.push(['left home', `in year ${p.lv}, to make room for a cradle`]);
   const ev = mentions(p.name, 3), by = S.byname(p), deeds = S.deedsText(p.dd);
   if (deeds) kin.push(['so far', esc(deeds)]);
   const dog = w.dogs && w.dogs.d.find((d) => d.own === p.id && w.t - d.b >= S.TICKS_PER_YEAR);

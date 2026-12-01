@@ -880,3 +880,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A woodcutter could take a child along to carry the small stuff; a sledge or a hand cart once the street is laid.
   - The firewood stack could catch from a spark in a dry summer (ties into the wildfire).
   - Charcoal burning at the yard for the kiln (hotter firing, fewer cracked jars).
+- Making room is done (homesDay: couples under two roofs come together; a full house with a young couple sends one
+  grown, unpaired housemate out; p.lv; yearly leftHome/joined). Probe findings on what still holds births back (live
+  world, 10 years): ~1/3 of eligible woman-days are the 2-year spacing, ~1/4 are single women (few men of the right
+  age on a small island), ~8% the food bar (food < pop*250 right after winter, though harvests are big). Ideas:
+  - The food bar could look at the coming harvest or at the stores after the harvest, not the spring low.
+  - Widows and widowers could remarry more readily; a matchmaker at midsummer or the far isle's boat.
+  - Houses with a loft or a lean-to (HOUSE_CAP 6 -> 8) once the woodyard has seasoned timber to spare.
+  - Grown children who left could still eat at their mother's fire, and visit; old parents could move in with a child.
+  - Couples have still been found under two roofs; the cause is unknown (maybe an old migration or a rare pairing path).
