@@ -909,3 +909,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Foster children could take the fosterer's trade, or be named "foster-son of X" in tales.
   - The old (60+) living alone could move in with a grown child, and be looked after in bitter weather.
   - Teenagers 14-15 left alone keep their house; they could be fostered too if it matters.
+- Yard fire is done (w.wy.fi, sk, fn, fx, fb trough, fl; yardFireHour/yardFight; a wildfire beside the yard lights it,
+  sparks from the yard light the woods). Follow-ups:
+  - A summer fire can leave the firewood short going into winter; the yard could send everyone to cut and split in
+    autumn after a fire (a "wood bee"), or the houses could keep a small stack of their own by the door.
+  - The woodshed burns with the yard; a stone or turf-roofed shed, or moving the seasoned timber away from the
+    firewood, would stop one fire taking everything.
+  - Sparks from the kiln on firing days or the midsummer bonfire could also catch the yard.
+- Births probe (live world, Y18-21): the food bar in lifeAndDeath (food < pop*250) blocks ~30% of eligible
+  woman-days, always the months before harvest, though harvests refill stores to 450+ days. Looking at days left to
+  the harvest instead would lift births without making food tight.

@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 87;
+export const SIM_VERSION = 88;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -824,6 +824,8 @@ export function step(w, fx) {
   if (w.vigil && w.vigil.cur) vigilHour(w, c, fx);
   if (w.street && w.street.wk) wakeHour(w, c, fx);
   if (w.wreck && w.wreck.cur) wreckHour(w, c);
+  if (w.wy && w.wy.sk === w.t) { if (w.wy.fi || BLAZE_DOUSE[w.wx ? w.wx.k : 'clear']) w.wy.sk = null; else yardLight(w, 0); }
+  if (w.wy && w.wy.fi) yardFireHour(w, c);
   for (const p of w.people) if (!p.dead) act(w, p, c, fx);
   if (w.beasts) prowl(w, c);
   if (w.goats) goatHour(w, c);
@@ -8000,7 +8002,7 @@ function wyFound(w, c) {
   const s = wySite(w);
   if (!s) return;
   for (let k = 0; k < WY_W; k++) { const i = idx(s.x + k, s.y); w.timber = r2(w.timber + w.wood[i]); w.wood[i] = 0; setTile(w, i, T.BUILD); }
-  w.wy = { x: s.x, y: s.y, lg: 0, fw: 0, gr: [], in: 0, sp: 0, ss: 0, wet: 0, yw: 0, ys: 0, sh: null, bt: 0, bw: -1, wt: -1 };
+  w.wy = { x: s.x, y: s.y, lg: 0, fw: 0, gr: [], in: 0, sp: 0, ss: 0, wet: 0, yw: 0, ys: 0, sh: null, bt: 0, bw: -1, wt: -1, sk: null, fi: null, fn: 0, fx: 0, fb: 0, fl: -1 };
   const ld = elder(w);
   log(w, `${ld ? ld.name : 'The eldest'} paces out a woodyard ${sideOf(w, s.x + 1, s.y)} of the hearth, with a chopping block of oak at one end. From now on felled trees are carried in on the shoulder and split there: firewood for the hearths, and timber stacked to season a year before it is built with. The old woodpile is all dry; it goes to the builders.`, 'good');
 }
@@ -8075,6 +8077,141 @@ function wyDay(w, c) {
     w.timber = r2(w.timber - SHED_COST); Y.sh = 0;
     log(w, `${Math.round(Y.wet)} wood has rotted in the open stacks. Posts are sunk at the woodyard for a roof.`, 'info');
   }
+  // a hot summer: a spark off the hearths may settle in the dry bark at the foot of the stacks some afternoon
+  if (!Y.fi && Y.sk == null && c.year >= BLAZE_YEAR && c.season === 1 && wx === 'heat' && w.wx.n >= 2 && Y.fw + wyGreen(Y) >= 40 &&
+    rnd(w) < YARD_SPARK * (w.wx.n >= 4 ? 2 : 1) * (Y.fb ? YARD_TROUGH_SPARK : 1)) Y.sk = w.t + 12 + ri(w, 8);
+}
+
+// ---------- fire in the woodyard ----------
+// Split wood stacked high and bone dry is the driest thing on the island. In a heatwave a spark off a hearth can
+// settle in the bark at the foot of the stacks, and a wildfire that reaches the yard sets it going too. It burns a
+// share of every stack each hour; the shed roof can catch, and sparks blow into the grass and trees by it. Anyone
+// able runs with water and green branches (night or day: it is in the village), and rain puts it out. After the
+// first fire a water trough stands at the yard: fewer sparks catch, and the beaters have water to hand.
+// Y.sk the hour a spark catches, Y.fi { at, h hours, seen, src 0 spark | 1 wildfire, fw/gr/tm/lg burnt, sh roof
+// lost, hands [ids] }, Y.fn fires ever, Y.fx wood burnt ever, Y.fb trough (0 none, 1 standing), Y.fl last fire out.
+const YARD_SPARK = 0.008;     // chance per heatwave day from the 2nd (twice from the 4th) that a spark catches
+const YARD_TROUGH_SPARK = 0.3; // x this once the trough stands and the stacks are pulled apart
+const YARD_BURN = 0.05;       // share of each stack burnt an hour
+const YARD_TIMBER = 3;        // hours before the seasoned timber at the end of the row catches
+const YARD_ROOF = 0.08;       // chance an hour the shed thatch catches
+const YARD_LEAP = 0.015;     // chance an hour sparks light the grass or trees beside the yard
+const YARD_CATCH = 0.12;      // chance an hour a wildfire beside the yard sets the stacks alight
+const YARD_BEAT = 0.07;       // chance an hour each beater at the yard puts it out
+const YARD_HANDS = 8;         // more than this only get in each other's way
+const YARD_HOURS = 30;        // it burns itself out
+const YARD_SCALD = 0.002;
+export const yardFire = (w) => !!(w.wy && w.wy.fi);
+function yardLight(w, src) {
+  const Y = w.wy;
+  Y.sk = null;
+  Y.fi = { at: w.t, h: 0, seen: 0, src, fw: 0, gr: 0, tm: 0, lg: 0, sh: 0, hands: [] };
+  Y.fn = (Y.fn || 0) + 1;
+}
+function yardFireHour(w, c) {
+  const Y = w.wy, F = Y.fi, wx = w.wx ? w.wx.k : 'clear';
+  const night = c.hour >= 22 || c.hour < 6;
+  F.h++;
+  if (!F.seen && F.h >= (night ? 2 : 1)) {
+    F.seen = 1;
+    const who = elder(w), first = Y.fn === 1;
+    const how = F.src ? 'The wildfire has reached the woodyard. The firewood stack is alight'
+      : night ? `${who ? who.name : 'Someone'} wakes to a red light on the thatch and the crack of burning wood. The woodyard is alight`
+        : 'Smoke is pouring off the woodyard. A spark has caught in the dry bark at the foot of the firewood stack, and the stack is alight';
+    const text = `${how}. ${first ? `Nobody on ${w.name} has seen a fire they did not light themselves this close to the houses. ` : ''}Everyone runs for water and green branches.`;
+    if (first) milestone(w, text); else log(w, text, 'bad');
+  }
+  // the hour's burning
+  const f = YARD_BURN * (wx === 'heat' ? 1.3 : BLAZE_DOUSE[wx] ? 0.5 : 1);
+  const a = r2(Y.fw * f), l = r2(Y.lg * f);
+  Y.fw = r2(Y.fw - a); Y.lg = r2(Y.lg - l); F.fw = r2(F.fw + a); F.lg = r2(F.lg + l);
+  let g = 0;
+  for (const s of Y.gr) { const b = r2(s[1] * f); s[1] = r2(s[1] - b); g += b; }
+  F.gr = r2(F.gr + g);
+  if (F.h >= YARD_TIMBER && w.timber > 0) { const b = r2(w.timber * f * 0.6); w.timber = r2(w.timber - b); F.tm = r2(F.tm + b); }
+  Y.fx = r2((Y.fx || 0) + a + l + g);
+  if (Y.sh >= 1 && rnd(w) < YARD_ROOF) {
+    Y.sh = 0.4; F.sh = 1;
+    log(w, 'The flames run up the posts into the woodshed thatch. The roof goes up in a roar of sparks and falls in on the stacks.', 'bad');
+  }
+  // sparks on the wind
+  if (rnd(w) < YARD_LEAP * (BLAZE_WX[wx] ?? 1)) {
+    const ring = [];
+    for (let dx = -1; dx <= WY_W; dx++) for (const dy of [-1, 0, 1]) {
+      const x = Y.x + dx, y = Y.y + dy;
+      if (!inMap(x, y) || (dy === 0 && dx >= 0 && dx < WY_W)) continue;
+      const i = idx(x, y), tt = w.tiles[i];
+      if (tt === T.FOREST || tt === T.GRASS) ring.push(i);
+    }
+    if (ring.length) yardLeap(w, ring[ri(w, ring.length)]);
+  }
+  // put out: by the rain, by the beaters at the yard last hour, or there is nothing left to burn
+  const n = F.gd || 0;
+  F.gd = 0;
+  const douse = BLAZE_DOUSE[wx] || 0;
+  if (douse && rnd(w) < douse) return yardOut(w, 'rain');
+  const beat = YARD_BEAT * (Y.fb ? 2 : 1);
+  for (let k = 0; k < n; k++) if (rnd(w) < beat) return yardOut(w, 'beaten');
+  if (F.h >= YARD_HOURS || Y.fw + Y.lg + wyGreen(Y) < 3) return yardOut(w, 'burnt');
+}
+// sparks from the yard light a tile beside it: into the wildfire if one is burning, or a new one
+function yardLeap(w, i) {
+  const B = w.blaze;
+  if (B && B.cur) {
+    if (!B.cur.b.some((e) => e[0] === i)) B.cur.b.push([i, blazeHours(w, i)]);
+    return;
+  }
+  blazeStart(w, i, false, 0, true);
+}
+function yardOut(w, how) {
+  const Y = w.wy, F = Y.fi;
+  Y.fi = null; Y.fl = w.t;
+  const hrs = F.h, first = Y.fn === 1;
+  const head = how === 'rain' ? `Rain puts out the fire in the woodyard after ${plural(hrs, 'hour', 'hours')}.`
+    : how === 'beaten' ? `The fire in the woodyard is beaten out after ${plural(hrs, 'hour', 'hours')}.`
+      : `The fire in the woodyard burns itself out after ${plural(hrs, 'hour', 'hours')}.`;
+  const lost = [];
+  if (F.fw + F.lg >= 1) lost.push(`${Math.round(F.fw + F.lg)} firewood`);
+  if (F.gr >= 1) lost.push(`${Math.round(F.gr)} green timber`);
+  if (F.tm >= 1) lost.push(`${Math.round(F.tm)} seasoned timber`);
+  let text = head + (lost.length ? ` ${Cap(andJoin(lost.join('; ')))} went up in smoke${F.sh ? ', and the woodshed roof with it' : ''}.` : '');
+  const names = F.hands.map((id) => aliveId(w, id)).filter(Boolean);
+  if (names.length) {
+    const top = names.slice(0, 3).map((p) => p.name), more = names.length - top.length;
+    text += ` ${andJoin((more ? top.concat([`${more} more`]) : top).join('; '))} threw water and beat at the stacks until it was out.`;
+  }
+  if (first || F.sh || F.fw + F.lg + F.gr + F.tm >= 150) milestone(w, text); else log(w, text, 'bad');
+  if (!Y.fb) {
+    Y.fb = 1;
+    const who = elder(w);
+    milestone(w, `${who ? who.name : 'The eldest'} walks round the black stumps of the stacks and says it will not happen twice. A log is hollowed into a long trough and set at the end of the woodyard, and the children fill it from the spring every hot evening. ` +
+      `The stacks are pulled a stride apart, and nobody tips the hearth ashes out on the side of the yard any more.`);
+  }
+}
+// someone able runs to the burning yard with water and a green branch; a few at a time, the rest keep clear
+function yardFight(w, p) {
+  const Y = w.wy, F = Y.fi;
+  const cc = cacheOf(w);
+  if (!cc.yardAt || cc.yardAt.t !== w.t) cc.yardAt = { t: w.t, n: 0 };
+  const G = cc.yardAt;
+  const mine = p.task && p.task.k === 'yfire';
+  if (!mine && G.n >= YARD_HANDS) return false;
+  G.n++;
+  if (!mine) {
+    release(w, p);
+    const k = G.n - 1, side = k & 1 ? -0.6 : 1.1;
+    p.task = { k: 'yfire', x: Math.round((Y.x + ((k >> 1) % WY_W) - 0.5 + 0.5) * 100) / 100, y: Math.round((Y.y + side - 0.5) * 100) / 100, h: 99 };
+  }
+  p.asleep = false;
+  if (!walk(w, p, p.task.x + 0.5, p.task.y + 0.5)) return true;
+  F.gd = (F.gd || 0) + 1;
+  if (!F.hands.includes(p.id)) F.hands.push(p.id);
+  if (rnd(w) < YARD_SCALD) {
+    p.hurt = w.t + 4 * TICKS_PER_DAY;
+    log(w, `${p.name} gets too close to the burning stack and staggers back with ${poss(p)} hands burnt.`, 'bad');
+    release(w, p);
+  }
+  return true;
 }
 function needFields(w) {
   const expect = soilWorth(w) * FIELD_YIELD * 0.9;
@@ -8899,6 +9036,8 @@ function act(w, p, c, fx) {
       return;
     }
   }
+  // the woodyard is burning: the first hands to hear run with water, at any hour
+  if (w.wy && w.wy.fi && w.wy.fi.seen && a >= 14 && a < 65 && !p.sick && !p.hurt && yardFight(w, p)) return;
   // wildfire: everyone able goes out with green branches, dawn to late evening
   if (w.blaze && w.blaze.cur && w.t - w.blaze.cur.at >= BLAZE_SEEN && a >= 14 && a < 65 && !p.sick && !p.hurt && h >= 5 && h < 23 && blazeFight(w, p, c)) return; // even in a storm
   if (w.wreck && w.wreck.cur && wreckAct(w, p)) return; // down on the beach for a castaway, or carrying one up, by night if need be
@@ -8996,7 +9135,7 @@ function act(w, p, c, fx) {
     }
   }
   if (w.squall && w.squall.cur && shoreWatch(w, p, a)) return; // the dugout is out in a squall: down to the landing to watch
-  if (p.task && (p.task.k === 'shore' || p.task.k === 'gather' || p.task.k === 'home' || p.task.k === 'fest' || p.task.k === 'race' ||p.task.k === 'tale' || p.task.k === 'wake' || p.task.k === 'mourn' || p.task.k === 'search' || p.task.k === 'lost' || p.task.k === 'horn' || p.task.k === 'watch' || p.task.k === 'smudge' || p.task.k === 'blaze' || p.task.k === 'stone' || p.task.k === 'vigil' || p.task.k === 'wreck' || (p.task.k === 'herd' && !(w.goats && w.goats.hid === p.id)))) p.task = null;
+  if (p.task && (p.task.k === 'shore' || p.task.k === 'gather' || p.task.k === 'home' || p.task.k === 'fest' || p.task.k === 'race' ||p.task.k === 'tale' || p.task.k === 'wake' || p.task.k === 'mourn' || p.task.k === 'search' || p.task.k === 'lost' || p.task.k === 'horn' || p.task.k === 'watch' || p.task.k === 'smudge' || p.task.k === 'blaze' || p.task.k === 'yfire' || p.task.k === 'stone' || p.task.k === 'vigil' || p.task.k === 'wreck' || (p.task.k === 'herd' && !(w.goats && w.goats.hid === p.id)))) p.task = null;
   if (w.stones && w.stones.cur && stoneRope(w, p, c)) return; // on the ropes, dragging this summer's stone up to the ring
   // daytime
   if (w.goats && w.goats.hid === p.id) { // the herder goes where the goats are grazing
@@ -10195,12 +10334,16 @@ function ashDay(w, a) {
   setTile(w, i, T.FOREST); w.wood[i] = 1;
   return false;
 }
-function blazeStart(w, at, bolt, n) {
+function blazeStart(w, at, bolt, n, yard) {
   if (!w.blaze) w.blaze = { n: 0, burnt: 0, y: 0, last: -1, ash: [], cur: null };
   const B = w.blaze, x = at % MAP, y = (at - x) / MAP, wd = ri(w, 4);
   B.n++; B.last = w.t;
   B.cur = { at: w.t, x, y, wd, b: [[at, blazeHours(w, at)]], t: 0, s: 0, f: 0, r: 0, g: 0, hands: [], first: B.n === 1 ? 1 : 0 };
   const where = sideOf(w, x, y), wind = WIND_NAME[wd], far = d2(x, y, w.fire.x, w.fire.y) > BLAZE_REACH, who = elder(w);
+  if (yard) {
+    log(w, `Sparks from the burning woodyard blow into the ${w.tiles[at] === T.FOREST ? 'trees' : 'dry grass'} beside it, and that is alight too. Smoke rolls over ${w.name} on ${wind === 'east' ? 'an' : 'a'} ${wind} wind.`, 'bad');
+    return;
+  }
   const how = bolt ? 'A storm walks in off the sea with no rain in it yet, and lightning' : 'Dry thunder rolls over the island at noon, and a bolt';
   if (B.n === 1) {
     milestone(w, `${spellLen(n)} of heat have dried the woods of ${w.name} to tinder. ${how} strikes a tall tree in the ${where} woods. ` +
@@ -10245,6 +10388,11 @@ function blazeHour(w, c) {
           f.stage = 'fallow'; f.growth = 0; f.burnt = 1; f.lost = f.fence = f.hg = undefined;
         }
       } else if (tt === T.BUILD) {
+        const Y = w.wy;
+        if (Y && ny === Y.y && nx >= Y.x && nx < Y.x + WY_W) { // the woodyard: stacks of dry wood
+          if (!Y.fi && Y.fw + Y.lg + wyGreen(Y) >= 3 && rnd(w) < YARD_CATCH * fw * (guarded(nx, ny) ? BLAZE_GUARD : 1)) { Y.sk = null; yardLight(w, 1); }
+          continue;
+        }
         const b = w.buildings.find((o) => o.x === nx && o.y === ny);
         if (!b || b.progress < 1 || b.dmg) continue;
         if (rnd(w) < BLAZE_ROOF * fw * (guarded(nx, ny) ? BLAZE_GUARD : 1)) {
@@ -10812,6 +10960,11 @@ const MIGRATIONS = {
   86: (w) => {
     w.stats.yfo = 0; w.stats.fos = 0;
   },
+  // v87 -> v88: fire in the woodyard (w.wy.sk spark hour, fi the fire, fn fires, fx wood burnt, fb trough, fl last out;
+  // task 'yfire'). Nothing burns until the next hot summer.
+  87: (w) => {
+    if (w.wy) Object.assign(w.wy, { sk: null, fi: null, fn: 0, fx: 0, fb: 0, fl: -1 });
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -10837,6 +10990,9 @@ export function summary(w) {
     yard: w.wy ? { logs: Math.round(w.wy.lg), firewood: Math.round(w.wy.fw), fuelWant: fuelTarget(w), green: Math.round(wyGreen(w.wy)), stacks: w.wy.gr.length,
       timberWant: timberTarget(w), carried: Math.round(w.wy.in), split: Math.round(w.wy.sp), seasoned: Math.round(w.wy.ss), rotted: Math.round(w.wy.wet),
       rottedYear: Math.round(w.wy.yw), shed: w.wy.sh == null ? null : Math.round(w.wy.sh * 100), timberBurnt: Math.round(w.wy.bt),
+      fire: w.wy.fi ? { hours: w.wy.fi.h, src: w.wy.fi.src ? 'wildfire' : 'spark', lost: Math.round(w.wy.fi.fw + w.wy.fi.lg + w.wy.fi.gr + w.wy.fi.tm),
+        beating: w.people.filter((p) => p.task && p.task.k === 'yfire' && p.x === p.px && p.y === p.py).length } : null,
+      fires: w.wy.fn || 0, fireBurnt: Math.round(w.wy.fx || 0), trough: !!w.wy.fb, lastFire: w.wy.fl == null ? -1 : w.wy.fl,
       carrying: w.people.filter((p) => p.lg > 0 && p.task && p.task.k === 'logs').length, splitting: w.people.filter((p) => p.task && p.task.k === 'split' && p.x === p.px && p.y === p.py).length } : null,
     houses: w.buildings.filter((b) => b.progress >= 1 && isHouse(b)).length, fields: w.fields.length,
     granaries: w.buildings.filter((b) => b.progress >= 1 && b.kind === 'granary').length, safe: storeCap(w),
