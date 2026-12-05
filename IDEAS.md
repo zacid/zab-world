@@ -936,5 +936,15 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Where the grain goes between autumn and spring is worth a ledger (rats, ale, swaps, far-isle trade, spoilage) on
     the Grain tooltip; brewing could pause when the stores look short for the spring.
   - An early crop (beans or a spring barley ripening ~day 50) would close the gap and give the bees and soil something.
+- Food ledger is done (w.stats.gl booked by gl(w, k, n) at every change to w.food; yearly `led` {h,f,m,w,k in;
+  e,r,t,a,x,g,s,d,b out; o = anything unbooked, 0 so far}; history chart #fband). Any new code that adds to or takes
+  from w.food should call gl() too, or the 'o' remainder will show it. `scripts/_ledger.mjs [years] [seed]` prints it.
+  What it shows, and answers it invites:
+  - Rot is the biggest loss: 2,400-3,800 a year on Hais (15-20% of what goes out), 10-14k by Y29 on seed 4242 when
+    stores pile far past the granaries. More granaries when the rot shows, or the eldest cutting fields once stores
+    pass a year's need, or pickling/salting, would turn it into something.
+  - Goats eat 1.5 grain a day each all winter (~1,750 for 13 goats) and give ~1,300 milk; hay cut from the meadows in
+    summer could feed them instead of the stores.
+  - A Grain row hint ("last year a fifth of the food rotted") could lift the ledger onto the main panel.
 - verify.mjs on this host: the live world now runs ~1.5 s/yr wall time at 40-85 people, right at the limit, on a busy
   machine (CPU time is about half of wall). The speed pass noted above is getting urgent.

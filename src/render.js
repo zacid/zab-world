@@ -3354,6 +3354,7 @@ function drawHistory() {
       const n = (k, one, many) => k && `${k} ${k === 1 ? one : many}`;
       const xs = [n(h.storms, 'storm day', 'storm days'), n(h.wolves, 'wolf attack', 'wolf attacks'), n(h.raids, 'boar raid', 'boar raids'), n(h.hunted, 'beast hunted', 'beasts hunted'), h.sick && `${h.sick} fell sick`, h.rats >= 50 && `${h.rats} grain eaten by rats`, h.goats && `${h.goats} goats`, n(h.goatsLost, 'goat lost to wolves', 'goats lost to wolves'), n(h.pens, 'night a wolf came to the pen', 'nights wolves came to the pen'), n(h.lame, 'goat lame with foot rot', 'goats lame with foot rot'), n(h.rotDied, 'goat dead of foot rot', 'goats dead of foot rot'), n(h.pared, 'hoof pared', 'hooves pared'), n(h.cheese, 'round of cheese pressed', 'rounds of cheese pressed'), n(h.cheeseEaten, 'round of cheese eaten in the cold', 'rounds of cheese eaten in the cold'), n(h.woven, 'blanket woven', 'blankets woven'), h.brewed && `${h.brewed} grain brewed into ale`,h.rooks ? `${h.rooks.toLocaleString()} grain to rooks` : '', n(h.scared, 'flock of rooks driven off', 'flocks of rooks driven off'),n(h.lost, 'search in the fog', 'searches in the fog'), n(h.dogs, 'dog', 'dogs'), h.stolen && `${h.stolen} grain carried off by raiders`, n(h.jars, 'jar in the stores', 'jars in the stores'), h.given && `${h.given} grain sent home with hungry guests`, n(h.snowmen, 'snowman', 'snowmen'), n(h.burnt, 'acre burnt by wildfire', 'acres burnt by wildfire'), n(h.deep, 'fish landed from the dugout', 'fish landed from the dugout'), n(h.copse, 'timber cut from the coppice', 'timber cut from the coppice'), n(h.hedgesNew, 'hedge planted', 'hedges planted'), n(h.frosted, 'field killed by a late frost', 'fields killed by late frost'), n(h.smudged, 'field saved by smudge fires', 'fields saved by smudge fires'), n(h.rusted, 'field spotted with rust', 'fields spotted with rust'), n(h.rogued, 'rusted field pulled clean', 'rusted fields pulled clean'), h.honey && `${h.honey} honey from ${n(h.hives, 'hive', 'hives') || 'the hives'}`, n(h.lone, 'attack by the lone wolf', 'attacks by the lone wolf'), n(h.bear, 'night the bear came into the village', 'nights the bear came into the village'),n(h.bows, 'rainbow', 'rainbows'), n(h.held, 'roof held by the storm stones', 'roofs held by the storm stones'), n(h.mucked, 'field mucked', 'fields mucked'), h.muckGrain && `${h.muckGrain} more grain from the muck`,n(h.cockles, 'cockle dug by the children', 'cockles dug by the children')].filter(Boolean);
       if (xs.length) st += `<br>${xs.join(' · ')}`;
+      if (h.led) { const o = ledSum(h.led, LED_OUT), lost = ledLost(h.led); st += `<br>food: ${Math.round(ledSum(h.led, LED_IN)).toLocaleString()} in, ${Math.round(o).toLocaleString()} out${o ? `, ${Math.round(((h.led.e || 0) / o) * 100)}% eaten, ${Math.round((lost / o) * 100)}% lost to rot, rats and thieves` : ''}`; }
     } else if (now) {
       st = `${s.pop} people so far · <span class="up">+${w.stats.yb} born</span> · <span class="dn">−${w.stats.yd} died</span> · now ${s.season.toLowerCase()}, day ${s.day}`;
     }
@@ -3436,7 +3437,56 @@ function stripText(k, h) {
   const xs = STRIPS[k].rows.flatMap(([, , d]) => d(h)).filter(Boolean);
   return `<b>Year ${h.y}</b> · ${h.pop} people · ${h.harvest} grain harvested<br>${xs.length ? esc(xs.join(' · ')) : STRIPS[k].none}`;
 }
-function drawHardYears() { drawStrip('hard'); drawStrip('good'); }
+function drawHardYears() { drawStrip('hard'); drawStrip('good'); drawFood(); }
+
+// ---------- the food ledger: what came into the stores each year (up) and where it went (down) ----------
+// greens for what came in, white for what was eaten or used, red for what was lost to rot, rats and thieves
+const LED_IN = [['h', 'harvest', 0.9], ['f', 'fish', 0.62], ['w', 'wild food and cockles', 0.45], ['m', 'meat', 0.32], ['k', 'milk', 0.2]];
+const LED_OUT = [['e', 'eaten', '232,232,232', 0.5], ['a', 'brewed', '232,232,232', 0.3], ['x', 'feasts', '232,232,232', 0.3], ['s', 'put by in the houses', '232,232,232', 0.22],
+  ['g', 'gifts and trade', '232,232,232', 0.22], ['d', 'fed to goats and dogs', '232,232,232', 0.16], ['r', 'rotted', '224,96,90', 0.85], ['t', 'to rats', '224,96,90', 0.6], ['b', 'stolen or burnt', '224,96,90', 0.42]];
+const ledSum = (L, rows) => rows.reduce((a, [k]) => a + Math.max(0, L[k] || 0), 0);
+const ledLost = (L) => (L.r || 0) + (L.t || 0) + (L.b || 0);
+function ledText(h) {
+  const L = h.led, n = (v) => Math.round(v).toLocaleString();
+  const ins = LED_IN.filter(([k]) => L[k] > 0).map(([k, nm]) => `${n(L[k])} ${nm}`);
+  const outs = LED_OUT.filter(([k]) => L[k] > 0).map(([k, nm]) => `${n(L[k])} ${nm}`);
+  const out = ledSum(L, LED_OUT), lost = ledLost(L);
+  return `<b>Year ${h.y}</b> · ${h.pop} people · ${n(ledSum(L, LED_IN))} food in, ${n(out)} out${out ? `, <span class="${lost * 10 >= out ? 'bad' : 'm'}">${Math.round((lost / out) * 100)}% of it lost</span>` : ''} · ${n(h.food)} left in the stores<br>`
+    + `${esc(ins.join(' · '))}<br>${esc(outs.join(' · '))}`;
+}
+function drawFood() {
+  const cvs = $('fband'), cap = $('fbcap'), yearly = w.hist.yearly || [], has = yearly.filter((h) => h.led);
+  cvs.hidden = cap.hidden = !has.length; sb.food = null;
+  if (cvs.hidden) return;
+  const W = (cvs.width = cvs.clientWidth * dpr), H = (cvs.height = cvs.clientHeight * dpr), g = cvs.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  g.font = `${Math.round(10 * dpr)}px "Share Tech Mono", monospace`; g.textBaseline = 'middle'; g.textAlign = 'left';
+  const L = Math.ceil(g.measureText('harvest  ').width) + 4 * dpr, n = yearly.length, cw = (W - L) / n; // lines up with the strips above
+  const pad = cw > 4 * dpr ? Math.min(2 * dpr, cw * 0.25) : 0, mid = Math.round(H / 2);
+  const mx = Math.max(1, ...has.map((h) => Math.max(ledSum(h.led, LED_IN), ledSum(h.led, LED_OUT))));
+  const sc = (mid - 2 * dpr) / mx;
+  g.fillStyle = '#8a8f98'; g.fillText('in', 0, mid / 2); g.fillText('out', 0, mid + mid / 2);
+  g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(L, mid, W - L, Math.max(1, Math.round(dpr / 2)));
+  yearly.forEach((h, i) => {
+    if (!h.led) return;
+    const x = Math.round(L + i * cw), bw = Math.max(1, Math.round(cw - pad));
+    let y = mid;
+    for (const [k, , a] of LED_IN) { const v = Math.max(0, h.led[k] || 0) * sc; if (!v) continue; g.fillStyle = `rgba(89,240,139,${a})`; g.fillRect(x, y - v, bw, v); y -= v; }
+    y = mid + 1;
+    for (const [k, , rgb, a] of LED_OUT) { const v = Math.max(0, h.led[k] || 0) * sc; if (!v) continue; g.fillStyle = `rgba(${rgb},${a})`; g.fillRect(x, y, bw, v); y += v; }
+  });
+  sb.food = { L, cw, n };
+  foodCap(-1);
+}
+function foodCap(i) {
+  const yearly = w.hist.yearly || [], h = i >= 0 ? yearly[i] : null;
+  if (h && h.led) { $('fbcap').innerHTML = ledText(h); return; }
+  const last = [...yearly].reverse().find((r) => r.led);
+  if (!last) return;
+  const out = ledSum(last.led, LED_OUT), lost = ledLost(last.led);
+  $('fbcap').innerHTML = `where the food went · what came in stands above the line, what went out hangs below · red was lost to rot, rats and thieves`
+    + `<br><b>last year</b> ${Math.round(ledSum(last.led, LED_IN)).toLocaleString()} in, ${Math.round(out).toLocaleString()} out${out ? `: ${Math.round(((last.led.e || 0) / out) * 100)}% eaten, ${Math.round((lost / out) * 100)}% lost` : ''}`;
+}
 function drawStrip(k) {
   const S0 = STRIPS[k], cvs = $(S0.cv), cap = $(S0.cap), yearly = w.hist.yearly || [];
   cvs.hidden = cap.hidden = yearly.length < 2; sb[k] = null;
@@ -3883,6 +3933,9 @@ async function boot() {
     el.onmouseleave = () => stripCap(k, -1);
     el.onclick = (e) => { const i = stripAt(k, e); if (i >= 0) { stripCap(k, i); stripGo(k, i); } };
   }
+  $('fband').onmousemove = (e) => foodCap(stripAt('food', e));
+  $('fband').onmouseleave = () => foodCap(-1);
+  $('fband').onclick = (e) => { const i = stripAt('food', e); if (i >= 0) { foodCap(i); stripGo('good', i); } };
   $('skybtn').onclick = () => { if (!$('hist').hidden) showHistory(false); if (!$('kin').hidden) showFamilies(false); $('sky').hidden = !$('sky').hidden; $('skybtn').classList.toggle('on', !$('sky').hidden); if (!$('sky').hidden) { drawSky(); loadProgress(); } };
   $('logbtn').onclick = () => app.classList.toggle('logopen');
   $('res').addEventListener('click', (e) => { if (e.target.closest('[data-more]')) toggleRes(); });

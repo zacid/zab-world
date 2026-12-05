@@ -108,9 +108,10 @@ html,body { margin:0; height:100%; background:#04070d; color:var(--fg); font:14p
 #hchart { position:relative; padding:10px 12px; }
 #hspark { width:100%; height:120px; display:block; }
 #hcap { color:var(--muted); font-size:12px; margin-top:6px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
-#hband, #gband { width:100%; display:block; margin-top:12px; cursor:pointer; }
-#hbcap, #gbcap { color:var(--muted); font-size:12px; margin-top:4px; min-height:2.6em; }
-#hbcap b, #gbcap b { font-weight:normal; color:var(--fg); }
+#hband, #gband, #fband { width:100%; display:block; margin-top:12px; cursor:pointer; }
+#fband { height:84px; }
+#hbcap, #gbcap, #fbcap { color:var(--muted); font-size:12px; margin-top:4px; min-height:2.6em; }
+#hbcap b, #gbcap b, #fbcap b { font-weight:normal; color:var(--fg); }
 .yr.hl .yh b { color:var(--bad); }
 .yr.gl .yh b { color:var(--accent); }
 .yr { border-left:1px solid rgba(255,255,255,.25); margin:18px 0 0 6px; padding:0 0 0 14px; position:relative; }
@@ -197,7 +198,7 @@ html,body { margin:0; height:100%; background:#04070d; color:var(--fg); font:14p
     <div id="hwrap">
       <div id="hhd"></div>
       <div id="hsub"></div>
-      <div class="panel" id="hchart"><canvas id="hspark"></canvas><div id="hcap"></div><canvas id="hband" hidden></canvas><div id="hbcap" hidden></div><canvas id="gband" hidden></canvas><div id="gbcap" hidden></div></div>
+      <div class="panel" id="hchart"><canvas id="hspark"></canvas><div id="hcap"></div><canvas id="hband" hidden></canvas><div id="hbcap" hidden></div><canvas id="gband" hidden></canvas><div id="gbcap" hidden></div><canvas id="fband" hidden></canvas><div id="fbcap" hidden></div></div>
       <div id="hyears"></div>
     </div>
   </div>
