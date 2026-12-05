@@ -259,6 +259,8 @@ function drawWho() {
   const fos = w.people.filter((o) => o.fo === p.id && o.home === p.home);
   if (fos.length) kin.push(['fostering', fos.map((o) => link(o.id)).join(', ')]);
   if (S.wordFor(w) === p.id) kin.push(['waiting', '<span class="fest">word has gone to the far isle: nobody here to marry</span>']);
+  const wife = p.sex === 'f' ? p : p.partner != null && w.people.find((o) => o.id === p.partner);
+  if (wife && S.birthWait(w, wife)) kin.push(['waiting', `<span class="bad">for fuller stores before ${wife.lastBirth >= 0 ? 'another' : 'a first'} child${w.harvest < 0.8 ? '; the spring was dry and the elders fear a thin harvest' : ''}</span>`]);
   const ev = mentions(p.name, 3), by = S.byname(p), deeds = S.deedsText(p.dd);
   if (deeds) kin.push(['so far', esc(deeds)]);
   const dog = w.dogs && w.dogs.d.find((d) => d.own === p.id && w.t - d.b >= S.TICKS_PER_YEAR);
@@ -3208,7 +3210,14 @@ function updatePanels() {
   $('when').innerHTML = `Year ${lc.year} · ${S.SEASONS[lc.season]}, day ${lc.dos} · ${String(lc.hour).padStart(2, '0')}:00 · <span class="wx ${wxNow()}">${sky}</span>` + (s.hour >= 18 || s.hour < 6 ? ` · <span class="m">${S.moonName(Math.max(0, s.hour < 6 ? c.day - 1 : c.day))}</span>` : '') + (s.rainbow ? ` · <span class="fest">a rainbow${s.rainbowChasers ? `, ${s.rainbowChasers === 1 ? 'a child runs' : `${s.rainbowChasers} children run`} to find its end` : ''}</span>` : '') + (s.stormCalled ? ` · <span class="bad">${esc(s.skyReader)} reads the sky: a storm by morning</span>` : '') + (s.festival ? ' · <span class="fest">midsummer fire</span>' : '') + (s.racing ? ` · <span class="fest">${s.racing} running the race</span>` : s.raceWin ? ` · <span class="fest">${esc(s.raceWin)} wears the oak wreath</span>` : '') + (s.blaze ? ' · <span class="bad">wildfire</span>' : '') + (s.raiders && s.raiders !== 'gone' ? ` · <span class="bad">${s.raiders === 'in' ? 'a dugout creeps in from the dark' : s.raiders === 'ashore' ? 'raiders at the granary' : s.raiders === 'flee' ? 'raiders driven off' : 'the raiders row away'}</span>` : '') + (S.taleNow(w, c) ? ` · <span class="fest">the longest night${s.teller ? `: ${esc(s.teller)} tells a tale` : ''}</span>` : '');
   $('res').innerHTML = resPanel([
     ['pop', 'People', `${s.pop} <span class="m">(${s.children} young${s.incomers ? `, ${s.incomers} came over` : ''})</span>` + (s.incBoat === 'in' ? ' <span class="fest">a household from the far isle coming over</span>' : '') + (s.sick ? ` <span class="bad">${s.sick} sick</span>` : '') + (s.coughing ? ` <span class="bad">${s.coughing} whooping${s.nursing ? `, ${s.nursing} sitting up with them` : ''}</span>` : '') + (s.lost ? ` <span class="bad">${esc(s.lost)} lost in the fog</span>` : '') + (s.quarrel ? ` <span class="bad">feud: ${esc(s.quarrel)}${s.bruised ? `, ${s.bruised} laid up after a fight` : ''}${s.lovers ? `; ${esc(s.lovers)} caught meeting across it` : ''}</span>` : '') + (s.loversOut ? ' <span class="fest">two out after dark</span>' : '')],
-    ['food', 'Grain', s.food > s.safe ? `${s.food.toLocaleString()} <span class="m">(${(s.food - s.safe).toLocaleString()} rotting)</span>` : s.food.toLocaleString()],
+    ['food', 'Grain', (s.food > s.safe ? `${s.food.toLocaleString()} <span class="m">(${(s.food - s.safe).toLocaleString()} rotting)</span>` : s.food.toLocaleString()) + (() => { // how long the stores last, and whether that is enough to raise another child on
+      if (!s.pop) return '';
+      const days = Math.floor(s.food / s.pop), left = S.harvestIn(c.doy), waiting = w.people.filter((p) => S.birthWait(w, p)).length;
+      const lean = left > 0 && left <= S.HARVEST_DOY && days < left + 30; // the hungry gap before the grain comes in
+      return ` <span class="m">· ${days} days a head${left === 0 ? ' · harvest coming in' : left <= S.HARVEST_DOY ? ` · harvest in ~${left} days` : ''}</span>` +
+        (lean ? ` <span class="bad">${days < left ? 'the stores will not reach the harvest' : 'the stores run thin before the harvest'}</span>` : '') +
+        (waiting ? ` <span class="bad">${waiting === 1 ? 'a couple waits' : `${waiting} couples wait`} for fuller stores before a child</span>` : '');
+    })()],
     ['wood', 'Timber', !s.yard ? s.timber.toLocaleString() : (() => { // seasoned for building, green on the stacks, and the firewood for the hearths
       const Yd = s.yard, low = Yd.firewood < Yd.fuelWant / 2 && (s.season === 'Autumn' || s.season === 'Winter');
       const fw = low ? `<span class="bad">${Yd.firewood.toLocaleString()} firewood</span>` : `${Yd.firewood.toLocaleString()} firewood`;

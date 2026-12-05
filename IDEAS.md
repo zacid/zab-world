@@ -925,3 +925,16 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Mishaps at a trade could fall more on the unskilled (p.sk), so practice keeps woodcutters and fishers alive.
   - Children drowned in the spring pool could lead the elders to fence it or set a child to watch the little ones.
   - The deaths line could be a small stacked bar by cause (infant / old / sickness / beasts / sea / cold).
+- Births now follow the harvest calendar (birthBar: days to HARVEST_DOY 80 + 90 cushion, 160 after a dry spring, capped
+  at 250; birthWait/harvestIn exported; Grain row shows days a head and the lean gap). Correction to the births probe
+  above: on the live world stores at the spring low are only 45-65 days a head (harvests are big, but rats, ale, swaps,
+  trade and spoilage eat most of it by spring), so the lean gap is real. `scripts/_births.mjs [years] [live]` prints
+  per year: births, the lowest days a head and when, harvest day, ready mother-days and how many the bar blocked.
+  Answers it invites:
+  - A real hungry gap: in a year when the stores will not reach the harvest, rations could be cut early (half bowls
+    in late spring) rather than running out, and the eldest could send everyone to the shore and the woods for wild food.
+  - Where the grain goes between autumn and spring is worth a ledger (rats, ale, swaps, far-isle trade, spoilage) on
+    the Grain tooltip; brewing could pause when the stores look short for the spring.
+  - An early crop (beans or a spring barley ripening ~day 50) would close the gap and give the bees and soil something.
+- verify.mjs on this host: the live world now runs ~1.5 s/yr wall time at 40-85 people, right at the limit, on a busy
+  machine (CPU time is about half of wall). The speed pass noted above is getting urgent.

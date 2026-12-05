@@ -884,7 +884,7 @@ function daily(w, c, fx) {
     }
     w.stats.yb = w.stats.yd = w.stats.yh = w.stats.ys = w.stats.yf = 0;
     w.harvest = Math.round((0.65 + rnd(w) * 0.65) * 100) / 100;
-    if (w.harvest < 0.8) log(w, 'A dry spring. The elders fear a thin harvest.', 'bad');
+    if (w.harvest < 0.8) log(w, `A dry spring. The elders fear a thin harvest${w.techs.includes('granary') && w.food < w.people.length * birthBar(w, 0) ? ', and the young couples will wait for the grain to come in before another child' : ''}.`, 'bad');
     else if (w.harvest > 1.15) log(w, 'Warm rains this spring. The soil feels rich.', 'good');
     for (const f of w.fields) { if (f.stage === 'harvested') f.stage = 'fallow'; if (f.flat) f.flat = undefined; f.root = f.lost = f.burnt = f.fr = f.ru = f.rl = f.rg = undefined; }
     w.stats.yw = w.stats.yr = w.stats.yk = w.stats.yi = w.stats.yg = w.stats.ybd = w.stats.yold = w.stats.ymis = w.stats.ylv =w.stats.yjn = w.stats.yfo = 0;
@@ -7675,8 +7675,32 @@ function retellGrave(g) {
     : ['was taken by a sudden fever', 'took a wasting sickness over the season', 'fell sick with a swelling of the throat and did not get better'][v % 3];
 }
 
+// The food a household weighs before another child: enough grain in store to see everyone through to the next
+// harvest, and a cushion after it in case that harvest fails. Was a flat 250 days a head all year, which held back
+// most spring births even when the harvest was weeks away and the stores would easily last. A dry spring (the
+// elders fear a thin harvest) makes them want a bigger cushion. Never stricter than the old 250 days.
+export const HARVEST_DOY = 80;       // the grain is usually coming in by now
+const HARVEST_RUN = 20;              // days the harvest takes to bring in
+const BIRTH_CUSHION = 90;            // days a head to keep past the harvest
+const BIRTH_CUSHION_DRY = 160;       // ... when the spring was dry
+const BIRTH_FOOD = 250;              // the most anyone asks for
+export const harvestIn = (doy) => doy < HARVEST_DOY ? HARVEST_DOY - doy : doy < HARVEST_DOY + HARVEST_RUN ? 0 : HARVEST_DOY + DAYS_PER_YEAR - doy;
+export function birthBar(w, doy) {
+  return Math.min(BIRTH_FOOD, harvestIn(doy) + (w.harvest < 0.8 ? BIRTH_CUSHION_DRY : BIRTH_CUSHION));
+}
+const birthFed = (w, doy) => w.food >= w.people.length * birthBar(w, doy);
+// a wife who could have a child now but for the stores (for the follow card)
+export function birthWait(w, p) {
+  if (p.sex !== 'f' || p.partner == null || p.wants || p.home == null) return false;
+  const a = ageY(w, p);
+  if (a < 18 || a > 42 || w.t - p.lastBirth < 2 * TICKS_PER_YEAR) return false;
+  const dad = w.people.find((o) => o.id === p.partner);
+  return !!dad && dad.home === p.home && !birthFed(w, clock(w.t).doy);
+}
+
 function lifeAndDeath(w, c) {
   const pop = w.people.length;
+  const fedKids = birthFed(w, c.doy);
   const wx = w.wx ? w.wx.k : 'clear';
   const bitter = wx === 'cold' && c.season === 3; // a deep frost reaches the frail even by the fire
   const fed0 = (cheeseFed(w) ? CHEESE_GUARD : 1), fed1 = fed0 * (1 - loomCover(w) * BLANKET_GUARD); // a wedge of cheese by the fire on the bitter days, a blanket on the bed
@@ -7723,7 +7747,7 @@ function lifeAndDeath(w, c) {
     const dad = w.people.find((o) => o.id === p.partner);
     if (!dad || dad.home !== p.home) continue;
     if (w.people.filter((o) => o.home === p.home).length >= HOUSE_CAP) continue;
-    if (w.food < pop * 250) continue;
+    if (!fedKids) continue;
     if (rnd(w) < 0.0035) {
       const k = addPerson(w, rnd(w) < 0.5 ? 'f' : 'm', 0, p.id, dad.id, p.home);
       k.x = k.px = p.x; k.y = k.py = p.y;
