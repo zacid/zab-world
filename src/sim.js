@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 88;
+export const SIM_VERSION = 89;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -879,7 +879,7 @@ function daily(w, c, fx) {
   // new year
   if (c.doy === 0) {
     if (c.year > 1) {
-      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, ...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}) });
+      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}) });
       log(w, `Year ${c.year - 1} ends: ${pop} people, ${w.stats.yb} born, ${w.stats.yd} died, ${w.stats.yh} grain harvested.`, 'year');
     }
     w.stats.yb = w.stats.yd = w.stats.yh = w.stats.ys = w.stats.yf = 0;
@@ -887,7 +887,7 @@ function daily(w, c, fx) {
     if (w.harvest < 0.8) log(w, 'A dry spring. The elders fear a thin harvest.', 'bad');
     else if (w.harvest > 1.15) log(w, 'Warm rains this spring. The soil feels rich.', 'good');
     for (const f of w.fields) { if (f.stage === 'harvested') f.stage = 'fallow'; if (f.flat) f.flat = undefined; f.root = f.lost = f.burnt = f.fr = f.ru = f.rl = f.rg = undefined; }
-    w.stats.yw = w.stats.yr = w.stats.yk = w.stats.yi = w.stats.yg = w.stats.ybd = w.stats.ylv = w.stats.yjn = w.stats.yfo = 0;
+    w.stats.yw = w.stats.yr = w.stats.yk = w.stats.yi = w.stats.yg = w.stats.ybd = w.stats.yold = w.stats.ymis = w.stats.ylv =w.stats.yjn = w.stats.yfo = 0;
     if (w.heal && w.heal.mw) w.heal.mw.y = 0;
     if (w.rats) {
       if (w.rats.y >= 50) log(w, `Rats ate ${Math.round(w.rats.y)} grain from the stores last year.`, 'bad');
@@ -7605,7 +7605,7 @@ function nameThem(w, p, e, n) {
   milestone(w, text);
 }
 
-function die(w, p, why) {
+function die(w, p, why, note = null) {
   p.dead = true;
   release(w, p);
   w.stats.deaths++; w.stats.yd++;
@@ -7614,11 +7614,65 @@ function die(w, p, why) {
   unname(w, p);
   if (by) {
     const tale = deedsText(p.dd);
-    milestone(w, `${p.name} ${by} ${why}, aged ${Math.floor(ageY(w, p))}. In ${poss(p)} life ${pron(p)} ${tale.replace(/; ([^;]*)$/, ' and $1').replace(/; /g, ', ')}. ${w.name} will tell of ${p.sex === 'f' ? 'her' : 'him'} at the fire.`);
-  } else log(w, `${p.name} ${why}, aged ${Math.floor(ageY(w, p))}.`, 'death');
+    milestone(w, `${p.name} ${by} ${why}, aged ${Math.floor(ageY(w, p))}. In ${poss(p)} life ${pron(p)} ${tale.replace(/; ([^;]*)$/, ' and $1').replace(/; /g, ', ')}. ${w.name} will tell of ${p.sex === 'f' ? 'her' : 'him'} at the fire.${note ? ' ' + note : ''}`);
+  } else if (note) milestone(w, `${p.name} ${why}, aged ${Math.floor(ageY(w, p))}. ${note}`);
+  else log(w, `${p.name} ${why}, aged ${Math.floor(ageY(w, p))}.`, 'death');
   cloakPass(w, p);
   bury(w, p, why);
   for (const o of w.people) if (o.partner === p.id) o.partner = null;
+}
+
+// ---------- how a quiet death is told ----------
+// Deaths not taken by hunger, cold, thirst or heat used to be "passed away". The cause is now read from what
+// carried the risk that day: the first weeks of life, an infant's first winters, a mother's lying-in, age, or
+// a mishap at the person's own trade. Variants pick by id and day, so no extra draws are made.
+export const OLD_FROM = 50;          // the years start to tell after this age (was 45)
+export const OLD_AGE = 60;           // dying past this counts as dying old
+const LYING_IN = 30 * TICKS_PER_DAY; // a mother this soon after a birth is still lying in
+const AT_WORK = {
+  harvest: 'at the end of a row of sheaves', plant: 'at the end of a furrow', chop: 'under a tree at the edge of the woods',
+  split: 'on the chopping block in the woodyard', build: 'against a half-raised wall', thatch: 'at the foot of a ladder',
+  shore: 'on the rocks with a line in hand', herd: 'among the goats', weave: 'at the loom', pot: 'beside the kiln',
+  muck: 'by the muck heap', idle: 'on the bench by the door', tale: 'by the hearth', mourn: 'at the graveside',
+};
+const MISHAP = {
+  wood: ['was struck by a falling tree', 'was crushed under a rolling log'],
+  build: ['fell from a roof beam', 'was caught under a falling post'],
+  fish: ['was swept off the rocks by a big wave', 'slipped on the weed below the landing and struck the rocks'],
+  hunt: ['fell into a gully tracking a deer', 'was found at the foot of a bank, a spear still in hand'],
+  farm: ['cut a leg on the sickle, and the wound went bad', 'took a chill after a day in the wet fields and did not shake it'],
+  herd: ['fell from the rocks after a straying goat', 'took a chill out on the grazing and did not shake it'],
+};
+function quietDeath(w, p, a, nb, c) {
+  const v = p.id + c.day, his = poss(p);
+  if (nb) {
+    if (p.mw != null) return 'slipped away in the first weeks, though the healer looked in every morning';
+    return ['never thrived, and slipped away in the first weeks', 'stopped feeding, and was gone in two days', 'was born too small, and did not see out the first month'][v % 3];
+  }
+  if (a < 2) return c.season === 3 ? 'was taken by a cough in the first winter' : c.season === 1 ? 'was taken by the summer flux' : 'fell into a fever one night and did not wake';
+  if (p.sex === 'f' && p.lastBirth > p.born && w.t - p.lastBirth < LYING_IN) {
+    const k = w.people.filter((o) => o.mother === p.id && !o.dead).pop();
+    return `never got ${his} strength back after ${k ? `${k.name} was born` : 'the birth'}`;
+  }
+  if (a >= OLD_FROM) {
+    const t = p.task && AT_WORK[p.task.k];
+    if (p.asleep) return a >= OLD_AGE ? `died in ${his} sleep, old and full of years` : 'did not wake one morning';
+    if (t) return `sat down ${t} and did not get up again`;
+    return ['took to bed with a pain in the chest and was gone by morning', `felt ${his} heart give out at the end of a long day`, `went to lie down at midday and did not get up again`][v % 3];
+  }
+  if (a < 6) return ['took a fever and was gone in three days', 'was taken by a sudden sickness of the belly', 'wandered down to the spring pool alone and was found in the water'][v % 3];
+  if (a < 14) return ['took a fever and was gone in three days', 'fell from a tree at the edge of the woods', 'was taken by a sudden sickness of the belly'][v % 3];
+  const m = p.tr && MISHAP[p.tr];
+  if (m && v % 2 === 0) return m[(v >> 1) % m.length];
+  return ['was taken by a sudden fever', 'fell sick with a swelling of the throat and did not get better', 'took a wasting sickness over the season'][v % 3];
+}
+// the graves dug before causes were told: the islanders remember them by age at death
+function retellGrave(g) {
+  if (g.why !== 'passed away') return;
+  const a = (g.d - g.b) / TICKS_PER_YEAR, v = g.id, his = g.x === 'f' ? 'her' : 'his';
+  g.why = a < 0.12 ? 'slipped away in the first weeks' : a < 2 ? 'was taken by a fever as a baby' : a < 14 ? 'took a fever and was gone in three days'
+    : a >= OLD_AGE ? `died in ${his} sleep, old and full of years` : a >= OLD_FROM ? `felt ${his} heart give out at the end of a long day`
+    : ['was taken by a sudden fever', 'took a wasting sickness over the season', 'fell sick with a swelling of the throat and did not get better'][v % 3];
 }
 
 function lifeAndDeath(w, c) {
@@ -7634,7 +7688,7 @@ function lifeAndDeath(w, c) {
     const frail = a < 6 || a > 55;
     let risk = 0.00003;
     if (dry && frail) risk += dry;
-    if (a > 45) { const k = (a - 45) / 30; risk += k * k * k * 0.012; }
+    if (a > OLD_FROM) { const k = (a - OLD_FROM) / 30; risk += k * k * k * 0.012; }
     const nb = a < 2 && newborn(w, p);
     if (nb) risk += NEWBORN_RISK * (p.mw != null && c.day - p.mw <= 1 ? MW_GUARD : 1);
     else if (a < 2) risk += INFANT_RISK;
@@ -7648,11 +7702,17 @@ function lifeAndDeath(w, c) {
     if (wx === 'heat' && a > 65) risk += 0.0006;
     if (p.hunger > 12) risk += 0.0015 * (p.hunger - 12) * (a < 6 || a > 60 ? 2 : 1);
     if (rnd(w) < risk) {
-      const why = p.hunger > 12 ? 'starved' : (w.stats.cold || bitter) && frail ? 'died of the cold' : dry && frail && dry * 2 >= risk ? 'died of thirst' : wx === 'heat' && a > 65 ? 'died in the heat' : 'passed away';
+      const why = p.hunger > 12 ? 'starved' : (w.stats.cold || bitter) && frail ? 'died of the cold' : dry && frail && dry * 2 >= risk ? 'died of thirst' : wx === 'heat' && a > 65 ? 'died in the heat' : null;
       if (why === 'died of thirst') { w.spring.d++; }
-      else if (why !== 'passed away' && w.wx) w.wx.d++;
+      else if (why && w.wx) w.wx.d++;
       if (nb && w.heal && w.heal.mw) w.heal.mw.l++;
-      die(w, p, why);
+      if (why) { die(w, p, why); continue; }
+      const old = a >= OLD_AGE, S = w.stats;
+      if (old) S.yold = (S.yold || 0) + 1;
+      else if (a >= 14 && a < OLD_FROM) S.ymis = (S.ymis || 0) + 1;
+      const firstOld = old && !S.olds;
+      if (old) S.olds = (S.olds || 0) + 1;
+      die(w, p, quietDeath(w, p, a, nb, c), firstOld ? `Nobody on ${w.name} has lived so long before. ${p.name} saw ${Math.floor(a)} winters, and the children come to look at the old ${p.sex === 'f' ? 'woman' : 'man'} laid out by the fire as if at a marvel.` : null);
     }
   }
   // births
@@ -10964,6 +11024,13 @@ const MIGRATIONS = {
   // task 'yfire'). Nothing burns until the next hot summer.
   87: (w) => {
     if (w.wy) Object.assign(w.wy, { sk: null, fi: null, fn: 0, fx: 0, fb: 0, fl: -1 });
+  },
+  // v88 -> v89: how a quiet death is told (quietDeath; w.stats.yold/ymis this year, olds ever died old). Graves cut
+  // as "passed away" are retold by the age at death; the years start to tell at 50 instead of 45.
+  88: (w) => {
+    for (const g of w.graves || []) retellGrave(g);
+    w.stats.yold = 0; w.stats.ymis = 0;
+    w.stats.olds = (w.graves || []).filter((g) => g.d - g.b >= OLD_AGE * TICKS_PER_YEAR).length;
   },
 };
 export function migrate(w) {

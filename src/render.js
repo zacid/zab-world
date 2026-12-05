@@ -3398,7 +3398,7 @@ const HARD = [
   ['fields', (h) => (h.flattened || 0) + (h.frosted || 0) + (h.rusted || 0) + (h.salted || 0) + (h.burnt ? 1 : 0), (h) => [h.frosted && pl(h.frosted, 'field killed by frost', 'fields killed by frost'), h.salted && pl(h.salted, 'field drowned by the sea', 'fields drowned by the sea'), h.rusted && pl(h.rusted, 'field rusted', 'fields rusted'), h.burnt && pl(h.burnt, 'acre burnt', 'acres burnt')]],
   ['grain', (h) => (h.rats || 0) + (h.stolen || 0) + (h.rooks || 0), (h) => [h.rats && `${h.rats} grain to rats`, h.stolen && `${h.stolen} grain stolen`, h.rooks && `${h.rooks} grain to rooks`]],
   ['feuds', (h) => (h.spats || 0) + (h.fights || 0) * 2, (h) => [h.spats && pl(h.spats, 'spat between feuding houses', 'spats between feuding houses'), h.fights && pl(h.fights, 'fight', 'fights')]],
-  ['deaths', (h) => h.deaths || 0, (h) => [h.deaths && pl(h.deaths, 'death', 'deaths'), h.infants && pl(h.infants, 'of them a baby under two', 'of them babies under two'), h.mwSeen && pl(h.mwSeen, 'morning the midwife looked in on a newborn', 'mornings the midwife looked in on a newborn')]],
+  ['deaths', (h) => h.deaths || 0, (h) => [h.deaths && pl(h.deaths, 'death', 'deaths'), h.infants && pl(h.infants, 'of them a baby under two', 'of them babies under two'), h.old && pl(h.old, 'of old age', 'of old age'), h.mishaps && pl(h.mishaps, 'grown one taken by sickness or a mishap', 'grown ones taken by sickness or a mishap'),h.mwSeen && pl(h.mwSeen, 'morning the midwife looked in on a newborn', 'mornings the midwife looked in on a newborn')]],
 ];
 // ---------- good years: the same strip in green, for what went well ----------
 // Births and grain count for most; the rest are the island's small riches (sea, hunt, larder, play).

@@ -919,3 +919,9 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
 - Births probe (live world, Y18-21): the food bar in lifeAndDeath (food < pop*250) blocks ~30% of eligible
   woman-days, always the months before harvest, though harvests refill stores to 450+ days. Looking at days left to
   the harvest instead would lift births without making food tight.
+- Causes of death are now told (quietDeath; yearly `old`, `mishaps`). Answers they invite:
+  - Elders past 55 could step back from heavy trades (an "elder" role: minding children, teaching the trade,
+    sitting with the sky-reader), so old age shows in what people do, not just when they die.
+  - Mishaps at a trade could fall more on the unskilled (p.sk), so practice keeps woodcutters and fishers alive.
+  - Children drowned in the spring pool could lead the elders to fence it or set a child to watch the little ones.
+  - The deaths line could be a small stacked bar by cause (infant / old / sickness / beasts / sea / cold).
