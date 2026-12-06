@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 90;
+export const SIM_VERSION = 91;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -102,6 +102,7 @@ export const TECHS = {
   cough:    { name: 'Whooping cough', added: '2026-11-25T00:43Z', desc: 'A cough that comes in long fits until the child cannot breathe, then a great whooping gasp. Every settler had it as a child far over the sea, and anyone who has had it never takes it again, so it waits until enough children have been born who never have. Then it goes through them in a few weeks, in the house and wherever they play together. The big children are kept by the door; a mother sits at home with a coughing baby. It is the babies it kills. Nobody has an answer for it yet.', req: ['fire'] },
   landing:  { name: 'Trading jetty', added: '2026-11-28T20:28Z', desc: 'A row of oak posts hammered into the sand at low tide below the hearth, running out into the water, with planks pegged along the top, and a thatched lean-to on the beach to keep the goods dry. On calm summer mornings a trading dugout comes over from the far isle, ties up at the end and lays its goods out under the shelter until mid-afternoon: hides, baskets of salt, axe heads of a hard grey stone the island does not have, strings of amber. They want jars and ale, which they cannot make, and grain. In a thin year over there a sack of grain buys twice as much; in a good year they drive a hard bargain. Salted meat and fish keep twice as long, a good axe fells a tree in two hours instead of three until it wears down, and amber is hung round the neck of a bride.', req: ['farisle', 'woodcut'] },
   street:   { name: 'The street and the hall', added: '2026-11-28T21:47Z', desc: 'Once the ring of houses round the hearth is full, the eldest paces out a straight way from the fire across open ground and drives in a stake at the far end. The turf is cut off it a stretch at a time, trees in the way come down, and the bare earth is beaten flat and edged with stones from the beach. New houses no longer go wherever there is room: they are raised in rows along both sides, a doorway every other step. Beside the first stretch, nearest the fire, a long hall of oak posts goes up with a thatched roof and a fire down the middle. On the longest night the whole island sits in it out of the wind, snow or no snow, and the tale is told there; quarrels are brought to its fire for the peace cup. When every plot along the street is taken, it is run on further.', req: ['landing'] },
+  hay:      { name: 'Hay', added: '2026-12-06T01:11Z', desc: 'On dry summer days the herders, and whoever else can be spared, go out to the grass round the goat pen with flint sickles. A patch is mown, spread in the sun, turned with a stick until it rustles, and forked onto a stack on a bed of brushwood beside the pen, until the stack would carry the whole herd through a winter. In winter the goats eat off the stack first and only what it cannot cover comes out of the grain stores. Rain soaks into a stack and a storm tears at it. Grass that is mown every summer stays grass: no sapling takes in it.', req: ['goats', 'farming'] },
   woodshed: { name: 'The woodshed', added: '2026-12-01T20:02Z', desc: 'Felled trees are carried home on the shoulder to the woodyard and split at an oak block: billets for the hearths, and planks and beams stacked green to season for a year before they are built with. Rain on the open stacks rots their bottom rows, so once enough has been lost the builders sink posts round the yard and put a long thatched roof over it, open at the sides for the wind. Under it nothing more rots.', req: ['woodcut', 'shelter'] },
 };
 
@@ -904,7 +905,7 @@ function daily(w, c, fx) {
   // new year
   if (c.doy === 0) {
     if (c.year > 1) {
-      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) });
+      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) });
       log(w, `Year ${c.year - 1} ends: ${pop} people, ${w.stats.yb} born, ${w.stats.yd} died, ${w.stats.yh} grain harvested.`, 'year');
     }
     w.stats.yb = w.stats.yd = w.stats.yh = w.stats.ys = w.stats.yf = 0;
@@ -987,7 +988,7 @@ function daily(w, c, fx) {
   for (let k = 0; k < 60; k++) {
     const x = ri(w, MAP), y = ri(w, MAP), i = idx(x, y);
     if (w.tiles[i] === T.FOREST && w.wood[i] < TREE_MAX) w.wood[i]++;
-    else if (w.tiles[i] === T.GRASS && rnd(w) < 0.05 && !(w.wear && w.wear[i] >= PATH_AT) && !nearBuild(w, x, y, 1) &&
+    else if (w.tiles[i] === T.GRASS && rnd(w) < 0.05 && !(w.wear && w.wear[i] >= PATH_AT) && !(w.hay && w.hay.m.includes(i)) && !nearBuild(w, x, y, 1) &&
       ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => tile(w, x + a, y + b) === T.FIELD) &&
       [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => tile(w, x + a, y + b) === T.FOREST)) {
       setTile(w, i, T.FOREST); w.wood[i] = 1;
@@ -5648,9 +5649,11 @@ function goatDay(w, c) {
     const milk = Math.round(grown * GOAT_MILK * (1 - thirst(w) * SPRING_MILK) * 10) / 10, kept = w.cheese ? cheeseMilk(w, milk) : 0;
     w.food = Math.round((w.food + milk - kept) * 100) / 100; gl(w, 'k', milk - kept); G.ym = Math.round((G.ym + milk) * 10) / 10; G.milk = Math.round((G.milk + milk) * 10) / 10;
   }
-  if (c.season === 3 && n) { // winter: grain from the stores, if there is grain to spare
-    const need = n * GOAT_FODDER;
-    if (w.food >= w.people.length * 60 + need) { w.food = Math.round((w.food - need) * 100) / 100; gl(w, 'd', need); G.yf += need; }
+  if (c.season === 3 && n) { // winter: hay off the stack first, then grain from the stores, if there is grain to spare
+    const eat = w.hay ? hayEat(w, n) : 0;
+    const need = (n - eat) * GOAT_FODDER;
+    if (need <= 0) { /* the stack carries the whole herd today */ }
+    else if (w.food >= w.people.length * 60 + need) { w.food = Math.round((w.food - need) * 100) / 100; gl(w, 'd', need); G.yf += need; }
     else if (rnd(w) < 0.08) {
       killGoats(w, [G.herd.reduce((a, g) => (g.b < a.b ? g : a))]);
       log(w, 'The stores are too thin to feed the goats. One is killed for the pot.', 'bad');
@@ -5680,8 +5683,115 @@ function goatDay(w, c) {
     }
   }
   cheeseDay(w, c, grown);
+  hayDay(w, c);
   rotDay(w, c);
 }
+// ---------- hay ----------
+// The goats ate grain from the stores every winter day while the summer grass by the pen stood knee-high and went to
+// seed. Once hay is known, on dry summer days the herders (and a few spare hands) mow the grass near the pen with
+// flint sickles, a tile at a time, turn it in the sun and fork it onto a stack beside the pen. In winter the goats
+// eat off the stack first, and only what it cannot cover comes out of the grain. Rain soaks into an open stack and a
+// storm tears at it. Grass mown this year does not seed saplings, so the meadow by the pen stays open.
+// w.hay { s stack tile {x,y}, h on the stack (goat-days), n cut ever, y cut this year, f eaten ever, yf eaten this year,
+//   g grain spared ever, m [tile indices mown this year], e day the stack ran out (-1), nm who found it, at tick,
+//   tf first stack told, tt first full stack told }
+export const HAY_TILE = 30;         // goat-days of hay from mowing one tile of grass
+const HAY_WORK = 4;                 // hours to mow a tile
+const HAY_REACH = 8;                // how far from the pen they mow
+const HAY_DAYS = 100;               // winter days of fodder the stack is filled for, a head
+const HAY_YEARS = 4, HAY_FIND = 0.04; // years of goats before it is thought of; daily chance on a dry summer day
+const HAY_RAIN = 0.002, HAY_STORM = 0.01; // share of the stack spoiled on a rain day, torn off in a storm
+export const hayWant = (w) => (w.hay && w.goats ? w.goats.herd.length * HAY_DAYS : 0);
+function hayStackSite(w) {
+  const G = w.goats, x0 = G.pen.x - 2, y0 = G.pen.y - 2, x1 = G.pen.x + PEN_W + 1, y1 = G.pen.y + PEN_H + 1;
+  let best = null, bd = 1e9;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (x !== x0 && x !== x1 && y !== y0 && y !== y1) continue; // the ring two tiles out, clear of the thorn and the rack
+    if (!inMap(x, y) || tile(w, x, y) !== T.GRASS || isStool(w, idx(x, y)) || (w.wear && w.wear[idx(x, y)] >= PATH_AT)) continue;
+    const dd = d2(x + 0.5, y + 0.5, w.fire.x + 0.5, w.fire.y + 0.5) + hash(x, y, w.seed + 61) * 4;
+    if (dd < bd) { bd = dd; best = { x, y }; }
+  }
+  return best;
+}
+function learnHay(w, c) {
+  const G = w.goats, wx = w.wx ? w.wx.k : 'clear';
+  if (c.season !== 1 || (wx !== 'clear' && wx !== 'heat') || G.herd.length < 4 || !w.learned || w.learned.goats == null ||
+    w.t - w.learned.goats < HAY_YEARS * TICKS_PER_YEAR || rnd(w) >= HAY_FIND) return;
+  const h = aliveId(w, G.hid), who = h && ageY(w, h) >= 14 ? h : elder(w);
+  if (!who) return;
+  const s = hayStackSite(w);
+  if (s) setTile(w, idx(s.x, s.y), T.BUILD);
+  w.hay = { s, h: 0, n: 0, y: 0, f: 0, yf: 0, g: 0, m: [], e: -1, nm: who.name, at: w.t, tf: 0, tt: 0 };
+  w.techs.push('hay');
+  const fed = Math.round(G.herd.length * GOAT_FODDER * DAYS_PER_SEASON);
+  milestone(w, `${who.name} stands at the edge of the grazing with the goats spread out across it. The grass there is up to the knee and going to seed, far more than ${G.herd.length} goats can eat in a summer, ` +
+    `and all last winter the same goats ate grain out of the stores, near ${thou(Math.round(fed / 10) * 10)} of it. ${Cap(pron(who))} goes back for a sickle, cuts an armful, spreads it in the sun and turns it with a stick until it rustles, and ${G.herd.length > 1 ? 'the goats' : 'the goat'} push in to eat it off the ground. ` +
+    `From now on, on dry summer days, the grass by the pen is mown and stacked on a bed of brushwood ${s ? 'beside the pen' : 'in a corner of the pen'}, and in winter the goats eat off the stack first. ${w.name} learns to make hay.`);
+}
+// on a winter day the herd eats off the stack: returns how many goats it fed
+function hayEat(w, n) {
+  const H = w.hay, eat = Math.min(n, Math.floor(H.h));
+  if (eat <= 0) return 0;
+  H.h = Math.round((H.h - eat) * 10) / 10; H.f += eat; H.yf += eat;
+  H.g = Math.round((H.g + eat * GOAT_FODDER) * 10) / 10;
+  if (H.h < 1 && H.e < 0) {
+    H.e = clock(w.t).day;
+    const left = DAYS_PER_YEAR - 1 - clock(w.t).doy;
+    log(w, left > 2 ? `The haystack by the pen is down to the last forkful, ${plural(left, 'day', 'days')} short of spring. The goats go back on the grain.` : 'The last of the hay goes to the goats just as the winter ends.', left > 20 ? 'bad' : 'info');
+  }
+  return eat;
+}
+function hayDay(w, c) {
+  if (!w.hay) { learnHay(w, c); return; }
+  const H = w.hay, wx = w.wx ? w.wx.k : 'clear';
+  if (c.doy === 0) { H.y = 0; H.yf = 0; H.m = []; } // spring: the meadow grows back
+  if (c.doy === DAYS_PER_SEASON * 3) H.e = -1; // first day of winter: the stack is opened
+  if (H.h > 0 && (wx === 'rain' || wx === 'storm')) {
+    const lost = H.h * (wx === 'storm' ? HAY_STORM : HAY_RAIN);
+    H.h = Math.max(0, Math.round((H.h - lost) * 10) / 10);
+  }
+  if (c.doy === DAYS_PER_SEASON * 2 && H.y > 0) { // the last of the summer: how the stack stands going into autumn
+    const want = hayWant(w), share = want ? H.h / want : 1;
+    if (share < 0.95) log(w, `The summer is over and the haystack stands ${share >= 0.5 ? 'more than half' : 'less than half'} as high as it should. The goats will be on the grain again before spring.`, 'info');
+    else if (!H.tt) { H.tt = 1; log(w, `The haystack by the pen is finished and thatched over with rushes: hay for every goat through the winter.`, 'good'); }
+  }
+}
+// a dry summer day: mow a tile of grass near the pen, while the stack is short of the winter's want
+function hayTask(w, p, c) {
+  const H = w.hay;
+  if (!H || c.season !== 1 || c.hour < 8 || c.hour > 16 || p.haul) return null;
+  const wx = w.wx ? w.wx.k : 'clear';
+  if (wx !== 'clear' && wx !== 'heat') return null; // cut grass left lying in the wet only rots
+  if (H.h >= hayWant(w)) return null;
+  let out = 0;
+  for (const q of w.people) if (q.task && q.task.k === 'hay') out++;
+  if (H.h + out * HAY_TILE >= hayWant(w) || out >= 2 + Math.floor(w.people.length / 20)) return null;
+  const G = w.goats, m = penMid(G), mx = Math.floor(m.x), my = Math.floor(m.y);
+  let best = null, bd = 1e9;
+  for (let y = my - HAY_REACH; y <= my + HAY_REACH; y++) for (let x = mx - HAY_REACH; x <= mx + HAY_REACH; x++) {
+    if (!inMap(x, y) || w.tiles[idx(x, y)] !== T.GRASS) continue;
+    const i = idx(x, y);
+    if ((w.wear && w.wear[i] >= PATH_AT) || H.m.includes(i) || w.res['hy' + i] != null) continue;
+    const dd = d2(x, y, mx, my) + hash(x, y, w.seed + 62) * 6;
+    if (dd < bd) { bd = dd; best = { x, y, i }; }
+  }
+  return best ? { k: 'hay', key: 'hy' + best.i, x: best.x, y: best.y, h: HAY_WORK } : null;
+}
+function hayDone(w, p, t, pop) {
+  const H = w.hay, i = idx(t.x, t.y);
+  if (!H || w.tiles[i] !== T.GRASS || H.m.includes(i)) return;
+  H.m.push(i);
+  H.h = Math.round((H.h + HAY_TILE) * 10) / 10; H.n += HAY_TILE; H.y += HAY_TILE;
+  pop('+hay', 'food');
+  if (H.n === HAY_TILE * 10 && !H.tf) { H.tf = 1; log(w, `The first haystack stands beside the pen, as tall as ${p.name}, sweet-smelling and humming with flies.`, 'good'); }
+}
+export const hayNow = (w) => {
+  const H = w.hay;
+  if (!H) return null;
+  let mowing = 0;
+  for (const q of w.people) if (q.task && q.task.k === 'hay' && q.x === q.px && q.y === q.py) mowing++;
+  return { h: Math.floor(H.h), want: hayWant(w), y: H.y, f: H.f, g: Math.round(H.g), mowing, out: H.e >= 0 };
+};
 // ---------- cheese ----------
 // w.cheese { r rack tile or null, p milk in the pails, c rounds on the rack, n made ever, y this year, e eaten ever,
 // ye this year, d bitter days it was eaten, f last day it was eaten, nm who saw it, mk who pressed the first, at tick, told }.
@@ -6551,7 +6661,7 @@ function jobTask(w, p, c) {
   }
   if (k === 'fish') return canoeTask(w, p, c) || sealTask(w, p, c) || fish(w, p);
   if (k === 'hunt') return hunt(w, p, c) || sealTask(w, p, c);
-  if (k === 'herd') return pareTask(w, p) || cheeseTask(w) || thornTask(w, p, c) || muckTask(w, p);
+  if (k === 'herd') return pareTask(w, p) || cheeseTask(w) || (w.hay ? hayTask(w, p, c) : null) || thornTask(w, p, c) || muckTask(w, p);
   return null;
 }
 // the builders' slack season: every roof is stripped of its old thatch and pegged with new every few years, in two
@@ -8520,6 +8630,9 @@ function pickTask(w, p, c) {
   // the summer milk in the pails: curdled, pressed and set out on the rack
   const zk = jobFirst(w, p, 'herd') ? cheeseTask(w) : null;
   if (zk) return zk;
+  // the grass by the pen mown and stacked for the goats' winter, on dry summer days
+  const hyk = w.hay ? hayTask(w, p, c) : null;
+  if (hyk) return hyk;
   // over to a trade house with a basket of grain, for a blanket, a crock or a jug of ale
   const swk = swapTask(w, p, c);
   if (swk) return swk;
@@ -9117,6 +9230,8 @@ function moveToward(p, tx, ty, sp = SPEED) {
   return false;
 }
 
+// night, gathering and alarm tasks dropped (without a reservation) when the day's work resumes
+const DAY_DROP = new Set(['shore', 'gather', 'home', 'fest', 'race', 'tale', 'wake', 'mourn', 'search', 'lost', 'horn', 'watch', 'smudge', 'blaze', 'yfire', 'stone', 'vigil', 'wreck']);
 function act(w, p, c, fx) {
   const a = ageY(w, p), h = c.hour;
   if (p.task && p.task.sea) { paddle(w, p, p.task, c, fx); return; } // out past the surf, nothing on land can call them
@@ -9246,7 +9361,7 @@ function act(w, p, c, fx) {
     }
   }
   if (w.squall && w.squall.cur && shoreWatch(w, p, a)) return; // the dugout is out in a squall: down to the landing to watch
-  if (p.task && (p.task.k === 'shore' || p.task.k === 'gather' || p.task.k === 'home' || p.task.k === 'fest' || p.task.k === 'race' ||p.task.k === 'tale' || p.task.k === 'wake' || p.task.k === 'mourn' || p.task.k === 'search' || p.task.k === 'lost' || p.task.k === 'horn' || p.task.k === 'watch' || p.task.k === 'smudge' || p.task.k === 'blaze' || p.task.k === 'yfire' || p.task.k === 'stone' || p.task.k === 'vigil' || p.task.k === 'wreck' || (p.task.k === 'herd' && !(w.goats && w.goats.hid === p.id)))) p.task = null;
+  if (p.task) { const tk = p.task.k; if (DAY_DROP.has(tk) || (tk === 'herd' && !(w.goats && w.goats.hid === p.id))) p.task = null; }
   if (w.stones && w.stones.cur && stoneRope(w, p, c)) return; // on the ropes, dragging this summer's stone up to the ring
   // daytime
   if (w.goats && w.goats.hid === p.id) { // the herder goes where the goats are grazing
@@ -9389,6 +9504,8 @@ function finish(w, p, t, c, fx) {
     else if (t.q === 'b') mktBrowse(w, p, t, pop);
   } else if (t.k === 'cheese') {
     cheeseDone(w, p, pop);
+  } else if (t.k === 'hay') {
+    hayDone(w, p, t, pop);
   } else if (t.k === 'weave') {
     loomDone(w, p, pop);
   } else if (t.k === 'brew') {
@@ -11087,6 +11204,10 @@ const MIGRATIONS = {
     // the food ledger starts mid-year: this year's is only part of one, so it is not written into the history
     w.stats.gl = { o: w.food, p: 1 };
   },
+  // v90 -> v91: hay (w.hay, null until a dry summer day once the goats have been kept four years; task 'hay')
+  90: (w) => {
+    if (w.hay === undefined) w.hay = null;
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -11223,6 +11344,8 @@ export function summary(w) {
     muck: !!w.muck, muckHeap: w.muck ? Math.floor(w.muck.h / MUCK_FIELD) : 0, mucked: w.fields.filter((f) => f.mk).length,
     muckYear: w.muck ? w.muck.y : 0, muckEver: w.muck ? w.muck.n : 0, muckGrain: w.muck ? w.muck.g : 0, muckGrainYear: w.muck ? w.muck.yg : 0,
     mucking: w.muck ? w.people.filter((p) => p.task && p.task.k === 'muck').length : 0,
+    hay: !!w.hay, hayStack: w.hay ? Math.floor(w.hay.h) : 0, hayWant: hayWant(w), hayYear: w.hay ? w.hay.y : 0, hayFed: w.hay ? w.hay.f : 0,
+    hayGrain: w.hay ? Math.round(w.hay.g) : 0, hayOut: !!(w.hay && w.hay.e >= 0), haying: w.hay ? w.people.filter((p) => p.task && p.task.k === 'hay').length : 0,
     wrack: !!(w.muck && w.muck.wr), wrackOn: w.muck && w.muck.wr ? Math.floor(w.muck.wr.a) : 0, wrackEver: w.muck && w.muck.wr ? w.muck.wr.n : 0,
     wrackYear: w.muck && w.muck.wr ? w.muck.wr.y : 0, wracking: w.muck && w.muck.wr ? w.people.filter((p) => p.task && p.task.k === 'wrack').length : 0,
     weeded: w.fields.filter((f) => f.wk).length,

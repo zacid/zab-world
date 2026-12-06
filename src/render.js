@@ -131,6 +131,7 @@ function doingNow(p) {
   if (p.task && p.task.k === 'pare') return p.x === p.px && p.y === p.py ? 'paring a lame goat\'s hoof with a flint' : 'going to catch a limping goat';
   if (p.task && p.task.k === 'water') { const v = w.techs.includes('pottery') ? 'jar' : 'skin'; return p.task.b ? (p.x === p.px && p.y === p.py ? `pouring a ${v} of water out by the dry spring` : `carrying a ${v} of water home from the pool in the woods`) : p.x === p.px && p.y === p.py ? `filling a ${v} at the pool in the woods` : `walking out to the pool in the woods with an empty ${v}`; }
   if (p.task && p.task.k === 'cheese') return p.x === p.px && p.y === p.py ? 'pressing curd in a basket under a stone' : 'carrying a pail of milk to the cheese rack';
+  if (p.task && p.task.k === 'hay') return p.x === p.px && p.y === p.py ? 'mowing grass by the goat pen for hay' : 'going out with a sickle to mow hay';
   if (p.task && p.task.k === 'muck') return p.x === p.px && p.y === p.py ? 'forking muck over a bare field' : 'carrying a basket of muck from the heap by the pen';
   if (p.task && p.task.k === 'wrack') return p.task.b ? (p.x === p.px && p.y === p.py ? 'forking storm weed into a worn field' : 'carrying a dripping basket of weed up from the strand') : p.x === p.px && p.y === p.py ? 'filling a basket with weed on the strand' : 'walking down to the strand for storm weed';
   if (p.task && p.task.k === 'shore') return p.x === p.px && p.y === p.py ? (w.squall && w.squall.cur && w.squall.cur.sw ? `watching ${w.squall.cur.nm} swim for the beach` : `watching the squall for ${w.squall && w.squall.cur ? w.squall.cur.nm : 'the dugout'}`) : 'running down to the landing';
@@ -332,10 +333,11 @@ function work(k, id, X, Y, now) {
       const c = clr ? '#6b4a2e' : '#e3b878';
       px(sc, X + 6, Y + 1, c); px(sc, X + 5 + (ph(170) % 2 ? 2 : 1), Y, c);
     }
-  } else if (k === 'harvest' || k === 'rogue') { // stooped, a sickle sweeping low; a cut stalk flicks up
+  } else if (k === 'harvest' || k === 'rogue' || k === 'hay') { // stooped, a sickle sweeping low; a cut stalk flicks up
     const f = ph(220) % 3;
     px(sc, X + 3, Y + 2 + (f === 1 ? 1 : 0), IRON); px(sc, X + 4, Y + 1 + f, IRON);
-    if (f === 2) px(sc, X + 5, Y, k === 'rogue' ? '#b5652e' : '#f2cd4c', 1, 2);
+    if (f === 2) px(sc, X + 5, Y, k === 'rogue' ? '#b5652e' : k === 'hay' ? '#8fc25a' : '#f2cd4c', 1, 2);
+    if (k === 'hay') px(sc, X - 1, Y + 6, '#c9b46a', 3, 1); // the cut swathe lying behind
   } else if (k === 'plant') { // seed scattered from the hand in a little fan, falling to the furrow
     const t = (now / 900 + id * 0.37) % 1;
     px(sc, X + 3, Y + 1, '#f1c9a5');
@@ -529,6 +531,7 @@ function drawTerrain() {
   ashAt = new Map();
   if (w.blaze) for (const a of w.blaze.ash) ashAt.set(a[0], a);
   if (S.blazeOn(w)) for (const [i] of w.blaze.cur.b) ashAt.set(i, 'lit');
+  const mown = w.hay && w.hay.m.length ? new Set(w.hay.m) : null;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = y * N + x, t = w.tiles[i], X = x * TILE, Y = y * TILE;
     const h = S.hash(x, y, 3);
@@ -554,6 +557,9 @@ function drawTerrain() {
     if (t === S.T.FOREST && S.isStool(w, i)) drawStool(X, Y, w.wood[i] / 12, tp, h);
     else if (t === S.T.FOREST) drawTree(tc, X, Y, w.wood[i] / 12, tp, h);
     else if (t === S.T.GRASS && w.wear && w.wear[i] >= S.WEAR_SEEN) drawPath(x, y, X, Y, w.wear[i], tp);
+    else if (t === S.T.GRASS && mown && mown.has(i) && !tp.snow) { // mown for hay: short pale stubble in the sickle's rows
+      for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) if (S.hash(x * 3 + k, y * 4 + r, 89) < 0.7) px(tc, X + k * 3 + (r & 1), Y + r * 2 + 1, '#a9b86a', 2, 1);
+    }
     else if (t === S.T.ROAD) drawRoad(x, y, X, Y, tp);
   }
   // fields
@@ -1023,6 +1029,7 @@ function drawPen(pal) {
   drawThorn(pal);
   drawFold(pal, rod, stake);
   drawRack(pal, rod, stake);
+  drawHay(pal);
 }
 // the thorn fold: cut blackthorn heaped against the outside of the back wall and round both corners,
 // a band up to 3 px deep that thins as it rots or is dragged out; sloes on it in autumn, snow on top in winter
@@ -1080,6 +1087,25 @@ function drawRack(pal, rod, stake) {
     px(tc, sx, sy, k % 2 ? '#d9c48a' : '#e8dcae');
   }
   if (C.p >= S.CHEESE_MILK && !pal.snow) px(tc, x + 7, y + 6, '#efe9da', 1, 2); // a pail of milk waiting by the stake
+}
+// the haystack: a bed of brushwood beside the pen and a dome of hay on it, taller the fuller it is (against the
+// winter's want), streaked darker where it has been rained on; thatched with rushes once it is full, snow on top in winter
+function drawHay(pal) {
+  const H = w.hay;
+  if (!H || !H.s) return;
+  const X = H.s.x * TILE, Y = H.s.y * TILE, want = S.hayWant(w);
+  px(tc, X + 1, Y + 7, '#5e4026', 6, 1); px(tc, X, Y + 6, '#4a3421'); px(tc, X + 7, Y + 6, '#4a3421'); // the brushwood bed
+  const full = want ? Math.min(1, H.h / want) : 0, ht = H.h >= 1 ? Math.max(1, Math.round(full * 6)) : 0;
+  for (let r = 0; r < ht; r++) {
+    const wd = Math.max(2, 6 - 2 * Math.max(0, r - ht + 3)), x0 = X + 1 + ((6 - wd) >> 1);
+    px(tc, x0, Y + 6 - r, r === ht - 1 && pal.snow ? '#e4e8ec' : '#c9b46a', wd, 1);
+    if (r < ht - 1 && !pal.snow) px(tc, x0 + ((r * 3) % wd), Y + 6 - r, '#a8924e');
+  }
+  if (ht >= 5 && !pal.snow && S.clock(w.t).season >= 2) px(tc, X + 3, Y + 6 - ht + 1, '#7a6a3a', 2, 1); // the rush thatch on top
+}
+function hayAt(mx, my) {
+  const H = w.hay;
+  return H && H.s && Math.floor(mx) === H.s.x && Math.floor(my) === H.s.y ? H : null;
 }
 function rackAt(mx, my) {
   const r = rackRect();
@@ -2389,6 +2415,10 @@ function frame() {
       const s = S.summary(w);
       tip.innerHTML = `<b>Cheese rack</b><br>${s.cheeseRack ? `${s.cheeseRack} ${s.cheeseRack === 1 ? 'round' : 'rounds'} drying on the rods` : 'the rods are bare'}${s.cheesePail ? ` · ${s.cheesePail} milk in the pails` : ''}${s.cheeseMaking ? ' · someone pressing curd' : ''}${s.cheeseFed ? ' · <span class="fest">cheese by the fire today</span>' : ''}<br><span class="m">${s.cheeseYear} pressed this year · ${s.cheeseMade.toLocaleString()} since ${esc(w.cheese.nm)} found the milk turned ${when(w.cheese.at)} · eaten on ${s.cheeseDays} bitter ${s.cheeseDays === 1 ? 'day' : 'days'}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if (hayAt(mx, my)) {
+      const s = S.summary(w), pct = s.hayWant ? Math.min(100, Math.round((s.hayStack / s.hayWant) * 100)) : 0;
+      tip.innerHTML = `<b>Haystack</b><br>${s.hayStack ? `hay for ${s.hayStack} goat-days · ${pct}% of a winter for the herd` : 'only the bed of brushwood'}${s.haying ? ` · <span class="fest">${s.haying} mowing</span>` : ''}${s.hayOut ? ' · <span class="bad">eaten to the ground</span>' : ''}<br><span class="m">${s.hayYear} goat-days cut this year · ${s.hayGrain.toLocaleString()} grain kept out of the goats since ${esc(w.hay.nm)} first cut the grass ${when(w.hay.at)}</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (thornAt(mx, my)) {
       const s = S.summary(w);
       tip.innerHTML = `<b>Thorn fold</b><br>blackthorn heaped against the back of the goat pen · ${s.thornFull < 50 ? `<span class="bad">${s.thornFull}% high, thin</span>` : `${s.thornFull}% high`}${s.thornCutting ? ` · <span class="fest">${s.thornCutting} heaping more on</span>` : ''}<br><span class="m">${s.thornTurned} ${s.thornTurned === 1 ? 'wolf' : 'wolves'} turned${s.thornYear ? ` (${s.thornYear} this year)` : ''} · ${s.thornLoads} ${s.thornLoads === 1 ? 'load' : 'loads'} cut since ${esc(w.thorn.nm || 'someone')} thought of it ${when(w.thorn.at)}</span>`;
@@ -3250,7 +3280,7 @@ function updatePanels() {
     ...(s.ratsCame ? [['rat', 'Rats', s.rats ? `${s.rats} <span class="m">· ${s.ratsAte.toLocaleString()} grain eaten this year</span>` : '<span class="m">none in the stores</span>']] : []),
     ...(w.pot ? [['pot', 'Jars', `${s.jars} <span class="m">· ${s.jarsSealed.toLocaleString()} grain sealed · ${s.potter ? esc(s.potter) + ' pots' + craftBit(s, 'pot') : 'no potter'}${s.jarsWet ? ` · ${s.jarsWet} drying` : ''}</span>`]] : []),
     ...(s.bees ? [['bee', 'Bees', `${s.hives} <span class="m">${s.hives === 1 ? 'hive' : 'hives'}${s.hiveLogs > s.hives ? ` (${s.hiveLogs - s.hives} empty ${s.hiveLogs - s.hives === 1 ? 'log' : 'logs'})` : ''} · ${s.honey} honey kept${s.honeyYear ? ` · ${s.honeyYear} taken this year` : ''}${s.meads ? ` · mead at ${s.meads} ${s.meads === 1 ? 'midsummer' : 'midsummers'}` : ''}</span>${s.honeyTaking ? ' · <span class="fest">taking the honey</span>' : ''}`]] : []),
-    ...(s.goatsCame ? [['goat', 'Goats', `${s.goats} <span class="m">· ${s.herder ? esc(s.herder) + ' minds them' : 'nobody minds them'}${s.lame ? ` · <span class="bad">${s.lame} lame with foot rot${s.folded ? `, ${s.folded} in the fold` : ''}</span>` : ''}${s.paring ? ` · ${s.pared} ${s.pared === 1 ? 'hoof' : 'hooves'} pared` : ''}${s.goatMilk ? ` · ${s.goatMilk} milk this year` : ''}${s.rotDied ? ` · ${s.rotDied} lost to foot rot` : ''}${s.penYear ? ` · wolves at the pen ${s.penYear}x this year` : ''}${s.thorn ? ` · thorn fold ${s.thornFull < 50 && clockNow().season >= 2 ? `<span class="bad">thin (${s.thornFull}%)</span>` : `${s.thornFull}%`}${s.thornTurned ? `, ${s.thornTurned} ${s.thornTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}` : ''}${w.goats && w.goats.gap ? ' · <span class="bad">wattle torn</span>' : ''}</span>`]] : []),
+    ...(s.goatsCame ? [['goat', 'Goats', `${s.goats} <span class="m">· ${s.herder ? esc(s.herder) + ' minds them' : 'nobody minds them'}${s.lame ? ` · <span class="bad">${s.lame} lame with foot rot${s.folded ? `, ${s.folded} in the fold` : ''}</span>` : ''}${s.paring ? ` · ${s.pared} ${s.pared === 1 ? 'hoof' : 'hooves'} pared` : ''}${s.goatMilk ? ` · ${s.goatMilk} milk this year` : ''}${s.rotDied ? ` · ${s.rotDied} lost to foot rot` : ''}${s.penYear ? ` · wolves at the pen ${s.penYear}x this year` : ''}${s.hay ? ` · ${s.haying ? `<span class="fest">${s.haying} mowing hay</span>, ` : ''}${s.hayOut ? '<span class="bad">haystack eaten up</span>' : `haystack ${s.hayWant ? Math.min(100, Math.round((s.hayStack / s.hayWant) * 100)) : 0}% of a winter`}` : ''}${s.thorn ? ` · thorn fold ${s.thornFull < 50 && clockNow().season >= 2 ? `<span class="bad">thin (${s.thornFull}%)</span>` : `${s.thornFull}%`}${s.thornTurned ? `, ${s.thornTurned} ${s.thornTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}` : ''}${w.goats && w.goats.gap ? ' · <span class="bad">wattle torn</span>' : ''}</span>`]] : []),
     ...(s.ale ? [['ale', 'Ale', `${s.harvestHomeNow ? '<span class="fest">harvest home</span> · ' : s.brewingNow ? '<span class="fest">mashing</span> · ' : ''}${s.aleJugs} jugs <span class="m">· ${s.aleVat ? 'a brew in the vat · ' : ''}${s.brewerAlive ? esc(s.brewer) + ' brews' + craftBit(s, 'ale') : 'nobody brews'} · ${s.harvestHomes} harvest ${s.harvestHomes === 1 ? 'home' : 'homes'}${s.aleGrainYear ? ` · ${s.aleGrainYear} grain brewed this year` : ''}</span>`]] : []),
     ...(s.swaps && s.swaps.n ? [['swap', 'Swaps', `${s.swaps.out ? `<span class="fest">${s.swaps.out} out swapping</span> · ` : ''}${s.swaps.y} <span class="m">this year${s.swaps.y ? ` (${[s.swaps.yk.c && s.swaps.yk.c + ' cloth', s.swaps.yk.j && s.swaps.yk.j + ' jars', s.swaps.yk.a && s.swaps.yk.a + ' ale'].filter(Boolean).join(', ')}) for ${s.swaps.yg} grain` : ''} · ${s.swaps.crocks}/${s.swaps.homes} houses with a crock · ${s.swaps.put} grain put by in the trade houses${s.swaps.last ? ` · last, ${esc(s.swaps.last.a)} fetched ${{ j: 'a jar', c: 'a blanket', a: 'a jug' }[s.swaps.last.k]} from ${esc(s.swaps.last.s)}'s` : ''}</span>`]] : []),
     ...(s.market ? [['mkt', 'Market', (() => {

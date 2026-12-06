@@ -948,3 +948,16 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A Grain row hint ("last year a fifth of the food rotted") could lift the ledger onto the main panel.
 - verify.mjs on this host: the live world now runs ~1.5 s/yr wall time at 40-85 people, right at the limit, on a busy
   machine (CPU time is about half of wall). The speed pass noted above is getting urgent.
+  Update (Y22 visit): before any change verify read 1550-1600 ms/yr wall at ~790 ms/yr CPU with load average 0.24 on
+  12 cores, so the gap is a CPU quota on the host, not other load. Running two sims at once doubles the wall time.
+  Profile (15 live years): act ~49% inclusive, pickTask ~21% (jobTask 14%, fish 12%, jobFirst 10% of it), GC ~12-15%,
+  step's own line calling act ~8-12%. Task objects come in many shapes, so every t.k / t.x / t.h read is megamorphic;
+  one shared task shape ({k, key, x, y, h, b, q, ...} always in the same order), like personShape, is the likeliest
+  big win. `scripts/_prof.mjs`, `_incl.mjs`, `_under.mjs <fn>`, `_lines.mjs [fns]` were the probes used.
+- Hay is done (w.hay; hayTask/hayEat/hayDay; HAY_TILE 30 goat-days a mown tile, stack filled to 100 days a goat).
+  Answers it invites:
+  - The goat cap (goatCap: grass/12, max 14) could follow the hay instead: as many goats as the stack can winter.
+  - A wet summer with few dry days could leave the stack short, and the goats back on grain; a hay-fire from a
+    stack put up damp (it heats inside) would be a fitting summer hazard next to the woodyard fire.
+  - Hay could bed the sick fold and the pen in a wet spell, slowing foot rot.
+  - The deer meadow and mown grass could compete: deer grazing the aftermath, hunters waiting by the stack.
