@@ -608,9 +608,21 @@ const d2 = (ax, ay, bx, by) => (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
 // Derived data only, never saved and never consulted for anything but speed: a world loaded from JSON
 // gets a fresh cache and makes exactly the same choices. Change tiles in the step path only through
 // setTile(), so cached searches that depend on the map know to start over.
-const CACHE = new WeakMap();function cacheOf(w) {
+// Every key the caches use is listed up front (undefined until first used), so the cache object keeps one
+// hidden class: a key added later would throw the hot functions that read it out of their fast code.
+// (written as one literal: keys added one by one in a loop would turn it into a slow dictionary)
+const CACHE = new WeakMap();
+const U = undefined;
+function cacheOf(w) {
   let c = CACHE.get(w);
-  if (!c) { c = { tv: 0, siteTv: -1, site: null, shoreOf: null, shore: null }; CACHE.set(w, c); }
+  if (!c) {
+    c = { tv: 0, siteTv: -1, site: null, shoreOf: null, shore: null,
+      wt: U, wf: U, wb: U, ripe: U, fallow: U, raw: U, muckNone: U, jfT: U, jf: U, nhT: U, nh: U, gb: U, g: U, exTv: U, exN: U, ex: U,
+      fenceNone: U, swapT: U, swapN: U, swapSt: U, swapS: U, swapNone: U, scareKey: U, scareF: U, scareAt: U, soilD: U, soilN: U, soilV: U,
+      hb: U, byId: U, rel: U, treesDay: U, trees: U, copS: U, copL: U, cop: U, wrackT: U, wrackN: U, hedgeNone: U, reach: U, wrackNone: U,
+      yardAt: U, blazeAt: U };
+    CACHE.set(w, c);
+  }
   return c;
 }
 function setTile(w, i, t) {
@@ -724,7 +736,7 @@ const personShape = (o) => ({
 });
 const fieldShape = (o) => ({
   id: o.id, x: o.x, y: o.y, stage: o.stage, growth: o.growth, rg: o.rg, rl: o.rl, ru: o.ru, fr: o.fr, burnt: o.burnt,
-  lost: o.lost, root: o.root, flat: o.flat, mk: o.mk, fence: o.fence, hg: o.hg, sa: o.sa, sw: o.sw, sl: o.sl,
+  lost: o.lost, root: o.root, flat: o.flat, mk: o.mk, fence: o.fence, hg: o.hg, sa: o.sa, sw: o.sw, sl: o.sl, wk: o.wk,
 });
 const buildingShape = (o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, progress: o.progress, hands: o.hands, dmg: o.dmg, tie: o.tie, burnt: o.burnt, th: o.th, tp: o.tp, tr: o.tr, gd: o.gd, gp: o.gp, gq: o.gq, sd: o.sd, dk: o.dk });
 // rebuild a list loaded from JSON in the shared shape, keeping any key the shape does not know about
@@ -827,7 +839,8 @@ export function step(w, fx) {
   if (w.wreck && w.wreck.cur) wreckHour(w, c);
   if (w.wy && w.wy.sk === w.t) { if (w.wy.fi || BLAZE_DOUSE[w.wx ? w.wx.k : 'clear']) w.wy.sk = null; else yardLight(w, 0); }
   if (w.wy && w.wy.fi) yardFireHour(w, c);
-  for (const p of w.people) if (!p.dead) act(w, p, c, fx);
+  const P = w.people; // nothing in act() replaces the list (births and arrivals are pushed onto it and get their turn)
+  for (let i = 0; i < P.length; i++) { const p = P[i]; if (!p.dead) act(w, p, c, fx); }
   if (w.beasts) prowl(w, c);
   if (w.goats) goatHour(w, c);
   if (w.crow !== undefined) crowHour(w, c);
@@ -1793,9 +1806,21 @@ function scareTurn(w, C, f) {
   return true;
 }
 // where a new or moved scarecrow should stand: the field that brings the most unguarded fields inside its reach
+// The answer only depends on the fields (which never move), each scarecrow's place and whether it still frightens,
+// and which one is being moved, so it is kept until one of those changes.
 function scareSite(w, C, moving) {
   const F = w.fields;
   if (!F.length) return null;
+  let key = F.length + ',' + F[0].id + ',' + F[F.length - 1].id + ',' + w.fire.x + ',' + w.fire.y + '|' + C.m.indexOf(moving);
+  for (let k = 0; k < C.m.length; k++) { const o = C.m[k]; key += '|' + o.x + ',' + o.y + (o.d > 0 ? '+' : '-'); }
+  const cc = cacheOf(w);
+  if (cc.scareKey === key && cc.scareF === F) return cc.scareAt;
+  const at = scareSite0(w, C, moving);
+  cc.scareKey = key; cc.scareF = F; cc.scareAt = at;
+  return at;
+}
+function scareSite0(w, C, moving) {
+  const F = w.fields;
   const guarded = (f) => C.m.some((o) => o !== moving && o.x != null && o.d > 0 && d2(o.x, o.y, f.x, f.y) <= SCARE_R2);
   const open = F.filter((f) => !guarded(f));
   if (!open.length) return null;
@@ -2971,7 +2996,7 @@ function midsummer(w, c, fx) {
     if (F.n === 1) milestone(w, `${text} The first midsummer fire on ${w.name} burns until nearly midnight.`);
     else if (F.n % 25 === 0) milestone(w, `${text} It is the ${F.n}th midsummer kept on ${w.name}.`);
     else log(w, text, P.length ? 'love' : 'good');
-    delete F.pairs; delete F.feast; delete F.wood; delete F.wait; delete F.mead; delete F.ale;
+    F.pairs = F.feast = F.wood = F.wait = F.mead = F.ale = undefined; // not delete: keeps w.fest quick to read every hour
   }
 }
 
@@ -3319,7 +3344,7 @@ function longNight(w, c, fx) {
     }
   } else if (h === TALE_TO) {
     F.id = null; F.k = 0; F.j = 0;
-    delete F.kids;
+    F.kids = undefined;
   }
 }
 // what the island remembers, most pressing first
@@ -4658,11 +4683,11 @@ function fever(w, c, fx) {
       ? `The fever leaves ${w.name}. It laid ${plural(F.n, 'islander', 'islanders')} low and took ${F.d} of them.`
       : `The fever leaves ${w.name}. ${F.n === 1 ? `${F.who} is up again` : F.n === 2 ? 'Both who fell ill are up again' : `All ${F.n} who fell ill are up again`}, and nobody was lost.`;
     if (F.t && w.heal && w.heal.nm) text += ` ${w.heal.nm} went from bed to bed with willow bark ${F.t === 1 ? 'once' : `${F.t} times`}.`;
-    delete F.t;
+    F.t = undefined;
     if (F.d >= 3) milestone(w, `${text} They will speak of the fever of year ${year} for a long time.`);
     else if (F.k === 1) milestone(w, text);
     else log(w, text, F.d ? 'bad' : 'good');
-    F.n = F.d = 0; delete F.who;
+    F.n = F.d = 0; F.who = undefined;
   }
   if (sick) { // it passes through a house first, then out into the village
     const at = new Map();
@@ -6395,8 +6420,9 @@ function practise(w, p, k, g, master) {
   if (!master) return;
   for (const [m, t] of SKILL_MARKS) if (s < m && n >= m) log(w, t[k](p), 'good');
 }
-const tradeBusy = (w, p) => TRADES.some((T) => { const o = T.of(w); return o && o.id === p.id; }) ||
-  (w.heal && w.heal.id === p.id) || (w.goats && w.goats.hid === p.id) || (w.horn && w.horn.hid === p.id);
+// (the potter, weaver and brewer of TRADES, written out: asked for every villager many times an hour)
+const tradeBusy = (w, p) => { const id = p.id; return !!((w.pot && w.pot.id === id) || (w.loom && w.loom.id === id) || (w.ale && w.ale.id === id) ||
+  (w.heal && w.heal.id === id) || (w.goats && w.goats.hid === id) || (w.horn && w.horn.hid === id)); };
 const apOf = (w, p) => TRADES.find((T) => { const o = T.of(w); return o && o.ap === p.id; });
 // score bonus in the pickers: the apprentice first, then whoever has the most skill
 const tradeEdge = (w, T, p) => { const o = T.of(w); return (o && o.ap === p.id ? 300 : 0) + skillOf(p, T.k); };
@@ -8711,18 +8737,24 @@ function nearestTimber(w, p) {
 }
 
 // Fishing spots within reach of the hearth, sorted into 8x8 blocks of the map. The beach never moves,
-// so this is built once per world.
+// so this is built once per world. Each block keeps its spots as flat arrays (tile index, place along the beach,
+// reservation key), which keeps the search below in fast code.
 function shoreBlocks(w) {
   const c = cacheOf(w);
   if (c.shoreOf === w.shore) return c.shore;
   const R2 = 22 * 22, fx = w.fire.x, fy = w.fire.y, blocks = [];
-  const at = new Array(64).fill(null);
+  const at = new Array(64).fill(null), tmp = [];
   for (let k = 0; k < w.shore.length; k++) {
     const i = w.shore[k], x = i % MAP, y = (i - x) / MAP;
     if ((x - fx) * (x - fx) + (y - fy) * (y - fy) > R2) continue;
     const b = (y >> 3) * 8 + (x >> 3);
-    if (!at[b]) { at[b] = { x0: x & ~7, y0: y & ~7, md: 0, spots: [] }; blocks.push(at[b]); }
-    at[b].spots.push({ x, y, i, k, key: 's' + i });
+    if (!at[b]) { at[b] = { x0: x & ~7, y0: y & ~7, md: 0, n: 0, si: null, sk: null, key: [] }; blocks.push(at[b]); tmp.push([]); }
+    tmp[blocks.indexOf(at[b])].push([i, k]);
+  }
+  for (let j = 0; j < blocks.length; j++) {
+    const b = blocks[j], l = tmp[j];
+    b.n = l.length; b.si = new Int32Array(l.length); b.sk = new Int32Array(l.length);
+    for (let m = 0; m < l.length; m++) { b.si[m] = l[m][0]; b.sk[m] = l[m][1]; b.key.push('s' + l[m][0]); }
   }
   c.shoreOf = w.shore; c.shore = blocks;
   return blocks;
@@ -8732,25 +8764,34 @@ function fish(w, p) {
   if (!w.shore || w.fish < 3 || !w.techs.includes('fishing')) return null;
   if (w.wx && w.wx.k === 'fog') return null; // nobody can see a fish in grey water
   // the nearest free spot; ties go to the spot listed first, as a sweep along the beach would choose
-  let best = null, bd = 1e9, bk = 0;
-  const px = p.x - 0.5, py = p.y - 0.5, blocks = shoreBlocks(w);
-  for (const b of blocks) {
+  // the pick is the least (distance, place along the beach) among free spots, so the blocks can be taken in any
+  // order: the nearest block first (found without sorting), then the rest, skipping any that cannot hold a nearer one
+  let best = -1, bd = 1e9, bk = 0;
+  const px = p.x - 0.5, py = p.y - 0.5, blocks = shoreBlocks(w), n = blocks.length, res = w.res;
+  let first = -1, fd = 1e9;
+  for (let j = 0; j < n; j++) {
+    const b = blocks[j];
     const dx = px < b.x0 ? b.x0 - px : px > b.x0 + 7 ? px - (b.x0 + 7) : 0;
     const dy = py < b.y0 ? b.y0 - py : py > b.y0 + 7 ? py - (b.y0 + 7) : 0;
     b.md = dx * dx + dy * dy;
+    if (b.md < fd) { fd = b.md; first = j; }
   }
-  blocks.sort((a, b) => a.md - b.md || a.y0 - b.y0 || a.x0 - b.x0);
-  for (const b of blocks) {
-    if (b.md > bd) break; // no spot in this block, or any later one, can be nearer
-    for (const s of b.spots) {
-      const dd = (s.x - px) * (s.x - px) + (s.y - py) * (s.y - py);
-      if (dd > bd || (dd === bd && s.k > bk) || w.res[s.key] != null) continue;
-      bd = dd; bk = s.k; best = s;
+  for (let j = -1; j < n; j++) {
+    if (j === first) continue;
+    const b = blocks[j < 0 ? first : j];
+    if (!b || b.md > bd) continue; // no spot in this block can be nearer
+    const si = b.si, sk = b.sk, keys = b.key;
+    for (let m = 0; m < b.n; m++) {
+      const i = si[m], x = i % MAP, y = (i - x) / MAP, dd = (x - px) * (x - px) + (y - py) * (y - py);
+      if (dd > bd || (dd === bd && sk[m] > bk) || res[keys[m]] != null) continue;
+      bd = dd; bk = sk[m]; best = i;
     }
   }
   // only the nearest free spot is checked for a dry path; if the way is blocked, try another day
-  if (!best || !lineOfLand(w, p.x, p.y, best.x + 0.5, best.y + 0.5)) return null;
-  return { k: 'fish', key: 's' + best.i, x: best.x, y: best.y, h: 4 };
+  if (best < 0) return null;
+  const x = best % MAP, y = (best - x) / MAP;
+  if (!lineOfLand(w, p.x, p.y, x + 0.5, y + 0.5)) return null;
+  return { k: 'fish', key: 's' + best, x, y, h: 4 };
 }
 
 // ---------- the dugout ----------

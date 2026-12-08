@@ -493,5 +493,10 @@
   "at": "2026-12-06T01:40:28.263Z",
   "title": "Mow hay by the goat pen to feed the herd in winter",
   "body": "- SIM_VERSION 91 (w.hay; learnHay/hayTask/hayDone/hayEat/hayDay in sim.js; task 'hay'; TECHS.hay). Develop: goats ate 1.5 grain a head every winter day from the stores\n- On a dry summer day once goats have been kept 4 years, the herder thinks of hay; herders and a few spare hands then mow grass tiles within 8 of the pen (30 goat-days a tile) until the stack holds 100 days a goat\n- In winter the goats eat off the stack first and only the shortfall comes out of the grain; rain and storms spoil a little of it; mown tiles seed no saplings that year\n- Haystack sprite beside the pen with a hover tip, pale stubble on mown tiles, a sickle pose, and a haystack share on the Goats row; yearly history gains hay and hayFed\n- Watch the first summer on Hais: on the live world about 1,100-1,200 grain a winter stays in the stores, the stack lasts the whole winter, and some hay carries over to the next year"
+ },
+ {
+  "at": "2026-12-08T23:29:33.876Z",
+  "title": "Speed up the hourly step so the live world stays in budget",
+  "body": "- Fix: verify on the live world had crept to 1649 ms per simulated year (limit 1500); now ~1350. Same choices as before: the live world's fingerprint after 6 years is unchanged, so no SIM_VERSION bump\n- Fishing spot search keeps its spots in flat arrays and finds the nearest block without sorting; before, it was thrown out of fast code ~25 times a year\n- The lookup cache, w.fest, w.tale and w.fever keep one hidden class (keys listed up front, cleared with `= undefined`, not `delete`); fields carry `wk` in their shared shape\n- scareSite keeps its answer until a field or a scarecrow changes; tradeBusy no longer builds closures; the act loop is a plain indexed loop\n- Watch: verify time as the island passes ~100 people; the next big win is one shared shape for task objects (see IDEAS.md)"
  }
 ]

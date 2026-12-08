@@ -961,3 +961,17 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     stack put up damp (it heats inside) would be a fitting summer hazard next to the woodyard fire.
   - Hay could bed the sick fold and the pen in a wet spell, slowing foot rot.
   - The deer meadow and mown grass could compete: deer grazing the aftermath, hunters waiting by the stack.
+- Speed pass 2 (Y25 visit): verify had reached 1649 ms/yr wall on the live world (CPU ~1100 ms/yr; this host runs at about
+  half a core, so wall is ~2x CPU). Now ~1350 ms/yr wall, ~930 CPU, same fingerprint. Findings:
+  - GC is small (~10 ms/yr of scavenges); most of the "garbage collector" share in a profile is loading the save.
+  - About 15% of CPU is V8 compiling in the background (`node --single-threaded` runs ~17% faster). act() alone was
+    recompiled ~45 times in 6 years, mostly "wrong map" deopts: task objects come in ~15 shapes, and w.wx / w.smudge
+    gain keys over time. One task maker with a fixed key order ({k, key, x, y, h, b, q, f, o, ...}) and full shapes
+    for w.wx, w.smudge, w.watch would cut that further.
+  - Any object read every hour must never see `delete` (it turns into a slow dictionary) and should be created with
+    every key it will ever hold. The lookup cache in cacheOf() now lists its keys: add new cache keys there.
+  - Probes: `scripts/_bench.mjs [runs] [years]` (fresh processes, CPU and fingerprint), `_opts.mjs` (optimize/deopt
+    counts), `_deopt.mjs [years] [n] [fns]` (deopt reasons by source line), `_self.mjs` / `_lines.mjs` / `_under.mjs`
+    (read a --cpu-prof profile), `_shape.mjs` (keys outside the shared shapes), `_pk.mjs` (pickTask outcomes; needs a
+    temporary counter). pickTask runs only ~28k times a year on Hais (half of them end idle), so the per-hour path
+    in act() and walk() is where the time is.
