@@ -1003,3 +1003,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     the hot middle apart in the day, or build small cocks in the field that shed rain, so swaths lose less.
   - Rooks or deer on the lying swaths; children set to turn the hay with forks (a summer job for 8-13 year olds).
   - A burning stack throwing sparks onto the pen wattle or the thorn fold, like the woodyard fire.
+- Children turning the hay is done (task 'turn', TURN_AGE 7, swath s.t; w.hay tn/ty/tk; yearly `hayTurned`). Answers it invites:
+  - The children could also rake the swaths into small cocks on an evening before rain (a cock sheds the wet, so it
+    loses less than a lying swath), instead of only the grown-ups' hayRush onto the stack.
+  - Turning skill: a child who turns many swaths could become the next herder (pickHerder already prefers a 7-13 year
+    old); or a child who turns hay well makes "the hay-child" nickname at the fire.
+  - Probe: rain-soaked hay barely moved in 6 years (0-250 goat-days lost a summer). Most loss is from multi-day wet
+    spells soaking swaths cut the day before; checking the sky lore before mowing (no mowing on an evening the storm is
+    called) would cut it further.
+- Ideas still open from the rationing visit: dogs and goats eat full grain shares while people are on measured bowls.
