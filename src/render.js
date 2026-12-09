@@ -532,6 +532,8 @@ function drawTerrain() {
   if (w.blaze) for (const a of w.blaze.ash) ashAt.set(a[0], a);
   if (S.blazeOn(w)) for (const [i] of w.blaze.cur.b) ashAt.set(i, 'lit');
   const mown = w.hay && w.hay.m.length ? new Set(w.hay.m) : null;
+  const swaths = new Map();
+  if (w.hay && w.hay.w) for (const s of w.hay.w) swaths.set(s.i, s);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = y * N + x, t = w.tiles[i], X = x * TILE, Y = y * TILE;
     const h = S.hash(x, y, 3);
@@ -559,6 +561,11 @@ function drawTerrain() {
     else if (t === S.T.GRASS && w.wear && w.wear[i] >= S.WEAR_SEEN) drawPath(x, y, X, Y, w.wear[i], tp);
     else if (t === S.T.GRASS && mown && mown.has(i) && !tp.snow) { // mown for hay: short pale stubble in the sickle's rows
       for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) if (S.hash(x * 3 + k, y * 4 + r, 89) < 0.7) px(tc, X + k * 3 + (r & 1), Y + r * 2 + 1, '#a9b86a', 2, 1);
+      const sw = swaths.get(i);
+      if (sw) { // the cut grass lying in two long rows: green when fresh, straw-coloured once it has had sun, dark where rain got it
+        const col = sw.s && sw.d === 0 ? '#5e6a3a' : sw.d >= 1 ? '#cdbb72' : '#7fa54a', hi = sw.d >= 1 ? '#e2d494' : '#97bd5c';
+        for (let r = 0; r < 2; r++) { px(tc, X + 1, Y + 2 + r * 4, col, 6, 1); px(tc, X + 1 + ((S.hash(x, y + r, 90) * 5) | 0), Y + 2 + r * 4, hi, 2, 1); }
+      }
     }
     else if (t === S.T.ROAD) drawRoad(x, y, X, Y, tp);
   }
@@ -1102,6 +1109,39 @@ function drawHay(pal) {
     if (r < ht - 1 && !pal.snow) px(tc, x0 + ((r * 3) % wd), Y + 6 - r, '#a8924e');
   }
   if (ht >= 5 && !pal.snow && S.clock(w.t).season >= 2) px(tc, X + 3, Y + 6 - ht + 1, '#7a6a3a', 2, 1); // the rush thatch on top
+  if (H.ft >= 0 && w.t - H.ft < S.TICKS_PER_DAY * 60 && !pal.snow) { // a burnt stack: black ground round the bed for a season
+    for (let k = 0; k < 6; k++) { const hh = S.hash(H.s.x * 6 + k, H.s.y, 91); px(tc, X + ((hh * 8) | 0), Y + 5 + ((hh * 30) | 0) % 3, k & 1 ? '#2a2420' : '#3b302a', 2, 1); }
+  }
+}
+// a stack burning in the night, or steam curling off a stack put up damp; returns the points that glow at night
+function drawHayHeat(now) {
+  const H = w.hay;
+  if (!H || !H.s) return [];
+  const X = H.s.x * TILE, B = H.s.y * TILE + 6, want = S.hayWant(w);
+  const ht = H.h >= 1 ? Math.max(1, Math.round((want ? Math.min(1, H.h / want) : 0) * 6)) : 1, top = B - ht;
+  if (S.hayFire(w)) {
+    for (let j = 0; j < 4; j++) {
+      const hh = S.hash(H.s.x * 4 + j, H.s.y, 92), fx = X + 1 + j + ((hh * 2) | 0), ph = Math.floor(now / (90 + j * 27) + hh * 7) % 3;
+      const tall = 3 + (ph === 1 ? 2 : 0) + (j === 1 || j === 2 ? 1 : 0);
+      px(sc, fx, top - tall + 1, '#e0521f', 1, tall); px(sc, fx, top - (ph === 2 ? 1 : 0), '#ffc23d');
+      if (ph === 0) px(sc, fx, top - tall, '#ffe48a');
+    }
+    for (let j = 0; j < 3; j++) { // a pillar of thick smoke
+      const ph = ((now / 100 + j * 13) % 40) / 40, sx = X + 4 + Math.sin(ph * 6 + j) * (1 + ph * 3), sy = top - 4 - ph * 24;
+      sc.fillStyle = `rgba(120,108,96,${((1 - ph) * 0.6).toFixed(3)})`;
+      sc.fillRect(Math.round(sx), Math.round(sy), ph > 0.3 ? 2 : 1, ph > 0.3 ? 2 : 1);
+    }
+    return [{ x: X + 4, y: top - 2, big: true }];
+  }
+  if (S.hayHeating(w) && H.h >= 1) { // thin wisps of steam, clearest in the cool of the morning
+    const hr = S.clock(w.t).hour, a = hr < 10 || hr >= 18 ? 0.5 : 0.25;
+    for (let j = 0; j < 2; j++) {
+      const ph = ((now / 160 + j * 20) % 40) / 40, sx = X + 3 + j * 2 + Math.sin(ph * 5 + j) * (1 + ph * 2), sy = top - 1 - ph * 10;
+      sc.fillStyle = `rgba(220,224,228,${((1 - ph) * a).toFixed(3)})`;
+      sc.fillRect(Math.round(sx), Math.round(sy), 1, 1);
+    }
+  }
+  return [];
 }
 function hayAt(mx, my) {
   const H = w.hay;
@@ -1906,6 +1946,7 @@ function frame() {
     px(sc, o.x + (f2 === 1 ? 1 : 0), o.y + 1, f2 ? '#c8461c' : '#ff8a2a');
   }
   const flames = drawBlaze(now);
+  for (const o of drawHayHeat(now)) flames.push(o);
   const canoe = drawCanoe(now);
   const jetty = drawJetty(now);
   const market = drawMarket(now);
@@ -2417,7 +2458,7 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (hayAt(mx, my)) {
       const s = S.summary(w), pct = s.hayWant ? Math.min(100, Math.round((s.hayStack / s.hayWant) * 100)) : 0;
-      tip.innerHTML = `<b>Haystack</b><br>${s.hayStack ? `hay for ${s.hayStack} goat-days · ${pct}% of a winter for the herd` : 'only the bed of brushwood'}${s.haying ? ` · <span class="fest">${s.haying} mowing</span>` : ''}${s.hayOut ? ' · <span class="bad">eaten to the ground</span>' : ''}<br><span class="m">${s.hayYear} goat-days cut this year · ${s.hayGrain.toLocaleString()} grain kept out of the goats since ${esc(w.hay.nm)} first cut the grass ${when(w.hay.at)}</span>`;
+      tip.innerHTML = `<b>Haystack</b><br>${s.hayStack ? `hay for ${s.hayStack} goat-days · ${pct}% of a winter for the herd` : 'only the bed of brushwood'}${s.haying ? ` · <span class="fest">${s.haying} mowing</span>` : ''}${s.haySwath ? ` · ${s.haySwath} ${s.haySwath === 1 ? 'swath' : 'swaths'} drying` : ''}${s.hayFire ? ' · <span class="bad">on fire</span>' : s.hayHeat ? ' · <span class="bad">heating inside: stacked damp</span>' : ''}${s.hayOut ? ' · <span class="bad">eaten to the ground</span>' : ''}<br><span class="m">${s.hayYear} goat-days cut this year${s.haySoaked ? ` · ${s.haySoaked} lost to rain in the swath` : ''}${s.hayFires ? ` · ${s.hayFires === 1 ? 'one fire' : `${s.hayFires} fires`}, ${s.hayBurnt} burnt` : ''} · ${s.hayGrain.toLocaleString()} grain kept out of the goats since ${esc(w.hay.nm)} first cut the grass ${when(w.hay.at)}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (thornAt(mx, my)) {
       const s = S.summary(w);
@@ -3282,7 +3323,7 @@ function updatePanels() {
     ...(s.ratsCame ? [['rat', 'Rats', s.rats ? `${s.rats} <span class="m">· ${s.ratsAte.toLocaleString()} grain eaten this year</span>` : '<span class="m">none in the stores</span>']] : []),
     ...(w.pot ? [['pot', 'Jars', `${s.jars} <span class="m">· ${s.jarsSealed.toLocaleString()} grain sealed · ${s.potter ? esc(s.potter) + ' pots' + craftBit(s, 'pot') : 'no potter'}${s.jarsWet ? ` · ${s.jarsWet} drying` : ''}</span>`]] : []),
     ...(s.bees ? [['bee', 'Bees', `${s.hives} <span class="m">${s.hives === 1 ? 'hive' : 'hives'}${s.hiveLogs > s.hives ? ` (${s.hiveLogs - s.hives} empty ${s.hiveLogs - s.hives === 1 ? 'log' : 'logs'})` : ''} · ${s.honey} honey kept${s.honeyYear ? ` · ${s.honeyYear} taken this year` : ''}${s.meads ? ` · mead at ${s.meads} ${s.meads === 1 ? 'midsummer' : 'midsummers'}` : ''}</span>${s.honeyTaking ? ' · <span class="fest">taking the honey</span>' : ''}`]] : []),
-    ...(s.goatsCame ? [['goat', 'Goats', `${s.goats} <span class="m">· ${s.herder ? esc(s.herder) + ' minds them' : 'nobody minds them'}${s.lame ? ` · <span class="bad">${s.lame} lame with foot rot${s.folded ? `, ${s.folded} in the fold` : ''}</span>` : ''}${s.paring ? ` · ${s.pared} ${s.pared === 1 ? 'hoof' : 'hooves'} pared` : ''}${s.goatMilk ? ` · ${s.goatMilk} milk this year` : ''}${s.rotDied ? ` · ${s.rotDied} lost to foot rot` : ''}${s.penYear ? ` · wolves at the pen ${s.penYear}x this year` : ''}${s.hay ? ` · ${s.haying ? `<span class="fest">${s.haying} mowing hay</span>, ` : ''}${s.hayOut ? '<span class="bad">haystack eaten up</span>' : `haystack ${s.hayWant ? Math.min(100, Math.round((s.hayStack / s.hayWant) * 100)) : 0}% of a winter`}` : ''}${s.thorn ? ` · thorn fold ${s.thornFull < 50 && clockNow().season >= 2 ? `<span class="bad">thin (${s.thornFull}%)</span>` : `${s.thornFull}%`}${s.thornTurned ? `, ${s.thornTurned} ${s.thornTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}` : ''}${w.goats && w.goats.gap ? ' · <span class="bad">wattle torn</span>' : ''}</span>`]] : []),
+    ...(s.goatsCame ? [['goat', 'Goats', `${s.goats} <span class="m">· ${s.herder ? esc(s.herder) + ' minds them' : 'nobody minds them'}${s.lame ? ` · <span class="bad">${s.lame} lame with foot rot${s.folded ? `, ${s.folded} in the fold` : ''}</span>` : ''}${s.paring ? ` · ${s.pared} ${s.pared === 1 ? 'hoof' : 'hooves'} pared` : ''}${s.goatMilk ? ` · ${s.goatMilk} milk this year` : ''}${s.rotDied ? ` · ${s.rotDied} lost to foot rot` : ''}${s.penYear ? ` · wolves at the pen ${s.penYear}x this year` : ''}${s.hay ? ` · ${s.haying ? `<span class="fest">${s.haying} mowing hay</span>, ` : ''}${s.haySwath ? `${s.haySwath} ${s.haySwath === 1 ? 'swath' : 'swaths'} drying, ` : ''}${s.hayFire ? '<span class="bad">haystack on fire</span>, ' : s.hayHeat ? '<span class="bad">haystack heating</span>, ' : ''}${s.hayOut ? '<span class="bad">haystack eaten up</span>' : `haystack ${s.hayWant ? Math.min(100, Math.round((s.hayStack / s.hayWant) * 100)) : 0}% of a winter`}` : ''}${s.thorn ? ` · thorn fold ${s.thornFull < 50 && clockNow().season >= 2 ? `<span class="bad">thin (${s.thornFull}%)</span>` : `${s.thornFull}%`}${s.thornTurned ? `, ${s.thornTurned} ${s.thornTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}` : ''}${w.goats && w.goats.gap ? ' · <span class="bad">wattle torn</span>' : ''}</span>`]] : []),
     ...(s.ale ? [['ale', 'Ale', `${s.harvestHomeNow ? '<span class="fest">harvest home</span> · ' : s.brewingNow ? '<span class="fest">mashing</span> · ' : ''}${s.aleJugs} jugs <span class="m">· ${s.aleVat ? 'a brew in the vat · ' : ''}${s.brewerAlive ? esc(s.brewer) + ' brews' + craftBit(s, 'ale') : 'nobody brews'} · ${s.harvestHomes} harvest ${s.harvestHomes === 1 ? 'home' : 'homes'}${s.aleGrainYear ? ` · ${s.aleGrainYear} grain brewed this year` : ''}</span>`]] : []),
     ...(s.swaps && s.swaps.n ? [['swap', 'Swaps', `${s.swaps.out ? `<span class="fest">${s.swaps.out} out swapping</span> · ` : ''}${s.swaps.y} <span class="m">this year${s.swaps.y ? ` (${[s.swaps.yk.c && s.swaps.yk.c + ' cloth', s.swaps.yk.j && s.swaps.yk.j + ' jars', s.swaps.yk.a && s.swaps.yk.a + ' ale'].filter(Boolean).join(', ')}) for ${s.swaps.yg} grain` : ''} · ${s.swaps.crocks}/${s.swaps.homes} houses with a crock · ${s.swaps.put} grain put by in the trade houses${s.swaps.last ? ` · last, ${esc(s.swaps.last.a)} fetched ${{ j: 'a jar', c: 'a blanket', a: 'a jug' }[s.swaps.last.k]} from ${esc(s.swaps.last.s)}'s` : ''}</span>`]] : []),
     ...(s.market ? [['mkt', 'Market', (() => {

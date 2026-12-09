@@ -987,3 +987,16 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   CPU); a different random path through the same 15 years moves it ~15% (a fever plus a feud in one autumn costs
   ~500 ms). Sample profiles are unreliable here: the host throttles, so single samples stretch to 90 ms. One shared task
   shape is still the way to real headroom.
+- FAMINE RISK (Y25 visit, urgent-ish Fix): in one 15-year live probe Hais grew 50 -> 81, two harvests came in at 19-22k
+  against ~29k eaten, the stores fell to 2,083 by spring Y34, and 50 of 81 starved before the harvest (pop 38). Another
+  path through the same years ended at 94 with no famine, so it depends on luck. supper() hands out full shares until the
+  store is empty, then everyone starves together (hunger > 12 and death risk climbs daily). Rationing early (three-quarter
+  bowls once grain falls under ~60 days a head before the harvest), sending spare hands to fish, wade and gather when
+  stores are thin, killing goats for meat, or asking the far isle for grain would turn a die-off into a lean spring.
+  `scripts/_hay.mjs [years] [logs] [Y3]` prints yearly deaths, harvest and ledger for the live world.
+- Hay in the swath is done (w.hay.w swaths {i, v, d, s}; wt/hd damp stack heating; fn/fb/ft stack fires; HAY_HEAT 0.25).
+  Answers it invites:
+  - After the first stack fire, the herder could learn to test the stack (a stick pushed in, pulled out hot) and pull
+    the hot middle apart in the day, or build small cocks in the field that shed rain, so swaths lose less.
+  - Rooks or deer on the lying swaths; children set to turn the hay with forks (a summer job for 8-13 year olds).
+  - A burning stack throwing sparks onto the pen wattle or the thorn fold, like the woodyard fire.
