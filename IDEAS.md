@@ -975,3 +975,15 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     (read a --cpu-prof profile), `_shape.mjs` (keys outside the shared shapes), `_pk.mjs` (pickTask outcomes; needs a
     temporary counter). pickTask runs only ~28k times a year on Hais (half of them end idle), so the per-hour path
     in act() and walk() is where the time is.
+- Damp in the stores is done (w.damp {y, ys, ly, lys, ts, m}; dampOf in quarters of the base rate; JAR_SPOIL 0.25;
+  yearly `keptDry`). What the probe showed, and answers it invites:
+  - Jars save only ~400-700 a year on Hais: POT_MAX 60 jars hold 6,000 at most. The real loss is the open heap over
+    granary room (SPOIL_OPEN 0.2%/day): 5-20k a year in a 15-year live probe as stores pass 20-30k. needGranary stops
+    at 1 + pop/12 granaries; letting it follow the open heap, or a pit store / clamp for the surplus, would cut it.
+  - Wet weather could also slow the harvest (sheaves left standing in the rain sprout), and a bad damp year could send
+    the potter to fire more jars (POT_MAX following the stores).
+  - A smoke loft over the hearth (grain dried in the smoke) would be a fitting next store.
+- Verify margin (Y25 visit): the live world runs 1300-1540 ms/yr wall on this host from the trajectory alone (650-760 ms
+  CPU); a different random path through the same 15 years moves it ~15% (a fever plus a feud in one autumn costs
+  ~500 ms). Sample profiles are unreliable here: the host throttles, so single samples stretch to 90 ms. One shared task
+  shape is still the way to real headroom.

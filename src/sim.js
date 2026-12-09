@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 91;
+export const SIM_VERSION = 92;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -905,12 +905,52 @@ function supper(w) {
   if (!hungry && w.stats.hungry) { w.stats.hungry = false; log(w, 'There is food on every plate again.', 'good'); }
 }
 
+// ---------- damp in the stores ----------
+// Loose grain under a roof spoils by the weather: a wet day (rain, fog, storm) draws the damp up through the floor
+// and the grain sweats, a heatwave brings the weevils, frost and snow keep it sound. Grain sealed in jars under a
+// clay lid keeps at a quarter of the base rate whatever the sky does. dq is in quarters of the base rate.
+// w.damp { y rotted this year, ys kept dry in jars this year, ly / lys last year's, ts season last told (year*4+season),
+//   m tick the jars were first seen to keep the grain dry }, null until the first grain rots
+const JAR_SPOIL = 0.25;        // share of the base rate lost from grain sealed in jars
+const DAMP_TELL = 1000;        // loose grain under a roof before a wet spell is worth a word
+const DAMP_SPELL = 3;          // wet days in a row before the grain is said to sweat
+const DAMP_FIRST = 500;        // grain in jars before the potter sees the difference
+function dampOf(w, c) {
+  const k = w.wx ? w.wx.k : 'clear';
+  if (k === 'rain' || k === 'fog' || k === 'storm') return 6;
+  if (k === 'heat') return 5;
+  if (k === 'cold' || k === 'snow') return 1;
+  return c.season === 3 ? 2 : 3;
+}
+const dampWet = (w) => !!w.wx && (w.wx.k === 'rain' || w.wx.k === 'fog' || w.wx.k === 'storm');
+function dampDay(w, c, rot, kept, loose, jar) {
+  if (!w.damp) { if (rot <= 0) return; w.damp = { y: 0, ys: 0, ly: 0, lys: 0, ts: -1, m: null }; }
+  const D = w.damp;
+  if (c.doy === 0) { D.ly = Math.round(D.y); D.lys = Math.round(D.ys); D.y = 0; D.ys = 0; }
+  D.y = Math.round((D.y + rot) * 100) / 100;
+  D.ys = Math.round((D.ys + kept) * 100) / 100;
+  if (!dampWet(w) || w.wx.n !== DAMP_SPELL || loose < DAMP_TELL) return;
+  const ts = c.year * 4 + c.season;
+  if (D.ts === ts) return;
+  D.ts = ts;
+  const wet = w.wx.k === 'fog' ? 'sea fog' : w.wx.k === 'storm' ? 'storm' : 'rain';
+  const po = w.pot ? aliveId(w, w.pot.id) : null, who = po || elder(w);
+  if (jar >= DAMP_FIRST && D.m == null) {
+    D.m = w.t;
+    milestone(w, `After three days of ${wet} ${who ? who.name : 'the potter'} breaks the clay off a jar to fill the supper pot. The grain inside pours out dry and sweet, ` +
+      `while the heap on the granary floor beside it has gone grey and warm, and smells of mould. From now on ${w.name} puts the grain it means to keep longest into the jars first.`);
+  } else if (jar >= DAMP_FIRST) log(w, `${spellLen(w.wx.n)} of ${wet}: the loose grain in the stores sweats and spoils, but ${Math.round(jar).toLocaleString()} sealed in jars stays dry.`, 'info');
+  else log(w, `${spellLen(w.wx.n)} of ${wet}: damp creeps up through the granary floors and the loose grain sweats. Nobody can keep it dry.`, 'bad');
+}
+
 function daily(w, c, fx) {
   const pop = w.people.length;
-  // food under a roof keeps; food heaped in the open rots
+  // food under a roof keeps; food heaped in the open rots; loose grain sweats in the wet, sealed jars keep it dry
   const open = Math.max(0, w.food - storeCap(w)), f0 = w.food;
-  w.food = Math.round(((w.food - open) * (1 - spoilRate(w)) + open * (1 - SPOIL_OPEN)) * 100) / 100;
+  const jar = Math.min(sealed(w), w.food - open), loose = w.food - open - jar, base = spoilRate(w), dq = dampOf(w, c);
+  w.food = Math.round((loose * (1 - base * dq / 4) + jar * (1 - base * JAR_SPOIL) + open * (1 - SPOIL_OPEN)) * 100) / 100;
   gl(w, 'r', f0 - w.food);
+  dampDay(w, c, f0 - w.food, jar * base * Math.max(0, dq / 4 - JAR_SPOIL), loose, jar);
   if (open >= 1000 && !w.techs.includes('granary') && w.techs.includes('farming') && w.techs.includes('woodcut')) {
     w.techs.push('granary');
     milestone(w, `Grain rots in heaps behind the houses. The ${w.name} folk raise a store on stilts to keep it dry.`);
@@ -918,7 +958,7 @@ function daily(w, c, fx) {
   // new year
   if (c.doy === 0) {
     if (c.year > 1) {
-      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) });
+      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) });
       log(w, `Year ${c.year - 1} ends: ${pop} people, ${w.stats.yb} born, ${w.stats.yd} died, ${w.stats.yh} grain harvested.`, 'year');
     }
     w.stats.yb = w.stats.yd = w.stats.yh = w.stats.ys = w.stats.yf = 0;
@@ -11249,6 +11289,10 @@ const MIGRATIONS = {
   90: (w) => {
     if (w.hay === undefined) w.hay = null;
   },
+  // v91 -> v92: damp in the stores (w.damp, null until grain first rots; loose grain spoils by the weather, jars keep it dry)
+  91: (w) => {
+    if (w.damp === undefined) w.damp = null;
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -11320,6 +11364,8 @@ export function summary(w) {
     raids: w.raid ? w.raid.n : 0, raidGrain: w.raid ? w.raid.g : 0, raidsDriven: w.raid ? w.raid.d : 0, raidLean: !!(w.raid && w.raid.lean === c.year),
     watch: !!w.watch, watcher: (watchOn(w) && (aliveId(w, w.watch.hid) || {}).name) || null, watchNights: w.watch ? w.watch.n : 0, watchTurned: w.watch ? w.watch.s : 0,
     moon: moonName(c.day), moonLight: moonLight(c.day), moonLore: !!w.moon, moonRested: w.moon ? w.moon.s : 0,
+    damp: !!w.damp, dampNow: dampWet(w) && w.wx.n >= DAMP_SPELL && w.food - sealed(w) >= DAMP_TELL, rotYear: w.damp ? Math.round(w.damp.y) : 0,
+    rotLast: w.damp ? w.damp.ly : 0, keptDry: w.damp ? Math.round(w.damp.ys) : 0, keptDryLast: w.damp ? w.damp.lys : 0,
     gifts: (w.raid && w.raid.peace) || 0, giftGrain: (w.raid && w.raid.pg) || 0, gifted: !!(w.raid && w.raid.gift === c.year),
     incomers: w.inc ? w.inc.p : 0, incHouses: w.inc ? w.inc.n : 0, incBoat: w.inc && w.inc.cur ? w.inc.cur.st : null, incDue: !!(w.inc && w.inc.on != null),
     raiders: w.raid && w.raid.cur ? w.raid.cur.st : null, feud: !!(w.isle && w.isle.feud >= c.year),

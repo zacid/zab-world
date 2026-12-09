@@ -498,5 +498,10 @@
   "at": "2026-12-08T23:29:33.876Z",
   "title": "Speed up the hourly step so the live world stays in budget",
   "body": "- Fix: verify on the live world had crept to 1649 ms per simulated year (limit 1500); now ~1350. Same choices as before: the live world's fingerprint after 6 years is unchanged, so no SIM_VERSION bump\n- Fishing spot search keeps its spots in flat arrays and finds the nearest block without sorting; before, it was thrown out of fast code ~25 times a year\n- The lookup cache, w.fest, w.tale and w.fever keep one hidden class (keys listed up front, cleared with `= undefined`, not `delete`); fields carry `wk` in their shared shape\n- scareSite keeps its answer until a field or a scarecrow changes; tradeBusy no longer builds closures; the act loop is a plain indexed loop\n- Watch: verify time as the island passes ~100 people; the next big win is one shared shape for task objects (see IDEAS.md)"
+ },
+ {
+  "at": "2026-12-09T00:14:38.598Z",
+  "title": "Let damp weather spoil loose grain and jars keep it dry",
+  "body": "- SIM_VERSION 92 (w.damp; dampOf/dampDay, JAR_SPOIL in sim.js; yearly history gains keptDry). Refine, no new tech. Sheltered grain used to rot at one flat rate whatever the sky did, and the 60 jars only kept out rats\n- Loose grain under a roof now spoils by the weather: 1.5x the base rate on rain, fog and storm days, 1.25x in a heatwave, 0.75x on clear days (0.5x in winter), 0.25x in frost and snow. Grain sealed in jars spoils at 0.25x whatever the weather. The open heap above granary room still rots at the old open-air rate\n- Visible: a chronicle entry the first time the potter opens a jar after a wet spell; log lines on the third wet day in a row (once a season); the Grain row shows grain dry in jars and spoilt this year and last, and flags \"damp: the loose grain sweats\" in red during a wet spell; the history line says how much the jars kept from the damp\n- Watch: on Hais the jars save about 400-700 grain a year. Most rot still comes from the open heap once stores pass granary room (5-20k a year in a 15-year probe), so a wet autumn after a big harvest is where the loss shows"
  }
 ]
