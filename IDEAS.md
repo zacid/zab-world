@@ -1012,3 +1012,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     spells soaking swaths cut the day before; checking the sky lore before mowing (no mowing on an evening the storm is
     called) would cut it further.
 - Ideas still open from the rationing visit: dogs and goats eat full grain shares while people are on measured bowls.
+- Granaries follow the open heap (w.heap {n, m, nm}; heapGranary caps the stores at pop x 360). Answers it invites:
+  - Rot is still 2-8k a year on the live probe after the big harvests (Y39-40 harvest 45-55k): the heap jumps
+    faster than one granary at a time. A harvest-time rush (several granaries staked in one autumn) or a turf clamp
+    for the overflow would close it.
+  - Rats could follow the open heap (more rats while grain lies out), and the dogs could be set to guard it.
+  - The open heap sprite sits on the first free grass tile beside a granary; a house or field built there moves it.
+- Verify margin is still the tightest limit: ~1460-1500 ms/yr wall on the live world (one run hit exactly 1500 and
+  failed). The next visit should seriously consider the shared task shape or a night fast path before adding anything.

@@ -518,5 +518,10 @@
   "at": "2026-12-09T02:40:05.275Z",
   "title": "Let the children turn the hay so it dries a day sooner",
   "body": "- Refine, SIM_VERSION 95 (w.hay gains tn/ty/tk, each swath gains t; task 'turn'; turnTask/turnDone in sim.js). No new tech\n- On dry summer days (9-17 h) about two in three idle children aged 7-13 go out with forked sticks, one to a swath, and toss the rows over. A swath turned that day gets an extra dry day, so it goes on the stack after one good day instead of two and lies out less when rain comes\n- Visible: a child flicking a wisp of hay with a forked stick, turned rows drawn loose and pale; a chronicle entry when the herder first shows a child how; the Goats row and haystack tip show children turning the hay and swaths turned this year; yearly history gains hayTurned\n- Watch: on Hais the children turn ~12-37 swaths a summer in a 6-year probe. Rain still soaks 0-250 goat-days in a wet summer, so the effect is modest; verify runs 1477 ms/yr, same as before"
+ },
+ {
+  "at": "2026-12-09T04:21:01.918Z",
+  "title": "Build granaries when grain rots in the open heap",
+  "body": "- Refine, SIM_VERSION 96 (w.heap; heapGranary/heapTold in sim.js). No new tech. Before, granaries stopped at 1 + pop/12, so on Hais ~10k grain lay out and rotted at 0.2% a day while stores passed 25k\n- Now another granary goes up whenever a granary's worth (2,500) lies in the open, until the stores can keep a year of food (pop x 360) dry. It still needs timber for a house to spare and waits behind any house that is needed\n- Visible: a chronicle entry the first time someone pulls the sacking off the mouldy heap; mounds of grain under sacking beside a granary while it overflows (one per 4,000), with a hover tip; the Granaries row counts the ones raised for the heap\n- Watch: on the live probe Hais goes from 5 to 13 granaries by Y40, and the thin years that needed rationing in Y33-34 pass on full bowls. Verify stays at ~1460-1500 ms/yr, at the edge of the limit"
  }
 ]

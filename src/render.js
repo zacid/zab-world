@@ -688,6 +688,25 @@ function drawTerrain() {
   const herbHome = healer && healer.home != null ? healer.home : null;
   let jarsLeft = w.pot ? w.pot.j : 0; // one jar drawn for every ten in the stores
   const feudAt = S.quarrelHouses(w); // two houses at odds: a thorn branch across each doorstep
+  // grain the stores cannot hold: heaped on the grass beside a granary under sacking, grey with mould
+  grainHeap = null;
+  const openHeap = w.food - S.storeCap(w);
+  if (openHeap >= 500) for (const b of w.buildings) {
+    if (b.kind !== 'granary' || b.progress < 1) continue;
+    const at = [[0, 1], [1, 0], [-1, 0], [0, -1]].find(([a, c]) => b.x + a >= 0 && b.x + a < N && b.y + c >= 0 && b.y + c < N && w.tiles[(b.y + c) * N + b.x + a] === S.T.GRASS);
+    if (!at) continue;
+    const tx = b.x + at[0], ty = b.y + at[1], X = tx * TILE, Y = ty * TILE;
+    const k = Math.min(3, Math.ceil(openHeap / 4000)); // one mound for every 4,000 lying out
+    grainHeap = { tx, ty };
+    for (let m = 0; m < k; m++) {
+      const mx = X + [2, 0, 4][m], my = Y + [3, 5, 5][m];
+      px(tc, mx, my + 1, '#9c8344', 4, 2); px(tc, mx + 1, my, '#c4a85e', 2, 1); // the grain
+      px(tc, mx, my + 1, '#7a6a4c', 2, 1); // a corner of sacking pulled over it
+      const hh = S.hash(tx * 3 + m, ty, 59);
+      px(tc, mx + 1 + ((hh * 3) | 0) % 2, my + 1, pal.snow ? '#e6ece9' : '#6f776a'); px(tc, mx + 3, my + 2, '#5c6356'); // mould
+    }
+    break;
+  }
   // houses
   for (const b of w.buildings) {
     if (b.kind === 'granary') {
@@ -853,6 +872,7 @@ function thorn(X, Y, pal) {
 // burnt ground: black with grey ash and charred stumps for a season, then dark patches in the new grass,
 // then a scatter of fireweed. Trees that were saved stand over singed black earth for half a year.
 let ashAt = new Map();
+let grainHeap = null; // { tx, ty } the tile where the grain the stores cannot hold is heaped, or null
 function drawAsh(X, Y, x, y, a, pal) {
   if (a === 'lit') { px(tc, X, Y, '#2a1a12', 8, 8); return; }
   const [, t, k] = a, age = (w.t - t) / S.TICKS_PER_DAY;
@@ -2472,6 +2492,10 @@ function frame() {
       const s = S.summary(w);
       tip.innerHTML = `<b>Thorn fold</b><br>blackthorn heaped against the back of the goat pen · ${s.thornFull < 50 ? `<span class="bad">${s.thornFull}% high, thin</span>` : `${s.thornFull}% high`}${s.thornCutting ? ` · <span class="fest">${s.thornCutting} heaping more on</span>` : ''}<br><span class="m">${s.thornTurned} ${s.thornTurned === 1 ? 'wolf' : 'wolves'} turned${s.thornYear ? ` (${s.thornYear} this year)` : ''} · ${s.thornLoads} ${s.thornLoads === 1 ? 'load' : 'loads'} cut since ${esc(w.thorn.nm || 'someone')} thought of it ${when(w.thorn.at)}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if (grainHeap && Math.floor(mx) === grainHeap.tx && Math.floor(my) === grainHeap.ty) {
+      const s = S.summary(w);
+      tip.innerHTML = `<b>Open heap</b><br><span class="bad">${(s.food - s.safe).toLocaleString()} grain the granaries cannot hold</span>, under sacking on the grass · it rots ${s.food - s.safe >= 2500 && s.safe < s.pop * 360 ? '2 in every 1,000 a day until another granary goes up' : '2 in every 1,000 a day'}<br><span class="m">${s.granaries} granaries keep ${s.safe.toLocaleString()} dry${s.heapGranaries ? ` · ${s.heapGranaries} raised for the heap since ${esc(s.heapBy)} looked under the sacking ${when(s.heapAt)}` : ''}</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (heapAt(mx, my)) {
       const s = S.summary(w);
       tip.innerHTML = `<b>Muck heap</b><br>dung from the pen, hearth ash and scraps · enough for ${s.muckHeap} ${s.muckHeap === 1 ? 'field' : 'fields'}${s.mucking ? ` · ${s.mucking} carrying it out` : ''}<br><span class="m">${s.muckYear} ${s.muckYear === 1 ? 'field' : 'fields'} mucked this year · ${s.muckGrain.toLocaleString()} more grain since ${esc(w.muck.nm)} saw it ${when(w.muck.at)}</span>`;
@@ -3316,7 +3340,7 @@ function updatePanels() {
     ...(s.smudge ? [['smudge', 'Smudge', `${s.smudgeFires ? `<span class="fest">${s.smudgeFires} ${s.smudgeFires === 1 ? 'fire' : 'fires'} smouldering in the fields</span> · ` : ''}<span class="m">${s.smudgeNights} ${s.smudgeNights === 1 ? 'night' : 'nights'} lit · ${s.smudgeSaved.toLocaleString()} ${s.smudgeSaved === 1 ? 'field' : 'fields'} saved${s.smudgeYear ? ` (${s.smudgeYear} this year)` : ''}</span>`]] : []),
     ...(s.crows ? [['rook', 'Rooks', `${s.crowDown ? `<span class="bad">${s.crowFlock} down on the grain</span>${s.scarers ? ` · <span class="fest">${s.scarers} ${s.scarers === 1 ? 'child' : 'children'} with clappers</span>` : ''} · ` : `${s.crowFlock} `}<span class="m">${s.crowDown ? '' : 'in the flock · '}${s.crowYear.toLocaleString()} grain eaten this year · ${s.crowStripped} ${s.crowStripped === 1 ? 'field' : 'fields'} picked bare${s.scaring ? ` · driven off ${s.scaredYear}x this year` : ''}${s.scarecrows ? ` · ${s.scarecrows} ${s.scarecrows === 1 ? 'scarecrow' : 'scarecrows'} turned them ${s.scareYear}x${s.scareFound ? ` · ${s.scareFound} found out` : ''}` : ''}</span>${s.scareMaking ? ` · <span class="fest">a scarecrow going up</span>` : ''}`]] : []),
     ...(w.spring && (s.springFailed || s.well) ? [['spring', s.wellRings ? 'Well' : 'Spring', (({ now, story }) => `${now ? now + ' · ' : ''}<span class="m">${story}</span>`)(waterNow(s))]] : []),
-    ['gran', 'Granaries',`${s.granaries} <span class="m">(${s.safe.toLocaleString()} kept dry)</span>`],
+    ['gran', 'Granaries',`${s.granaries} <span class="m">(${s.safe.toLocaleString()} kept dry${s.heapGranaries ? `, ${s.heapGranaries} raised for the open heap` : ''})</span>`],
     ['wild', 'Wilds', `${s.wolves} wolves · ${s.boars} boars · ${s.deer} deer` + (s.hurt ? ` <span class="bad">(${s.hurt} bitten)</span>` : s.afraid ? ' <span class="m">(in by dusk)</span>' : '')],
     ...(s.lone ? [['lone', 'Lone wolf', `<span class="bad">${esc(s.lone)}</span> <span class="m">· out by day${s.loneGoats ? ` · ${s.loneGoats} ${s.loneGoats === 1 ? 'goat' : 'goats'} taken` : ''}${s.loneBit ? ` · ${s.loneBit} bitten` : ''} · hunted ${s.loneHunts}x</span>`]]
       : s.loneLast ? [['lone', 'Lone wolf', `<span class="m">${esc(s.loneLast.nm)} ${s.loneLast.how === 'killed' ? `killed by ${esc(s.loneLast.by)}` : 'moved on'}</span>`]] : []),

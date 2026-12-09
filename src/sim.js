@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 95;
+export const SIM_VERSION = 96;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -8385,6 +8385,26 @@ function needGranary(w) {
   if (c.gb !== w.buildings.length) { c.gb = w.buildings.length; c.g = 0; for (const b of w.buildings) if (b.kind === 'granary') c.g++; }
   return c.g < 1 + Math.floor(w.people.length / 12) && w.food >= storeCap(w) * 0.85;
 }
+// grain left out in the open heap: another granary goes up whenever a granary's worth lies out, until the stores
+// can keep a year of bread dry for everyone.
+// w.heap { n granaries raised for the heap, m tick first, nm who said so }; null until the first.
+function heapGranary(w) {
+  if (!w.techs.includes('granary')) return false;
+  const cap = storeCap(w);
+  return w.food - cap >= GRANARY_CAP && cap < w.people.length * DAYS_PER_YEAR;
+}
+function heapTold(w, p) {
+  const open = Math.round(w.food - storeCap(w));
+  if (!w.heap) {
+    w.heap = { n: 1, m: w.t, nm: p.name };
+    milestone(w, `${p.name} pulls the sacking off the heap behind the granaries. A hand's depth down the grain is grey and warm and smells of mould, ` +
+      `and mice run out of it: ${open.toLocaleString()} grain lying out under the sky. ${p.name} says a harvest the stores cannot hold is a harvest half lost, ` +
+      `and sinks posts for another granary that same day. From now on, whenever a granary's worth of grain lies out in the open, ${w.name} builds another to hold it.`);
+  } else {
+    w.heap.n++;
+    log(w, `${open.toLocaleString()} grain lies rotting in the open heap. ${p.name} sinks posts for another granary.`, 'info');
+  }
+}
 function woodTarget(w) { return HOUSE_COST * 2 + w.buildings.length * 25; }
 
 // ---------- the woodyard ----------
@@ -8838,12 +8858,14 @@ function pickTask(w, p, c) {
       return { k: 'build', key: 'b' + b.id, x: b.x, y: b.y, h: 4 };
     }
   }
-  if (w.timber >= GRANARY_COST + HOUSE_COST && !building && needGranary(w) && !needHouse(w)) {
+  if (w.timber >= GRANARY_COST + HOUSE_COST && !building && !needHouse(w) && (needGranary(w) || heapGranary(w))) {
+    const gNeed = needGranary(w);
     const id = addBuilding(w, 0, 'granary');
     if (id != null) {
       w.timber -= GRANARY_COST;
       b = w.buildings[w.buildings.length - 1];
-      log(w, 'Posts are sunk for a granary.', 'info');
+      if (gNeed) log(w, 'Posts are sunk for a granary.', 'info');
+      else heapTold(w, p);
       return { k: 'build', key: 'b' + b.id, x: b.x, y: b.y, h: 4 };
     }
   }
@@ -11503,6 +11525,10 @@ const MIGRATIONS = {
     for (const [k, v] of Object.entries(HAY_FRESH())) if (w.hay[k] === undefined) w.hay[k] = v;
     for (const s of w.hay.w) if (s.t === undefined) s.t = 0;
   },
+  // v95 -> v96: granaries follow the open heap (w.heap, null until the first is raised for it)
+  95: (w) => {
+    if (w.heap === undefined) w.heap = null;
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -11534,6 +11560,7 @@ export function summary(w) {
       carrying: w.people.filter((p) => p.lg > 0 && p.task && p.task.k === 'logs').length, splitting: w.people.filter((p) => p.task && p.task.k === 'split' && p.x === p.px && p.y === p.py).length } : null,
     houses: w.buildings.filter((b) => b.progress >= 1 && isHouse(b)).length, fields: w.fields.length,
     granaries: w.buildings.filter((b) => b.progress >= 1 && b.kind === 'granary').length, safe: storeCap(w),
+    heapGranaries: w.heap ? w.heap.n : 0, heapBy: w.heap ? w.heap.nm : null, heapAt: w.heap ? w.heap.m : null,
     births: w.stats.births, deaths: w.stats.deaths, peak: w.stats.peak,
     weather: w.wx ? WEATHER[w.wx.k].name : 'clear', weatherDays: w.wx ? w.wx.n : 1, snowLie: w.lie ? w.lie.d : 0,
     tracks: w.techs.includes('tracks'), trackPrints: w.trk && trkFresh(w) ? w.trk.pr.length : 0, trackWarns: w.trk ? w.trk.n : 0,
