@@ -987,13 +987,16 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   CPU); a different random path through the same 15 years moves it ~15% (a fever plus a feud in one autumn costs
   ~500 ms). Sample profiles are unreliable here: the host throttles, so single samples stretch to 90 ms. One shared task
   shape is still the way to real headroom.
-- FAMINE RISK (Y25 visit, urgent-ish Fix): in one 15-year live probe Hais grew 50 -> 81, two harvests came in at 19-22k
-  against ~29k eaten, the stores fell to 2,083 by spring Y34, and 50 of 81 starved before the harvest (pop 38). Another
-  path through the same years ended at 94 with no famine, so it depends on luck. supper() hands out full shares until the
-  store is empty, then everyone starves together (hunger > 12 and death risk climbs daily). Rationing early (three-quarter
-  bowls once grain falls under ~60 days a head before the harvest), sending spare hands to fish, wade and gather when
-  stores are thin, killing goats for meat, or asking the far isle for grain would turn a die-off into a lean spring.
-  `scripts/_hay.mjs [years] [logs] [Y3]` prints yearly deaths, harvest and ledger for the live world.
+- Rationing is done (w.ration {s, d, ld, n, m, lo}; rationPlan/rationDay/bowlWord in sim.js; yearly `rationed` and
+  `starved`). The famine path (verify's own rng path: 50 of 81 starved in spring Y34) now runs 260 + 76 days on
+  four-fifths to nine-tenths bowls and nobody starves; 10 rng paths over 15 years had 0 starvation deaths. Answers it invites:
+  - The dogs and goats still eat full grain shares while the people are on measured bowls (~1,400 a year). Cutting the
+    dogs' bowl, or killing an old goat for the pot in a rationed winter, would be the next lever.
+  - A lean year could send word to the far isle for grain (w.isle kin), or set the potter to fire fewer jars.
+  - Harvests stay flat at ~20-30k while pop grows 50 -> 90: the fields stop growing with the people. Worth a look.
+  - Verify margin: without the famine the verify path keeps ~94 people instead of ~49, so it now runs ~1450-1490 ms/yr
+    wall (CPU ~735 ms; this host runs wall at about twice CPU). act() is ~60% of the step; a shared task shape or a
+    night fast path for sleepers at home is the way to headroom. Idle adults resting 4 h instead of 2 gave nothing.
 - Hay in the swath is done (w.hay.w swaths {i, v, d, s}; wt/hd damp stack heating; fn/fb/ft stack fires; HAY_HEAT 0.25).
   Answers it invites:
   - After the first stack fire, the herder could learn to test the stack (a stick pushed in, pulled out hot) and pull

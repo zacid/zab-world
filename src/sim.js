@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 93;
+export const SIM_VERSION = 94;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -890,17 +890,78 @@ function glClose(w) {
 }
 export const glNow = (w) => w.stats.gl || null;
 
+// ---------- rationing ----------
+// The elders weigh the grain against the days to the next harvest (and what the shore, the woods and the goats bring
+// in day by day). When it will not stretch, every bowl is measured smaller long before the store is bare, so a thin
+// year is a lean one instead of a full table until the day it runs out and then a famine. A measured bowl leaves a
+// body hungry but not starving: hunger settles at (1 - bowl) * RATION_LEAN (4 at three-quarter bowls), and past 4 a
+// fever or a cough takes a thin body harder. Only when even the smallest bowl cannot be filled does the old famine
+// come. w.ration { s bowl now (1 full), d days rationed this year, ld last year, n spells ever, m tick first rationed,
+//   lo smallest bowl ever }, null until the first time
+const RATION_MIN = 0.6;    // the smallest bowl the elders will measure out
+const RATION_SET = 0.95;   // the stores must stretch less than this far before the bowls are cut
+const RATION_PAD = 20;     // days a head the elders want in hand when the new grain comes in
+const RATION_IN = 0.8;     // share of last year's daily catch, milk and wild food they count on
+const RATION_LEAN = 16;    // hunger a body settles at per whole bowl short
+const RATION_EASE = 0.25;  // how fast hunger climbs to that a day
+function rationPlan(w, m, doy) {
+  const days = harvestIn(doy);
+  if (!days || m <= 0) return 1;
+  if (doy >= HARVEST_DOY && w.fields.some(growing)) return 1; // this year's grain is still standing: wait until it is in
+  const H = w.hist.yearly, led = H.length ? H[H.length - 1].led : null;
+  const inflow = led ? Math.max(0, ((led.f || 0) + (led.m || 0) + (led.w || 0) + (led.k || 0) - (led.d || 0)) / DAYS_PER_YEAR) : 0;
+  const s = (w.food + inflow * days * RATION_IN) / (m * (days + RATION_PAD));
+  const R = w.ration, on = !!R && R.s < 1;
+  if (s >= (on ? 1 : RATION_SET)) return 1; // once cut, the bowls stay measured until the grain truly reaches
+  const b = Math.max(RATION_MIN, Math.floor(s * 20) / 20);
+  return on && b > R.s && b < R.s + 0.1 ? R.s : b; // the scoop is not changed for a day's small gain
+}
+const harvestWords = (left) => left > 120 ? 'the long months to next year\'s harvest' : `the ${left} days to the harvest`;
+export const bowlWord = (s) => s >= 0.9 ? 'nine-tenths full' : s >= 0.8 ? 'four-fifths full' : s >= 0.7 ? 'three-quarters full' : s >= 0.65 ? 'two-thirds full' : 'little more than half full';
+function rationDay(w, plan) {
+  let R = w.ration;
+  if (plan >= 1) {
+    if (R && R.s < 1) { R.s = 1; log(w, `The elders put the scoop away. There is grain enough to reach the harvest, and the bowls are filled to the brim again${R.d ? ` after ${plural(R.d, 'lean day', 'lean days')} this year` : ''}.`, 'good'); }
+    return;
+  }
+  if (!R) w.ration = R = { s: 1, d: 0, ld: 0, n: 0, m: null, lo: 1 };
+  const left = harvestIn(clock(w.t).doy);
+  if (R.s >= 1) {
+    R.n++;
+    const eld = w.people.reduce((a, p) => (!a || p.born < a.born ? p : a), null);
+    if (R.m == null) {
+      R.m = w.t;
+      milestone(w, `${eld ? `${eld.name}, the eldest,` : 'The eldest'} stands at the granary door with a wooden scoop and counts the sacks against ${harvestWords(left)}. It will not stretch. From tonight every bowl at the hearth is filled ${bowlWord(plan)}, the children's too, and nobody argues. ${w.name} learns to ration the grain in a thin year.`);
+    } else log(w, `The grain will not stretch over ${harvestWords(left)}. ${eld ? eld.name : 'The eldest'} takes up the scoop again: bowls ${bowlWord(plan)}.`, 'bad');
+  } else if (bowlWord(plan) !== bowlWord(R.s)) {
+    if (plan < R.s) log(w, `The sacks go down faster than the days. The bowls are cut again, to ${bowlWord(plan)}.`, 'bad');
+    else log(w, `The catch and the gathering have eked out the sacks. The bowls go back to ${bowlWord(plan)}.`, 'info');
+  }
+  R.s = plan; R.d++;
+  if (plan < R.lo) R.lo = plan;
+}
+
 function supper(w) {
-  // everyone shares what there is; hunger builds with the shortfall
+  // everyone shares what there is; in a thin year the elders measure the bowls; hunger builds with the shortfall
   const n = w.people.length;
   if (!n) return;
   const fed = pantrySupper(w, w.food < n), m = n - (fed ? fed.size : 0); // a trade house eats from its own store first
-  const share = m ? Math.min(1, w.food / m) : 1;
+  const plan = m ? rationPlan(w, m, clock(w.t).doy) : 1;
+  const share = m ? Math.min(plan, w.food / m) : 1;
+  const planned = plan < 1 && w.food >= plan * m; // a measured bowl, not a bare store
+  const lean = planned ? (1 - share) * RATION_LEAN : 0;
   const f0 = w.food;
   w.food = Math.max(0, Math.round((w.food - share * m) * 100) / 100);
   gl(w, 'e', f0 - w.food);
-  for (const p of w.people) { const s = fed && fed.has(p.id) ? 1 : share; p.hunger = s >= 1 ? Math.max(0, p.hunger - 2) : Math.round((p.hunger + (1 - s)) * 100) / 100; }
-  const hungry = share < 1 ? m : 0;
+  for (const p of w.people) {
+    const s = fed && fed.has(p.id) ? 1 : share;
+    p.hunger = s >= 1 ? Math.max(0, p.hunger - 2)
+      : planned ? Math.round((p.hunger < lean ? Math.min(lean, p.hunger + RATION_EASE) : Math.max(lean, p.hunger - 2)) * 100) / 100
+      : Math.round((p.hunger + (1 - s)) * 100) / 100;
+  }
+  if (planned || plan >= 1) rationDay(w, plan);
+  else if (w.ration && w.ration.s < 1) w.ration.d++; // the scoop scrapes the bottom: the bare-store famine below
+  const hungry = share < 1 && !planned ? m : 0;
   if (hungry && !w.stats.hungry) { w.stats.hungry = true; log(w, share > 0.5 ? 'Rations are cut. Bowls are half full.' : 'The stores are empty. The village goes hungry.', 'bad'); }
   if (!hungry && w.stats.hungry) { w.stats.hungry = false; log(w, 'There is food on every plate again.', 'good'); }
 }
@@ -958,7 +1019,7 @@ function daily(w, c, fx) {
   // new year
   if (c.doy === 0) {
     if (c.year > 1) {
-      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}) } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) });
+      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}) } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) });
       log(w, `Year ${c.year - 1} ends: ${pop} people, ${w.stats.yb} born, ${w.stats.yd} died, ${w.stats.yh} grain harvested.`, 'year');
     }
     w.stats.yb = w.stats.yd = w.stats.yh = w.stats.ys = w.stats.yf = 0;
@@ -967,7 +1028,8 @@ function daily(w, c, fx) {
     if (w.harvest < 0.8) log(w, `A dry spring. The elders fear a thin harvest${w.techs.includes('granary') && w.food < w.people.length * birthBar(w, 0) ? ', and the young couples will wait for the grain to come in before another child' : ''}.`, 'bad');
     else if (w.harvest > 1.15) log(w, 'Warm rains this spring. The soil feels rich.', 'good');
     for (const f of w.fields) { if (f.stage === 'harvested') f.stage = 'fallow'; if (f.flat) f.flat = undefined; f.root = f.lost = f.burnt = f.fr = f.ru = f.rl = f.rg = undefined; }
-    w.stats.yw = w.stats.yr = w.stats.yk = w.stats.yi = w.stats.yg = w.stats.ybd = w.stats.yold = w.stats.ymis = w.stats.ylv =w.stats.yjn = w.stats.yfo = 0;
+    w.stats.yw = w.stats.yr = w.stats.yk = w.stats.yi = w.stats.yg = w.stats.ybd = w.stats.yold = w.stats.ymis = w.stats.ylv =w.stats.yjn = w.stats.yfo = w.stats.ysv = 0;
+    if (w.ration) { w.ration.ld = w.ration.d; w.ration.d = 0; }
     if (w.heal && w.heal.mw) w.heal.mw.y = 0;
     if (w.rats) {
       if (w.rats.y >= 50) log(w, `Rats ate ${Math.round(w.rats.y)} grain from the stores last year.`, 'bad');
@@ -8014,6 +8076,7 @@ function lifeAndDeath(w, c) {
     if (p.hunger > 12) risk += 0.0015 * (p.hunger - 12) * (a < 6 || a > 60 ? 2 : 1);
     if (rnd(w) < risk) {
       const why = p.hunger > 12 ? 'starved' : (w.stats.cold || bitter) && frail ? 'died of the cold' : dry && frail && dry * 2 >= risk ? 'died of thirst' : wx === 'heat' && a > 65 ? 'died in the heat' : null;
+      if (why === 'starved') w.stats.ysv = (w.stats.ysv || 0) + 1;
       if (why === 'died of thirst') { w.spring.d++; }
       else if (why && w.wx) w.wx.d++;
       if (nb && w.heal && w.heal.mw) w.heal.mw.l++;
@@ -11382,6 +11445,11 @@ const MIGRATIONS = {
   92: (w) => {
     if (w.hay) for (const [k, v] of Object.entries(HAY_FRESH())) if (w.hay[k] === undefined) w.hay[k] = v;
   },
+  // v93 -> v94: rationing in a thin year (w.ration, null until the bowls are first measured; w.stats.ysv starved this year)
+  93: (w) => {
+    if (w.ration === undefined) w.ration = null;
+    w.stats.ysv = 0;
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -11454,6 +11522,7 @@ export function summary(w) {
     watch: !!w.watch, watcher: (watchOn(w) && (aliveId(w, w.watch.hid) || {}).name) || null, watchNights: w.watch ? w.watch.n : 0, watchTurned: w.watch ? w.watch.s : 0,
     moon: moonName(c.day), moonLight: moonLight(c.day), moonLore: !!w.moon, moonRested: w.moon ? w.moon.s : 0,
     damp: !!w.damp, dampNow: dampWet(w) && w.wx.n >= DAMP_SPELL && w.food - sealed(w) >= DAMP_TELL, rotYear: w.damp ? Math.round(w.damp.y) : 0,
+    ration: w.ration && w.ration.s < 1 ? w.ration.s : 1, rationDays: w.ration ? w.ration.d : 0, rationEver: w.ration ? w.ration.n : 0,
     rotLast: w.damp ? w.damp.ly : 0, keptDry: w.damp ? Math.round(w.damp.ys) : 0, keptDryLast: w.damp ? w.damp.lys : 0,
     gifts: (w.raid && w.raid.peace) || 0, giftGrain: (w.raid && w.raid.pg) || 0, gifted: !!(w.raid && w.raid.gift === c.year),
     incomers: w.inc ? w.inc.p : 0, incHouses: w.inc ? w.inc.n : 0, incBoat: w.inc && w.inc.cur ? w.inc.cur.st : null, incDue: !!(w.inc && w.inc.on != null),
