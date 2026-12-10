@@ -1108,3 +1108,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     mean to rest fields again next year, or sell the surplus kids to the far isle at the jetty instead of the pot.
   - goatGraze still counts grass in a fixed 17x17 square; open ground that the herder actually reaches (GOAT_REACH,
     line of land) would be fairer for a pen near the shore.
+- Tempers are done (p.tm 'h'|'c'|'b'|'t'|null, TEMPER in sim.js; feuds, blows, the peace cup and the stones use it).
+  Answers it invites:
+  - Bold islanders could be first out with a brand at the sty, the pen and the bear, and hurt more often; the timid
+    could stay in on fog days or keep away from the deep-water canoe.
+  - A quick temper at the harvest home ale (aleQuarrel) and in the midsummer race (a shove at the hazel stake).
+  - Matches: two quick tempers under one roof quarrel at home; an even-tempered partner calms one (tm softens).
+  - Tales could remember tempers ("Duten, who never let a thing go"); the eulogy at the wake could name it.
+  - Hot tempers drift with family size (27% of the live probe by Y52 vs 18% drawn); watch for a feuding dynasty.

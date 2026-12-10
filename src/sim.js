@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 104;
+export const SIM_VERSION = 105;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -778,7 +778,7 @@ function findShore(w) {
 const personShape = (o) => ({
   id: o.id, name: o.name, sex: o.sex, born: o.born, mother: o.mother, father: o.father, partner: o.partner, home: o.home,
   wants: o.wants, lastBirth: o.lastBirth, hunger: o.hunger, x: o.x, y: o.y, px: o.px, py: o.py, task: o.task, asleep: o.asleep,
-  haul: o.haul, dd: o.dd, sick: o.sick, imm: o.imm, tend: o.tend, hurt: o.hurt, mourn: o.mourn, cl: o.cl, cg: o.cg, cgi: o.cgi, fi: o.fi, vg: o.vg, vr: o.vr, cw: o.cw, cf: o.cf, sk: o.sk, skb: o.skb, am: o.am, mw: o.mw, tr: o.tr, ty: o.ty, lg: o.lg, lv: o.lv, fo: o.fo, fy: o.fy,
+  haul: o.haul, dd: o.dd, sick: o.sick, imm: o.imm, tend: o.tend, hurt: o.hurt, mourn: o.mourn, cl: o.cl, cg: o.cg, cgi: o.cgi, fi: o.fi, vg: o.vg, vr: o.vr, cw: o.cw, cf: o.cf, sk: o.sk, skb: o.skb, am: o.am, mw: o.mw, tr: o.tr, ty: o.ty, lg: o.lg, lv: o.lv, fo: o.fo, fy: o.fy, tm: o.tm,
 });
 const fieldShape = (o) => ({
   id: o.id, x: o.x, y: o.y, stage: o.stage, growth: o.growth, rg: o.rg, rl: o.rl, ru: o.ru, fr: o.fr, burnt: o.burnt,
@@ -823,6 +823,7 @@ function addPerson(w, sex, ageYears, mother, father, home) {
     mother, father, partner: null, home, wants: false, lastBirth: -1e9, hunger: 0,
     x, y, px: x, py: y, task: null, asleep: false,
   });
+  p.tm = temperBorn(w, id, mother, father);
   w.people.push(p);
   return p;
 }
@@ -5166,6 +5167,40 @@ function coughDay(w, c, fx) {
   else log(w, `The whooping cough is back on ${w.name}. ${p.name} wakes in the night whooping, and ${open.length} children here have never had it.`, 'bad');
 }
 
+// ---------- temper ----------
+// Everyone is born with a temper: quick to anger, even-tempered, bold, timid, or none of these. Nearly half take after
+// a parent (mother or father, if that parent had one); the rest draw their own. It is fixed from a hash of the id, so
+// it costs the random stream nothing. Quick tempers start feuds, turn spats into blows and push away the bowl; an even
+// temper keeps a spat from coming to blows and is the one the island sends for with the peace cup; at the standing
+// stones the bold hold fast and the timid run. p.tm 'h' | 'c' | 'b' | 't' | null
+// w.quarrel.cl tick a cool head first carried the bowl, ch feuds a quick temper started, cr bowls a quick temper pushed away
+export const TEMPER = { h: 'quick to anger', c: 'even-tempered', b: 'bold', t: 'timid' };
+const TEMPER_KIN = 0.45;     // chance of taking after a parent
+const TEMPER_ODDS = [['h', 0.18], ['c', 0.2], ['b', 0.14], ['t', 0.14]]; // the rest: none to speak of
+const TEMPER_PICK = 0.6;     // chance a new feud starts at a quick-tempered head's door, if there is one
+const TEMPER_SEED = 0.2;     // a feud is this much likelier for each quick-tempered head (at most 3)
+const TEMPER_BLOWS = 1.7;    // a spat comes to blows this much more often with a quick temper in it
+const TEMPER_COOL = 0.5;     // ... and this much less often with an even temper in it
+const TEMPER_BOWL = 0.15;    // more chance the bowl is drunk when an even-tempered hand carries it
+const TEMPER_PROUD = 0.7;    // less when either head is quick to anger
+const TEMPER_FEAR = { b: 0.4, t: 2 }; // the night at the stones
+function temperBorn(w, id, mother, father) {
+  if (hash(id, 7919, w.seed + 31) < TEMPER_KIN) {
+    const pid = hash(id, 104729, w.seed + 37) < 0.5 ? mother : father, par = pid != null && w.people.find((o) => o.id === pid);
+    if (par && par.tm) return par.tm;
+  }
+  let d = hash(id, 15485863, w.seed + 41);
+  for (const [k, v] of TEMPER_ODDS) { if (d < v) return k; d -= v; }
+  return null;
+}
+export const temperWord = (p) => (p && p.tm && TEMPER[p.tm]) || null;
+// a parent alive with the same temper: "like her mother"
+export function temperLike(w, p) {
+  if (!p.tm) return null;
+  for (const id of [p.mother, p.father]) { const o = id != null && w.people.find((q) => q.id === id); if (o && o.tm === p.tm) return o; }
+  return null;
+}
+
 // ---------- quarrels ----------
 // Once the village is big enough, two neighbouring households fall out over something small (goats in the grain,
 // the race, missing comb, a dog, a woodpile) and stop speaking. While it lasts nobody from one house is married to
@@ -5220,7 +5255,16 @@ function quarrelDay(w, c, fx) {
     return;
   }
   const homes = quarrelHomes(w, c);
-  if (!homes || rnd(w) >= QUARREL_SEED * Math.min(3, homes.length / 8)) return;
+  if (!homes) return;
+  const heads = new Map(); // each house's head in one pass (as houseHead)
+  for (const p of w.people) {
+    if (p.dead || p.home == null || ageY(w, p) < 18) continue;
+    const o = heads.get(p.home);
+    if (!o || p.born < o.born || (p.born === o.born && p.id < o.id)) heads.set(p.home, p);
+  }
+  let hot = 0;
+  for (const b of homes) if (heads.get(b.id).tm === 'h') hot++;
+  if (rnd(w) >= QUARREL_SEED * Math.min(3, homes.length / 8) * (1 + TEMPER_SEED * Math.min(3, hot))) return;
   quarrelBegin(w, c, homes, fx);
 }
 // the households that could fall out now, or null if it is too soon (or too few) for a new quarrel
@@ -5232,7 +5276,8 @@ function quarrelHomes(w, c) {
 }
 function quarrelBegin(w, c, homes, fx, ale) {
   const lov = !ale && rnd(w) < LOVE_CAUSE ? loveCause(w, homes) : null; // a girl caught with a lad her father will not have
-  let A = lov ? lov.A : homes[ri(w, homes.length)], B = lov ? lov.B : null, bd = Infinity; // or they fall out with the people next door
+  const hotDoor = lov || ale ? [] : homes.filter((b) => houseHead(w, b.id).tm === 'h'); // a quick temper is the likeliest to start it
+  let A = lov ? lov.A : hotDoor.length && rnd(w) < TEMPER_PICK ? hotDoor[ri(w, hotDoor.length)] : homes[ri(w, homes.length)], B = lov ? lov.B : null, bd = Infinity; // or they fall out with the people next door
   if (!B) for (const o of homes) if (o !== A) { const d = d2(A.x, A.y, o.x, o.y); if (d < bd) { bd = d; B = o; } }
   const a = houseHead(w, A.id), b = houseHead(w, B.id);
   const young = (id, not) => { let best = null; for (const p of w.people) if (!p.dead && p.home === id && p !== not && ageY(w, p) >= 6 && ageY(w, p) < 25 && (!best || p.id < best.id)) best = p; return best; };
@@ -5251,27 +5296,30 @@ function quarrelBegin(w, c, homes, fx, ale) {
   const first = !Q;
   if (first) Q = w.quarrel = { k: 0, cur: null, end: null, y: 0, yf: 0, f: 0, m: 0, br: [], cup: null };
   Q.k++;
+  const heat = a.tm === 'h' ? ` Nobody is surprised: ${a.name} was always quick to anger.` : b.tm === 'h' ? ` ${b.name} has never in ${poss(b)} life let a thing go.` : '';
+  if (heat) Q.ch = (Q.ch || 0) + 1;
   Q.cur = { a: A.id, b: B.id, ai: a.id, bi: b.id, an: a.name, bn: b.name, d: c.day, why: k, n: 0, f: 0 };
   if (lov) Q.cur.lv = { f: lov.f.id, m: lov.m.id, fn: lov.f.name, mn: lov.m.name, fh: a.name, mh: b.name, d: c.day, n: 0, on: null, x: 0, y: 0, at: 'beach', s: 1, k: c.day + LOVE_KEPT, go: 0 };
   if (first && !w.techs.includes('feud')) w.techs.push('feud');
   if (fx) fx.push({ x: A.x + 0.5, y: A.y - 0.5, text: 'a quarrel', color: 'sick' });
   const after = `From that day ${a.name}'s house and ${b.name}'s house do not speak. A thorn branch is laid across each doorstep, nobody from one will sit by anyone from the other at the fire, and no child of one will be married to a child of the other.`;
-  if (first) milestone(w, `${text} ${after} It is the first feud on ${w.name}, and nobody knows how to end it.`);
-  else log(w, `${text} ${after}${Q.cup != null ? ' Everyone waits for the next gathering and the bowl.' : ''}`, 'bad');
+  if (first) milestone(w, `${text}${heat} ${after} It is the first feud on ${w.name}, and nobody knows how to end it.`);
+  else log(w, `${text}${heat} ${after}${Q.cup != null ? ' Everyone waits for the next gathering and the bowl.' : ''}`, 'bad');
 }
 function quarrelSpat(w, c, C, a, b, fx, ale) {
   const Q = w.quarrel, flip = rnd(w) < 0.5, x = flip ? b : a, y = flip ? a : b;
   C.n++; Q.y++;
   const fit = (id) => { let best = null; for (const p of w.people) { const ag = ageY(w, p); if (!p.dead && p.home === id && ag >= 16 && ag <= 45 && !p.sick && !p.hurt && (!best || Math.abs(ag - 24) < Math.abs(ageY(w, best) - 24))) best = p; } return best; };
   const p = fit(C.a), q = fit(C.b);
-  if (!p || !q || rnd(w) >= (ale ? ALE_BLOWS : QUARREL_BLOWS) * (Q.cup != null ? 0.5 : 1)) return log(w, ale ? `At the harvest home ${x.name} and ${y.name} sit on opposite sides of the hearth all night, and every time the jug comes round one of them says something the other pretends not to hear.` : SPATS[ri(w, SPATS.length)](x.name, y.name), 'bad');
+  const hot = p && q ? (p.tm === 'h' ? p : q.tm === 'h' ? q : null) : null, cool = p && q && (p.tm === 'c' || q.tm === 'c');
+  if (!p || !q || rnd(w) >= (ale ? ALE_BLOWS : QUARREL_BLOWS) * (Q.cup != null ? 0.5 : 1) * (hot ? TEMPER_BLOWS : 1) * (cool ? TEMPER_COOL : 1)) return log(w, ale ? `At the harvest home ${x.name} and ${y.name} sit on opposite sides of the hearth all night, and every time the jug comes round one of them says something the other pretends not to hear.` : SPATS[ri(w, SPATS.length)](x.name, y.name), 'bad');
   const lose = rnd(w) < 0.5 ? p : q, win = lose === p ? q : p, days = QUARREL_HURT + ri(w, 3);
   lose.hurt = Math.max(lose.hurt || 0, w.t + days * TICKS_PER_DAY);
   if (!Q.br.includes(lose.id)) Q.br.push(lose.id);
   C.f++; Q.f++; Q.yf++;
   if (fx) fx.push({ x: lose.x, y: lose.y - 0.5, text: 'blows', color: 'sick' });
   const where = ale ? 'by the hearth at the harvest home, over the ale, with the whole village pulling them apart' : ['behind the granary', 'down at the landing', 'at the edge of the fields', 'by the spring', 'in the middle of the path'][ri(w, 5)];
-  log(w, `Words turn to blows between ${win.name} and ${lose.name} ${where}. ${lose.name} comes home with a split lip and an eye swelling shut, and is no use for ${days} days.${C.f === 1 && Q.f === 1 ? ` Nobody on ${w.name} has struck anyone before.` : ''}`, 'bad');
+  log(w, `Words turn to blows between ${win.name} and ${lose.name} ${where}.${hot ? ` ${hot.name}, quick to anger as ever, swings first.` : ''} ${lose.name} comes home with a split lip and an eye swelling shut, and is no use for ${days} days.${C.f === 1 && Q.f === 1 ? ` Nobody on ${w.name} has struck anyone before.` : ''}`, 'bad');
 }
 // one head is dead: the other comes to the graveside, and the quarrel is buried with them
 function quarrelGrave(w, alive, C) {
@@ -5293,18 +5341,30 @@ function quarrelMend(w, c, at, mead) {
   if (!a || !b || a.sick || b.sick) return;
   const days = c.day - C.d, long = days >= QUARREL_LONG * DAYS_PER_YEAR;
   const L = loveOf(w, C), known = !!(L && L.s);
-  const odds = (Q.cup != null ? QUARREL_CUP : QUARREL_MEND + (mead ? QUARREL_MEAD : 0)) * (known ? LOVE_STUBBORN : 1);
+  // the bowl goes to the eldest, or, once the peace cup is the custom, to the eldest who keeps a cool head
+  let who = null, cool = null;
+  for (const p of w.people) {
+    if (p.dead || p.sick || p.home === C.a || p.home === C.b || ageY(w, p) < 30) continue;
+    if (!who || p.born < who.born || (p.born === who.born && p.id < who.id)) who = p;
+    if (p.tm === 'c' && (!cool || p.born < cool.born || (p.born === cool.born && p.id < cool.id))) cool = p;
+  }
+  const eldest = who;
+  if (Q.cup != null && cool) who = cool;
+  const calm = !!who && who.tm === 'c', proud = a.tm === 'h' ? a : b.tm === 'h' ? b : null;
+  const odds = Math.min(0.95, (Q.cup != null ? QUARREL_CUP : QUARREL_MEND + (mead ? QUARREL_MEAD : 0)) + (calm ? TEMPER_BOWL : 0)) * (known ? LOVE_STUBBORN : 1) * (proud ? TEMPER_PROUD : 1);
   const night = at === 'fest' ? 'midsummer night' : hallBuilt(w) ? 'the longest night, in the hall,' : 'the longest night';
   if (!long && rnd(w) >= odds) {
+    const push = proud ? ` ${who ? who.name : 'The eldest'} brings the bowl over, and ${proud.name} pushes it away so hard it spills.` : '';
+    if (proud) Q.cr = (Q.cr || 0) + 1;
     if (known && !L.go) { // the bowl was not shared, and the two of them give up waiting for it
       L.go = 1;
-      return log(w, `On ${night} ${C.an} and ${C.bn} sit on opposite sides of the fire and do not look at each other. ${L.fn} and ${L.mn} do not look at anyone else. Somebody hears ${L.fn} say that the far isle is not so far.`, 'bad');
+      return log(w, `On ${night} ${C.an} and ${C.bn} sit on opposite sides of the fire and do not look at each other.${push} ${L.fn} and ${L.mn} do not look at anyone else. Somebody hears ${L.fn} say that the far isle is not so far.`, 'bad');
     }
-    return log(w, `On ${night} ${C.an} and ${C.bn} sit on opposite sides of the fire and do not look at each other.`, 'info');
+    return log(w, `On ${night} ${C.an} and ${C.bn} sit on opposite sides of the fire and do not look at each other.${push}`, proud ? 'bad' : 'info');
   }
-  let who = null;
-  for (const p of w.people) if (!p.dead && !p.sick && p.home !== C.a && p.home !== C.b && ageY(w, p) >= 30 && (!who || p.born < who.born || (p.born === who.born && p.id < who.id))) who = p;
-  const by = who ? who.name : 'the eldest', bowl = mead ? 'with mead' : 'from the spring';
+  const firstCool = calm && who !== eldest && Q.cl == null;
+  if (calm && who !== eldest && Q.cl == null) Q.cl = w.t;
+  const by = who ? `${who.name}${calm ? `, who has never been heard to raise ${poss(who)} voice,` : ''}` : 'the eldest', bowl = mead ? 'with mead' : 'from the spring';
   const first = Q.cup == null;
   quarrelOver(w);
   Q.m++;
@@ -5325,6 +5385,8 @@ function quarrelMend(w, c, at, mead) {
     Q.cup = w.t;
     if (!w.techs.includes('peacecup')) w.techs.push('peacecup');
     milestone(w, `On ${night} ${by} stands up by the fire and will not sit down again until ${C.an} and ${C.bn} come into the light. ${Cap(by)} fills one bowl ${bowl}, puts it in ${C.an}'s hands and then in ${C.bn}'s, and they drink from it in front of everyone. ${len} of not speaking are over, and the thorn branches come off the doorsteps.${seal} From now on any quarrel on ${w.name} is brought to the fire and ended over one shared bowl. ${w.name} keeps the peace cup.`);
+  } else if (firstCool) {
+    milestone(w, `On ${night} it is not ${eldest ? eldest.name : 'the eldest'} who carries the peace cup but ${by} and nobody minds: ${C.an} and ${C.bn} would not drink for a sharp word, and from ${who.name} there are none. They drink from it in front of everyone. ${len} of not speaking are over.${seal} From now on the bowl goes to whoever keeps the coolest head.`);
   } else log(w, `On ${night} ${by} brings ${C.an} and ${C.bn} to the fire, and they drink from the peace cup in front of everyone. ${len} of not speaking are over.${seal}`, 'good');
 }
 
@@ -10966,7 +11028,7 @@ function vigilHour(w, c, fx) {
   const odds = VIGIL_FEAR * (wolves ? 1.6 : 1) * (big ? 2 : 1) * (w.wx && w.wx.k === 'cold' ? 1.3 : 1);
   for (const o of [...C.on]) {
     const p = aliveId(w, o.id);
-    if (d2(p.x, p.y, o.x, o.y) > 1 || rnd(w) >= odds * (ageY(w, p) < 15 ? 1.5 : 1)) continue; // still walking out, or holding fast
+    if (d2(p.x, p.y, o.x, o.y) > 1 || rnd(w) >= odds * (ageY(w, p) < 15 ? 1.5 : 1) * (TEMPER_FEAR[p.tm] || 1)) continue; // still walking out, or holding fast
     const sound = big && w.bear && w.bear.cur ? 'something big crashes through the bracken at the edge of the trees' : big ? `${w.lone.cur.nm || 'the lone wolf'} howls close by, out past the ring` :
       wolves && rnd(w) < 0.5 ? 'a wolf howls in the woods behind the ring' : VIGIL_SOUNDS[(c.day + o.id) % VIGIL_SOUNDS.length];
     C.on = C.on.filter((q) => q !== o);
@@ -10974,7 +11036,7 @@ function vigilHour(w, c, fx) {
     p.vr = (p.vr || 0) + 1; V.r++;
     release(w, p);
     if (fx) fx.push({ x: p.x, y: p.y - 0.5, text: 'runs home', color: 'sick' });
-    log(w, `In the dead of the night ${sound}, and ${p.name} runs all the way home through the dark${p.vr > 1 ? ' again' : ''}. ${Cap(pron(p))} will have to sit it again; until then nobody will be pledged to ${p.sex === 'f' ? 'her' : 'him'}.`, 'bad');
+    log(w, `In the dead of the night ${sound}, and ${p.name} runs all the way home through the dark${p.vr > 1 ? ' again' : ''}.${p.tm === 't' ? ` ${Cap(pron(p))} was always the first to jump at a noise.` : p.tm === 'b' ? ` Nobody thought anything could shift ${p.sex === 'f' ? 'her' : 'him'}.` : ''} ${Cap(pron(p))} will have to sit it again; until then nobody will be pledged to ${p.sex === 'f' ? 'her' : 'him'}.`, 'bad');
     if (!C.on.length) { V.cur = null; return; }
   }
 }
@@ -12199,6 +12261,11 @@ const MIGRATIONS = {
     if (!L || L.gz == null) return;
     for (const [k, v] of Object.entries(LEA_KEEP_FRESH())) if (L[k] === undefined) L[k] = v;
   },
+  // v104 -> v105: everyone has a temper (p.tm), eldest first so the young can take after a parent
+  104: (w) => {
+    const all = [...w.people].sort((a, b) => a.born - b.born || a.id - b.id);
+    for (const p of all) if (p.tm === undefined) p.tm = temperBorn(w, p.id, p.mother, p.father);
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -12252,6 +12319,9 @@ export function summary(w) {
     quarrel: quarrelOf(w) ? `${w.quarrel.cur.an}'s and ${w.quarrel.cur.bn}'s houses` : null, quarrels: (w.quarrel && w.quarrel.k) || 0,
     quarrelFights: (w.quarrel && w.quarrel.f) || 0, quarrelsMended: (w.quarrel && w.quarrel.m) || 0, peaceCup: !!(w.quarrel && w.quarrel.cup != null),
     bruised: w.quarrel ? w.people.filter((p) => quarrelBruised(w, p)).length : 0,
+    tempers: (() => { const n = { h: 0, c: 0, b: 0, t: 0 }; for (const p of w.people) if (p.tm) n[p.tm]++; return n; })(),
+    hotFeuds: (w.quarrel && w.quarrel.ch) || 0, bowlsPushed: (w.quarrel && w.quarrel.cr) || 0, coolBowl: !!(w.quarrel && w.quarrel.cl != null),
+    quarrelHot: (() => { const C = quarrelOf(w); if (!C) return null; const a = aliveId(w, C.ai), b = aliveId(w, C.bi); return [a, b].filter((p) => p && p.tm === 'h').map((p) => p.name); })(),
     lovers: loveKnown(w), loversOut: !!(loveNight(w) && loveNight(w).on === c.day && c.hour >= LOVE_FROM),
     ranAway: (w.quarrel && w.quarrel.ran) || 0, cameBack: (w.quarrel && w.quarrel.back) || 0, awayNow: (w.quarrel && w.quarrel.el) ? `${w.quarrel.el.f.nm} and ${w.quarrel.el.m.nm}` : null,
     sick: w.people.filter((p) => p.sick).length, fevers: (w.fever && w.fever.k) || 0, feverLost: (w.fever && w.fever.lost) || 0,
