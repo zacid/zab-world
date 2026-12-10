@@ -1041,3 +1041,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     fields reached it, so only 8 ash fields were broken in 15 years. A longer memory of where the woods burned, or
     breaking ash ground ahead of need once it is known, would make it matter more.
   - Fireweed and bramble on old burns could feed the bees (honey) or draw deer to graze (easier hunting).
+- Resting fields are done (w.lea: n ever, y this year, g soil given back, m/nm first; f.rs = year resting; leaYear in
+  sim.js runs at the new year). Answers it invites:
+  - The goats could graze the resting fields (hay meadow spared, dung straight onto the ground, more soil back).
+  - Clover on the lea could feed the bees (more honey in a rest year) or draw deer and rabbits to the field edge.
+  - A proper rotation (grain, then beans or clover, then grain) once the island has a second crop.
+  - Rot still runs 3-9k a year after big harvests: the open heap swells in the weeks after the harvest. Feasts,
+    more trade with the far isle, or fattening pigs on spoiling grain could use the surplus before it goes.
+  - Resting fields are often mucked while bare (muck targets fallow ground), so the clover adds little on top.
+    Sending the muck to sown fields first would spread the gain wider.

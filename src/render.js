@@ -592,6 +592,16 @@ function drawTerrain() {
     } else if (f.flat) { // storm-flattened grain lying in the mud
       for (let r = 0; r < 4; r++) px(tc, X + (r & 1), Y + r * 2 + 1, '#8f7a3e', 6, 1);
     }
+    if (f.rs != null && f.stage === 'fallow' && !fp.snow) { // resting this year: low clover and grass over the old furrows, white heads in summer
+      const thick = c.season === 0 ? 0.45 : 0.8;
+      for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) {
+        const hh = S.hash(f.x * 4 + k, f.y * 4 + r, 93);
+        if (hh >= thick) continue;
+        const cx = X + k * 2 + (hh < 0.2 ? 1 : 0), cy = Y + r * 2 + 1;
+        px(tc, cx, cy, c.season === 2 ? '#4f7a35' : '#5f9a45', 2, 1);
+        if (c.season === 1 && hh < 0.25) px(tc, cx + (r & 1), cy - 1, hh < 0.08 ? '#d9a0b8' : '#e8ece0');
+      }
+    }
     if (f.mk && (f.stage === 'fallow' || f.stage === 'harvested') && !fp.snow) { // mucked: a few dark flecks of muck in the furrows (olive rags of weed from the strand)
       for (let k = 0; k < (f.wk ? 5 : 4); k++) { const hh = S.hash(f.x * 7 + k, f.y * 3 + k, 83); px(tc, X + ((hh * 8) | 0), Y + ((((hh * 64) | 0) % 4) * 2) + 1, f.wk ? (k & 1 ? WEED : WEED_LT) : k & 1 ? '#2e2014' : '#3d2a19', f.wk && k < 2 ? 2 : 1, 1); }
     } else if (f.mk && f.stage === 'planted' && f.growth > 0.15) { // and the shoots on it come up a darker, richer green
@@ -2505,7 +2515,9 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = muckAt(mx, my))) {
       const sl = Math.round(S.soilOf(best)), worn = sl < S.SOIL_TIRED;
-      tip.innerHTML = sl > 100 && !best.mk
+      tip.innerHTML = best.rs != null && best.stage === 'fallow'
+        ? `<b>Resting field</b><br>left unsown this year under clover and grass · soil ${soilWord(sl)}<br><span class="m">${sl}% of full strength · the green is dug under next spring for ${S.SOIL_LEA} more</span>`
+        : sl > 100 && !best.mk
         ? `<b>Field on burnt ground</b><br>soil ${soilWord(sl)}${best.stage === 'ripe' ? ' · fat ears, the straw a hand taller' : best.stage === 'planted' ? ' · the grain comes up thick' : ''}<br><span class="m">${sl}% of full strength · the burn feeds it for a few harvests, then it is plain ground</span>`
         : best.mk
         ? `<b>${best.wk ? 'Weeded field' : 'Mucked field'}</b><br>${best.stage === 'planted' ? 'the grain comes up thick and dark' : best.stage === 'ripe' ? 'heavy ears, ready to cut' : best.wk ? 'forked over with storm weed from the strand' : 'forked over with muck from the pen'} · soil ${soilWord(sl)}<br><span class="m">${sl}% of full strength, ${best.mk} put back by the ${best.wk ? 'weed' : 'muck'}</span>`
@@ -3337,7 +3349,7 @@ function updatePanels() {
     ['house', 'Houses', `${s.houses}${s.roofsDown ? ` <span class="m">(${s.roofsDown} roofless)</span>` : ''}${s.street ? (({ houses, n, len, hall, hp, work, building, inHall, wake, nw }) =>
       ` <span class="m">· ${houses} along the street${n < len ? ` (${n}/${len} laid)` : ''} · ${hall ? `hall${nw ? `, ${nw} ${nw === 1 ? 'wake' : 'wakes'}` : ''}` : hp ? `hall ${work}%` : 'hall plot staked'}</span>${building ? ` <span class="fest">${building} at work on the ${n < len ? 'street' : 'hall'}</span>` : ''}${inHall ? ` <span class="fest">${inHall} in the hall</span>` : ''}${wake ? ` <span class="bad">wake for ${esc(wake.nm.join(' and '))}: ${wake.n} in the hall</span>` : ''}`)(s.street) : ''}`],
     ['field', 'Fields', s.fencing ? `${s.fields} <span class="m">(${s.fenced} fenced${s.hedging ? ` · ${s.hedges} hedged, ${s.hedgesGrown} grown` : ''})</span>` : s.fields],
-    ...(s.muck ? [['muck', 'Muck', `${s.mucking ? `<span class="fest">${s.mucking} forking muck</span> · ` : ''}${s.wracking ? `<span class="fest">${s.wracking} carrying storm weed</span> · ` : ''}${s.mucked} <span class="m">${s.mucked === 1 ? 'field' : 'fields'} mucked${s.weeded ? ` (${s.weeded} with weed)` : ''} · heap for ${s.muckHeap} more${s.wrackOn ? `, weed on the strand for ${s.wrackOn}` : ''} · soil ${s.soil}%${s.soilTired ? `, ${s.soilTired} tired` : ''} · ${s.muckGrainYear.toLocaleString()} more grain this year, ${s.muckGrain.toLocaleString()} in all</span>`]] : []),
+    ...(s.muck ? [['muck', 'Muck', `${s.mucking ? `<span class="fest">${s.mucking} forking muck</span> · ` : ''}${s.wracking ? `<span class="fest">${s.wracking} carrying storm weed</span> · ` : ''}${s.mucked} <span class="m">${s.mucked === 1 ? 'field' : 'fields'} mucked${s.weeded ? ` (${s.weeded} with weed)` : ''} · heap for ${s.muckHeap} more${s.wrackOn ? `, weed on the strand for ${s.wrackOn}` : ''} · soil ${s.soil}%${s.soilTired ? `, ${s.soilTired} tired` : ''}${s.lea ? ` · ${s.leaNow ? `${s.leaNow} resting under clover, ` : ''}${s.leaEver} rested in all (+${s.leaBack} soil)` : ''} · ${s.muckGrainYear.toLocaleString()} more grain this year, ${s.muckGrain.toLocaleString()} in all</span>`]] : []),
     ...(s.frosts ? [['frost', 'Frost', `${s.frostBlack ? `<span class="bad">${s.frostBlack} ${s.frostBlack === 1 ? 'field' : 'fields'} frost-black</span> · ` : ''}<span class="m">${s.frosts} late ${s.frosts === 1 ? 'frost' : 'frosts'} · ${s.frostKilled.toLocaleString()} fields killed · last ${when(w.frost.last)}</span>`]] : []),
     ...(s.surges ? [['tide', 'Storm tides', `${s.surgeNow ? '<span class="bad">the sea is over the low ground</span> · ' : ''}${s.saltNow ? `<span class="bad">${s.saltNow} ${s.saltNow === 1 ? 'field' : 'fields'} salted</span> · ` : ''}<span class="m">${s.surges} ${s.surges === 1 ? 'tide' : 'tides'} over the low ground · ${s.saltEver.toLocaleString()} fields drowned${s.surgeBoats ? ` · ${s.surgeBoats} ${s.surgeBoats === 1 ? 'dugout' : 'dugouts'} lost` : ''} · ${s.surgeWood.toLocaleString()} driftwood · last ${when(w.surge.last)}</span>`]] : []),
     ...(s.rusts ? [['rust', 'Rust', `${s.rusted ? `<span class="bad">${s.rusted} ${s.rusted === 1 ? 'field' : 'fields'} rusted</span> · ` : ''}<span class="m">${s.rusts} ${s.rusts === 1 ? 'outbreak' : 'outbreaks'} · ${s.rustEver.toLocaleString()} fields spotted · ~${s.rustGrain.toLocaleString()} grain lost · last ${when(w.rust.last)}</span>`]] : []),
