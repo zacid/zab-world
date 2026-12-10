@@ -1060,3 +1060,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     lard for lamps or the far isle trade.
   - A boar from the woods breaks into the sty in autumn: wilder litters next spring, or a fight with the sows.
   - Pigs only get out ~2 times in 15 years on the live probe; the sty wattle could wear out like the goat pen (P.gap).
+- Sky reading is a skill now (p.sk.sky, w.lore.ri reader, ap apprentice). Answers it invites:
+  - elder(w) is still used ~60 times, so the eldest (Morceem on Hais) names nearly every discovery and runs the
+    jetty, the market and the street. Other roles could go to the most practised hand the same way (the trader to
+    whoever has made the most deals, the tale-teller to whoever knows the most tales).
+  - A pupil who passes the master (apprentice over 14 with more skill than the reader) could take the evening
+    reading over while the old reader is still alive; a quarrel over it would fit the feud system.
+  - The reader could be drawn at the shore edge of the hearth at dusk with the apprentice beside them.
+  - A new reader's bad years show only as more unwarned storms; flattened fields per year could be compared
+    against reader skill in the yearly history.

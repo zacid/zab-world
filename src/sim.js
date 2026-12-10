@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 99;
+export const SIM_VERSION = 100;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -149,8 +149,22 @@ const STORM_ROOF = 0.15;    // chance per storm day that one building loses its 
 const LORE_STORMS = 100;     // storm days the island has lived through before the signs are put together
 const LORE_AGE = 30;         // and the eldest must be at least this old
 const LORE_READ = 19;        // the hour the sky is read, at the evening fire
-const LORE_HIT = 0.8;        // chance a coming storm is read right
-const LORE_FALSE = 0.025;    // chance, on an evening before rain or fog, of calling a storm that never comes
+const LORE_HIT = 0.45;       // chance a coming storm is read right by a reader new to it (plus LORE_HIT_SK at skill 100)
+const LORE_HIT_SK = 0.47;
+const LORE_FALSE = 0.025;    // chance, on an evening before rain or fog, of calling a storm that never comes (at skill 75; more when less)
+// the sky reader's skill (p.sk.sky, 0..100) grows with every evening at the fire and faster with every morning that
+// shows whether the reading was right. One young islander (w.lore.ap) sits at the reader's elbow and learns at
+// SKY_AP of the pace; when the reader dies or the eye goes, whoever reads the sky best takes over (w.lore.ri, rk readers so far)
+const SKY_EVE = 0.015;       // skill gained by the reader each evening
+const SKY_MORN = 0.2;        // and each morning that tests a reading (a called storm or fog, or one that came unwarned)
+const SKY_AP = 0.6;          // the apprentice's share
+const SKY_FIRST = 50;        // skill of the one who first puts the signs together
+const SKY_AP_AGE = 10;       // youngest the apprentice can be
+const SKY_AP_PICK = 20;      // oldest who is taken on
+const SKY_AP_TOP = 45;       // an apprentice still waiting at this age gives it up
+const SKY_OLD = 72;          // the reader's eyes are too dim for the sky after this
+const skyHit = (s) => LORE_HIT + LORE_HIT_SK * s / 100;
+const skyFalse = (s) => (175 - s) / 100;
 const LORE_LATE = 23;        // on a warned night the work goes on until this hour
 const LORE_HOLD = 0.85;      // chance a stone-weighted roof holds through a gust that would have torn it
 const LORE_REAP = 2;         // hours to cut a ripe field by firelight, all hands
@@ -158,10 +172,11 @@ const LORE_REAP = 2;         // hours to cut a ripe field by firelight, all hand
 // reader its signs. w.lore gains fl (tick learned), fnm (who), fg (day fog is called for), fn calls, fh right, fm missed,
 // ff false, fk days the goats were kept in, fc strays kept by the houses.
 const FOG_LEARN = 2;         // days a fog must last before its signs are put together
-const FOG_HIT = 0.7;         // chance a coming fog is read right (fog gives fewer signs than a storm)
-const FOG_FALSE = 0.004;    // chance, on an evening before a clear day, of calling a fog that never comes
+const FOG_HIT = 0.35;        // chance a coming fog is read right by a new reader (fog gives fewer signs than a storm), plus LORE_HIT_SK at 100
+const FOG_FALSE = 0.004;    // chance, on an evening before a clear day, of calling a fog that never comes (at skill 75)
 const FOG_HEED = 0.85;       // chance, while the fog is kept, that a child or old one who would stray stays by the houses
 const FOG_FRESH = () => ({ fl: null, fnm: null, fg: -1, fn: 0, fh: 0, fm: 0, ff: 0, fk: 0, fc: 0 });
+const SKY_FRESH = () => ({ ri: null, rk: 1, ap: null, ay: 0, rn: 0 }); // reader id, readers so far, apprentice id and year taken on, nights read by the reader
 const FOG_SIGNS = ['the wind has died away and the sea lies flat and oily', 'the far isle stands up sharp and close, every tree on it plain', 'the dew is down on the grass before dark', 'the sea is warm and the air above it cold and still', 'the hearth smoke hangs in a flat sheet over the roofs'];
 const LORE_SIGNS = ['the sky in the west is red as an ember and mares\' tails stand high up', 'a long swell rolls in under a sea as flat as a plate', 'the gulls are coming in off the sea in a hurry', 'the hearth smoke beats down and creeps along the ground', 'a ring stands round the sun as it goes down'];
 
@@ -1315,7 +1330,9 @@ const stormDays = (w) => (w.hist.yearly || []).reduce((n, r) => n + (r.storms ||
 function learnLore(w) {
   const who = elder(w);
   if (!who || ageY(w, who) < LORE_AGE || stormDays(w) < LORE_STORMS) return;
-  w.lore = { nm: who.name, at: w.t, n: 0, h: 0, m: 0, f: 0, s: 0, y: 0, g: 0, on: -1, rd: who.name, ...FOG_FRESH() };
+  w.lore = { nm: who.name, at: w.t, n: 0, h: 0, m: 0, f: 0, s: 0, y: 0, g: 0, on: -1, rd: who.name, ...FOG_FRESH(), ...SKY_FRESH() };
+  w.lore.ri = who.id;
+  if (skillOf(who, 'sky') < SKY_FIRST) (who.sk || (who.sk = {})).sky = SKY_FIRST;
   if (!w.techs.includes('lore')) w.techs.push('lore');
   milestone(w, `The wind drops and ${who.name} climbs up to look at the torn thatch. ${who.name} has sat out ${stormDays(w)} days of storm on ${w.name}, and says every one of them was told the evening before, for anyone who could read it: ` +
     `a red sky in the west, mares' tails high up, the gulls coming in off the sea, the hearth smoke beating down. From now on, at the evening fire, the eldest will look out over the sea and say what the morning will bring. ${w.name} learns to read the sky.`);
@@ -1323,21 +1340,88 @@ function learnLore(w) {
 // the evening fire: the eldest looks at the sky over the sea
 function loreRead(w, c) {
   const L = w.lore, nx = w.wx.nx;
-  if (w.wx.k === 'storm' || !nx) return; // in a storm already: the stones stay on
-  const who = elder(w);
+  const who = skyReader(w, c);
   if (!who) return;
+  skyPractise(w, who, SKY_EVE);
+  if (w.wx.k === 'storm' || !nx) return; // in a storm already: the stones stay on
+  const sk = skillOf(who, 'sky');
   let call = false;
-  if (nx === 'storm') { if (rnd(w) < LORE_HIT) call = true; else L.m++; }
-  else if ((nx === 'rain' || nx === 'fog') && rnd(w) < LORE_FALSE) call = true;
+  if (nx === 'storm') { if (rnd(w) < skyHit(sk)) call = true; else L.m++; }
+  else if ((nx === 'rain' || nx === 'fog') && rnd(w) < LORE_FALSE * skyFalse(sk)) call = true;
   if (!call) { if (L.fl != null && w.wx.k !== 'fog') fogRead(w, c, L, who, nx); return; }
   L.on = c.day + 1; L.n++; L.rd = who.name;
   log(w, `At the evening fire ${who.name} looks out to sea: ${LORE_SIGNS[c.day % LORE_SIGNS.length]}. "A storm by morning." The ripe grain is cut by firelight and stones are hung on the thatch.`, 'info');
 }
+// who reads the sky tonight: the reader while able; a stand-in (the best eye) while the reader is sick or out lost;
+// a new reader (the best eye, the apprentice first among equals) once the old one is dead or too dim-sighted
+const skyOk = (w, p) => !p.dead && !p.sick && ageY(w, p) >= 14 && !(w.horn && w.horn.hid === p.id) && !(w.lost && w.lost.cur && w.lost.cur.id === p.id);
+function skyBest(w, not) {
+  let best = null, bs = -1;
+  for (const p of w.people) {
+    if (p === not || !skyOk(w, p) || ageY(w, p) >= SKY_OLD) continue;
+    const s = skillOf(p, 'sky') + (w.lore.ap === p.id ? 15 : 0); // the one who sat at the reader's elbow comes first
+    if (s > bs || (s === bs && (p.born < best.born || (p.born === best.born && p.id < best.id)))) { bs = s; best = p; }
+  }
+  return best;
+}
+function skyReader(w, c) {
+  const L = w.lore, cur = aliveId(w, L.ri);
+  if (cur && ageY(w, cur) < SKY_OLD) {
+    if (!skyOk(w, cur)) return skyBest(w, cur) || null; // stands in for tonight only
+    if (c.dos % 30 === 0 || L.ap == null) skyApprentice(w, L, cur);
+    L.rn++;
+    return cur;
+  }
+  const next = skyBest(w, cur);
+  if (!next) return null;
+  const apP = L.ap != null ? aliveId(w, L.ap) : null, young = apP && apP !== next && ageY(w, apP) < 14 ? apP : null;
+  const old = L.rd, sk = skillOf(next, 'sky'), ap = L.ap === next.id, yrs = ap ? Math.max(1, c.year - L.ay) : 0, N = Cap(pron(next));
+  const gone = cur ? `${cur.name}'s eyes are too dim now to see the far edge of the sea.` : `With ${old} gone, the place by the evening fire that looks out to sea stands empty.`;
+  const txt = ap && sk >= 15 ? `${gone} ${next.name} sat at ${old}'s elbow by the fire every evening for ${plural(yrs, 'year', 'years')}, and takes the place now. ${N} reads the sky ${sk >= 70 ? 'as well as ' + old + ' did' : sk >= 40 ? 'well enough' : 'haltingly'}.`
+    : sk >= 15 ? `${gone} ${next.name}, who has watched the sky beside ${old} often enough, reads it now.`
+      : `${gone} ${young ? `${young.name}, who sat at ${old}'s elbow, is still too young to be listened to.` : `Nobody sat with ${old} to learn the signs.`} ${next.name} looks out over the water at dusk and is not sure what ${pron(next)} sees: storms will come in unwarned until ${pron(next)} learns.`;
+  if (L.rk === 1) milestone(w, txt); else log(w, txt, sk >= 15 ? 'good' : 'bad');
+  L.ri = next.id; L.rd = next.name; L.rk++; L.rn = 0;
+  if (ap) L.ap = null;
+  skyApprentice(w, L, next);
+  return next;
+}
+// one young islander sits at the reader's elbow: the reader's own child first, then someone from the same house, then the youngest who is old enough
+function skyApprentice(w, L, r) {
+  const a = L.ap != null ? aliveId(w, L.ap) : null;
+  if (a && a !== r && ageY(w, a) < SKY_AP_TOP) return;
+  L.ap = null;
+  let best = null, bs = 1e9;
+  for (const q of w.people) {
+    if (q.dead || q === r) continue;
+    const age = ageY(w, q);
+    if (age < SKY_AP_AGE || age >= SKY_AP_PICK) continue;
+    const sc = (q.mother === r.id || q.father === r.id ? 0 : r.home != null && q.home === r.home ? 20 : 50) + age - skillOf(q, 'sky') * 0.5;
+    if (sc < bs) { bs = sc; best = q; }
+  }
+  if (!best) return;
+  L.ap = best.id; L.ay = clock(w.t).year;
+  log(w, `${best.name} starts sitting by ${r.name} at the evening fire, to learn the signs in the sky over the sea.`, 'info');
+}
+const SKY_MARKS = [
+  [50, (p) => `${p.name} reads the evening sky with hardly a glance now. Fewer storms come in unwarned, and fewer stones are hung for nothing.`],
+  [85, (p) => `${p.name} can smell a storm two tides off. People say the sea tells ${p.sex === 'f' ? 'her' : 'him'} its plans.`],
+];
+function skyPractise(w, p, g) {
+  const L = w.lore, s = skillOf(p, 'sky');
+  practise(w, p, 'sky', g, false);
+  if (p.id !== L.ri) return;
+  const n = skillOf(p, 'sky');
+  for (const [m, t] of SKY_MARKS) if (s < m && n >= m) log(w, t(p), 'good');
+  const a = L.ap != null ? aliveId(w, L.ap) : null;
+  if (a && !a.sick) { practise(w, a, 'sky', g * SKY_AP, false); (a.skb || (a.skb = {})).sky = p.name; }
+}
 // the same evening fire: no storm, but is a fog coming in off the sea?
 function fogRead(w, c, L, who, nx) {
   let call = false;
-  if (nx === 'fog') { if (rnd(w) < FOG_HIT) call = true; else L.fm++; }
-  else if (nx === 'clear' && rnd(w) < FOG_FALSE) call = true;
+  const sk = skillOf(who, 'sky');
+  if (nx === 'fog') { if (rnd(w) < FOG_HIT + LORE_HIT_SK * sk / 100) call = true; else L.fm++; }
+  else if (nx === 'clear' && rnd(w) < FOG_FALSE * skyFalse(sk)) call = true;
   if (!call) return;
   L.fg = c.day + 1; L.fn++; L.rd = who.name;
   log(w, `At the evening fire ${who.name} looks out to sea: ${FOG_SIGNS[c.day % FOG_SIGNS.length]}. "Fog by morning." ${w.goats ? 'The goats will stay in the pen tomorrow, and the' : 'The'} little ones by the houses.`, 'info');
@@ -1363,6 +1447,10 @@ function learnFog(w, s) {
 // first thing in the morning: was the reading right? The stones come off once the wind has gone
 function loreMorning(w, c, was, next) {
   const L = w.lore;
+  if (L.fg === c.day || L.on === c.day || (next === 'storm' && was !== 'storm') || (L.fl != null && next === 'fog' && was !== 'fog')) {
+    const r = aliveId(w, L.ri); // the morning shows whether last night's sky was read right
+    if (r) skyPractise(w, r, SKY_MORN);
+  }
   if (L.fl != null && L.fg === c.day) {
     if (next === 'fog') {
       L.fh++;
@@ -11847,6 +11935,17 @@ const MIGRATIONS = {
   98: (w) => {
     if (w.pigs === undefined) w.pigs = null;
   },
+  // v99 -> v100: sky reading is a skill (p.sk.sky) with an apprentice (w.lore gains ri, rk, ap, ay, rn). The reader of
+  // these last years has read every evening since: they start at 75, which keeps the old 80% storm and 70% fog odds
+  99: (w) => {
+    const L = w.lore;
+    if (!L) return;
+    for (const [k, v] of Object.entries(SKY_FRESH())) if (L[k] === undefined) L[k] = v;
+    const r = w.people.find((p) => !p.dead && p.name === L.rd) || elder(w);
+    if (!r) return;
+    L.ri = r.id; L.rd = r.name;
+    if (skillOf(r, 'sky') < 75) (r.sk || (r.sk = {})).sky = 75;
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -11980,7 +12079,9 @@ export function summary(w) {
     cloaks: w.people.filter((p) => !p.dead && p.cl).map((p) => `${p.name} (${p.cl.nm})`), cloaksMade: w.cloak ? w.cloak.n : 0,
     rainbows: w.bow ? w.bow.n : 0, rainbowYear: w.bow ? w.bow.y : 0, rainbow: bowOn(w, c), rainbowReached: w.bow ? w.bow.k : 0,
     rainbowChasers: bowOn(w, c) ? w.people.filter((p) => p.task && p.task.k === 'bow').length : 0,
-    lore: !!w.lore, skyReader: w.lore ? w.lore.rd : null, stormCalled: !!(w.lore && w.lore.on === c.day + 1 && c.hour >= LORE_READ),
+    lore: !!w.lore, skyReader: w.lore ? w.lore.rd : null, skySkill: w.lore ? Math.floor(skillOf(aliveId(w, w.lore.ri), 'sky')) : 0,
+    skyAp: w.lore && w.lore.ap != null ? ((aliveId(w, w.lore.ap) || {}).name || null) : null, skyApSkill: w.lore && w.lore.ap != null ? Math.floor(skillOf(aliveId(w, w.lore.ap), 'sky')) : 0,
+    skyReaders: w.lore ? w.lore.rk : 0, stormCalled: !!(w.lore && w.lore.on === c.day + 1 && c.hour >= LORE_READ),
     loreCalls: w.lore ? w.lore.n : 0, loreRight: w.lore ? w.lore.h : 0, loreMissed: w.lore ? w.lore.m : 0, loreFalse: w.lore ? w.lore.f : 0,
     loreHeld: w.lore ? w.lore.s : 0, loreHeldYear: w.lore ? w.lore.y : 0, loreReaped: w.lore ? w.lore.g : 0,
     fogLore: !!(w.lore && w.lore.fl != null), fogCalled: !!(w.lore && w.lore.fl != null && w.lore.fg === c.day + 1 && c.hour >= LORE_READ), fogKept: fogKept(w),
