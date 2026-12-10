@@ -1032,3 +1032,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     megamorphic (~3% on one line alone). A taskShape(k, x, y, h, ...) builder like personShape is the next real win.
   - This host runs wall at ~2x CPU (throttled); measure with process.cpuUsage() and scripts/_*.mjs, not wall time.
   - Tracing: `node --trace-opt --trace-deopt-verbose` piped into a small counter shows which functions recompile.
+- Ash feeds the ground (w.blaze af/ag/ay/ak/at/al; ASH_RICH 60, ASH_PULL 4, ASH_SEEN 115; fields with f.sl > 100). Answers it invites:
+  - Deliberate burning: once the ash is known, burn a strip of woods or old grass on a still, damp day to clear it for
+    fields (swidden). Risky: a wind shift could set the village alight, which ties into the blaze code.
+  - Hearth and woodyard ash carried to the fields in baskets (a small soil boost, like the wrack), or the woodyard
+    fire's ash spread on the nearest fields.
+  - Ash only counts while the burn shows (ASH_KEEP 3 years). On the live probe the big Y23 burn expired before the
+    fields reached it, so only 8 ash fields were broken in 15 years. A longer memory of where the woods burned, or
+    breaking ash ground ahead of need once it is known, would make it matter more.
+  - Fireweed and bramble on old burns could feed the bees (honey) or draw deer to graze (easier hunting).

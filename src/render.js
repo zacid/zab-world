@@ -598,6 +598,9 @@ function drawTerrain() {
       const g = Math.max(1, Math.round(f.growth * 3));
       for (let r = 0; r < 4; r++) px(tc, X + 1 + (r & 1) * 4, Y + r * 2 + 2 - g, f.growth > 0.7 ? '#86ad2e' : '#3f9a3a', 1, g);
     }
+    if (sl > 100 && !fp.snow) { // broken on burnt ground: grey-black ash flecks in the furrows, more the richer it still is
+      const n = 2 + Math.round((sl - 100) / 10);
+      for (let k = 0; k < n; k++) { const hh = S.hash(f.x * 5 + k, f.y * 11 + k, 87); px(tc, X + ((hh * 8) | 0), Y + ((((hh * 64) | 0) % 4) * 2) + 1, k & 1 ? '#5c5650' : '#1f1a16', f.stage === 'fallow' ? 2 : 1, 1); }    }
     if (f.burnt && f.stage === 'fallow') { // the grain went up in the fire: black stubble
       px(tc, X, Y, '#1c1714', 8, 8);
       for (let r = 0; r < 4; r++) px(tc, X + (r & 1), Y + r * 2 + 1, '#3a2e26', 7, 1);
@@ -1010,11 +1013,11 @@ function heapAt(mx, my) {
   return x >= r.x - 2 && x <= r.x + r.mw + 2 && y >= r.y - 3 && y <= r.y + r.mh + 3 ? r : null;
 }
 function muckAt(mx, my) { // a mucked or worn field under the pointer
-  if (!w.muck) return null;
+  if (!w.muck && !w.blaze) return null;
   const x = Math.floor(mx), y = Math.floor(my);
-  return w.fields.find((f) => (f.mk || f.sl != null) && f.x === x && f.y === y) || null;
+  return w.fields.find((f) => (f.mk || (f.sl != null && (w.muck || f.sl > 100))) && f.x === x && f.y === y) || null;
 }
-function soilWord(sl) { return sl >= 97 ? 'in good heart' : sl >= S.SOIL_TIRED ? 'a little worn' : sl >= 75 ? 'tired' : 'worn out'; }
+function soilWord(sl) { return sl > 100 ? 'rich with ash' : sl >= 97 ? 'in good heart' : sl >= S.SOIL_TIRED ? 'a little worn' : sl >= 75 ? 'tired' : 'worn out'; }
 function drawPen(pal) {
   const G = w.goats;
   if (!G) return;
@@ -2502,7 +2505,9 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = muckAt(mx, my))) {
       const sl = Math.round(S.soilOf(best)), worn = sl < S.SOIL_TIRED;
-      tip.innerHTML = best.mk
+      tip.innerHTML = sl > 100 && !best.mk
+        ? `<b>Field on burnt ground</b><br>soil ${soilWord(sl)}${best.stage === 'ripe' ? ' · fat ears, the straw a hand taller' : best.stage === 'planted' ? ' · the grain comes up thick' : ''}<br><span class="m">${sl}% of full strength · the burn feeds it for a few harvests, then it is plain ground</span>`
+        : best.mk
         ? `<b>${best.wk ? 'Weeded field' : 'Mucked field'}</b><br>${best.stage === 'planted' ? 'the grain comes up thick and dark' : best.stage === 'ripe' ? 'heavy ears, ready to cut' : best.wk ? 'forked over with storm weed from the strand' : 'forked over with muck from the pen'} · soil ${soilWord(sl)}<br><span class="m">${sl}% of full strength, ${best.mk} put back by the ${best.wk ? 'weed' : 'muck'}</span>`
         : `<b>${worn ? 'Tired field' : 'Field'}</b><br>soil ${worn ? `<span class="bad">${soilWord(sl)}</span>` : soilWord(sl)}${best.stage === 'ripe' || best.stage === 'planted' ? (worn ? ' · the grain stands thin' : '') : ''}<br><span class="m">${sl}% of full strength · each harvest takes some out; muck or a rest puts it back</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
@@ -3385,7 +3390,7 @@ function updatePanels() {
     ...(s.wading ? [['wade', 'Shallows', `${s.waders ? `<span class="fest">${s.waders} ${s.waders === 1 ? 'child' : 'children'} paddling</span> · ` : ''}<span class="m">${s.cocklesYear.toLocaleString()} cockles this year · ${s.cockles.toLocaleString()} in all${s.wadeScares ? ` · ${s.wadeScares} pulled out of the sea` : ''}</span>`]] : []),
     ...(s.whales ? [['whale', 'Whales', `${s.whaleLeft != null ? `<span class="fest">a whale on the beach · ${s.whaleCutting} cutting</span> · ` : ''}<span class="m">${s.whales} stranded · ${s.whaleMeat.toLocaleString()} meat cut${w.whale.last ? ` · last ${when(w.whale.last)}` : ''}</span>`]] : []),
     ...(s.wrecks ? [['wreck', 'Wrecks', `${s.wreckNow === 'lie' ? '<span class="bad">someone lying in the surf by a wreck</span> · ' : s.wreckNow === 'carry' ? `<span class="fest">carrying ${esc(s.wreckWho)} up from the beach</span> · ` : ''}<span class="m">${s.wrecks} washed up · ${s.wreckSaved} carried in alive${s.wreckDrowned ? ` · ${s.wreckDrowned} dead` : ''}${w.wreck.last ? ` · last ${when(w.wreck.last)}` : ''}</span>`]] : []),
-    ...(s.blazeFires ? [['blaze', 'Fire', `${s.blaze ? `<span class="bad">the woods are burning · ${s.blazeAlight} alight · ${s.blazeFighting} beating</span> · ` : ''}<span class="m">${s.blazeFires} ${s.blazeFires === 1 ? 'fire' : 'fires'} · ${s.blazeBurnt.toLocaleString()} acres burnt${!s.blaze && w.blaze.last >= 0 ? ` · last ${when(w.blaze.last)}` : ''}</span>`]] : []),
+    ...(s.blazeFires ? [['blaze', 'Fire', `${s.blaze ? `<span class="bad">the woods are burning · ${s.blazeAlight} alight · ${s.blazeFighting} beating</span> · ` : ''}<span class="m">${s.blazeFires} ${s.blazeFires === 1 ? 'fire' : 'fires'} · ${s.blazeBurnt.toLocaleString()} acres burnt${!s.blaze && w.blaze.last >= 0 ? ` · last ${when(w.blaze.last)}` : ''}${s.ashBroken ? ` · ${s.ashFields} ${s.ashFields === 1 ? 'field' : 'fields'} rich with ash${s.ashGrain ? `, ${s.ashGrain.toLocaleString()} more grain${s.ashGrainYear ? ` (${s.ashGrainYear.toLocaleString()} this year)` : ''}` : ''}` : ''}</span>`]] : []),
     ...(s.jobs ? [['trade', 'Trades', `${Object.keys(S.JOBS).filter((k) => s.jobs.have[k]).map((k) => `${s.jobs.have[k]} ${s.jobs.have[k] === 1 ? S.JOBS[k].who : S.JOBS[k].many}`).join(' · ')}${s.jobs.skilled ? ` <span class="m">(${s.jobs.skilled} skilled)</span>` : ''}${s.thatching ? ` <span class="fest">${s.thatching} on the roofs, thatching</span>` : ''}`]] : []),
     ...(named.length ? [['by', 'Named', `<span class="by">${named.map((p) => esc(p.name + ' ' + S.byname(p))).join(' · ')}</span>`]] : []),
     ...(s.race || s.racing ? [['race', 'Race', `${s.racing ? `<span class="fest">${s.racing} out to the stake and back</span> · ` : s.raceWin ? `<span class="fest">${esc(s.raceWin)} in the oak wreath</span> · ` : ''}<span class="m">${s.races} run at midsummer${s.raceLast ? ` · last won by ${esc(s.raceLast.nm)}, ${s.raceLast.a}, in year ${s.raceLast.y}` : ''}</span>`]] : []),
