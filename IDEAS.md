@@ -1050,3 +1050,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     more trade with the far isle, or fattening pigs on spoiling grain could use the surplus before it goes.
   - Resting fields are often mucked while bare (muck targets fallow ground), so the clover adds little on top.
     Sending the muck to sown fields first would spread the gain wider.
+- Pigs are done (w.pigs: x/y sty, s sow birth ticks, y young, f fatness, fd fed today, o loose pig on a field; PIG_* in
+  sim.js; killing day at PIG_KILL_DOY, farrow at doy 20). Answers they invite:
+  - Pannage: a swineherd (a child, like the goat herder) drives the pigs into the oak woods in autumn. Pigs rooting
+    under the trees eat acorns and keep saplings down, so the woods near the village thin out.
+  - Wolves and the bear at the sty in winter (a fat pig is easier than a goat); the dogs or the thorn fold could guard it.
+  - Pigs could turn over a resting field or a new clearing before sowing (rooted ground breaks easier, dung on it).
+  - Smoked hams and bacon as a winter store that does not rot like grain (pork now goes straight into w.food), and
+    lard for lamps or the far isle trade.
+  - A boar from the woods breaks into the sty in autumn: wilder litters next spring, or a fight with the sows.
+  - Pigs only get out ~2 times in 15 years on the live probe; the sty wattle could wear out like the goat pen (P.gap).
