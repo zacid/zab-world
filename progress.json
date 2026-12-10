@@ -523,5 +523,10 @@
   "at": "2026-12-09T04:21:01.918Z",
   "title": "Build granaries when grain rots in the open heap",
   "body": "- Refine, SIM_VERSION 96 (w.heap; heapGranary/heapTold in sim.js). No new tech. Before, granaries stopped at 1 + pop/12, so on Hais ~10k grain lay out and rotted at 0.2% a day while stores passed 25k\n- Now another granary goes up whenever a granary's worth (2,500) lies in the open, until the stores can keep a year of food (pop x 360) dry. It still needs timber for a house to spare and waits behind any house that is needed\n- Visible: a chronicle entry the first time someone pulls the sacking off the mouldy heap; mounds of grain under sacking beside a granary while it overflows (one per 4,000), with a hover tip; the Granaries row counts the ones raised for the heap\n- Watch: on the live probe Hais goes from 5 to 13 granaries by Y40, and the thin years that needed rationing in Y33-34 pass on full bowls. Verify stays at ~1460-1500 ms/yr, at the edge of the limit"
+ },
+ {
+  "at": "2026-12-10T00:39:44.320Z",
+  "title": "Cut warm-up recompiles so verify fits its time budget",
+  "body": "- Fix, no SIM_VERSION bump: the live world's fingerprint after 6 years is unchanged. Verify had reached 1526 ms per simulated year (limit 1500) and failed; it now runs ~1290 ms/yr\n- The first simulated year cost 2.5 s CPU against ~0.5 s for later years: the engine compiled act() 10 times and threw away 10 more compiles, because loaded objects kept taking new kinds of value. migrate() now walks every key of the world once (loosen) so each hidden class starts open, and the shared person, field and building shapes start open too\n- act() and finish() are split into small pieces (gatherAct, warnedAct, mournAct, idleTask, arrive, harvestDone, buildDone, chopDone, clearDone, fenceDone, finishMore). A branch taken for the first time now recompiles only its own small function; first-year CPU drops to ~1.9 s and aborted compiles go from 20 to about 1\n- Watch: verify time as Hais passes 100 people. The next speed step is one shared shape for task objects (see IDEAS.md); a skip-the-sleepers fast path was measured and gave nothing"
  }
 ]

@@ -748,6 +748,26 @@ function reshape(list, make) {
     return n;
   });
 }
+// A loaded world's objects first hold whatever JSON gave them (a whole number, a null), and each time a key later
+// takes a new kind of value (a fraction, a string, an object) the engine throws away the compiled step and builds it
+// again: on the live island that cost more than the first simulated year itself. So on load every key is walked once
+// through a fraction and a string and back to its own value, which leaves each hidden class open to any value
+// before the step is first compiled. Values and key order are untouched: only speed depends on this.
+const LOOSE = '~';
+function loosen(o, depth) {
+  if (Array.isArray(o)) {
+    if (depth > 0) for (let i = 0; i < o.length; i++) { const v = o[i]; if (v !== null && typeof v === 'object') loosen(v, depth - 1); }
+    return;
+  }
+  if (ArrayBuffer.isView(o)) return;
+  for (const k of Object.keys(o)) {
+    const v = o[k];
+    o[k] = 0.5; o[k] = LOOSE; o[k] = v;
+    if (depth > 0 && v !== null && typeof v === 'object') loosen(v, depth - 1);
+  }
+}
+// the shared shapes start open too, so newborns, new fields and new buildings never narrow them again
+for (const make of [personShape, fieldShape, buildingShape]) { make({}); loosen(make({}), 0); }
 
 function addPerson(w, sex, ageYears, mother, father, home) {
   const id = w.nextId++, name = makeName(w); // name first, then the spot: both draw on rnd(w), in this order
@@ -9529,11 +9549,7 @@ const DAY_DROP = new Set(['shore', 'gather', 'home', 'fest', 'race', 'tale', 'wa
 function act(w, p, c, fx) {
   const a = ageY(w, p), h = c.hour;
   if (p.task && p.task.sea) { paddle(w, p, p.task, c, fx); return; } // out past the surf, nothing on land can call them
-  if (w.lost && w.lost.cur) { // someone is out in the fog: they wander, and everyone able goes looking
-    const L = w.lost.cur;
-    if (p.id === L.id) { lostWander(w, p, L); return; }
-    if (L.seen && a >= 14 && a < 65 && !p.sick && !p.hurt && !(w.horn && w.horn.hid === p.id)) { search(w, p, L); return; }
-  }
+  if (w.lost && w.lost.cur && lostAct(w, p, a)) return; // someone is out in the fog: they wander, and everyone able goes looking
   if (w.horn && w.horn.hid === p.id) { // keeping the fog horn at the hearth
     p.asleep = false;
     if (!p.task || p.task.k !== 'horn') { release(w, p); p.task = { k: 'horn', x: w.fire.x + 1, y: w.fire.y - 1, h: 99 }; }
@@ -9547,15 +9563,7 @@ function act(w, p, c, fx) {
     return;
   }
   if (w.vigil && w.vigil.cur && vigilAct(w, p, c)) return; // sitting the night out at the standing stones
-  if (w.smudge && w.smudge.on.length) { // out among the young grain, keeping a smoky fire going till dawn
-    const o = w.smudge.on.find((q) => q.id === p.id);
-    if (o) {
-      p.asleep = false;
-      if (!p.task || p.task.k !== 'smudge') { release(w, p); p.task = { k: 'smudge', x: o.x, y: o.y, h: 99 }; }
-      walk(w, p, o.x + 0.5, o.y + 0.5);
-      return;
-    }
-  }
+  if (w.smudge && w.smudge.on.length && smudgeAct(w, p)) return; // out among the young grain, keeping a smoky fire going till dawn
   // the woodyard is burning: the first hands to hear run with water, at any hour
   if (w.wy && w.wy.fi && w.wy.fi.seen && a >= 14 && a < 65 && !p.sick && !p.hurt && yardFight(w, p)) return;
   // wildfire: everyone able goes out with green branches, dawn to late evening
@@ -9568,39 +9576,7 @@ function act(w, p, c, fx) {
   const night = (h >= late && !warned) || h < (afraid ? 7 : 6) || (w.watch && w.watch.last === p.id && h < WATCH_REST) || (w.smudge && h < SMUDGE_REST && w.smudge.last.includes(p.id)); // the night's watcher sleeps late, and so do the smudgers
   const evening = h >= (afraid ? 16 : 18) && h < late;
   const storm = w.wx && w.wx.k === 'storm';
-  if (w.fest && w.fest.on === c.day && h >= FEST_FROM && h < FEST_TO && !p.sick) { // midsummer: everyone (who can stand) to the bonfire
-    const R = raceNow(w, c) ? w.fest.race : null, ri = R ? R.rs.findIndex((q) => q[0] === p.id) : -1;
-    if (ri >= 0) { // on the line, out to the stake, home to the fire
-      if (!p.task || p.task.k !== 'race') { // keep the place in the ring for afterwards
-        const ring = p.task && p.task.k === 'fest' ? p.task : null;
-        if (!ring) release(w, p);
-        p.task = { k: 'race', x: Math.floor(R.ex), y: Math.floor(R.ey), h: 99, f: ring };
-      }
-      p.asleep = false;
-      [p.x, p.y] = racePos(R, ri, h);
-      return;
-    }
-    if (p.task && p.task.k === 'race') p.task = p.task.f; // back to the same place in the ring
-    if (p.task && p.task.k !== 'fest') release(w, p);
-    if (!p.task) p.task = festSpot(w);
-    p.asleep = false;
-    walk(w, p, p.task.x + 0.5, p.task.y + 0.5);
-    return;
-  }
-  if (taleNow(w, c) && !p.sick) { // the longest night: everyone round the hearth to hear the tale
-    if (p.task && p.task.k !== 'tale') release(w, p);
-    if (!p.task) p.task = taleSpot(w, p);
-    p.asleep = false;
-    walk(w, p, p.task.x + 0.5, p.task.y + 0.5);
-    return;
-  }
-  if (wakeNow(w, c) && !p.sick && !p.hurt && w.street.wk.ids.includes(p.id)) { // sitting up in the hall with the dead
-    if (p.task && p.task.k !== 'wake') release(w, p);
-    if (!p.task) p.task = wakeSpot(w, p);
-    p.asleep = false;
-    walk(w, p, p.task.x + 0.5, p.task.y + 0.5);
-    return;
-  }
+  if (((w.fest && w.fest.on === c.day) || (w.tale && w.tale.on === c.day) || (w.street && w.street.wk)) && gatherAct(w, p, c, h)) return;
   const kept = w.cough != null && coughKept(w, p); // a whooping child, or the parent sitting with a small one
   if (night || storm || p.sick || kept) { // in a storm nobody works outdoors: they wait it out at home. The sick keep to their beds
     if (p.task && p.task.k !== 'home') release(w, p);
@@ -9619,23 +9595,7 @@ function act(w, p, c, fx) {
     const st = stallTask(w, p, c);
     if (st) { release(w, p); reserve(w, p, st); }
   }
-  if (warned) {
-    if (p.task && p.task.k !== 'tie' && !p.task.eve) release(w, p);
-    if (!p.task) { const t = prepTask(w, p); if (t) reserve(w, p, t); }
-    const t = p.task;
-    if (t) {
-      if (!walk(w, p, t.x + 0.5, t.y + 0.5)) return;
-      if (--t.h > 0) return;
-      finish(w, p, t, c, fx);
-      release(w, p);
-      return;
-    }
-    if (h >= 21) { // nothing left to do: to bed
-      const home = homeOf(w, p);
-      if (walk(w, p, home.x + 0.5 + (p.id % 3) * 0.25 - 0.25, home.y + 0.5)) p.asleep = p.home != null;
-      return;
-    }
-  }
+  if (warned && warnedAct(w, p, c, fx, h)) return;
   if (evening) {
     if (p.task && p.task.k !== 'gather') release(w, p);
     if (!p.task) {
@@ -9645,15 +9605,7 @@ function act(w, p, c, fx) {
     walk(w, p, p.task.x + 0.5, p.task.y + 0.5);
     return;
   }
-  if (p.mourn) { // the morning after a death in the family: to the graveside
-    const [d, s] = p.mourn;
-    if (c.day > d || (c.day === d && h >= MOURN_TO) || !w.yard) p.mourn = undefined;
-    else if (c.day === d && h >= MOURN_FROM && !(p.task && (p.task.k === 'hunt' || p.task.k === 'haul'))) {
-      if (!p.task || p.task.k !== 'mourn') { release(w, p); p.task = mournSpot(w, p, s); }
-      walk(w, p, p.task.x + 0.5, p.task.y + 0.5);
-      return;
-    }
-  }
+  if (p.mourn && mournAct(w, p, c, h)) return;
   if (w.squall && w.squall.cur && shoreWatch(w, p, a)) return; // the dugout is out in a squall: down to the landing to watch
   if (p.task) { const tk = p.task.k; if (DAY_DROP.has(tk) || (tk === 'herd' && !(w.goats && w.goats.hid === p.id))) p.task = null; }
   if (w.stones && w.stones.cur && stoneRope(w, p, c)) return; // on the ropes, dragging this summer's stone up to the ring
@@ -9671,15 +9623,7 @@ function act(w, p, c, fx) {
   if (!p.task && p.haul && !p.hurt) p.task = { k: 'haul', x: w.fire.x, y: w.fire.y - 1, h: 1, q: p.haul };
   if (!p.task && p.lg && w.wy && !p.hurt) p.task = { k: 'logs', x: w.wy.x + (p.id % WY_W), y: w.wy.y, h: 1 }; // the logs on the shoulder, to the woodyard
   if (!p.task) {
-    let tt;
-    if (a < 5) p.task = wander(w, p, homeOf(w, p).x, homeOf(w, p).y, 2, 3);
-    else if (a >= 5 && a < 14 && w.wx.bow && w.wx.bow.x != null && bowOn(w, c) && (p.id + c.day) % 3 < BOW_CHASE) p.task = bowTask(w, p) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
-    else if (a < 14 && w.snow && snowOk(w, c) && (p.id + c.day) % 3 < SNOW_PLAY) p.task = snowTask(w, p, c) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
-    else if (a < 14 && a >= WADE_AGE && w.wade && wadeOk(w, c, h) && (p.id + c.day) % 3 < (w.wx.k === 'heat' ? 2 : 1)) p.task = wadeTask(w, p) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
-    else if (a < 14 && a >= TURN_AGE && w.hay && w.hay.w.length && (p.id + c.day) % 3 < 2 && (tt = turnTask(w, p, c))) reserve(w, p, tt);
-    else if (a < 14) p.task = (a >= APP_AGE && learnTask(w, p)) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
-    else if (a >= 65 && !p.hurt && mktOn(w, c)) p.task = wander(w, p, w.fire.x, w.fire.y, 2, 3); // the old come out to watch the market
-    else if (a >= 65 || p.hurt) p.task = wander(w, p, homeOf(w, p).x, homeOf(w, p).y, 2, 4);
+    if (a < 14 || a >= 65 || p.hurt) idleTask(w, p, c, h, a);
     else reserve(w, p, w.jobs ? jobHands(w, p, pickTask(w, p, c)) : pickTask(w, p, c));
   }
   const t = p.task;
@@ -9687,6 +9631,106 @@ function act(w, p, c, fx) {
   if (t.k === 'paddle') { t.sea = 1; w.canoe.at = p.id; return; } // down at the boat: push off
   t.h--;
   if (t.h > 0) return;
+  arrive(w, p, t, c, fx);
+}
+
+// act() is split into small pieces so the engine compiles each on its own: a rare branch taken for the first time
+// (a midsummer, a storm warning, a mourner) rebuilds only its own small function, not the whole hourly walk.
+function lostAct(w, p, a) {
+  const L = w.lost.cur;
+  if (p.id === L.id) { lostWander(w, p, L); return true; }
+  if (L.seen && a >= 14 && a < 65 && !p.sick && !p.hurt && !(w.horn && w.horn.hid === p.id)) { search(w, p, L); return true; }
+  return false;
+}
+function smudgeAct(w, p) {
+  const o = w.smudge.on.find((q) => q.id === p.id);
+  if (!o) return false;
+  p.asleep = false;
+  if (!p.task || p.task.k !== 'smudge') { release(w, p); p.task = { k: 'smudge', x: o.x, y: o.y, h: 99 }; }
+  walk(w, p, o.x + 0.5, o.y + 0.5);
+  return true;
+}
+// midsummer, the longest night and a wake: everyone it calls goes to their place. true if p is spoken for
+function gatherAct(w, p, c, h) {
+  if (w.fest && w.fest.on === c.day && h >= FEST_FROM && h < FEST_TO && !p.sick) { // midsummer: everyone (who can stand) to the bonfire
+    const R = raceNow(w, c) ? w.fest.race : null, ri = R ? R.rs.findIndex((q) => q[0] === p.id) : -1;
+    if (ri >= 0) { // on the line, out to the stake, home to the fire
+      if (!p.task || p.task.k !== 'race') { // keep the place in the ring for afterwards
+        const ring = p.task && p.task.k === 'fest' ? p.task : null;
+        if (!ring) release(w, p);
+        p.task = { k: 'race', x: Math.floor(R.ex), y: Math.floor(R.ey), h: 99, f: ring };
+      }
+      p.asleep = false;
+      [p.x, p.y] = racePos(R, ri, h);
+      return true;
+    }
+    if (p.task && p.task.k === 'race') p.task = p.task.f; // back to the same place in the ring
+    if (p.task && p.task.k !== 'fest') release(w, p);
+    if (!p.task) p.task = festSpot(w);
+    p.asleep = false;
+    walk(w, p, p.task.x + 0.5, p.task.y + 0.5);
+    return true;
+  }
+  if (taleNow(w, c) && !p.sick) { // the longest night: everyone round the hearth to hear the tale
+    if (p.task && p.task.k !== 'tale') release(w, p);
+    if (!p.task) p.task = taleSpot(w, p);
+    p.asleep = false;
+    walk(w, p, p.task.x + 0.5, p.task.y + 0.5);
+    return true;
+  }
+  if (wakeNow(w, c) && !p.sick && !p.hurt && w.street.wk.ids.includes(p.id)) { // sitting up in the hall with the dead
+    if (p.task && p.task.k !== 'wake') release(w, p);
+    if (!p.task) p.task = wakeSpot(w, p);
+    p.asleep = false;
+    walk(w, p, p.task.x + 0.5, p.task.y + 0.5);
+    return true;
+  }
+  return false;
+}
+// a storm is called: the evening's work by firelight. true if p is spoken for
+function warnedAct(w, p, c, fx, h) {
+  if (p.task && p.task.k !== 'tie' && !p.task.eve) release(w, p);
+  if (!p.task) { const t = prepTask(w, p); if (t) reserve(w, p, t); }
+  const t = p.task;
+  if (t) {
+    if (!walk(w, p, t.x + 0.5, t.y + 0.5)) return true;
+    if (--t.h > 0) return true;
+    finish(w, p, t, c, fx);
+    release(w, p);
+    return true;
+  }
+  if (h >= 21) { // nothing left to do: to bed
+    const home = homeOf(w, p);
+    if (walk(w, p, home.x + 0.5 + (p.id % 3) * 0.25 - 0.25, home.y + 0.5)) p.asleep = p.home != null;
+    return true;
+  }
+  return false;
+}
+// the morning after a death in the family: to the graveside. true if p is spoken for
+function mournAct(w, p, c, h) {
+  const [d, s] = p.mourn;
+  if (c.day > d || (c.day === d && h >= MOURN_TO) || !w.yard) p.mourn = undefined;
+  else if (c.day === d && h >= MOURN_FROM && !(p.task && (p.task.k === 'hunt' || p.task.k === 'haul'))) {
+    if (!p.task || p.task.k !== 'mourn') { release(w, p); p.task = mournSpot(w, p, s); }
+    walk(w, p, p.task.x + 0.5, p.task.y + 0.5);
+    return true;
+  }
+  return false;
+}
+// children, the old and the hurt: play, chores and pottering about (only for a < 14, a >= 65 or hurt)
+function idleTask(w, p, c, h, a) {
+  let tt;
+  if (a < 5) p.task = wander(w, p, homeOf(w, p).x, homeOf(w, p).y, 2, 3);
+  else if (a >= 5 && a < 14 && w.wx.bow && w.wx.bow.x != null && bowOn(w, c) && (p.id + c.day) % 3 < BOW_CHASE) p.task = bowTask(w, p) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
+  else if (a < 14 && w.snow && snowOk(w, c) && (p.id + c.day) % 3 < SNOW_PLAY) p.task = snowTask(w, p, c) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
+  else if (a < 14 && a >= WADE_AGE && w.wade && wadeOk(w, c, h) && (p.id + c.day) % 3 < (w.wx.k === 'heat' ? 2 : 1)) p.task = wadeTask(w, p) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
+  else if (a < 14 && a >= TURN_AGE && w.hay && w.hay.w.length && (p.id + c.day) % 3 < 2 && (tt = turnTask(w, p, c))) reserve(w, p, tt);
+  else if (a < 14) p.task = (a >= APP_AGE && learnTask(w, p)) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
+  else if (a >= 65 && !p.hurt && mktOn(w, c)) p.task = wander(w, p, w.fire.x, w.fire.y, 2, 3); // the old come out to watch the market
+  else p.task = wander(w, p, homeOf(w, p).x, homeOf(w, p).y, 2, 4);
+}
+// the hours of a task are done at its spot: carry on to the next leg, or finish and let it go
+function arrive(w, p, t, c, fx) {
   if (t.k === 'chop' && w.wy) { // another cut at the same tree while the shoulder can take more
     finish(w, p, t, c, fx);
     const i = idx(t.x, t.y);
@@ -9710,7 +9754,24 @@ function act(w, p, c, fx) {
 function finish(w, p, t, c, fx) {
   if (p.tr && w.jobs) jobPractise(w, p, t.k);
   const pop = (text, color) => fx && fx.push({ x: t.x + 0.5, y: t.y, text, color });
-  if (t.k === 'harvest') {
+  // the longer ones live in their own functions (compiled on their own, like act's pieces)
+  if (t.k === 'harvest') harvestDone(w, p, t, pop);
+  else if (t.k === 'plant') {
+    const f = w.fields.find((o) => 'f' + o.id === t.key);
+    if (f && f.stage === 'fallow' && f.sa == null) {
+      const fr = f.fr != null;
+      f.stage = 'planted'; f.growth = 0; f.flat = f.root = f.fr = f.ru = f.rl = f.rg = f.lost = undefined; pop(fr ? 'sown again' : 'sown', 'muted');
+      if (fr && w.wx.k !== 'cold' && !w.fields.some((o) => o.fr != null)) log(w, 'The last of the frost-black fields is dug over and sown again.', 'good');
+    }
+  } else if (t.k === 'build') buildDone(w, p, t, pop);
+  else if (t.k === 'chop') chopDone(w, p, t, pop);
+  else if (t.k === 'logs' || t.k === 'split' || t.k === 'shed') wyDone(w, p, t, c, pop);
+  else if (t.k === 'clear') clearDone(w, t, pop);
+  else if (t.k === 'fence') fenceDone(w, p, t, pop);
+  else finishMore(w, p, t, c, pop);
+}
+function harvestDone(w, p, t, pop) {
+  {
     const f = w.fields.find((o) => 'f' + o.id === t.key);
     if (!f || f.stage !== 'ripe') return;
     const base = FIELD_YIELD * w.harvest * (1 - (f.lost || 0)), sl = soilOf(f);
@@ -9724,14 +9785,10 @@ function finish(w, p, t, c, fx) {
     deed(w, p, 'g', y);
     if (t.eve && w.lore) w.lore.g++;
     pop('+' + y, 'food');
-  } else if (t.k === 'plant') {
-    const f = w.fields.find((o) => 'f' + o.id === t.key);
-    if (f && f.stage === 'fallow' && f.sa == null) {
-      const fr = f.fr != null;
-      f.stage = 'planted'; f.growth = 0; f.flat = f.root = f.fr = f.ru = f.rl = f.rg = f.lost = undefined; pop(fr ? 'sown again' : 'sown', 'muted');
-      if (fr && w.wx.k !== 'cold' && !w.fields.some((o) => o.fr != null)) log(w, 'The last of the frost-black fields is dug over and sown again.', 'good');
-    }
-  } else if (t.k === 'build') {
+  }
+}
+function buildDone(w, p, t, pop) {
+  {
     const b = w.buildings.find((o) => 'b' + o.id === t.key);
     if (!b || b.progress >= 1) return;
     if (!b.dmg) { const hs = b.hands || (b.hands = []); if (!hs.includes(p.id)) hs.push(p.id); }
@@ -9754,7 +9811,10 @@ function finish(w, p, t, c, fx) {
       else log(w, 'A new house is finished.', 'good');
       housing(w);
     }
-  } else if (t.k === 'chop') {
+  }
+}
+function chopDone(w, p, t, pop) {
+  {
     const i = idx(t.x, t.y);
     if (w.tiles[i] !== T.FOREST) return;
     // a stool's poles are all cut at once, down to the stump; a tree near the village left too small to
@@ -9769,23 +9829,31 @@ function finish(w, p, t, c, fx) {
     if (stool) { w.copse.n++; w.copse.y += got; }
     if (w.wood[i] <= 0) { w.wood[i] = 0; if (!isStool(w, i)) setTile(w, i, T.GRASS); }
     pop('+' + got, 'wood');
-  } else if (t.k === 'logs' || t.k === 'split' || t.k === 'shed') {
-    wyDone(w, p, t, c, pop);
-  } else if (t.k === 'clear') {
+  }
+}
+function clearDone(w, t, pop) {
+  {
     const tt = tile(w, t.x, t.y);
     if ((tt !== T.GRASS && tt !== T.FOREST) || !needFields(w)) return;
     if (tt === T.FOREST) { const got = w.wood[idx(t.x, t.y)]; logsIn(w, got); w.wood[idx(t.x, t.y)] = 0; if (got) pop('+' + got, 'wood'); }
     const f = addField(w, { x: t.x, y: t.y });
     if (f && w.muck) { const yr = clock(w.t).year; if (w.muck.fy !== yr) { w.muck.fy = yr; w.muck.fn = 0; } w.muck.fn++; }
     if (f && w.fields.length % 10 === 0) log(w, `${w.fields.length} fields now ring the village.`, 'good');
-  } else if (t.k === 'fence') {
+  }
+}
+function fenceDone(w, p, t, pop) {
+  {
     const f = w.fields.find((o) => 'g' + o.id === t.key);
     if (!f || f.fence || w.timber < FENCE_COST) return;
     w.timber -= FENCE_COST; f.fence = 1;
     w.fauna.fences = (w.fauna.fences || 0) + 1;
     pop('fenced', 'wood');
     if (w.fauna.fences === 1) milestone(w, `${p.name} ties off the last hazel rod. The first fence on ${w.name} stands between the grain and the woods.`);
-  } else if (t.k === 'thatch') {
+  }
+}
+// the rest of the tasks, each short or handed on to its own system
+function finishMore(w, p, t, c, pop) {
+  if (t.k === 'thatch') {
     thatchDone(w, p, t, c, pop);
   } else if (t.k === 'rogue') {
     rogueDone(w, p, t, pop);
@@ -11540,6 +11608,7 @@ export function migrate(w) {
   w.people = reshape(w.people, personShape);
   w.fields = reshape(w.fields, fieldShape);
   w.buildings = reshape(w.buildings, buildingShape);
+  loosen(w, 5);
   return w;
 }
 

@@ -1020,3 +1020,15 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The open heap sprite sits on the first free grass tile beside a granary; a house or field built there moves it.
 - Verify margin is still the tightest limit: ~1460-1500 ms/yr wall on the live world (one run hit exactly 1500 and
   failed). The next visit should seriously consider the shared task shape or a night fast path before adding anything.
+- Warm-up pass done (no behaviour change, fingerprints identical). Verify had reached 1526 ms/yr and failed; now ~1290.
+  Most of the excess was the first simulated year (2.5 s CPU vs ~0.5 s for later years): V8 compiled act() 10 times
+  and threw away 10 more compiles because loaded JSON objects kept changing field kinds. migrate() now runs loosen(w)
+  so every key starts open, and act()/finish() are split into small pieces (gatherAct, warnedAct, mournAct, idleTask,
+  arrive, harvestDone, buildDone, chopDone, clearDone, fenceDone, finishMore) so a first-time branch recompiles only
+  its own piece. Findings for the next speed visit:
+  - A night fast path (skip act() for sleepers already lying at home) was tried and measured: no gain. act() on a
+    sleeper is cheap; the cost is the daytime path.
+  - Task objects still come from ~60 literal sites with different shapes, so t.x/t.y/t.k reads in act/walk are
+    megamorphic (~3% on one line alone). A taskShape(k, x, y, h, ...) builder like personShape is the next real win.
+  - This host runs wall at ~2x CPU (throttled); measure with process.cpuUsage() and scripts/_*.mjs, not wall time.
+  - Tracing: `node --trace-opt --trace-deopt-verbose` piped into a small counter shows which functions recompile.
