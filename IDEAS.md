@@ -1086,3 +1086,17 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A dog kept at the sty in the rut (the dogs already drive the boar off 35% of the time when free).
   - The boar's trail: hunters only spear it if there are 3+ boars (HUNT_KEEP); on Hais the herd sits at 2, so it is
     never taken. A named old boar that comes back every rut, like the lone wolf or the bear, would fit.
+- The jetty has a trader now (w.land.tr, p.sk.trade; haggle() scales the rate 0.9..1.2; the boat waits for the trader
+  until TRADE_WAIT and for any bargain until LAND_LATE). Answers it invites:
+  - An apprentice who goes down with the trader, like the sky reader's, so a skilled trader's death is not a reset.
+  - A practised trader could ask the far isle for what the island lacks (more hides before winter, an axe when the
+    axes wear out) so the boats bring it, or learn their harvest early and hold grain back for a thin year's price.
+  - Haggling too hard could sour the far isle: a master trader who keeps knocking grain off might see fewer boats,
+    or a quarrel at the lean-to that feeds the feud system.
+  - The trader could be drawn on the jetty end at the boat's arrival, a hand raised.
+  - Most bargains are still small (want-limited): the island only buys hides, axes, salt and amber up to a few kept
+    in hand. A wider list (good flint, seed corn after a blight, a ram or billy for the herd) would give the skill weight.
+  - When the stores are under LAND_KEEP x pop, a deal is paid half in jars and jugs and the rest is never asked for
+    (landTrade pays no grain then). The far isle could refuse, or take a promise to be paid after harvest.
+  - Name clash: wordMatch can bring a far-isle partner with the same name as the islander they meet ("Dorol came
+    over to meet Dorol"); makeName should skip the name of the one sent for.
