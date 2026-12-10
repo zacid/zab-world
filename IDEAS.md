@@ -1100,3 +1100,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     (landTrade pays no grain then). The far isle could refuse, or take a promise to be paid after harvest.
   - Name clash: wordMatch can bring a far-isle partner with the same name as the islander they meet ("Dorol came
     over to meet Dorol"); makeName should skip the name of the one sent for.
+- The goat cull counts the resting clover now (goatGraze: LEA_CARRY tiles per resting field in reach; w.lea.gc/gs/gsy).
+  Answers it invites:
+  - The extra goats are kept on grain in winter because the hay stack is cut from the same shrinking grass and runs out
+    by spring on Hais. Hay could also be cut from the clover on the lea before it is dug under (clover hay).
+  - The herd now swings with the rest years (8 -> 12-14 -> 8). The elders could keep the spared ones only if they
+    mean to rest fields again next year, or sell the surplus kids to the far isle at the jetty instead of the pot.
+  - goatGraze still counts grass in a fixed 17x17 square; open ground that the herder actually reaches (GOAT_REACH,
+    line of land) would be fairer for a pen near the shore.
