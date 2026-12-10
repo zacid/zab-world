@@ -1124,3 +1124,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The far ground is never fished out by seals; seals following the bold out there would close the loop.
   - The timid could still dig the dugout and mend it, or keep the fire on the landing for whoever is out.
   - The bold at the far ground might sight the far isle's boats or a whale first and bring word in.
+- Ergot / the cold fire is done (w.ergot { k, n, d, all, lost, y, yd, t spurred grain in store, g, sy, h, who }, f.eg wet
+  days in the ear, p.eg 1 while ill or the tick they are spared until; ERGOT_* in sim.js). Nothing stops it yet. Answers it invites:
+  - Picking the spurs: after a second outbreak the healer ties the cold fire to the black spurs. Children sit at the
+    threshing floor and pick them out (a task, like the hay turners), cutting w.ergot.t; skill could grow with practice.
+  - Sieve or winnow: a basket sieve or winnowing in the wind takes out most spurs at a small cost in grain.
+  - Spurred grain fed to the pigs or brewed into ale instead (it should still poison them: a sick sow, a bad brew).
+  - A wet ripening could send the reapers out early (sky lore: cut before the spell), so fewer fields reach ERGOT_WET.
+  - Survivors of a long case could lose toes or fingers (lame, slower walking) and be named for it in tales.
+  - Late world (300+ people, 600+ fields) has big outbreaks of 40-80 cases; a fix above would trim those.
+  - The fits and visions could tie into tempers (a quick temper raving starts a spat) or the stones vigil (seen as an omen).

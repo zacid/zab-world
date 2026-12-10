@@ -106,6 +106,7 @@ function doing(p) {
 }
 function doingNow(p) {
   const a = Math.floor(S.ageY(w, p));
+  if (p.sick && p.eg === 1) return p.asleep ? 'crying out at things that are not there' : 'abed with the cold fire, hands and feet burning';
   if (p.sick) return p.asleep ? 'tossing with fever' : 'laid up with fever';
   if (p.cg && a < 14) return p.asleep ? 'whooping in the night' : a < 1 ? 'a baby with the whooping cough' : 'kept by the door with the whooping cough';
   const T = p.asleep && trystNow();
@@ -600,6 +601,8 @@ function drawTerrain() {
         if (thin(r, k)) { px(tc, X + k * 2, Y + r * 2 + 1, '#c9a845'); continue; } // a short, light ear
         px(tc, X + k * 2, Y + r * 2, '#e6c14a', 1, 2); px(tc, X + k * 2, Y + r * 2, '#f7dc78');
       }
+      const sp = S.ergotShare(f); // ergot after a wet summer: black spurs poking out of the ears, more the worse it is
+      for (let k = 0; sp > 0 && k < 2 + Math.round(sp * 20); k++) { const hh = S.hash(f.x * 13 + k, f.y * 13 + k, 71); px(tc, X + ((hh * 4) | 0) * 2 + 1, Y + ((((hh * 64) | 0) % 4) * 2), '#1c1418', 1, 2); }
     } else if (f.stage === 'harvested') {
       for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) px(tc, X + k * 2, Y + r * 2 + 1, '#b59b5c');
     } else if (f.flat) { // storm-flattened grain lying in the mud
@@ -1041,7 +1044,7 @@ function heapAt(mx, my) {
 function muckAt(mx, my) { // a mucked or worn field under the pointer
   if (!w.muck && !w.blaze) return null;
   const x = Math.floor(mx), y = Math.floor(my);
-  return w.fields.find((f) => (f.mk || (f.sl != null && (w.muck || f.sl > 100))) && f.x === x && f.y === y) || null;
+  return w.fields.find((f) => (f.mk || S.ergotShare(f) > 0 || (f.sl != null && (w.muck || f.sl > 100))) && f.x === x && f.y === y) || null;
 }
 function soilWord(sl) { return sl > 100 ? 'rich with ash' : sl >= 97 ? 'in good heart' : sl >= S.SOIL_TIRED ? 'a little worn' : sl >= 75 ? 'tired' : 'worn out'; }
 function drawPen(pal) {
@@ -2105,7 +2108,10 @@ function frame() {
     if (p.sick && !moving) { // lying in the doorway under a blanket, a pale face, now and then a shiver
       const sh = Math.floor(now / 700 + p.id) % 5 === 0 ? 1 : 0;
       px(sc, X - 1 + sh, Y + 2, '#c9d4a8'); px(sc, X + sh, Y + 2, '#7d6a52', 4, 2); px(sc, X + 1 + sh, Y + 2, '#a08868', 2, 1);
-      if (Math.floor(now / 2600 + p.id * 0.7) % 3 === 0) px(sc, X - 1, Y, 'rgba(183,201,138,0.7)'); // breath in the cold
+      if (p.eg === 1) { // the cold fire: a flushed face, a fit of twitching now and then, hands and feet burning red at the blanket's ends
+        const fit = Math.floor(now / 300 + p.id * 1.3) % 9 < 2 ? (Math.floor(now / 90) & 1) : 0;
+        px(sc, X - 1 + sh + fit, Y + 2, '#d98a7a'); px(sc, X + 4 + sh, Y + 3, '#c4503c'); px(sc, X + 4 + sh, Y + 2, '#e06a48');
+      } else if (Math.floor(now / 2600 + p.id * 0.7) % 3 === 0) px(sc, X - 1, Y, 'rgba(183,201,138,0.7)'); // breath in the cold
       shown.push({ p, x, y });
       continue;
     }
@@ -2616,6 +2622,7 @@ function frame() {
         : best.mk
         ? `<b>${best.wk ? 'Weeded field' : 'Mucked field'}</b><br>${best.stage === 'planted' ? 'the grain comes up thick and dark' : best.stage === 'ripe' ? 'heavy ears, ready to cut' : best.wk ? 'forked over with storm weed from the strand' : 'forked over with muck from the pen'} · soil ${soilWord(sl)}<br><span class="m">${sl}% of full strength, ${best.mk} put back by the ${best.wk ? 'weed' : 'muck'}</span>`
         : `<b>${worn ? 'Tired field' : 'Field'}</b><br>soil ${worn ? `<span class="bad">${soilWord(sl)}</span>` : soilWord(sl)}${best.stage === 'ripe' || best.stage === 'planted' ? (worn ? ' · the grain stands thin' : '') : ''}<br><span class="m">${sl}% of full strength · each harvest takes some out; muck or a rest puts it back</span>`;
+      if (S.ergotShare(best) > 0 && (best.stage === 'ripe' || best.stage === 'planted')) tip.innerHTML += `<br><span class="bad">black spurs among the ears</span> <span class="m">· stood wet ${best.eg} days in the ear · about ${Math.round(S.ergotShare(best) * 100)}% of its grain</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = stoolAt(mx, my)) != null) {
       const v = w.wood[best], K = w.copse;
@@ -3423,7 +3430,7 @@ function updatePanels() {
   const lc = S.clock(Math.max(0, w.t - 1)); // the hour now under way (the island is worked out one hour ahead)
   $('when').innerHTML = `Year ${lc.year} · ${S.SEASONS[lc.season]}, day ${lc.dos} · ${String(lc.hour).padStart(2, '0')}:00 · <span class="wx ${wxNow()}">${sky}</span>` + (s.hour >= 18 || s.hour < 6 ? ` · <span class="m">${S.moonName(Math.max(0, s.hour < 6 ? c.day - 1 : c.day))}</span>` : '') + (s.rainbow ? ` · <span class="fest">a rainbow${s.rainbowChasers ? `, ${s.rainbowChasers === 1 ? 'a child runs' : `${s.rainbowChasers} children run`} to find its end` : ''}</span>` : '') + (s.stormCalled ? ` · <span class="bad">${esc(s.skyReader)} reads the sky: a storm by morning</span>` : '') + (s.festival ? ' · <span class="fest">midsummer fire</span>' : '') + (s.racing ? ` · <span class="fest">${s.racing} running the race</span>` : s.raceWin ? ` · <span class="fest">${esc(s.raceWin)} wears the oak wreath</span>` : '') + (s.blaze ? ' · <span class="bad">wildfire</span>' : '') + (s.raiders && s.raiders !== 'gone' ? ` · <span class="bad">${s.raiders === 'in' ? 'a dugout creeps in from the dark' : s.raiders === 'ashore' ? 'raiders at the granary' : s.raiders === 'flee' ? 'raiders driven off' : 'the raiders row away'}</span>` : '') + (S.taleNow(w, c) ? ` · <span class="fest">the longest night${s.teller ? `: ${esc(s.teller)} tells a tale` : ''}</span>` : '');
   $('res').innerHTML = resPanel([
-    ['pop', 'People', `${s.pop} <span class="m">(${s.children} young${s.incomers ? `, ${s.incomers} came over` : ''})</span>` + (s.incBoat === 'in' ? ' <span class="fest">a household from the far isle coming over</span>' : '') + (s.sick ? ` <span class="bad">${s.sick} sick</span>` : '') + (s.coughing ? ` <span class="bad">${s.coughing} whooping${s.nursing ? `, ${s.nursing} sitting up with them` : ''}</span>` : '') + (s.lost ? ` <span class="bad">${esc(s.lost)} lost in the fog</span>` : '') + (s.quarrel ? ` <span class="bad">feud: ${esc(s.quarrel)}${s.quarrelHot && s.quarrelHot.length ? ` (${esc(s.quarrelHot.join(' and '))} quick to anger)` : ''}${s.bruised ? `, ${s.bruised} laid up after a fight` : ''}${s.lovers ? `; ${esc(s.lovers)} caught meeting across it` : ''}</span>` : '') + (s.loversOut ? ' <span class="fest">two out after dark</span>' : '')],
+    ['pop', 'People', `${s.pop} <span class="m">(${s.children} young${s.incomers ? `, ${s.incomers} came over` : ''})</span>` + (s.incBoat === 'in' ? ' <span class="fest">a household from the far isle coming over</span>' : '') + (s.sick ? ` <span class="bad">${s.sick} sick</span>` : '') + (s.burning ? ` <span class="bad">${s.burning} with the cold fire</span>` : '') + (s.coughing ? ` <span class="bad">${s.coughing} whooping${s.nursing ? `, ${s.nursing} sitting up with them` : ''}</span>` : '') + (s.lost ? ` <span class="bad">${esc(s.lost)} lost in the fog</span>` : '') + (s.quarrel ? ` <span class="bad">feud: ${esc(s.quarrel)}${s.quarrelHot && s.quarrelHot.length ? ` (${esc(s.quarrelHot.join(' and '))} quick to anger)` : ''}${s.bruised ? `, ${s.bruised} laid up after a fight` : ''}${s.lovers ? `; ${esc(s.lovers)} caught meeting across it` : ''}</span>` : '') + (s.loversOut ? ' <span class="fest">two out after dark</span>' : '')],
     ['food', 'Grain', (s.food > s.safe ? `${s.food.toLocaleString()} <span class="m">(${(s.food - s.safe).toLocaleString()} rotting)</span>` : s.food.toLocaleString()) + (() => { // how long the stores last, and whether that is enough to raise another child on
       if (!s.pop) return '';
       const days = Math.floor(s.food / s.pop), left = S.harvestIn(c.doy), waiting = w.people.filter((p) => S.birthWait(w, p)).length;
@@ -3621,7 +3628,7 @@ const pl = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 const HARD = [
   ['storms', (h) => (h.storms || 0) + (h.squalls || 0) + (h.tides || 0) * 5, (h) => [h.storms && pl(h.storms, 'storm day', 'storm days'), h.flattened && pl(h.flattened, 'field flattened', 'fields flattened'), h.squalls && pl(h.squalls, 'squall at sea', 'squalls at sea'), h.tides && pl(h.tides, 'storm tide over the low ground', 'storm tides over the low ground')]],
   ['fog', (h) => h.fog || 0, (h) => [h.fog && pl(h.fog, 'fog day', 'fog days'), h.lost && pl(h.lost, 'search in the fog', 'searches in the fog')]],
-  ['sickness', (h) => (h.sick || 0) + (h.coughs || 0), (h) => [h.sick && `${h.sick} fell sick with fever`, h.coughs && pl(h.coughs, 'child whooping', 'children whooping'), h.coughDied && pl(h.coughDied, 'baby lost to the cough', 'babies lost to the cough')]],
+  ['sickness', (h) => (h.sick || 0) + (h.coughs || 0) + (h.fire || 0), (h) => [h.sick && `${h.sick} fell sick with fever`, h.fire && `${h.fire} down with the cold fire${h.fireDied ? `, ${h.fireDied} died of it` : ''}`, h.coughs && pl(h.coughs, 'child whooping', 'children whooping'), h.coughDied && pl(h.coughDied, 'baby lost to the cough', 'babies lost to the cough')]],
   ['beasts', (h) => (h.wolves || 0) + (h.raids || 0) + (h.pens || 0) + (h.lone || 0) + (h.goatsLost || 0) + (h.bear || 0), (h) => [h.wolves && pl(h.wolves, 'wolf attack', 'wolf attacks'), h.lone && pl(h.lone, 'lone wolf attack', 'lone wolf attacks'), h.bear && pl(h.bear, 'night the bear came in', 'nights the bear came in'), h.raids && pl(h.raids, 'boar raid', 'boar raids'), h.pens && pl(h.pens, 'wolf night at the pen', 'wolf nights at the pen'), h.goatsLost && pl(h.goatsLost, 'goat lost', 'goats lost')]],
   ['fields', (h) => (h.flattened || 0) + (h.frosted || 0) + (h.rusted || 0) + (h.salted || 0) + (h.burnt ? 1 : 0), (h) => [h.frosted && pl(h.frosted, 'field killed by frost', 'fields killed by frost'), h.salted && pl(h.salted, 'field drowned by the sea', 'fields drowned by the sea'), h.rusted && pl(h.rusted, 'field rusted', 'fields rusted'), h.burnt && pl(h.burnt, 'acre burnt', 'acres burnt')]],
   ['grain', (h) => (h.rats || 0) + (h.stolen || 0) + (h.rooks || 0), (h) => [h.rats && `${h.rats} grain to rats`, h.stolen && `${h.stolen} grain stolen`, h.rooks && `${h.rooks} grain to rooks`]],
