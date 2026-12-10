@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 100;
+export const SIM_VERSION = 101;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -302,6 +302,18 @@ const LEA_SHARE = 4;         // at most one field in this many rests in a year
 const LEA_HARVEST = 1;       // the harvest the elders count on from the sown fields (never more than this year's spring promises)
 const LEA_SPOIL = 0.85;      // share of the stores they count on still being there
 export const SOIL_LEA = 8;   // strength the turned-under clover gives back
+// Grazed lea: a herder takes the goats out onto the clover of a resting field within reach of the pen (spring to
+// autumn), instead of the thin grass by the wattle. Each goat-hour on the clover leaves dung on it, dug under with the
+// green next spring for up to LEA_DUNG_MAX more strength, and a day on clover fills the udders. w.lea gains
+// gz goat-hours ever, gy this year, gd soil from dung ever, gk extra milk ever, ch goat-hours since the last milking,
+// gf tick first grazed (null); f.lg is a resting field's goat-hours; G.at.l/f mark the herd's patch as a lea field.
+export const LEA_REACH = 12;      // how far from the pen the herder will take the goats to a resting field
+const LEA_GO = 0.6;               // chance a fresh patch is the clover, when there is a resting field in reach
+const LEA_ON = 0.75;              // share of the herd that crops the clover itself (the rest pick at the verge)
+export const LEA_DUNG = 0.01;    // strength a goat-hour of dung gives back at the digging
+export const LEA_DUNG_MAX = 7;    // the most dung can give one field, on top of the clover
+const LEA_MILK = 0.3;             // more milk on a day spent wholly on clover
+const LEA_FRESH = () => ({ gz: 0, gy: 0, gd: 0, gk: 0, ch: 0, gf: null, gt: -1 }); // gt: year the herd was last first taken out
 const MUCK_WORK = 3;         // hours to fork a field over
 // Wrack: once the tired ground has been seen, every storm casts weed up on the strand nearest the fields
 // (w.muck.wr). Idle hands carry it up in baskets to the tired bare fields nearest that beach, so the shore
@@ -765,7 +777,7 @@ const personShape = (o) => ({
 });
 const fieldShape = (o) => ({
   id: o.id, x: o.x, y: o.y, stage: o.stage, growth: o.growth, rg: o.rg, rl: o.rl, ru: o.ru, fr: o.fr, burnt: o.burnt,
-  lost: o.lost, root: o.root, flat: o.flat, mk: o.mk, fence: o.fence, hg: o.hg, sa: o.sa, sw: o.sw, sl: o.sl, wk: o.wk, rs: o.rs,
+  lost: o.lost, root: o.root, flat: o.flat, mk: o.mk, fence: o.fence, hg: o.hg, sa: o.sa, sw: o.sw, sl: o.sl, wk: o.wk, rs: o.rs, lg: o.lg,
 });
 const buildingShape = (o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, progress: o.progress, hands: o.hands, dmg: o.dmg, tie: o.tie, burnt: o.burnt, th: o.th, tp: o.tp, tr: o.tr, gd: o.gd, gp: o.gp, gq: o.gq, sd: o.sd, dk: o.dk });
 // rebuild a list loaded from JSON in the shared shape, keeping any key the shape does not know about
@@ -977,17 +989,23 @@ function rationPlan(w, m, doy) {
 // the new year: last year's lea is dug under, and if the stores are deep the most worn fields are left to rest
 function leaYear(w, c) {
   if (!w.muck || !w.muck.tn) return; // nobody has seen tired ground yet
-  let L = w.lea, dug = 0, back = 0;
+  let L = w.lea, dug = 0, back = 0, dung = 0, grazed = 0;
   for (const f of w.fields) {
     if (f.rs == null) continue;
-    f.rs = undefined; dug++;
+    const lg = f.lg || 0;
+    f.rs = undefined; f.lg = undefined; dug++;
+    if (lg) grazed++;
     const s = soilOf(f);
     if (s >= 100) continue;
-    const n = Math.min(100, s + SOIL_LEA);
-    back += n - s; f.sl = n >= 99.95 ? undefined : Math.round(n * 100) / 100;
+    const add = Math.min(LEA_DUNG_MAX, Math.round(lg * LEA_DUNG * 100) / 100);
+    const n = Math.min(100, s + SOIL_LEA + add);
+    back += n - s; dung += Math.min(add, n - s); f.sl = n >= 99.95 ? undefined : Math.round(n * 100) / 100;
   }
-  if (L) { L.y = 0; L.g = Math.round((L.g + back) * 100) / 100; }
-  if (dug) log(w, `The clover on ${plural(dug, 'rested field', 'rested fields')} is dug under for the sowing. The ground comes up dark and crumbly.`, 'good');
+  if (L) {
+    L.y = 0; L.g = Math.round((L.g + back) * 100) / 100;
+    if (L.gz != null) { L.gd = Math.round((L.gd + dung) * 100) / 100; L.gy = 0; }
+  }
+  if (dug) log(w, `The clover on ${plural(dug, 'rested field', 'rested fields')} is dug under for the sowing.${grazed ? ` The goats' droppings go under with it on ${grazed === dug ? (dug === 1 ? 'it' : 'all of them') : `${grazed} of them`}.` : ''} The ground comes up dark and crumbly.`, 'good');
   const pop = w.people.length, need = pop * DAYS_PER_YEAR;
   if (!pop || w.food < need * LEA_STORES || w.harvest < LEA_DRY) return;
   const H = w.hist.yearly, led = H.length ? H[H.length - 1].led : null;
@@ -1009,7 +1027,7 @@ function leaYear(w, c) {
   if (!n) return;
   const eld = w.people.reduce((a, p) => (!a || p.born < a.born ? p : a), null), nm = eld ? eld.name : 'The eldest';
   if (!L) {
-    w.lea = L = { n: 0, y: 0, g: 0, m: w.t, nm };
+    w.lea = L = { n: 0, y: 0, g: 0, m: w.t, nm, ...LEA_FRESH() };
     const rot = w.heap || (w.damp && w.damp.ly > 0);
     milestone(w, `${eld ? `${nm}, the eldest,` : nm} walks the field edges on the first morning of the year, prodding the worn ground with a stick. The granary is full to the rafters${rot ? ' and the overflow is going mouldy under its sacking' : ''}, and still the thinnest fields are sown every spring for a light, short crop. ${nm} says ${plural(n, 'field', 'fields')} will not be sown this year. Let the clover and the grass have ${n > 1 ? 'them' : 'it'}; next spring the green will be dug under and the ground will be strong again. ${w.name} learns to rest its fields.`);
   } else log(w, `The stores are deep. ${nm} picks out the ${plural(n, 'most worn field', 'most worn fields')} to lie under clover this year.`, 'info');
@@ -1119,7 +1137,7 @@ function daily(w, c, fx) {
   // new year
   if (c.doy === 0) {
     if (c.year > 1) {
-      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}) } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) });
+      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}) } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) });
       log(w, `Year ${c.year - 1} ends: ${pop} people, ${w.stats.yb} born, ${w.stats.yd} died, ${w.stats.yh} grain harvested.`, 'year');
     }
     w.stats.yb = w.stats.yd = w.stats.yh = w.stats.ys = w.stats.yf = 0;
@@ -6083,8 +6101,13 @@ function goatDay(w, c) {
   }
   let grown = 0;
   for (const g of G.herd) if (w.t - g.b >= TICKS_PER_YEAR && g.lm == null) grown++; // a lame goat gives no milk and does not kid
+  const LA = w.lea && w.lea.gz != null ? w.lea : null;
+  let clover = 0; // yesterday's share of the herd's day spent cropping clover
+  if (LA) { clover = grown ? Math.min(1, LA.ch / (grown * (GOAT_HOME - GOAT_OUT) * LEA_ON)) : 0; LA.ch = 0; }
   if (c.season < 2 && grown) {
-    const milk = Math.round(grown * GOAT_MILK * (1 - thirst(w) * SPRING_MILK) * 10) / 10, kept = w.cheese ? cheeseMilk(w, milk) : 0;
+    const base = grown * GOAT_MILK * (1 - thirst(w) * SPRING_MILK), more = base * LEA_MILK * clover;
+    if (more) LA.gk = Math.round((LA.gk + more) * 10) / 10;
+    const milk = Math.round((base + more) * 10) / 10, kept = w.cheese ? cheeseMilk(w, milk) : 0;
     w.food = Math.round((w.food + milk - kept) * 100) / 100; gl(w, 'k', milk - kept); G.ym = Math.round((G.ym + milk) * 10) / 10; G.milk = Math.round((G.milk + milk) * 10) / 10;
   }
   if (c.season === 3 && n) { // winter: hay off the stack first, then grain from the stores, if there is grain to spare
@@ -7802,8 +7825,21 @@ function goatHour(w, c) {
   const herder = G.hid != null ? aliveId(w, G.hid) : null;
   const minded = !!(herder && !herder.sick && !herder.hurt && (h === GOAT_OUT || (herder.task && herder.task.k === 'herd')));
   const m = penMid(G);
+  let lf = null; // the resting field the herd is cropping, while it is still resting
+  if (G.at && G.at.l) { lf = w.fields.find((o) => o.id === G.at.f && o.rs != null) || null; if (!lf) G.at = null; }
   if (!out) G.at = null;
   else if (!G.at || --G.ah <= 0) { // the herd drifts to a fresh patch of grass every few hours
+    G.at = null; lf = null;
+    if (minded && c.season < 3 && w.lea && w.lea.gz != null && w.lea.y > 0 && rnd(w) < LEA_GO) { // or the herder takes it out onto the clover
+      const ls = w.fields.filter((o) => o.rs != null && o.stage === 'fallow' && d2(o.x + 0.5, o.y + 0.5, m.x, m.y) <= LEA_REACH * LEA_REACH && lineOfLand(w, m.x, m.y, o.x + 0.5, o.y + 0.5));
+      if (ls.length) {
+        lf = ls[ri(w, ls.length)];
+        G.at = { x: lf.x, y: lf.y, l: 1, f: lf.id }; G.ah = 3 + ri(w, 3);
+        leaGrazeFirst(w, herder, c);
+      }
+    }
+  }
+  if (out && !G.at) {
     G.at = { x: Math.floor(m.x), y: G.pen.y + PEN_H };
     for (let k = 0; k < 8; k++) {
       const x = Math.floor(m.x) + ri(w, GOAT_REACH * 2 + 1) - GOAT_REACH, y = Math.floor(m.y) + ri(w, GOAT_REACH * 2 + 1) - GOAT_REACH;
@@ -7822,10 +7858,11 @@ function goatHour(w, c) {
       continue;
     }
     g.out = 1;
-    if (minded && g.tx != null && tile(w, g.tx, g.ty) === T.FIELD) g.tx = null; // the herder turns it back
+    if (minded && g.tx != null && tile(w, g.tx, g.ty) === T.FIELD && !(lf && g.tx === lf.x && g.ty === lf.y)) g.tx = null; // the herder turns it back
     if (g.tx == null) {
       let tx = G.at.x, ty = G.at.y;
-      for (let tries = 0; tries < 4; tries++) {
+      const crop = !!(lf && minded && rnd(w) < LEA_ON); // heads down in the clover; the rest pick along the verge
+      for (let tries = 0; tries < 4 && !crop; tries++) {
         const x = minded ? G.at.x + ri(w, 5) - 2 : Math.floor(m.x) + ri(w, GOAT_REACH * 2 + 1) - GOAT_REACH;
         const y = minded ? G.at.y + ri(w, 5) - 2 : Math.floor(m.y) + ri(w, GOAT_REACH * 2 + 1) - GOAT_REACH;
         const t = tile(w, x, y);
@@ -7835,6 +7872,9 @@ function goatHour(w, c) {
     }
     const far = d2(g.x, g.y, g.tx + 0.5, g.ty + 0.5) > 9;
     if (!moveToward(g, g.tx + 0.2 + (g.id % 3) * 0.3, g.ty + 0.2 + (g.id % 2) * 0.5, far ? SPEED : GOAT_SPEED)) continue;
+    if (lf && g.tx === lf.x && g.ty === lf.y) { // an hour on the clover: dung on the ground, milk in the udder
+      lf.lg = (lf.lg || 0) + 1; const L = w.lea; L.gz++; L.gy++; L.ch++;
+    }
     if (!minded) { // nobody to stop them: a mouthful of the young grain
       const fx = Math.floor(g.x), fy = Math.floor(g.y);
       if (tile(w, fx, fy) === T.FIELD) {
@@ -7845,6 +7885,18 @@ function goatHour(w, c) {
     }
     if (--g.h <= 0) g.tx = null;
   }
+}
+// the first time the herd is taken onto the clover, and the first time each year after
+function leaGrazeFirst(w, herder, c) {
+  const L = w.lea;
+  if (L.gt === c.year) return;
+  L.gt = c.year;
+  const nm = herder ? herder.name : 'The herder';
+  if (L.gf == null) {
+    L.gf = w.t;
+    milestone(w, `The grass by the goat pen is cropped to the roots, and out past it the rested fields stand ankle-deep in clover with nothing eating it. ${nm} opens the wattle and drives the herd out along the field edges onto the green. ` +
+      `The goats put their heads down and do not lift them all morning. That evening the milk comes foaming over the rim of the pail, and the clover is left trodden and spattered with droppings that will go under with it at the digging. ${w.name} grazes its resting fields.`);
+  } else log(w, `${nm} takes the goats out onto the clover on the resting fields again.`, 'good');
 }
 function herdTask(w, p) {
   const G = w.goats;
@@ -11946,6 +11998,12 @@ const MIGRATIONS = {
     L.ri = r.id; L.rd = r.name;
     if (skillOf(r, 'sky') < 75) (r.sk || (r.sk = {})).sky = 75;
   },
+  // v100 -> v101: the goats graze the resting fields (w.lea gains gz, gy, gd, gk, ch, gf, gt; f.lg goat-hours on a lea)
+  100: (w) => {
+    const L = w.lea;
+    if (!L) return;
+    for (const [k, v] of Object.entries(LEA_FRESH())) if (L[k] === undefined) L[k] = v;
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -12103,6 +12161,9 @@ export function summary(w) {
     pigSwill: w.pigs ? Math.round(w.pigs.ye) : 0, pigRooted: w.pigs ? w.pigs.yr : 0, pigOut: !!(w.pigs && w.pigs.o), pigKills: w.pigs ? w.pigs.k : 0,
     pigKillIn: w.pigs ? (PIG_KILL_DOY - clock(w.t).doy + DAYS_PER_YEAR) % DAYS_PER_YEAR : 0,
     lea: !!w.lea, leaNow: w.fields.filter((f) => f.rs != null).length, leaEver: w.lea ? w.lea.n : 0, leaBack: w.lea ? Math.round(w.lea.g) : 0,
+    leaGrazing: !!(w.goats && w.goats.at && w.goats.at.l && w.goats.herd.some((g) => g.out && g.tx === w.goats.at.x && g.ty === w.goats.at.y)),
+    leaGrazed: w.lea && w.lea.gf != null ? Math.round(w.lea.gz / (GOAT_HOME - GOAT_OUT)) : 0, leaGrazedYear: w.lea && w.lea.gf != null ? Math.round(w.lea.gy / (GOAT_HOME - GOAT_OUT)) : 0,
+    leaDung: w.lea && w.lea.gd ? Math.round(w.lea.gd) : 0, leaMilk: w.lea && w.lea.gk ? Math.round(w.lea.gk) : 0,
     lame: w.goats ? w.goats.herd.filter((g) => g.lm != null).length : 0, rots: w.rot ? w.rot.n : 0, rotLame: w.rot ? w.rot.k : 0, rotDied: w.rot ? w.rot.d : 0,
     paring: !!w.pare, pared: w.pare ? w.pare.n : 0, paredYear: w.pare ? w.pare.y : 0, rotHeld: w.pare ? w.pare.s : 0,
     folded: w.goats ? w.goats.herd.filter((g) => g.lm != null && g.pf != null).length : 0,

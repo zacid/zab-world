@@ -1069,3 +1069,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The reader could be drawn at the shore edge of the hearth at dusk with the apprentice beside them.
   - A new reader's bad years show only as more unwarned storms; flattened fields per year could be compared
     against reader skill in the yearly history.
+- Goats graze the lea now (LEA_REACH 12 from the pen; f.lg goat-hours, dung dug under with the clover). Answers it invites:
+  - goatCap only counts grass by the pen, so the herd still shrinks as the woods and fields close in (17 -> 12 on the live
+    probe). Resting fields in reach could count as grazing in the autumn cull, so a rest year carries more goats.
+  - When only one rested field is in reach the whole herd sits on it all summer (6,700 goat-hours on one field in Y39).
+    Overgrazing could strip the clover and give less back, or send the herder farther afield.
+  - The elders could rest fields near the pen first once grazing is known, so the dung reaches the worn ground.
+  - Wolves or the bear could take a goat out on the far lea, away from the pen and the watch fire.
