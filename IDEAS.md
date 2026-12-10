@@ -1076,3 +1076,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     Overgrazing could strip the clover and give less back, or send the herder farther afield.
   - The elders could rest fields near the pen first once grazing is known, so the dung reaches the worn ground.
   - Wolves or the bear could take a goat out on the far lea, away from the pen and the watch fire.
+- The wild boar comes to the sty now (pigBoar; w.pigs.w boar-blooded young, ws boar-blooded sows = the newest ws in s,
+  sv served this rut; PIG_WILD_OUT break-outs in any season with grain up). On the live probe break-outs climb to
+  11-16 a year by Y37 once 2 wild sows are kept. Answers it invites:
+  - A stronger sty: a stake-and-rail or turf-banked sty, or ringing the snouts of the boar-blooded pigs so they cannot
+    root under the wattle (cuts PIG_WILD_OUT).
+  - Culling the wild blood: keep back only tame gilts at killing day once the elders see which ones break out.
+  - Keeping a tame boar of their own, so the sows are served at home and the wild boar finds them already in pig.
+  - A dog kept at the sty in the rut (the dogs already drive the boar off 35% of the time when free).
+  - The boar's trail: hunters only spear it if there are 3+ boars (HUNT_KEEP); on Hais the herd sits at 2, so it is
+    never taken. A named old boar that comes back every rut, like the lone wolf or the bear, would fit.

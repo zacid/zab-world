@@ -1122,8 +1122,11 @@ function drawPigs(now) {
       px(sc, face > 0 ? X + k : X + n - 1 - k, Y + r, striped && ch === 'b' && k % 2 ? '#c9a46a' : map[ch]);
     }
   };
+  // boar-blooded ones: the newest sows and the first of the young, darker and striped even when grown
+  const wildS = Math.min(P.ws || 0, P.s.length), wildY = P.y ? Math.min(young, Math.round(young * Math.min(1, (P.w || 0) / P.y))) : 0;
+  const wildC = { b: '#5e4230', e: '#3a2818', t: '#3a2818', l: '#2a1d15', s: '#1e140e' };
   for (let i = 0; i < all; i++) {
-    const sow = i < P.s.length, h = S.hash(P.x * 13 + i, P.y * 7 + Math.floor(now / 2600 + i * 0.37), 98), h2 = S.hash(i, Math.floor(now / 2600 + i * 0.37), 99);
+    const sow = i < P.s.length, wild = sow ? i >= P.s.length - wildS : i - P.s.length < wildY, h = S.hash(P.x * 13 + i, P.y * 7 + Math.floor(now / 2600 + i * 0.37), 98), h2 = S.hash(i, Math.floor(now / 2600 + i * 0.37), 99);
     let X, Y;
     if (day) { // rooting about in the trodden ground round the sty
       const a = Math.floor(h * 4);
@@ -1131,13 +1134,21 @@ function drawPigs(now) {
       if (a >= 2) X = a === 2 ? X0 - 6 + ((h2 * 3) | 0) : X0 + 9 + ((h2 * 3) | 0);
     } else { X = X0 + 1 + (i % 3) * 2; Y = Y0 + 2 + ((i / 3) | 0) * 2; }
     const face = h2 < 0.5 ? 1 : -1, rootNow = day && Math.floor(now / 900 + i) % 3 === 0;
-    if (sow) draw(rootNow ? SOW_ROOT : SOW, sowC, X - 2, Y - 2, face, false);
-    else draw(PIGLET, yC, X - 2, Y - 1, face, !plain);
+    if (sow) draw(rootNow ? SOW_ROOT : SOW, wild ? wildC : sowC, X - 2, Y - 2, face, false);
+    else draw(PIGLET, wild ? wildC : yC, X - 2, Y - 1, face, wild || !plain);
   }
   if (P.o) { // one out on the field, snout in the furrows
     const X = P.o.x * TILE + 2 + Math.floor(now / 700) % 3, Y = P.o.y * TILE + 3;
-    draw(Math.floor(now / 400) % 2 ? SOW_ROOT : SOW, plain ? yC : sowC, X, Y, Math.floor(now / 2100) % 2 ? 1 : -1, false);
+    draw(Math.floor(now / 400) % 2 ? SOW_ROOT : SOW, P.o.w ? wildC : plain ? yC : sowC, X, Y, Math.floor(now / 2100) % 2 ? 1 : -1, !!P.o.w);
     px(sc, X + 1, Y + 3, '#2e2014', 3, 1); // the torn earth behind it
+  }
+  if (P.bn > w.t) { // the wild boar at the wattle in the night, tusks under the bottom rod, shoving
+    const X = X0 + 9 + Math.floor(now / 300) % 2, Y = Y0 + 3;
+    const rows = Math.floor(now / 600) % 2 ? BOAR_ROOT : BOAR;
+    for (let r = 0; r < rows.length; r++) for (let k = 0; k < rows[r].length; k++) {
+      const ch = rows[r][k];
+      if (ch !== '.' && BCOL[ch]) px(sc, X + rows[r].length - 1 - k, Y + r, BCOL[ch]); // facing the sty
+    }
   }
 }
 // the thorn fold: cut blackthorn heaped against the outside of the back wall and round both corners,
@@ -2571,7 +2582,9 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (styAt(mx, my)) {
       const s = S.summary(w);
-      tip.innerHTML = `<b>Pig sty</b><br>${s.pigSows} ${s.pigSows === 1 ? 'sow' : 'sows'}${s.pigYoung ? ` · ${s.pigYoung} young, ${s.pigFat}% fat` : ''} · ${s.pigFed >= 90 ? 'the trough full' : s.pigFed >= 60 ? 'fed well enough' : '<span class="bad">hungry: the trough is dry</span>'}${s.pigOut ? ' · <span class="bad">one is out in the grain</span>' : ''}` +
+      tip.innerHTML = `<b>Pig sty</b><br>${s.pigSows} ${s.pigSows === 1 ? 'sow' : 'sows'}${s.pigYoung ? ` · ${s.pigYoung} young, ${s.pigFat}% fat` : ''} · ${s.pigFed >= 90 ? 'the trough full' : s.pigFed >= 60 ? 'fed well enough' : '<span class="bad">hungry: the trough is dry</span>'}${s.pigOut ? ' · <span class="bad">one is out in the grain</span>' : ''}${s.pigBoarNow ? ' · <span class="bad">a wild boar at the wattle</span>' : ''}` +
+        `${s.pigWild || s.pigServed ? `<br>${s.pigWild ? `${s.pigWild} boar-blooded${s.pigWildSows ? ` (${s.pigWildSows} ${s.pigWildSows === 1 ? 'sow' : 'sows'})` : ''}: lean, and through the wattle in any season` : ''}${s.pigServed ? `${s.pigWild ? ' · ' : ''}the sows went to the wild boar: wild litters in spring` : ''}` : ''}` +
+        `${s.pigBoarVisits ? `<br><span class="m">the boar has come ${s.pigBoarVisits === 1 ? 'once' : `${s.pigBoarVisits} times`}${s.pigBoarDriven ? ` · ${s.pigBoarDriven} driven off by the dogs` : ''}${s.pigSowsLost ? ` · ${s.pigSowsLost} ${s.pigSowsLost === 1 ? 'sow' : 'sows'} gone to the woods` : ''}${s.pigGored ? ` · ${s.pigGored} gored` : ''}${s.pigBoarSpeared ? ` · ${s.pigBoarSpeared} speared on its trail` : ''}${s.pigWildOut ? ` · ${s.pigWildOut} wild break-outs` : ''}</span>` : ''}` +
         `<br><span class="m">${s.pigSwill.toLocaleString()} spoilt grain in the trough this year · killing day in ${s.pigKillIn} ${s.pigKillIn === 1 ? 'day' : 'days'}${s.pigRooted ? ` · ${s.pigRooted} ${s.pigRooted === 1 ? 'field' : 'fields'} rooted this year` : ''} · ${s.pigPork.toLocaleString()} pork in all since ${esc(w.pigs.nm)} brought the piglets home ${when(w.pigs.at)}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (thornAt(mx, my)) {
@@ -3446,7 +3459,7 @@ function updatePanels() {
     ...(s.ratsCame ? [['rat', 'Rats', s.rats ? `${s.rats} <span class="m">· ${s.ratsAte.toLocaleString()} grain eaten this year</span>` : '<span class="m">none in the stores</span>']] : []),
     ...(w.pot ? [['pot', 'Jars', `${s.jars} <span class="m">· ${s.jarsSealed.toLocaleString()} grain sealed · ${s.potter ? esc(s.potter) + ' pots' + craftBit(s, 'pot') : 'no potter'}${s.jarsWet ? ` · ${s.jarsWet} drying` : ''}</span>`]] : []),
     ...(s.bees ? [['bee', 'Bees', `${s.hives} <span class="m">${s.hives === 1 ? 'hive' : 'hives'}${s.hiveLogs > s.hives ? ` (${s.hiveLogs - s.hives} empty ${s.hiveLogs - s.hives === 1 ? 'log' : 'logs'})` : ''} · ${s.honey} honey kept${s.honeyYear ? ` · ${s.honeyYear} taken this year` : ''}${s.meads ? ` · mead at ${s.meads} ${s.meads === 1 ? 'midsummer' : 'midsummers'}` : ''}</span>${s.honeyTaking ? ' · <span class="fest">taking the honey</span>' : ''}`]] : []),
-    ...(s.goatsCame ? [['goat', 'Goats', `${s.goats} <span class="m">· ${s.herder ? esc(s.herder) + ' minds them' : 'nobody minds them'}${s.lame ? ` · <span class="bad">${s.lame} lame with foot rot${s.folded ? `, ${s.folded} in the fold` : ''}</span>` : ''}${s.paring ? ` · ${s.pared} ${s.pared === 1 ? 'hoof' : 'hooves'} pared` : ''}${s.goatMilk ? ` · ${s.goatMilk} milk this year` : ''}${s.rotDied ? ` · ${s.rotDied} lost to foot rot` : ''}${s.penYear ? ` · wolves at the pen ${s.penYear}x this year` : ''}${s.hay ? ` · ${s.haying ? `<span class="fest">${s.haying} mowing hay</span>, ` : ''}${s.haySwath ? `${s.haySwath} ${s.haySwath === 1 ? 'swath' : 'swaths'} drying, ` : ''}${s.hayTurning ? `<span class="fest">${s.hayTurning} ${s.hayTurning === 1 ? 'child turning' : 'children turning'} the hay</span>, ` : ''}${s.hayFire ? '<span class="bad">haystack on fire</span>, ' : s.hayHeat ? '<span class="bad">haystack heating</span>, ' : ''}${s.hayOut ? '<span class="bad">haystack eaten up</span>' : `haystack ${s.hayWant ? Math.min(100, Math.round((s.hayStack / s.hayWant) * 100)) : 0}% of a winter`}` : ''}${s.thorn ? ` · thorn fold ${s.thornFull < 50 && clockNow().season >= 2 ? `<span class="bad">thin (${s.thornFull}%)</span>` : `${s.thornFull}%`}${s.thornTurned ? `, ${s.thornTurned} ${s.thornTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}` : ''}${w.goats && w.goats.gap ? ' · <span class="bad">wattle torn</span>' : ''}${s.pigs ? ` · ${s.pigSows + s.pigYoung} ${s.pigSows + s.pigYoung === 1 ? 'pig' : 'pigs'} at the sty${s.pigKillIn === 0 && s.pigPorkYear ? ' · <span class="fest">killing day</span>' : s.pigYoung ? ` (${s.pigFat}% fat)` : ''}${s.pigOut ? ' · <span class="bad">a pig loose in the grain</span>' : ''}` : ''}</span>`]] : []),
+    ...(s.goatsCame ? [['goat', 'Goats', `${s.goats} <span class="m">· ${s.herder ? esc(s.herder) + ' minds them' : 'nobody minds them'}${s.lame ? ` · <span class="bad">${s.lame} lame with foot rot${s.folded ? `, ${s.folded} in the fold` : ''}</span>` : ''}${s.paring ? ` · ${s.pared} ${s.pared === 1 ? 'hoof' : 'hooves'} pared` : ''}${s.goatMilk ? ` · ${s.goatMilk} milk this year` : ''}${s.rotDied ? ` · ${s.rotDied} lost to foot rot` : ''}${s.penYear ? ` · wolves at the pen ${s.penYear}x this year` : ''}${s.hay ? ` · ${s.haying ? `<span class="fest">${s.haying} mowing hay</span>, ` : ''}${s.haySwath ? `${s.haySwath} ${s.haySwath === 1 ? 'swath' : 'swaths'} drying, ` : ''}${s.hayTurning ? `<span class="fest">${s.hayTurning} ${s.hayTurning === 1 ? 'child turning' : 'children turning'} the hay</span>, ` : ''}${s.hayFire ? '<span class="bad">haystack on fire</span>, ' : s.hayHeat ? '<span class="bad">haystack heating</span>, ' : ''}${s.hayOut ? '<span class="bad">haystack eaten up</span>' : `haystack ${s.hayWant ? Math.min(100, Math.round((s.hayStack / s.hayWant) * 100)) : 0}% of a winter`}` : ''}${s.thorn ? ` · thorn fold ${s.thornFull < 50 && clockNow().season >= 2 ? `<span class="bad">thin (${s.thornFull}%)</span>` : `${s.thornFull}%`}${s.thornTurned ? `, ${s.thornTurned} ${s.thornTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}` : ''}${w.goats && w.goats.gap ? ' · <span class="bad">wattle torn</span>' : ''}${s.pigs ? ` · ${s.pigSows + s.pigYoung} ${s.pigSows + s.pigYoung === 1 ? 'pig' : 'pigs'} at the sty${s.pigKillIn === 0 && s.pigPorkYear ? ' · <span class="fest">killing day</span>' : s.pigYoung ? ` (${s.pigFat}% fat)` : ''}${s.pigOut ? ' · <span class="bad">a pig loose in the grain</span>' : ''}${s.pigBoarNow ? ' · <span class="bad">a wild boar at the sty</span>' : s.pigWild ? ` · ${s.pigWild} boar-blooded` : ''}` : ''}</span>`]] : []),
     ...(s.ale ? [['ale', 'Ale', `${s.harvestHomeNow ? '<span class="fest">harvest home</span> · ' : s.brewingNow ? '<span class="fest">mashing</span> · ' : ''}${s.aleJugs} jugs <span class="m">· ${s.aleVat ? 'a brew in the vat · ' : ''}${s.brewerAlive ? esc(s.brewer) + ' brews' + craftBit(s, 'ale') : 'nobody brews'} · ${s.harvestHomes} harvest ${s.harvestHomes === 1 ? 'home' : 'homes'}${s.aleGrainYear ? ` · ${s.aleGrainYear} grain brewed this year` : ''}</span>`]] : []),
     ...(s.swaps && s.swaps.n ? [['swap', 'Swaps', `${s.swaps.out ? `<span class="fest">${s.swaps.out} out swapping</span> · ` : ''}${s.swaps.y} <span class="m">this year${s.swaps.y ? ` (${[s.swaps.yk.c && s.swaps.yk.c + ' cloth', s.swaps.yk.j && s.swaps.yk.j + ' jars', s.swaps.yk.a && s.swaps.yk.a + ' ale'].filter(Boolean).join(', ')}) for ${s.swaps.yg} grain` : ''} · ${s.swaps.crocks}/${s.swaps.homes} houses with a crock · ${s.swaps.put} grain put by in the trade houses${s.swaps.last ? ` · last, ${esc(s.swaps.last.a)} fetched ${{ j: 'a jar', c: 'a blanket', a: 'a jug' }[s.swaps.last.k]} from ${esc(s.swaps.last.s)}'s` : ''}</span>`]] : []),
     ...(s.market ? [['mkt', 'Market', (() => {
