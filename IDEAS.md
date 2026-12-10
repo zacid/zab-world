@@ -1111,8 +1111,16 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
 - Tempers are done (p.tm 'h'|'c'|'b'|'t'|null, TEMPER in sim.js; feuds, blows, the peace cup and the stones use it).
   Answers it invites:
   - Bold islanders could be first out with a brand at the sty, the pen and the bear, and hurt more often; the timid
-    could stay in on fog days or keep away from the deep-water canoe.
+    could stay in on fog days. (Done at sea: see the far ground below.)
   - A quick temper at the harvest home ale (aleQuarrel) and in the midsummer race (a shove at the hazel stake).
   - Matches: two quick tempers under one roof quarrel at home; an even-tempered partner calms one (tm softens).
   - Tales could remember tempers ("Duten, who never let a thing go"); the eulogy at the wake could name it.
   - Hot tempers drift with family size (27% of the live probe by Y52 vs 18% drawn); watch for a feuding dynasty.
+- The far ground is done (w.canoe fd/ft/ff/fy/fn/fw; FAR_* constants, farLanded in sim.js; task.far; yearly `far`;
+  probe scripts/_farprobe.mjs [years]). Timid islanders never take the dugout out; bold ones go 1-3 tiles past the
+  ordinary grounds when the far stock holds 12+. On the live probe ~20 far trips and ~270 fish a year. Answers it invites:
+  - Nothing draws the far ground yet: a faint line of gulls or darker water out past the grounds would show it.
+  - A bold paddler drowned on the far ground could make the next bold ones wary for a year (kin first).
+  - The far ground is never fished out by seals; seals following the bold out there would close the loop.
+  - The timid could still dig the dugout and mend it, or keep the fire on the landing for whoever is out.
+  - The bold at the far ground might sight the far isle's boats or a whale first and bring word in.
