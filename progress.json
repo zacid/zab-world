@@ -628,5 +628,10 @@
   "at": "2026-12-11T13:03:05.768Z",
   "title": "Group each History year by what it touched",
   "body": "- Refine, UI only (render.js yearText, one CSS rule). No SIM_VERSION bump, no new tech; the sim runs exactly as before\n- Each year in the History list now reads as short lines under muted labels: people, sickness, weather, fields, beasts, sea, larder, trade, wood, food. Empty groups are left out, so quiet years stay short\n- It now shows about 40 yearly counts that were recorded but never displayed: cold fire, coughs, spurs picked, gappy hedges and raids through them, far-ground fish and rests, seals, hay, pork, trading boats, musty grain sold, spats and fights, babies lost, newcomers, temper changes\n- The year in progress uses the same yearRow as the strips, so it shows the full account \"so far\" instead of only births and deaths\n- Watch: verify ran at 1587 ms/yr once and 1414 ms/yr on a rerun with sim.js unchanged, so the live world is close to the speed limit"
+ },
+ {
+  "at": "2026-12-11T17:13:46.685Z",
+  "title": "Let tempers soured by grief ease back over the years",
+  "body": "- Refine, no SIM_VERSION bump, no new tech. A temper soured by a death (tw cause 'g') now comes back to what it was (often even-tempered) from the 2nd year on: 10% a year, x2.5 with a partner under the same roof or a child born since (griefEases, TEMPER_HEAL/TEMPER_HEAL_KIN; new cause 'e', \"the grief eased\", shown on the follow card)\n- Why: grief made quick tempers and nothing made even ones, so quick tempers kept climbing (live probe h 9 -> 31 of ~150 in 30 years). Now h 9 -> 22 and c 12 -> 29 of 161 over the same 30 years\n- aliveId now looks people up in a cached map by id instead of searching the list (same results, fingerprints match)\n- Watch: the first \"the grief eased\" line in the chronicle (live probe: Wenar, Y29 spring); verify speed is still ~1380 ms/yr of 1500"
  }
 ]

@@ -1203,3 +1203,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Tempers drift slowly toward quick on the live probe (h 9 -> 31, c 12 -> 25 of ~150 over 30 years); grief makes h,
     nothing makes c. A widow(er) who remarries could lose the grief temper, or a long-lived even temper could pass to a foster child.
   - A click on a group label could filter the whole History list to that group across years (e.g. only "sickness").
+- Grief eases now (griefEases in sim.js, TEMPER_HEAL 0.1/yr, x TEMPER_HEAL_KIN 2.5 with a partner at home or a baby born since;
+  cause 'e'; probe scripts/_griefprobe.mjs [years] [seed|live]). Live probe 30 years: h 9 -> 22, c 12 -> 29 of 161. Answers it invites:
+  - The partner who bore the worst of it could be named in a tale, or the pair grow closer (fewer quarrels at that door).
+  - Grief over a lost child could also delay the next child (ties to the grief/mourning ideas above).
+- Speed findings this visit (scripts/_hourcost.mjs prints step time by hour of day; scripts/_taskcount.mjs counts new tasks per kind):
+  at ~90 people night hours cost ~7 ms/yr each; the cost is in hour 0 (daily, ~170 ms/yr), hour 6 (everyone wakes and picks a task,
+  ~160 ms/yr) and the even daytime hours. A year sees ~45k child idle picks and ~22k adult idle picks (each a full pickTask chain).
+  The profile is flat (no function over ~5% self), so a real 2x needs structural work: longer idle rests for adults with nothing
+  to do (behaviour changes slightly), fewer per-hour scans of everyone by deer/dogs/goats, and cheaper pickTask early-outs.
+  Verify sits at ~1380 ms/yr with Hais at 62 -> 96 people; once the live start passes ~100 it will fail without this.

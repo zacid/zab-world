@@ -672,7 +672,7 @@ function cacheOf(w) {
       wt: U, wf: U, wb: U, ripe: U, fallow: U, raw: U, muckNone: U, jfT: U, jf: U, nhT: U, nh: U, gb: U, g: U, exTv: U, exN: U, ex: U,
       fenceNone: U, swapT: U, swapN: U, swapSt: U, swapS: U, swapNone: U, scareKey: U, scareF: U, scareAt: U, soilD: U, soilN: U, soilV: U,
       hb: U, byId: U, rel: U, treesDay: U, trees: U, copS: U, copL: U, cop: U, wrackT: U, wrackN: U, hedgeNone: U, reach: U, wrackNone: U,
-      yardAt: U, blazeAt: U };
+      yardAt: U, blazeAt: U, pplA: U, pplN: U, pplId: U };
     CACHE.set(w, c);
   }
   return c;
@@ -5518,7 +5518,9 @@ const TEMPER_NAMED = { t: 0.6, null: 0.3 }; // chance a hard-won byname makes th
 const TEMPER_MELLOW = { c: 0.15, b: 0.04, t: 0.04, null: 0.04 }; // a year, quick temper beside a partner under one roof, by theirs
 const TEMPER_OLD = 0.08;     // a year, quick temper past TEMPER_OLD_AGE
 const TEMPER_OLD_AGE = 50;
-const TEMPER_WHY = { f: 'mauled by a beast', r: 'the fright wore off', g: 'soured by grief', n: 'earned a name', m: 'years beside a calmer partner', a: 'mellowed with age' };
+const TEMPER_HEAL = 0.1;     // a year, chance a temper soured by grief comes back to what it was (from the 2nd year on)
+const TEMPER_HEAL_KIN = 2.5; // x that with a partner under the same roof, or a child born since the loss
+const TEMPER_WHY = { f: 'mauled by a beast', r: 'the fright wore off', g: 'soured by grief', n: 'earned a name', m: 'years beside a calmer partner', a: 'mellowed with age', e: 'the grief eased' };
 function temperShift(w, p, to, why, text) {
   const T = w.temper || (w.temper = { n: 0, y: 0, k: [] });
   p.tw = [p.tm || 0, clock(w.t).year, why];
@@ -5570,6 +5572,7 @@ function temperYear(w, c) {
       temperShift(w, p, was, 'r', `${p.name} walks out alone to the edge of the trees at dusk, for the first time since ${p.sex === 'f' ? 'she' : 'he'} was mauled in year ${p.tw[1]}. ${His} nerve has come back.`);
       continue;
     }
+    if (p.tm === 'h' && p.tw && p.tw[2] === 'g' && c.year - p.tw[1] >= 2 && griefEases(w, p, c)) continue;
     if (p.tm !== 'h' || a < 20) continue;
     const q = p.partner != null && aliveId(w, p.partner);
     if (q && !q.dead && q.home === p.home && TEMPER_MELLOW[q.tm] && rnd(w) < TEMPER_MELLOW[q.tm])
@@ -5577,6 +5580,23 @@ function temperYear(w, c) {
     else if (a >= TEMPER_OLD_AGE && rnd(w) < TEMPER_OLD)
       temperShift(w, p, null, 'a', `${p.name} has mellowed with the years. The children who once ran from ${poss(p)} temper now sit at ${p.sex === 'f' ? 'her' : 'his'} feet by the fire.`);
   }
+}
+// Grief does not last for ever. A temper soured by a death comes back to what it was, sooner with someone at home to
+// come back to: a partner under the same roof (a new one, or the one who lost the child too), or a baby born since.
+function griefEases(w, p, c) {
+  const q = p.partner != null && aliveId(w, p.partner), home = q && !q.dead && q.home === p.home ? q : null;
+  const lostAt = (p.tw[1] - 1) * TICKS_PER_YEAR; // the start of the year the temper soured
+  let baby = null;
+  for (const o of w.people) if (!o.dead && (o.mother === p.id || o.father === p.id) && o.born >= lostAt && (!baby || o.born > baby.born)) baby = o;
+  if (rnd(w) >= TEMPER_HEAL * (home || baby ? TEMPER_HEAL_KIN : 1)) return false;
+  const was = p.tw[0] || null, yrs = c.year - p.tw[1], He = Cap(pron(p));
+  const calm = was === 'c' ? `the old calm is back in ${poss(p)} voice` : `${pron(p)} can laugh at a spilt pot again`;
+  temperShift(w, p, was, 'e', baby && (!home || rnd(w) < 0.5)
+    ? `${p.name} sits by the door with little ${baby.name} on ${poss(p)} knee, singing under ${poss(p)} breath. ${yrs} years after the grave was dug, ${calm}.`
+    : home
+      ? `${yrs} years on, ${p.name} has stopped flaring up at every little thing. ${home.name} has borne the worst of it without a word, and now ${calm}.`
+      : `${He} still ${w.yard ? 'walks out to the burying ground' : 'stands looking at the sea'} now and then, but ${yrs} years on the edge has gone off ${p.name}: ${calm}.`);
+  return true;
 }
 // for the card: what the temper used to be, and why it changed
 export function temperWas(p) {
@@ -6266,7 +6286,19 @@ function meadPoured(w, pop) {
 // a tended fever is half as deadly, a tended wound closes days sooner. In a long winter outbreak the
 // bundles can run out. When the healer dies or grows too old, the basket passes to a daughter, a
 // housemate, or the woman best placed to carry it on.
-const aliveId = (w, id) => (id == null ? null : w.people.find((p) => p.id === id && !p.dead) || null);
+// The list of people is only ever replaced (the dead filtered out) or pushed onto, so a map by id rebuilt whenever
+// the array or its length changes finds the same person a search of the list would.
+function aliveId(w, id) {
+  if (id == null) return null;
+  const c = cacheOf(w), P = w.people;
+  if (c.pplA !== P || c.pplN !== P.length) {
+    c.pplA = P; c.pplN = P.length; c.pplId = new Map();
+    for (const p of P) if (!c.pplId.has(p.id)) c.pplId.set(p.id, p);
+  }
+  const p = c.pplId.get(id);
+  if (!p) return null;
+  return p.dead ? P.find((q) => q.id === id && !q.dead) || null : p;
+}
 function heir(w, old) {
   let best = null, bs = 1e9;
   for (const p of w.people) {
