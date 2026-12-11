@@ -1142,3 +1142,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The heap lies open by the granary: rats and rooks could eat at it, and rain on it could spoil it.
   - In a big late-world year (40-80 cases before) the heap can reach several thousand grain; a winnowing basket for adults
     on wet days would clear it faster.
+- The far ground is now drawn (render.js farWater/farBirds/farAt; S.farGround(w) read-only; summary farLeft). Its centre is
+  CANOE_OUT+2 tiles straight out from the landing. On the live world it sits under 12 fish nearly all year (FAR_REGEN 1/day
+  against ~20 trips of 14-25 fish), so the bold drain it the day it refills. Answers it invites:
+  - Resting the far ground: after a run of poor trips the bold agree to leave it a season (or the elders forbid it), and
+    the gulls and glints come back on screen as it fills toward FAR_CAP.
+  - The gulls could be the sign the bold read: they only paddle out on days the flock is up (fd high), not at fd 12.
+  - Seals following the bold out to the far ground (as before) would now be visible as heads in the dark patch.

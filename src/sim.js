@@ -10056,6 +10056,18 @@ function farLanded(w, p, t, fx) {
     milestone(w, `Where the others stop and drop their lines, ${p.name} keeps paddling, on past the last of the gulls until ${w.name} is a low smudge behind ${himHer(p)}. ${Cap(pron(p))} comes in through the surf late in the day with ${got} fish in the dugout, longer than an arm, of a kind the shore fishers have never seen. "There is a ground out there," ${pron(p)} says, "for anyone with the stomach for it." The timid shake their heads; the bold start talking of going.`);
   } else if (fresh) log(w, `${p.name} takes the dugout out to the far ground for the first time, where only the bold go, and comes back with ${got} big fish.`, 'good');
 }
+// where the far ground lies, for the map: straight out from the landing, in the middle of the band the bold fish.
+// Read-only; null until someone has found it. fd/cap say how thick the fish are out there now.
+export function farGround(w) {
+  const K = w.canoe;
+  if (!K || K.fn == null) return null;
+  const ox = K.lx - K.bx, oy = K.ly - K.by;
+  for (let r = CANOE_OUT + 2; r > CANOE_OUT; r--) {
+    const x = K.lx + ox * r, y = K.ly + oy * r;
+    if (inMap(x, y) && tile(w, x, y) === T.WATER) return { x, y, fd: K.fd, cap: FAR_CAP, ft: K.ft, ff: K.ff, fy: K.fy, fn: K.fn, fw: K.fw.length };
+  }
+  return null;
+}
 
 // ---------- squalls ----------
 // Out past the surf the sky can turn in minutes. On a hot afternoon, in autumn, or the day before a storm, a squall may
@@ -12599,7 +12611,7 @@ export function summary(w) {
     blazeFighting: blazeOn(w) ? w.people.filter((p) => p.task && p.task.k === 'blaze').length : 0,
     canoe: !!w.canoe, canoeOk: !!(w.canoe && w.canoe.ok), canoeDug: w.canoe && !w.canoe.ok && w.canoe.wk >= 0 ? Math.round((w.canoe.wk / CANOE_WORK) * 100) : null,
     canoeOut: (w.canoe && w.canoe.at != null && (aliveId(w, w.canoe.at) || {}).name) || null, canoeTrips: w.canoe ? w.canoe.t : 0,
-    canoeFar: !!(w.canoe && w.canoe.at != null && ((aliveId(w, w.canoe.at) || {}).task || {}).far), farFish: w.canoe ? w.canoe.ff || 0 : 0, farYear: w.canoe ? w.canoe.fy || 0 : 0, farTrips: w.canoe ? w.canoe.ft || 0 : 0, farFirst: (w.canoe && w.canoe.fn) || null,
+    canoeFar: !!(w.canoe && w.canoe.at != null && ((aliveId(w, w.canoe.at) || {}).task || {}).far), farLeft: w.canoe && w.canoe.fn != null ? Math.round(w.canoe.fd) : null, farFish: w.canoe ? w.canoe.ff || 0 : 0, farYear: w.canoe ? w.canoe.fy || 0 : 0, farTrips: w.canoe ? w.canoe.ft || 0 : 0, farFirst: (w.canoe && w.canoe.fn) || null,
     canoeFish: w.canoe ? w.canoe.f : 0, canoeYear: w.canoe ? w.canoe.y : 0, canoeDeep: w.canoe ? w.canoe.d : 0, canoeLost: w.canoe ? w.canoe.lost : 0,
     squall: (w.squall && w.squall.cur && w.squall.cur.nm) || null, squallSwim: !!(w.squall && w.squall.cur && w.squall.cur.sw),
     squallWatch: w.squall && w.squall.cur ? w.people.filter((p) => !p.dead && p.task && p.task.k === 'shore').length : 0,

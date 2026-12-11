@@ -1972,6 +1972,65 @@ function ambience(c, hf, now, layer) {
   gulls.length = Math.min(gulls.length, want);
 }
 
+// ---------- the far ground ----------
+// Out past the ordinary grounds, where only the bold paddle: a patch of darker water with silver turning in it, and a
+// knot of gulls wheeling over it. The thicker the fish, the more glints and gulls; fished down, the sea there goes plain.
+// A bold paddler out on it pulls the gulls down low and tight over the dugout. Render-only.
+let farSpot = null;
+const farGulls = [];
+function farWater(now) {
+  farSpot = S.farGround(w);
+  const F = farSpot;
+  if (!F) return;
+  const k = F.fd / F.cap, cx = F.x * TILE + 4, cy = F.y * TILE + 4;
+  for (let i = 0; i < 26; i++) { // the dark water: a loose oval of deeper blue, a little more of it the more fish there are
+    if (S.hash(i, F.x, 401) > 0.55 + k * 0.45) continue;
+    const a = S.hash(i, 1, 403) * 6.283, r = Math.sqrt(S.hash(i, 2, 405)) * 13;
+    const X = Math.round(cx + Math.cos(a) * r), Y = Math.round(cy + Math.sin(a) * r * 0.6);
+    const tx = Math.floor(X / TILE), ty = Math.floor(Y / TILE);
+    if (tx < 0 || ty < 0 || tx >= S.MAP || ty >= S.MAP || w.tiles[ty * S.MAP + tx] !== S.T.WATER) continue;
+    sc.fillStyle = `rgba(8,26,44,${(0.28 + 0.2 * k).toFixed(3)})`;
+    sc.fillRect(X, Y, 2 + (i % 2), 1);
+  }
+  const glints = F.fd >= 12 ? 1 + Math.round(k * 4) : 0; // a fish turning just under the surface, here and gone
+  for (let i = 0; i < glints; i++) {
+    const ph = Math.floor(now / 700 + i * 3.7);
+    if (ph % 3) continue;
+    const X = Math.round(cx + (S.hash(ph, i, 407) - 0.5) * 20), Y = Math.round(cy + (S.hash(ph, i, 409) - 0.5) * 10);
+    const tx = Math.floor(X / TILE), ty = Math.floor(Y / TILE);
+    if (tx < 0 || ty < 0 || tx >= S.MAP || ty >= S.MAP || w.tiles[ty * S.MAP + tx] !== S.T.WATER) continue;
+    sc.fillStyle = 'rgba(200,214,224,0.55)'; sc.fillRect(X, Y, 2, 1);
+  }
+}
+function farBirds(c, hf, now) {
+  const F = farSpot;
+  const wx = wxNow(), dark = darkness(hf);
+  const out = F && w.people.find((p) => p.task && p.task.far && p.task.sea && !p.task.sw && p.x === p.px && p.y === p.py);
+  // one gull keeps watch over a fished-down ground; more gather as the fish come back, and a flock follows the dugout
+  const want = !F || dark > 0.3 || wx === 'storm' || wx === 'fog' ? 0 : out ? 5 : F.fd >= 12 ? 2 + Math.round((F.fd / F.cap) * 4) : c.season === 3 ? 0 : 1;
+  const ax = F ? (out ? out.x * TILE : F.x * TILE + 4) : 0, ay = F ? (out ? out.y * TILE - 2 : F.y * TILE + 2) : 0;
+  for (let g = 0; g < want; g++) {
+    let o = farGulls[g];
+    if (!o) o = farGulls[g] = { x: ax, y: ay };
+    o.x += (ax - o.x) * 0.02; o.y += (ay - o.y) * 0.02; // drift over to the dugout and back, never jump
+    const r = (out ? 3 : 6) + g * (out ? 1.5 : 2.5), sp = (g & 1 ? -1 : 1) / (1100 + g * 260);
+    const dip = out && Math.floor(now / 1500 + g * 1.3) % 5 === 0 ? 4 : 0; // one drops to the water now and then
+    const X = Math.round(o.x + Math.cos(now * sp + g * 2.4) * r), Y = Math.round(o.y + Math.sin(now * sp + g * 2.4) * r * 0.55) - (out ? 5 : 9) + dip;
+    const flap = Math.floor(now / 200 + g * 5) % 4 < 2;
+    sc.fillStyle = `rgba(240,240,240,${(0.85 - dark).toFixed(3)})`;
+    if (flap) { sc.fillRect(X, Y, 1, 1); sc.fillRect(X + 2, Y, 1, 1); sc.fillRect(X + 1, Y + 1, 1, 1); }
+    else sc.fillRect(X, Y + 1, 3, 1);
+  }
+  farGulls.length = Math.min(farGulls.length, want);
+}
+function farAt(mx, my) {
+  const F = farSpot;
+  return F && Math.hypot(F.x + 0.5 - mx, (F.y + 0.5 - my) / 0.6) < 1.8 ? F : null;
+}
+function farWord(fd, cap) {
+  return fd >= cap * 0.7 ? 'thick with fish, gulls over it all day' : fd >= cap * 0.35 ? 'fish enough for the bold' : fd >= 12 ? 'fished thin, but worth the paddle' : 'fished down: the bold go out again as soon as the fish come back';
+}
+
 function frame() {
   if (!w) return requestAnimationFrame(frame);
   // The island is worked out one hour ahead of the clock, so there is always a 'from' and a 'to' for every walker:
@@ -2020,6 +2079,7 @@ function frame() {
   sc.clearRect(0, 0, PX, PX);
   sc.drawImage(terr, 0, 0);
   ambience(c, hf, now, 'below');
+  farWater(now);
   // fire
   const fx0 = w.fire.x * TILE, fy0 = w.fire.y * TILE;
   const fl = Math.floor(now / 140) % 3;
@@ -2341,6 +2401,7 @@ function frame() {
   drawPigs(now);
   const dogs = drawDogs(frac, now);
   ambience(c, hf, now, 'above');
+  farBirds(c, hf, now);
   // the day's sky colours the land
   const wx = wxNow();
   const tint = { rain: 'rgba(18,26,40,0.22)', storm: 'rgba(8,12,22,0.42)', heat: 'rgba(255,170,60,0.09)', cold: 'rgba(150,190,255,0.12)', snow: 'rgba(200,215,235,0.10)', fog: 'rgba(190,198,204,0.30)' }[wx];
@@ -2697,6 +2758,11 @@ function frame() {
       tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : 'nobody lives here now'}${b.dmg ? ' · <span class="bad">roof down</span>' : ''}${roof}` +
         (has.length && in_.length ? `<br><span class="m">${has.join(' · ')}</span>` : '') +
         (ht ? `<br><span class="m">${cr ? `${esc(cr.nm)} is the ${ht.T.who}, ${cr.word}${cr.ap ? ` · ${esc(cr.ap)} learning beside them` : ''} · ` : ''}${ht.n >= 2 ? `${ht.n} ${ht.T.who}s in the family line${ht.now ? '' : ', who worked from here once'}` : ht.now ? `the trade came to this house with ${cr ? esc(cr.nm) : 'the last master'}` : ''}</span>` : '');
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if ((best = farAt(mx, my))) {
+      const F = best, P = w.canoe.at != null && w.people.find((p) => p.id === w.canoe.at && p.task && p.task.far);
+      tip.innerHTML = `<b>The far ground</b><br>${P ? `<span class="fest">${esc(P.name)} out on it in the dugout</span> · ` : ''}${farWord(F.fd, F.cap)}<br>` +
+        `<span class="m">only the bold paddle this far · found by ${esc(F.fn)} · ${F.fw} ${F.fw === 1 ? 'islander has' : 'islanders have'} fished it · ${F.fy.toLocaleString()} fish this year · ${F.ff.toLocaleString()} in ${F.ft} ${F.ft === 1 ? 'trip' : 'trips'} in all</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else tip.hidden = true;
   }
@@ -3507,7 +3573,7 @@ function updatePanels() {
     })()]] : []),
     ...(s.cheese ? [['cheese', 'Cheese', `${s.cheeseFed ? '<span class="fest">shared out by the fire</span> · ' : s.cheeseMaking ? '<span class="fest">curd in the press</span> · ' : ''}${s.cheeseRack} <span class="m">${s.cheeseRack === 1 ? 'round' : 'rounds'} on the rack · ${s.cheeseYear} pressed this year · eaten on ${s.cheeseDays} bitter ${s.cheeseDays === 1 ? 'day' : 'days'}</span>`]] : []),
     ...(s.dogsCame ? [['dog', 'Dogs', s.dogs ? `${s.dogs} <span class="m">· ${w.dogs.d.filter((d) => w.t - d.b >= S.TICKS_PER_YEAR).map((d) => { const o = w.people.find((q) => q.id === d.own); return esc(d.nm) + (o ? ' with ' + esc(o.name) : ''); }).join(' · ') || 'all pups'}${s.dogsTurned ? ` · ${s.dogsTurned} ${s.dogsTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}${s.dogsFound ? ` · ${s.dogsFound} lost found` : ''}${s.dogsRats ? ` · ${s.dogsRats} rats` : ''}</span>` : '<span class="m">none left</span>']] : []),
-    ...(s.canoe ? [['canoe', 'Dugout', `${s.canoeOut ? `<span class="fest">${esc(s.canoeOut)} out on the ${s.canoeFar ? 'far ground' : 'deep water'}</span> · ` : s.canoeOk ? '<span class="m">on the beach</span> · ' : `<span class="bad">${s.canoeDug != null ? `being hollowed, ${s.canoeDug}%` : 'none, waiting for timber'}</span> · `}<span class="m">${s.canoeYear.toLocaleString()} fish this year${s.farYear ? ` (${s.farYear.toLocaleString()} from the far ground)` : ''} · ${s.canoeTrips} ${s.canoeTrips === 1 ? 'trip' : 'trips'}${s.farTrips ? `, ${s.farTrips} by the bold to the far ground` : ''}${s.canoeLost ? ` · ${s.canoeLost} ${s.canoeLost === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
+    ...(s.canoe ? [['canoe', 'Dugout', `${s.canoeOut ? `<span class="fest">${esc(s.canoeOut)} out on the ${s.canoeFar ? 'far ground' : 'deep water'}</span> · ` : s.canoeOk ? '<span class="m">on the beach</span> · ' : `<span class="bad">${s.canoeDug != null ? `being hollowed, ${s.canoeDug}%` : 'none, waiting for timber'}</span> · `}<span class="m">${s.canoeYear.toLocaleString()} fish this year${s.farYear ? ` (${s.farYear.toLocaleString()} from the far ground)` : ''} · ${s.canoeTrips} ${s.canoeTrips === 1 ? 'trip' : 'trips'}${s.farTrips ? `, ${s.farTrips} by the bold to the far ground` : ''}${s.farLeft != null ? ` · far ground ${s.farLeft < 12 ? 'fished down' : s.farLeft < 49 ? 'thin' : s.farLeft < 98 ? 'fair' : 'thick'}` : ''}${s.canoeLost ? ` · ${s.canoeLost} ${s.canoeLost === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
     ...(s.squalls ? [['squall', 'Squalls', `${s.squall ? `<span class="bad">${esc(s.squall)} ${s.squallSwim ? 'is in the water' : 'is caught out in a squall'} · ${s.squallWatch} on the beach</span> · ` : ''}<span class="m">${s.squalls} ${s.squalls === 1 ? 'squall' : 'squalls'} · ${s.squallIn} came in through it · ${s.squallSwam} swam ashore${s.squallDrowned ? ` · ${s.squallDrowned} drowned` : ''}${s.squallBoats ? ` · ${s.squallBoats} ${s.squallBoats === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
     ...(s.sealsCame ? [['seal', 'Seals', `${s.sealer ? `<span class="fest">${esc(s.sealer)} creeping up on them with a club</span> · ` : ''}${s.seals}${s.sealPups ? ` <span class="m">(${s.sealPups} white ${s.sealPups === 1 ? 'pup' : 'pups'})</span>` : ''} <span class="m">· ${s.sealFishYear.toLocaleString()} deep-water fish eaten this year · ${s.sealing ? `${s.sealsTaken} taken${s.sealBites ? ` · ${s.sealBites} ${s.sealBites === 1 ? 'bite' : 'bites'}` : ''} · ${s.sealFloat ? `a sealskin float in the dugout${s.floatSaves ? ` (${s.floatSaves} kept afloat)` : ''}` : 'no float in the dugout'}` : 'nobody has gone after them yet'}</span>`]] : []),
     ...(s.horn ? [['horn', 'Horn', `<span class="m">${esc(s.horn)} blows it at the hearth${s.hornFound ? ` · ${s.hornFound} lost ${s.hornFound === 1 ? 'one' : 'ones'} walked home to it` : ''}</span>`]] : []),
