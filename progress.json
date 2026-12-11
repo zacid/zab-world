@@ -653,5 +653,10 @@
   "at": "2026-12-11T23:09:48.133Z",
   "title": "Name the year's dead before the longest-night tale",
   "body": "- Refine, SIM_VERSION 116 (w.tale gains at/nd; TALE_EASE 0.3, taleDead/taleNames/taleEase in sim.js). No new tech. Tales went down the graves oldest-first, so a death this year was not spoken of on the longest night for decades\n- Before the tale, the teller now names everyone lost since the last longest night (\"little\" for babies, \"his own wife\" for the teller's kin, a voice that catches), and a stick of green wood goes on the fire for each\n- A partner or parent whose temper this year's grief soured, sitting at the fire, has a 30% chance to ease that night instead of waiting 2+ years (temper cause 'e')\n- Live probe: Baru, Mian, little Quaan, little Isem and Dudu named in Y28 winter; 33 names over 12 years. Verify runs 1219 ms/yr"
+ },
+ {
+  "at": "2026-12-11T23:43:59.899Z",
+  "title": "Give coughing children honey and thyme from the healer",
+  "body": "- Once the whooping cough has killed a child, the healer remembers it when the cough next comes back (live Hais: ~Y31)\n- Each day, coughing children aged 1-5 get honey and thyme (risk x0.45) while honey is in store; babies under 1, and everyone once the honey is gone, get thyme steam (x0.65)\n- One honey or herb bundle lasts 4 child-days; uses ~100 honey per outbreak, so mead and honey dressings now compete for it\n- Shown in the People row, on the follow card and in History (sickness); SIM_VERSION 117 adds the new w.cough fields\n- Live probe to Y58: 10 children dead of the cough in all, against 14 without it"
  }
 ]

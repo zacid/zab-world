@@ -1237,4 +1237,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A misread that costs many fields could shake the reader's standing (the next smudge evening the young go out anyway).
   - The yearly history has no count of spared nights; a `spared` key would need a phrase in render.js yearText.
 
+- Honey and thyme for the whooping cough are done (SIM_VERSION 117; w.cough cu, cn, sh, st, hs, ht, yh, yt, td; COUGH_HONEY/THYME/DOSES;
+  yearly `coughHoney`, `coughThyme`; probe scripts/_thymeprobe.mjs [years] [seed|live]; scripts/_whyprobe.mjs [years] tallies death causes
+  by age band on the live world). Answers it invites:
+  - An outbreak uses ~100 honey and can empty the store just before midsummer mead; the keeper could hold back a "cough jar" in autumn.
+  - Babies under 1 get only the steam and still die most. Keeping them in a house with no coughing child (with a grandmother) would help.
+  - "fell from a tree at the edge of the woods" (ages 6-13) is just text over the base daily risk, yet it is the top cause for that age
+    on the live probe (7 of 95 deaths in 30 years). Tie it to children playing by the woods, or lower the base risk for children.
 - The longest night now names the year's dead. Chronicle quotes in the tales are still bare first sentences out of context; tales could prefer "firsts" (first bear, first fire) and tell them whole. Also many years lose 3-5 babies/children to fever; the yearly naming makes that visible and a later visit could look at infant care in winter.

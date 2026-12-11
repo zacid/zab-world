@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 116;
+export const SIM_VERSION = 117;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -985,7 +985,7 @@ export const GL_OUT = ['e', 'r', 't', 'a', 'x', 'g', 's', 'd', 'b'];
 // One year's line in the History: written at New Year for the year just gone, and asked for by the History panel
 // (read-only) for the year still running, so its strips can show a column that fills in as the days pass.
 export function yearRow(w, y) {
-  return { y, pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}) } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
+  return { y, pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}) } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
 }
 function gl(w, k, n) {
   const L = w.stats.gl;
@@ -1198,7 +1198,7 @@ function daily(w, c, fx) {
       w.rats.y = 0;
     }
     if (w.lost) w.lost.y = 0;
-    if (w.cough) w.cough.y = w.cough.yd = 0;
+    if (w.cough) w.cough.y = w.cough.yd = w.cough.yh = w.cough.yt = 0;
     if (w.ergot) w.ergot.y = w.ergot.yd = w.ergot.py = 0;
     if (w.quarrel) w.quarrel.y = w.quarrel.yf = 0;
     if (w.hedge) { w.hedge.y = 0; if (w.hedge.gy) w.hedge.gy = 0; if (w.hedge.ly) w.hedge.ly = 0; }
@@ -5531,8 +5531,18 @@ function fever(w, c, fx) {
 // child wakes coughing in the cold half of the year and within weeks nearly every one of them is whooping: it
 // passes in the house and wherever the children play together. A coughing child is kept by the door (p.cg is the
 // tick it ends); a parent stays home with a coughing child under COUGH_NURSE (w.cough.nu, set each morning).
-// It is the babies it kills. Nobody on the island has an answer to it yet.
-// w.cough { k outbreaks, n cases this one, d dead this one, all, lost, y/yd this year, end tick the last ended, who, nu }
+// It is the babies it kills. Honey and thyme: once it has taken a child and the island has a healer, the healer
+// thinks of it when the cough comes back. Every coughing child under six is dosed each day: a spoon of honey stirred
+// into thyme for those past their first year (while there is honey in store), or a pot of thyme steaming by the bed
+// for the babies and when the honey is gone (one herb bundle in COUGH_DOSES child-days). It eases the fits; it does
+// not stop the spread.
+// w.cough { k outbreaks, n cases this one, d dead this one, all, lost, y/yd this year, end tick the last ended, who, nu,
+//   cu tick honey and thyme were thought of | null, cn by whom, sh/st spoons and steamings not yet paid for, hs honey and
+//   ht herb bundles spent ever, yh/yt this year, td children dosed today }
+const COUGH_HONEY = 0.45;   // a dosed child's risk with honey and thyme
+const COUGH_THYME = 0.65;   // ... with the thyme steam alone
+const COUGH_DOSES = 4;      // child-days one honey or one herb bundle lasts
+const COUGH_DOSED = (C) => { C.cu = C.cu ?? null; C.cn = C.cn ?? null; for (const k of ['sh', 'st', 'hs', 'ht', 'yh', 'yt', 'td']) if (C[k] === undefined) C[k] = 0; return C; };
 const COUGH_DAYS = 20;      // coughing for 20-34 days
 const COUGH_OPEN = 7;       // children who never had it before it can take hold
 const COUGH_SEED = 0.012;   // daily chance it takes hold then, autumn to spring
@@ -5554,7 +5564,8 @@ function coughs(w, p, fx) {
 }
 function coughDay(w, c, fx) {
   let C = w.cough, sick = 0, small = 0, kids = 0;
-  if (C) C.nu = [];
+  if (C) { C.nu = []; C.td = 0; }
+  const H = C && C.cu != null ? w.heal : null, B = H ? w.bees : null;
   for (const p of w.people) {
     if (p.dead) continue;
     const a = ageY(w, p);
@@ -5564,6 +5575,15 @@ function coughDay(w, c, fx) {
     let risk = a < COUGH_RISK.length ? COUGH_RISK[Math.floor(a)] : a < 14 ? COUGH_RISK_BIG : 0;
     if (p.hunger > 4) risk *= 2;
     if (w.stats.cold) risk *= 1.5;
+    if (H && a < COUGH_RISK.length) { // honey and thyme for the small ones
+      if (a >= 1 && B && B.hy >= 1) {
+        risk *= COUGH_HONEY; C.td++;
+        if (++C.sh >= COUGH_DOSES) { C.sh = 0; B.hy--; C.hs++; C.yh++; if (fx) fx.push({ x: p.x, y: p.y - 0.5, text: 'honey', color: 'herb' }); }
+      } else if (H.s >= 1) {
+        risk *= COUGH_THYME; C.td++;
+        if (++C.st >= COUGH_DOSES) { C.st = 0; H.s--; C.ht++; C.yt++; if (fx) fx.push({ x: p.x, y: p.y - 0.5, text: 'thyme', color: 'herb' }); }
+      }
+    }
     if (risk && rnd(w) < risk) { C.d++; C.lost++; C.yd++; die(w, p, 'died of the whooping cough'); continue; }
     sick++;
     if (a < 14) small++;
@@ -5578,7 +5598,7 @@ function coughDay(w, c, fx) {
       ? `The whooping cough leaves ${w.name}. ${plural(C.n, 'islander', 'islanders')} coughed through it, and ${C.d === 1 ? 'one of the smallest' : `${C.d} of the smallest`} did not live.`
       : `The whooping cough leaves ${w.name}. ${plural(C.n, 'islander', 'islanders')} coughed through it, and every one of them is still here.`;
     if (C.k === 1 || C.d >= 2) milestone(w, text); else log(w, text, C.d ? 'bad' : 'good');
-    C.n = C.d = 0; C.end = w.t; C.who = null;
+    C.n = C.d = 0; C.end = w.t; C.who = null; C.td = 0;
   }
   if (sick) { // it passes in the house, and wherever the children play together
     const at = new Map();
@@ -5601,10 +5621,18 @@ function coughDay(w, c, fx) {
   if (open.length < COUGH_OPEN || rnd(w) >= COUGH_SEED) return;
   const p = open[ri(w, open.length)];
   const first = !C;
-  if (first) { C = w.cough = { k: 0, n: 0, d: 0, all: 0, lost: 0, y: 0, yd: 0, end: null, who: null, nu: [] }; if (!w.techs.includes('cough')) w.techs.push('cough'); }
+  if (first) { C = w.cough = COUGH_DOSED({ k: 0, n: 0, d: 0, all: 0, lost: 0, y: 0, yd: 0, end: null, who: null, nu: [] }); if (!w.techs.includes('cough')) w.techs.push('cough'); }
   C.k++; C.who = p.name;
   coughs(w, p, fx);
   const he = pron(p), his = poss(p);
+  const healer = !first && C.cu == null && C.lost >= 1 && w.heal ? aliveId(w, w.heal.id) : null;
+  if (healer) { // the healer remembers the last time, and goes out for thyme
+    C.cu = w.t; C.cn = healer.name;
+    const g = (w.graves || []).filter((q) => q.why === 'died of the whooping cough').pop();
+    const sweet = w.bees && w.bees.hy >= 1;
+    milestone(w, `The whooping cough is back on ${w.name}: ${p.name} wakes in the night whooping, and ${open.length} children here have never had it. ${healer.name} has not forgotten the last time${g ? `, or ${g.n}` : ''}. Before noon ${pron(healer)} is back from the dry slopes with an armful of wild thyme, and sets a pot of it steaming by every coughing bed${sweet ? `; for the ones past their first year ${pron(healer)} stirs a spoon of honey from the bee garden into the brew, and the fits come gentler after it` : ''}. It does not stop the cough going round, but the little ones breathe easier through the night. ${w.name} has a cure for the whooping cough, or the nearest thing to one.`);
+    return;
+  }
   if (first) milestone(w, `In the dark before dawn ${p.name} wakes coughing: a hard dry cough that comes in long fits until ${he} cannot get a breath, and then a great whooping gasp as the air goes back in. The grown-ups look at each other over ${his} head. Every one of the settlers had this as a child, far away over the sea, and remembers it; none of the ${open.length} children born on ${w.name} ever has. Nobody knows anything to do for it but keep the little ones warm and sit up with them through the night.`);
   else log(w, `The whooping cough is back on ${w.name}. ${p.name} wakes in the night whooping, and ${open.length} children here have never had it.`, 'bad');
 }
@@ -12981,6 +13009,9 @@ const MIGRATIONS = {
       if (w.tale.nd === undefined) w.tale.nd = 0;
     }
   },
+  // v116 -> v117: honey and thyme for the whooping cough (w.cough gains cu, cn, sh, st, hs, ht, yh, yt, td). Thought of
+  // the next time the cough comes, if it has taken a child before and there is a healer.
+  116: (w) => { if (w.cough) COUGH_DOSED(w.cough); },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -13037,7 +13068,7 @@ export function summary(w) {
     festival: !!(w.fest && w.fest.on === c.day && c.hour >= FEST_FROM && c.hour < FEST_TO), midsummers: (w.fest && w.fest.n) || 0,
     race: !!(w.fest && w.fest.rn), racing: raceNow(w, c) ? w.fest.race.rs.length : 0, raceWin: (raceOn(w, c) && w.fest.race.nm) || null,
     races: (w.fest && w.fest.rn) || 0, raceLast: (w.fest && w.fest.rl) || null,
-    coughing: w.people.filter((p) => p.cg).length, nursing: w.cough ? w.cough.nu.length : 0, coughs: (w.cough && w.cough.k) || 0, coughLost: (w.cough && w.cough.lost) || 0, coughHad: w.people.filter((p) => p.cgi).length,
+    coughing: w.people.filter((p) => p.cg).length, nursing: w.cough ? w.cough.nu.length : 0, coughEased: w.cough ? w.cough.td || 0 : 0, coughs: (w.cough && w.cough.k) || 0, coughLost: (w.cough && w.cough.lost) || 0, coughHad: w.people.filter((p) => p.cgi).length,
     quarrel: quarrelOf(w) ? `${w.quarrel.cur.an}'s and ${w.quarrel.cur.bn}'s houses` : null, quarrels: (w.quarrel && w.quarrel.k) || 0,
     quarrelFights: (w.quarrel && w.quarrel.f) || 0, quarrelsMended: (w.quarrel && w.quarrel.m) || 0, peaceCup: !!(w.quarrel && w.quarrel.cup != null),
     bruised: w.quarrel ? w.people.filter((p) => quarrelBruised(w, p)).length : 0,
