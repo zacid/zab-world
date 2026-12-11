@@ -3649,6 +3649,73 @@ function drawTimeline() {
 
 // ---------- history: one entry per island year, with the real day it fell on ----------
 const realDay = (ms) => new Date(ms).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+// One year's account, grouped by what it touched: a muted label, then whatever happened. Groups with nothing in them
+// are left out, so a quiet year stays short. `now` (text) marks the year still running: counts read "so far".
+function yearText(h, now) {
+  const n = (k, one, many) => (k ? `${Math.round(k).toLocaleString()} ${k === 1 ? one : many}` : '');
+  const g = (k, txt) => (k ? `${Math.round(k).toLocaleString()} ${txt}` : '');
+  const bad = (s) => s && `<span class="dn">${s}</span>`;
+  const of = (a, b) => (a && b ? ` (${b})` : '');
+  const groups = [
+    ['people', [
+      n(h.infants, 'baby lost before two', 'babies lost before two'), n(h.old, 'died of old age', 'died of old age'), n(h.mishaps, 'died in their prime', 'died in their prime'),
+      bad(n(h.starved, 'starved', 'starved')), n(h.mwSeen, 'newborn visit by the healer', 'newborn visits by the healer'),
+      n(h.came, 'newcomer ashore', 'newcomers ashore'), n(h.leftHome, 'grown child moved out of a full house', 'grown children moved out of full houses'),
+      n(h.joined, 'couple brought under one roof', 'couples brought under one roof'), n(h.fostered, 'child fostered', 'children fostered'),
+      n(h.tempers, 'temper changed', 'tempers changed'), n(h.spats, 'spat between neighbours', 'spats between neighbours') + of(h.spats, n(h.fights, 'came to blows', 'came to blows')),
+      n(h.lost, 'search in the fog', 'searches in the fog'), n(h.snowmen, 'snowman', 'snowmen'),
+    ]],
+    ['sickness', [
+      h.sick && `${h.sick} fell sick with fever`, h.coughs && `${h.coughs} coughing${of(h.coughs, bad(n(h.coughDied, 'died', 'died')))}`,
+      h.fire && `${h.fire} with the cold fire${of(h.fire, bad(n(h.fireDied, 'died', 'died')))}`, g(h.picked, 'grain picked clean of spurs'),
+    ]],
+    ['weather', [
+      n(h.storms, 'storm day', 'storm days'), n(h.fog, 'fog day', 'fog days'), n(h.dry, 'day the spring ran dry', 'days the spring ran dry') + of(h.dry, n(h.thirst, 'thirsty', 'thirsty')),
+      n(h.squalls, 'squall at sea', 'squalls at sea'), n(h.tides, 'storm tide', 'storm tides') + of(h.tides, n(h.salted, 'field salted', 'fields salted')),
+      n(h.held, 'roof held by the storm stones', 'roofs held by the storm stones'), n(h.burnt, 'acre burnt by wildfire', 'acres burnt by wildfire'), n(h.bows, 'rainbow', 'rainbows'),
+    ]],
+    ['fields', [
+      `${(h.harvest || 0).toLocaleString()} grain harvested${now && !h.harvest ? ' (not in yet)' : ''}`, n(h.flattened, 'field flattened', 'fields flattened'),
+      n(h.frosted, 'field killed by late frost', 'fields killed by late frost') + of(h.frosted, n(h.smudged, 'saved by smudge fires', 'saved by smudge fires')),
+      n(h.rusted, 'field spotted with rust', 'fields spotted with rust') + of(h.rusted, n(h.rogued, 'pulled clean', 'pulled clean')),
+      n(h.mucked, 'field mucked', 'fields mucked') + of(h.mucked, g(h.muckGrain, 'more grain')), n(h.weed, 'basket of storm weed carried up', 'baskets of storm weed carried up'),
+      n(h.rested, 'field rested under clover', 'fields rested under clover'), g(h.ashGrain, 'more grain off the ash'),
+      n(h.raids, 'boar raid', 'boar raids') + of(h.raids, n(h.gapRaids, 'through gappy hedges', 'through gappy hedges')), n(h.gappy, 'hedge gone gappy', 'hedges gone gappy'), n(h.hedgesNew, 'hedge planted', 'hedges planted'),
+      g(h.rooks, 'grain to rooks') + of(h.rooks, n(h.scared, 'flock driven off', 'flocks driven off')), h.rats >= 50 && `${h.rats.toLocaleString()} grain eaten by rats`,
+    ]],
+    ['beasts', [
+      bad(n(h.wolves, 'wolf attack', 'wolf attacks')), bad(n(h.lone, 'attack by the lone wolf', 'attacks by the lone wolf')), n(h.bear, 'night the bear came in', 'nights the bear came in'),
+      n(h.hunted, 'beast hunted', 'beasts hunted'), n(h.pens, 'night wolves came to the pen', 'nights wolves came to the pen'), bad(n(h.goatsLost, 'goat lost to wolves', 'goats lost to wolves')),
+      n(h.lame, 'goat lame', 'goats lame') + of(h.lame, n(h.rotDied, 'died', 'died')), n(h.pared, 'hoof pared', 'hooves pared'), n(h.sealsTaken, 'seal taken', 'seals taken'), n(h.dogs, 'dog', 'dogs'),
+    ]],
+    ['sea', [
+      g(h.deep, 'fish from the dugout') + of(h.deep, h.far && `${h.far.toLocaleString()} off the far ground`), n(h.farRest, 'rest of the far ground', 'rests of the far ground'),
+      g(h.cockles, 'cockles dug by the children'), g(h.sealFish, 'fish eaten by the seals'),
+    ]],
+    ['larder', [
+      n(h.cheese, 'cheese pressed', 'cheeses pressed') + of(h.cheese, g(h.cheeseEaten, 'eaten')), h.hay && `${h.hay.toLocaleString()} hay made${of(h.hay, g(h.hayFed, 'fed'))}`,
+      h.honey && `${h.honey} honey from ${n(h.hives, 'hive', 'hives') || 'the hives'}`, h.pork && `${h.pork.toLocaleString()} pork from ${n(h.pigs, 'pig', 'pigs') || 'the pigs'}`,
+      g(h.brewed, 'grain brewed into ale'), n(h.woven, 'blanket woven', 'blankets woven'), n(h.jars, 'jar in the stores', 'jars in the stores'), !now && g(h.keptDry, 'grain kept dry in jars'), // the sim only closes this count at New Year
+      bad(n(h.rationed, 'day on measured bowls', 'days on measured bowls')),
+    ]],
+    ['trade', [
+      n(h.boats, 'trading boat', 'trading boats') + of(h.boats, g(h.traded, 'grain traded')), g(h.heapSold, 'musty grain sold off the heap'),
+      n(h.markets, 'market day', 'market days'), n(h.swaps, 'swap between houses', 'swaps between houses'),
+      g(h.given, 'grain sent home with hungry guests'), bad(g(h.stolen, 'grain carried off by raiders')),
+    ]],
+    ['wood', [g(h.copse, 'timber from the coppice'), g(h.split, 'firewood split'), g(h.rotted, 'firewood rotted in the stack')]],
+  ];
+  let st = `${h.pop} people${now ? ' so far' : ''} · <span class="up">+${h.births} born</span> · <span class="dn">−${h.deaths} died</span>${now ? ` · ${now}` : ''}`;
+  for (const [k, xs] of groups) {
+    const t = xs.filter(Boolean);
+    if (t.length) st += `<br><span class="yk">${k}</span>${t.join(' · ')}`;
+  }
+  if (h.led) {
+    const o = ledSum(h.led, LED_OUT), lost = ledLost(h.led);
+    st += `<br><span class="yk">food</span>${Math.round(ledSum(h.led, LED_IN)).toLocaleString()} in, ${Math.round(o).toLocaleString()} out${o ? `, ${Math.round(((h.led.e || 0) / o) * 100)}% eaten, ${Math.round((lost / o) * 100)}% lost to rot, rats and thieves` : ''} · ${Math.round(h.food).toLocaleString()} ${now ? 'in store now' : 'left at year end'}`;
+  }
+  return st;
+}
 function drawHistory() {
   if (!w) return;
   const YMS = S.TICKS_PER_YEAR * S.TICK_MS, c = S.clock(w.t), s = S.summary(w);
@@ -3659,19 +3726,12 @@ function drawHistory() {
   const ev = {};
   for (const e of w.chronicle || []) (ev[S.clock(e.t).year] ||= []).push(e);
   const row = (y, now) => {
-    const h = yearly.find((r) => r.y === y);
+    // the year still running is read through the same yearRow the sim writes at New Year (read-only)
+    const h = now ? S.yearRow(w, y) : yearly.find((r) => r.y === y);
     const start = w.epoch + (y - 1) * YMS;
     const when = now ? `${realDay(start)} – now` : `${realDay(start)} ${new Date(start).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })} – ${realDay(start + YMS)}`;
     let st = '';
-    if (h) {
-      st = `${h.pop} people · <span class="up">+${h.births} born</span> · <span class="dn">−${h.deaths} died</span> · ${h.harvest} grain harvested`;
-      const n = (k, one, many) => k && `${k} ${k === 1 ? one : many}`;
-      const xs = [n(h.storms, 'storm day', 'storm days'), n(h.wolves, 'wolf attack', 'wolf attacks'), n(h.raids, 'boar raid', 'boar raids'), n(h.hunted, 'beast hunted', 'beasts hunted'), h.sick && `${h.sick} fell sick`, h.rats >= 50 && `${h.rats} grain eaten by rats`, h.goats && `${h.goats} goats`, n(h.goatsLost, 'goat lost to wolves', 'goats lost to wolves'), n(h.pens, 'night a wolf came to the pen', 'nights wolves came to the pen'), n(h.lame, 'goat lame with foot rot', 'goats lame with foot rot'), n(h.rotDied, 'goat dead of foot rot', 'goats dead of foot rot'), n(h.pared, 'hoof pared', 'hooves pared'), n(h.cheese, 'round of cheese pressed', 'rounds of cheese pressed'), n(h.cheeseEaten, 'round of cheese eaten in the cold', 'rounds of cheese eaten in the cold'), n(h.woven, 'blanket woven', 'blankets woven'), h.brewed && `${h.brewed} grain brewed into ale`,h.rooks ? `${h.rooks.toLocaleString()} grain to rooks` : '', n(h.scared, 'flock of rooks driven off', 'flocks of rooks driven off'),n(h.lost, 'search in the fog', 'searches in the fog'), n(h.dogs, 'dog', 'dogs'), h.stolen && `${h.stolen} grain carried off by raiders`, n(h.jars, 'jar in the stores', 'jars in the stores'), h.keptDry && `${h.keptDry} grain kept from the damp in jars`, n(h.rationed, 'day on measured bowls', 'days on measured bowls'), n(h.starved, 'starved', 'starved'),h.given && `${h.given} grain sent home with hungry guests`, n(h.snowmen, 'snowman', 'snowmen'), n(h.burnt, 'acre burnt by wildfire', 'acres burnt by wildfire'), n(h.deep, 'fish landed from the dugout', 'fish landed from the dugout'), n(h.copse, 'timber cut from the coppice', 'timber cut from the coppice'), n(h.hedgesNew, 'hedge planted', 'hedges planted'), n(h.frosted, 'field killed by a late frost', 'fields killed by late frost'), n(h.smudged, 'field saved by smudge fires', 'fields saved by smudge fires'), n(h.rusted, 'field spotted with rust', 'fields spotted with rust'), n(h.rogued, 'rusted field pulled clean', 'rusted fields pulled clean'), h.honey && `${h.honey} honey from ${n(h.hives, 'hive', 'hives') || 'the hives'}`, n(h.lone, 'attack by the lone wolf', 'attacks by the lone wolf'), n(h.bear, 'night the bear came into the village', 'nights the bear came into the village'),n(h.bows, 'rainbow', 'rainbows'), n(h.held, 'roof held by the storm stones', 'roofs held by the storm stones'), n(h.mucked, 'field mucked', 'fields mucked'), h.muckGrain && `${h.muckGrain} more grain from the muck`,n(h.cockles, 'cockle dug by the children', 'cockles dug by the children'), n(h.hayTurned, 'swath of hay turned by the children', 'swaths of hay turned by the children')].filter(Boolean);
-      if (xs.length) st += `<br>${xs.join(' · ')}`;
-      if (h.led) { const o = ledSum(h.led, LED_OUT), lost = ledLost(h.led); st += `<br>food: ${Math.round(ledSum(h.led, LED_IN)).toLocaleString()} in, ${Math.round(o).toLocaleString()} out${o ? `, ${Math.round(((h.led.e || 0) / o) * 100)}% eaten, ${Math.round((lost / o) * 100)}% lost to rot, rats and thieves` : ''}`; }
-    } else if (now) {
-      st = `${s.pop} people so far · <span class="up">+${w.stats.yb} born</span> · <span class="dn">−${w.stats.yd} died</span> · now ${s.season.toLowerCase()}, day ${s.day}`;
-    }
+    if (h) st = yearText(h, now ? `now ${s.season.toLowerCase()}, day ${s.day}` : null);
     const list = (ev[y] || []).map((e) => `<div class="ev"><span class="se">${esc(S.SEASONS[S.clock(e.t).season])}</span>${esc(e.text)}</div>`).join('');
     return `<div class="yr${now ? ' now' : ''}" id="hy${y}"><div class="yh"><b>Year ${y}${now ? ' · in progress' : ''}</b><span class="rd">${esc(when)}</span></div>`
       + (st ? `<div class="ys">${st}</div>` : '') + (list || '<div class="quiet">A quiet year.</div>') + '</div>';

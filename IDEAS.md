@@ -1193,3 +1193,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Gaps could let the goats into the grain too (goat nibbling still treats a gappy hedge as whole), and deer in spring.
   - Raids are 2-8 nights a year on the live probe; with only 2 boars held by HUNT_KEEP that is mild. A herd that grows when
     the grain is easy to reach again would make the old hedges bite harder.
+  - The live hedges were planted ~Y1-12, so with HEDGE_OLD at 20 years the first gaps come ~Y32 on Hais. Hedge laying fits best
+    once a few gap raids have happened there.
+- History years are grouped now (render.js yearText; probe scripts/_yeartext.mjs prints the live world's last years as text).
+  New yearly keys need a phrase added to a group in yearText, or they stay invisible. Answers it invites:
+  - SPEED IS URGENT: verify measured 1587 ms/yr (fail) then 1414 ms/yr on a rerun with the sim unchanged; the live world
+    grows to ~100 people in that run. A speed pass (per-hour scans, pickTask for idle adults) should come before the next big system.
+  - `keptDry` in yearRow is last year's count (w.damp.lys), so the year in progress hides it; yearRow could carry this year's ys.
+  - Tempers drift slowly toward quick on the live probe (h 9 -> 31, c 12 -> 25 of ~150 over 30 years); grief makes h,
+    nothing makes c. A widow(er) who remarries could lose the grief temper, or a long-lived even temper could pass to a foster child.
+  - A click on a group label could filter the whole History list to that group across years (e.g. only "sickness").
