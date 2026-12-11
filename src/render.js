@@ -272,8 +272,9 @@ function drawWho() {
   if (p.fi) kin.push(['came', `over from the far isle in year ${p.fi}`]);
   if (p.am) kin.push(['wears', 'a string of amber from the far isle, given at her joining']);
   if (p.cw) { const fr = S.wreckFrom(p); kin.push(['came', `out of the sea in a wreck, ${when(p.cw)}${fr ? `, from ${esc(fr)}` : ' · has few island words yet'}`]); }
-  const tw = a >= 3 && S.temperWord(p);
-  if (tw) { const lk = S.temperLike(w, p); kin.push(['temper', `${tw}${lk ? ` <span class="m">like ${p.sex === 'f' ? 'her' : 'his'} ${lk.id === p.mother ? 'mother' : 'father'}, ${link(lk.id)}</span>` : ''}`]); }
+  const tw = a >= 3 && S.temperWord(p), tc = a >= 3 && S.temperWas(p);
+  if (tc) kin.push(['temper', `${tw || 'nothing to speak of now'} <span class="m">was ${esc(tc.was)} until year ${tc.y}: ${esc(tc.why)}</span>`]);
+  else if (tw) { const lk = S.temperLike(w, p); kin.push(['temper', `${tw}${lk ? ` <span class="m">like ${p.sex === 'f' ? 'her' : 'his'} ${lk.id === p.mother ? 'mother' : 'father'}, ${link(lk.id)}</span>` : ''}`]); }
   const vg = a >= 13 && S.vigilWas(p);
   if (vg) kin.push(['the stones', p.vg ? esc(vg) : `<span class="bad">${esc(vg)}</span>`]);
   for (const T of S.TRADES) {

@@ -1156,3 +1156,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The near deep water (K.d) is fished the same way; once the far ground rests, the near water takes all the boats. It could rest too.
   - Seals or the far isle's dugout could find the rested ground full and fish it first (a reason for the trader or a quarrel).
   - The rest still holds through winter, when nothing refills; the bold could call it off at the spring equinox instead.
+- Tempers change now (p.tw [old, year, cause f|r|g|n|m|a]; w.temper {n, y, k causes seen}; TEMPER_SHAKEN/NERVE/GRIEF/NAMED/MELLOW/OLD;
+  probe scripts/_temperprobe.mjs [years] [seed|live]; scripts/_detprobe.mjs [seed] [years] finds the first tick where save/load
+  and a straight run part ways). On the live probe grief and mellowing do most of it, ~1 a year. Answers it invites:
+  - Grief makes quick tempers faster than mellowing removes them (h 31 -> 35 of ~140 in 30 years); watch for a drift.
+  - The longest-night tale can pick a temper line as its text ("Wenar has had a short fuse"); taleChoices could skip them.
+  - A soured widow(er) could start the next feud, or refuse the peace cup; a mauled hunter could stop hunting (quarry pick).
+  - The card could show the whole temper history, not only the last change; children could take after the changed temper.
+  - Other caches keyed by day (cacheOf: treesDay and the like) may hide the same mid-day save/load trap as soilWorth did.
