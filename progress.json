@@ -648,5 +648,10 @@
   "at": "2026-12-11T22:40:24.589Z",
   "title": "Let the sky reader tell when a spring cold snap breaks",
   "body": "- Refine, SIM_VERSION 115 (w.lore gains zl/znm/zt/zn/zh/zw/zs, w.smudge gains wz; FROST_LORE_WASTE, FROST_HIT, FROST_FALSE, frostRead/frostWasted/smudgeEve in sim.js). No new tech\n- Before, the smudgers sat up by their fires on the last night of every cold snap, when the frost never came. After 3 such nights the reader learns the signs and, on a smudge evening, may say \"the cold breaks tonight\": no fires are lit and nobody loses sleep. A misread leaves the young grain bare to the frost\n- Live probe: signs learned ~Y31, then ~1 night spared a year and 3 misreads in 17 years. The Smudge row shows nights spared and misreads\n- Storm warnings no longer say \"the ripe grain is cut by firelight\" when no field is ripe (winter, early spring)"
+ },
+ {
+  "at": "2026-12-11T23:09:48.133Z",
+  "title": "Name the year's dead before the longest-night tale",
+  "body": "- Refine, SIM_VERSION 116 (w.tale gains at/nd; TALE_EASE 0.3, taleDead/taleNames/taleEase in sim.js). No new tech. Tales went down the graves oldest-first, so a death this year was not spoken of on the longest night for decades\n- Before the tale, the teller now names everyone lost since the last longest night (\"little\" for babies, \"his own wife\" for the teller's kin, a voice that catches), and a stick of green wood goes on the fire for each\n- A partner or parent whose temper this year's grief soured, sitting at the fire, has a 30% chance to ease that night instead of waiting 2+ years (temper cause 'e')\n- Live probe: Baru, Mian, little Quaan, little Isem and Dudu named in Y28 winter; 33 names over 12 years. Verify runs 1219 ms/yr"
  }
 ]

@@ -1236,3 +1236,5 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The reader could also call a snap the evening before it starts, so the sowing waits (fields sown in the cold are killed anyway).
   - A misread that costs many fields could shake the reader's standing (the next smudge evening the young go out anyway).
   - The yearly history has no count of spared nights; a `spared` key would need a phrase in render.js yearText.
+
+- The longest night now names the year's dead. Chronicle quotes in the tales are still bare first sentences out of context; tales could prefer "firsts" (first bear, first fire) and tell them whole. Also many years lose 3-5 babies/children to fever; the yearly naming makes that visible and a later visit could look at infant care in winter.

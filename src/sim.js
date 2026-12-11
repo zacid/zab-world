@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 115;
+export const SIM_VERSION = 116;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -404,6 +404,7 @@ const TALE_YEAR = 2;         // the first winter is too raw for stories
 const TALE_WOOD = 4;         // timber kept on the fire all evening (at most a sixth of the pile)
 const TALE_HEED = 0.7;       // once the fog tale is told, chance a child stays by the houses when the fog comes in
 const TALE_KEEP = 80;        // tales remembered as told; older ones may be told again
+const TALE_EASE = 0.3;     // chance a temper soured by this year's grief eases when the name is said at the fire
 // ---------- fever ----------
 const FEVER_SEED = 0.0012;   // daily chance a fever takes hold, x crowding, x village size, x season
 const FEVER_SEASON = [0.5, 0.25, 1, 1.6]; // worst in autumn and winter, when everyone is shut in together
@@ -3869,7 +3870,7 @@ function taleDay(w, c) {
   if (c.year < TALE_YEAR || c.doy < TALE_DAY || c.doy > TALE_LAST || w.people.length < 2) return;
   if (!w.tale) {
     if (!w.yard) return; // nobody has died yet: there is nothing to remember
-    w.tale = { y: 0, on: -1, n: 0, k: 0, j: 0, id: null, told: [], lore: 0 };
+    w.tale = { y: 0, on: -1, n: 0, k: 0, j: 0, id: null, told: [], lore: 0, at: null, nd: 0 };
   }
   const F = w.tale, wx = w.wx ? w.wx.k : 'clear';
   if (F.y >= c.year || (!hallBuilt(w) && (wx === 'storm' || (wx === 'snow' && c.doy < TALE_LAST)))) return; // under the hall roof the weather does not matter
@@ -3958,25 +3959,58 @@ function taleChoices(w, t) {
   }
   return out;
 }
+// Before the tale the teller names everyone the island has lost since the last longest night (w.tale.at: the tick
+// it was last told; nd names said ever). A grieving partner or parent at the fire may let go of the worst of it
+// when the name is said, instead of carrying the short fuse for years.
+function taleDead(w, F) {
+  const from = F.at == null ? w.t - TICKS_PER_YEAR : F.at;
+  return (w.graves || []).filter((g) => g.d > from && g.d <= w.t);
+}
+function deadName(g, t) {
+  const little = g.d - g.b < 5 * TICKS_PER_YEAR ? 'little ' : '';
+  const rel = g.pt === t.id ? (g.x === 'f' ? 'wife' : 'husband') : g.m === t.id || g.f === t.id ? (g.x === 'f' ? 'daughter' : 'son')
+    : t.mother === g.id ? 'mother' : t.father === g.id ? 'father' : '';
+  return rel ? `${poss(t)} own ${little}${rel} ${g.n}` : little + g.n;
+}
+function taleNames(w, t, dead) {
+  const names = dead.map((g) => deadName(g, t)), list = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  const kin = dead.some((g) => g.pt === t.id || g.m === t.id || g.f === t.id || t.mother === g.id || t.father === g.id);
+  return `First ${t.name} names ${dead.length === 1 ? 'the one' : 'the ' + (['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][dead.length - 2] || dead.length)} ${w.name} has lost since the last longest night, and ${dead.length === 1 ? 'a stick of green wood goes on the fire for' : 'for each name a stick of green wood goes on the fire:'} ${list}.${kin ? ` ${Cap(poss(t))} voice catches, and ${pron(t)} waits for it to come back.` : ''}`;
+}
+function taleEase(w, dead) {
+  for (const g of dead) {
+    const gy = clock(g.d).year;
+    for (const id of [g.pt, g.m, g.f]) {
+      const p = id != null && aliveId(w, id);
+      if (!p || p.dead || p.tm !== 'h' || !p.tw || p.tw[2] !== 'g' || p.tw[1] < gy || !p.task || p.task.k !== 'tale' || rnd(w) >= TALE_EASE) continue;
+      const was = p.tw[0] || null, calm = was === 'c' ? `the old calm is back in ${poss(p)} voice` : `${pron(p)} can laugh at a spilt pot again`;
+      temperShift(w, p, was, 'e', `When the name of ${g.d - g.b < 5 * TICKS_PER_YEAR ? 'little ' : ''}${g.n} is said at the fire, ${p.name} weeps for the first time since the burying, with all of ${w.name} sitting round, and nobody looks away. After that night ${calm}.`);
+    }
+  }
+}
 function tellTale(w, t) {
   const F = w.tale, first = !w.techs.includes('tales'), who = `${t.name}${byname(t) ? ' ' + byname(t) : ''}`;
   const all = taleChoices(w, t), fresh = all.filter((o) => !F.told.includes(o.key));
   const at = hallBuilt(w) ? 'in the hall round the long fire' : 'round the hearth';
-  F.n++;
+  const dead = taleDead(w, F), named = dead.length ? taleNames(w, t, dead) : '';
+  F.n++; F.at = w.t; F.nd = (F.nd || 0) + dead.length;
   if (!fresh.length) {
-    log(w, `On the longest night ${w.name} sits close ${at}, and ${who} tells the old tales again. The children know every word and say them along with ${t.sex === 'f' ? 'her' : 'him'}.`, 'good');
+    log(w, `On the longest night ${w.name} sits close ${at}.${named ? ' ' + named : ''} Then ${who} tells the old tales again. The children know every word and say them along with ${t.sex === 'f' ? 'her' : 'him'}.`, 'good');
+    if (dead.length) taleEase(w, dead);
     return;
   }
   const o = rnd(w) < 0.6 ? fresh[0] : fresh[ri(w, fresh.length)];
   F.told.push(o.key);
   if (F.told.length > TALE_KEEP) F.told.shift();
+  const sit = `On the longest night all of ${w.name} sits close ${at}, the children in front`;
   let text = first
-    ? `The nights are long and black, and ${who}, the eldest, says the old days must not be forgotten. On the longest night all of ${w.name} sits close ${at}, the children in front, and ${t.name} tells ${o.text}`
-    : `On the longest night all of ${w.name} sits close ${at}, the children in front, and ${who} tells ${o.text}`;
+    ? `The nights are long and black, and ${who}, the eldest, says the old days must not be forgotten. ${sit}${named ? `. ${named} Then ${pron(t)}` : `, and ${t.name}`} tells ${o.text}`
+    : named ? `${sit}. ${named} Then ${who} tells ${o.text}` : `${sit}, and ${who} tells ${o.text}`;
   if (!/[.!?"]$/.test(text)) text += '.';
   if (o.lore && !F.lore) { F.lore = 1; text += ` Since that night the children of ${w.name} keep close to the houses when the fog comes in.`; }
   if (first) { w.techs.push('tales'); text += ' From now on a tale is told every year on the longest night.'; }
   milestone(w, text);
+  if (dead.length) taleEase(w, dead);
 }
 
 // ---------- the far isle ----------
@@ -5614,7 +5648,7 @@ export function temperLike(w, p) {
 // p.tw [old temper or 0, year, cause] keeps the last change; w.temper {n changes ever, y this year, k causes seen [..]}
 const TEMPER_SHAKEN = { b: 0.25, null: 0.35 }; // chance a mauling leaves them timid, by the temper they had
 const TEMPER_NERVE = 0.12;   // a year, chance the fright wears off (from the 2nd year on)
-const TEMPER_GRIEF = 0.1;    // chance a death in the family sours a steady or plain temper
+const TEMPER_GRIEF = 0.1;  // chance a death in the family sours a steady or plain temper
 const TEMPER_NAMED = { t: 0.6, null: 0.3 }; // chance a hard-won byname makes them bold
 const TEMPER_MELLOW = { c: 0.15, b: 0.04, t: 0.04, null: 0.04 }; // a year, quick temper beside a partner under one roof, by theirs
 const TEMPER_OLD = 0.08;     // a year, quick temper past TEMPER_OLD_AGE
@@ -12938,6 +12972,14 @@ const MIGRATIONS = {
   114: (w) => {
     if (w.lore) for (const [k, v] of Object.entries(FROST_FRESH())) if (w.lore[k] === undefined) w.lore[k] = v;
     if (w.smudge && w.smudge.wz === undefined) w.smudge.wz = 0;
+  },
+  // v115 -> v116: the year's dead are named on the longest night (w.tale gains at, nd). A live island counts from
+  // the evening of the last tale told, so nobody who died since then is missed.
+  115: (w) => {
+    if (w.tale) {
+      if (w.tale.at === undefined) w.tale.at = w.tale.n && w.tale.on >= 0 ? w.tale.on * TICKS_PER_DAY + TALE_TELL : null;
+      if (w.tale.nd === undefined) w.tale.nd = 0;
+    }
   },
 };
 export function migrate(w) {
