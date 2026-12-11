@@ -608,5 +608,10 @@
   "at": "2026-12-11T03:08:39.336Z",
   "title": "Let tempers decide who goes to the den",
   "body": "- Refine, SIM_VERSION 111 (w.fauna gains su/sh/bk; HUNT_FIERCE, HUNT_BOLD_ODDS/HARM, shyHunters/stepUp/huntShaken in sim.js). No new tech\n- The timid will not lead or follow a hunt for wolves, boars or the lone wolf (they still stalk deer). A bold lead takes the beast 20% more often and is hurt 40% more often; their kills get a line in the log\n- When every hunter by trade is timid (born so, or shaken by a mauling), a bold islander of any trade leads the den hunt instead. The first time is in the chronicle, later ones in the log\n- Hunt row: \"<name> too timid for the den\" in red while all hunters are timid, and a count of beasts taken by a bold spear\n- Watch: on the live probe ~2 bold kills a year; a mauled hunter (Lomi in the probe) sits out the den hunts until the nerve comes back"
+ },
+ {
+  "at": "2026-12-11T07:09:44.840Z",
+  "title": "Show the year in progress on the history strips",
+  "body": "- Refine, UI only; no SIM_VERSION bump, no new tech. The hard-years, good-years and food strips showed finished years only, so this year's trouble was not visible until New Year\n- The year-end record now comes from one exported function, yearRow(w, y). The sim writes it at New Year as before (yearly rows are byte-identical to the old code), and the History panel asks for the running year read-only\n- Each strip ends in a live column whose cells fill from the bottom as the year passes. It redraws once a game day while the panel is open. Hover says \"Year N so far · X% of the year gone\", and \"the harvest not in yet\" before reaping\n- The framed hardest or best year is still picked from finished years only. The food ledger's live bars grow as grain comes in and goes out"
  }
 ]

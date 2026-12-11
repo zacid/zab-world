@@ -1171,3 +1171,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Quick tempers keep climbing on the live probe (7 -> 24 of ~97 in 15 years): grief and inheritance outrun mellowing. Tune it.
   - A bold lead gored at the den could make the whole village warier for a season (fewer fierce hunts, the pack grows).
   - The timid could be the best at deer: a quiet stalker gets closer to the herd (deer odds up for 't').
+- The year in progress now has a live column on the history strips (S.yearRow(w, y) builds the yearly record, read-only
+  for the running year; render.js stripYears/yrs, h.now/h.fr). Answers it invites:
+  - The "Year N · in progress" entry in the history list still shows only people, births and deaths; it could use the same
+    yearRow text as finished years ("so far").
+  - A faint "same day last year" tick per strip row would show whether this year is running ahead of or behind the last.
+  - Tempers still need watching: quick tempers climbed 7 -> 24 of ~97 in 15 years on the live probe (grief and
+    inheritance outrun mellowing). An even-tempered partner calming a quick one at home would counter the drift.

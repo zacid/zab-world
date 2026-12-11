@@ -2048,7 +2048,11 @@ function frame() {
   }
   const tf = nowTickF();
   const frac = Math.max(0, Math.min(1, tf - (w.t - 1)));
-  if (w.t !== lastTerrTick) { drawTerrain(); lastTerrTick = w.t; computeView(); noteDiaries(); updatePanels(); if (w.t >= target) live(); }
+  if (w.t !== lastTerrTick) {
+    drawTerrain(); lastTerrTick = w.t; computeView(); noteDiaries(); updatePanels(); if (w.t >= target) live();
+    const dd = Math.floor(w.t / S.HOURS_PER_DAY);
+    if (!$('hist').hidden && dd !== stripDay && !stripHover) { stripDay = dd; drawHardYears(); } // this year's column grows a day at a time
+  }
 
   const now = performance.now();
   const c = S.clock(Math.max(0, w.t - 1));
@@ -3730,7 +3734,7 @@ const GOOD = [
 // the two strips: rows, canvas, caption, cell colour, the class put on the year it jumps to, and its words
 const STRIPS = {
   hard: { rows: HARD, cv: 'hband', cap: 'hbcap', rgb: '224,96,90', cls: 'hl', none: 'nothing went wrong',
-    head: (t) => `hard years · darker red is worse · the framed year was the hardest: ${t}` },
+    head: (t) => `hard years · darker red is worse · the last column is this year so far, filling as it goes · the framed year was the hardest: ${t}` },
   good: { rows: GOOD, cv: 'gband', cap: 'gbcap', rgb: '89,240,139', cls: 'gl', none: 'nothing much to remember',
     head: (t) => `good years · brighter green is better · the framed year was the best: ${t}` },
 };
@@ -3740,11 +3744,21 @@ function stripScore(rows, yearly) {
   const mx = rows.map(([, f]) => Math.max(0, ...yearly.map(f)));
   return yearly.map((h) => rows.reduce((a, [, f], i) => a + (mx[i] ? f(h) / mx[i] : 0), 0));
 }
+// the year so far: how much of it is gone, and what the harvest has brought in yet
+const soFar = (h) => `<b>Year ${h.y} so far</b> · ${Math.round(h.fr * 100)}% of the year gone · ${h.pop} people · ${h.harvest ? `${h.harvest.toLocaleString()} grain harvested` : 'the harvest not in yet'}`;
 function stripText(k, h) {
   const xs = STRIPS[k].rows.flatMap(([, , d]) => d(h)).filter(Boolean);
-  return `<b>Year ${h.y}</b> · ${h.pop} people · ${h.harvest} grain harvested<br>${xs.length ? esc(xs.join(' · ')) : STRIPS[k].none}`;
+  return `${h.now ? soFar(h) : `<b>Year ${h.y}</b> · ${h.pop} people · ${h.harvest} grain harvested`}<br>${xs.length ? esc(xs.join(' · ')) : STRIPS[k].none}`;
 }
-function drawHardYears() { drawStrip('hard'); drawStrip('good'); drawFood(); }
+// The finished years plus the one still running (now, with fr the share of it gone), so each strip ends in a live
+// column built by the same yearRow the sim writes at New Year. It is read-only: nothing in the world changes.
+let yrs = [], stripHover = false, stripDay = -1;
+function stripYears() {
+  const yearly = w.hist.yearly || [], c = S.clock(w.t), last = yearly[yearly.length - 1];
+  if (!last || c.year <= last.y) return yearly;
+  return [...yearly, { ...S.yearRow(w, c.year), now: true, fr: Math.max(0.03, (c.doy + c.hour / S.HOURS_PER_DAY) / S.DAYS_PER_YEAR) }];
+}
+function drawHardYears() { yrs = stripYears(); drawStrip('hard'); drawStrip('good'); drawFood(); }
 
 // ---------- the food ledger: what came into the stores each year (up) and where it went (down) ----------
 // greens for what came in, white for what was eaten or used, red for what was lost to rot, rats and thieves
@@ -3758,11 +3772,11 @@ function ledText(h) {
   const ins = LED_IN.filter(([k]) => L[k] > 0).map(([k, nm]) => `${n(L[k])} ${nm}`);
   const outs = LED_OUT.filter(([k]) => L[k] > 0).map(([k, nm]) => `${n(L[k])} ${nm}`);
   const out = ledSum(L, LED_OUT), lost = ledLost(L);
-  return `<b>Year ${h.y}</b> · ${h.pop} people · ${n(ledSum(L, LED_IN))} food in, ${n(out)} out${out ? `, <span class="${lost * 10 >= out ? 'bad' : 'm'}">${Math.round((lost / out) * 100)}% of it lost</span>` : ''} · ${n(h.food)} left in the stores<br>`
+  return `<b>Year ${h.y}${h.now ? ' so far' : ''}</b> · ${h.pop} people · ${n(ledSum(L, LED_IN))} food in, ${n(out)} out${out ? `, <span class="${lost * 10 >= out ? 'bad' : 'm'}">${Math.round((lost / out) * 100)}% of it lost</span>` : ''} · ${n(h.food)} ${h.now ? 'in the stores now' : 'left in the stores'}<br>`
     + `${esc(ins.join(' · '))}<br>${esc(outs.join(' · '))}`;
 }
 function drawFood() {
-  const cvs = $('fband'), cap = $('fbcap'), yearly = w.hist.yearly || [], has = yearly.filter((h) => h.led);
+  const cvs = $('fband'), cap = $('fbcap'), yearly = yrs, has = yearly.filter((h) => h.led);
   cvs.hidden = cap.hidden = !has.length; sb.food = null;
   if (cvs.hidden) return;
   const W = (cvs.width = cvs.clientWidth * dpr), H = (cvs.height = cvs.clientHeight * dpr), g = cvs.getContext('2d');
@@ -3786,7 +3800,7 @@ function drawFood() {
   foodCap(-1);
 }
 function foodCap(i) {
-  const yearly = w.hist.yearly || [], h = i >= 0 ? yearly[i] : null;
+  const yearly = w.hist.yearly || [], h = i >= 0 ? yrs[i] : null;
   if (h && h.led) { $('fbcap').innerHTML = ledText(h); return; }
   const last = [...yearly].reverse().find((r) => r.led);
   if (!last) return;
@@ -3795,8 +3809,8 @@ function foodCap(i) {
     + `<br><b>last year</b> ${Math.round(ledSum(last.led, LED_IN)).toLocaleString()} in, ${Math.round(out).toLocaleString()} out${out ? `: ${Math.round(((last.led.e || 0) / out) * 100)}% eaten, ${Math.round((lost / out) * 100)}% lost` : ''}`;
 }
 function drawStrip(k) {
-  const S0 = STRIPS[k], cvs = $(S0.cv), cap = $(S0.cap), yearly = w.hist.yearly || [];
-  cvs.hidden = cap.hidden = yearly.length < 2; sb[k] = null;
+  const S0 = STRIPS[k], cvs = $(S0.cv), cap = $(S0.cap), yearly = yrs;
+  cvs.hidden = cap.hidden = (w.hist.yearly || []).length < 2; sb[k] = null;
   if (cvs.hidden) return;
   const rows = S0.rows, RH = 9 * dpr, GAP = 2 * dpr;
   cvs.style.height = `${(rows.length * (RH + GAP)) / dpr}px`;
@@ -3811,12 +3825,17 @@ function drawStrip(k) {
     const y0 = r * (RH + GAP), vals = yearly.map(f), mx = Math.max(0, ...vals);
     g.fillStyle = '#8a8f98'; g.fillText(label, 0, y0 + RH / 2);
     vals.forEach((v, i) => {
-      const x = L + i * cw, t = mx ? Math.sqrt(v / mx) : 0;
+      const x = L + i * cw, t = mx ? Math.sqrt(v / mx) : 0, bw = Math.max(1, Math.round(cw - pad));
+      const fr = yearly[i].now ? yearly[i].fr : 1; // this year's cell fills from the bottom as the year goes by
+      if (fr < 1) { g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(Math.round(x), y0, bw, RH); }
+      if (!v && fr < 1) return;
+      const h = Math.max(dpr, Math.round(RH * fr));
       g.fillStyle = v ? `rgba(${S0.rgb},${(0.15 + 0.85 * t).toFixed(3)})` : 'rgba(255,255,255,0.05)';
-      g.fillRect(Math.round(x), y0, Math.max(1, Math.round(cw - pad)), RH);
+      g.fillRect(Math.round(x), y0 + RH - h, bw, h);
     });
   });
-  const sc = stripScore(rows, yearly), top = sc.indexOf(Math.max(...sc));
+  // the framed year is picked from finished years only: half a year is no match for a whole one
+  const done = yearly.filter((h) => !h.now).length, sc = stripScore(rows, yearly).slice(0, done), top = sc.indexOf(Math.max(...sc));
   // a thin white frame round the hardest (or best) year so far
   g.strokeStyle = '#e8e8e8'; g.lineWidth = dpr;
   g.strokeRect(Math.round(L + top * cw) + dpr / 2, dpr / 2, Math.max(1, Math.round(cw - pad)) - dpr, H - GAP - dpr);
@@ -3824,7 +3843,7 @@ function drawStrip(k) {
   stripCap(k, -1);
 }
 function stripCap(k, i) {
-  const yearly = w.hist.yearly || [], b = sb[k];
+  const yearly = yrs, b = sb[k];
   if (!b) return;
   const h = yearly[i >= 0 ? i : b.top];
   if (!h) return;
@@ -3837,7 +3856,7 @@ function stripAt(k, e) {
   return x < 0 ? -1 : Math.min(b.n - 1, Math.floor(x / b.cw));
 }
 function stripGo(k, i) {
-  const h = (w.hist.yearly || [])[i], el = h && $(`hy${h.y}`);
+  const h = yrs[i], el = h && $(`hy${h.y}`);
   if (!el) return;
   for (const o of document.querySelectorAll('.yr.hl, .yr.gl')) o.classList.remove('hl', 'gl');
   el.classList.add(STRIPS[k].cls);
@@ -4236,12 +4255,12 @@ async function boot() {
   $('histback').onclick = () => showHistory(false);
   for (const k of Object.keys(STRIPS)) {
     const el = $(STRIPS[k].cv);
-    el.onmousemove = (e) => stripCap(k, stripAt(k, e));
-    el.onmouseleave = () => stripCap(k, -1);
+    el.onmousemove = (e) => { stripHover = true; stripCap(k, stripAt(k, e)); };
+    el.onmouseleave = () => { stripHover = false; stripCap(k, -1); };
     el.onclick = (e) => { const i = stripAt(k, e); if (i >= 0) { stripCap(k, i); stripGo(k, i); } };
   }
-  $('fband').onmousemove = (e) => foodCap(stripAt('food', e));
-  $('fband').onmouseleave = () => foodCap(-1);
+  $('fband').onmousemove = (e) => { stripHover = true; foodCap(stripAt('food', e)); };
+  $('fband').onmouseleave = () => { stripHover = false; foodCap(-1); };
   $('fband').onclick = (e) => { const i = stripAt('food', e); if (i >= 0) { foodCap(i); stripGo('good', i); } };
   $('skybtn').onclick = () => { if (!$('hist').hidden) showHistory(false); if (!$('kin').hidden) showFamilies(false); $('sky').hidden = !$('sky').hidden; $('skybtn').classList.toggle('on', !$('sky').hidden); if (!$('sky').hidden) { drawSky(); loadProgress(); } };
   $('logbtn').onclick = () => app.classList.toggle('logopen');
