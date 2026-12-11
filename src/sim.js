@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 107;
+export const SIM_VERSION = 108;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -1143,7 +1143,7 @@ function daily(w, c, fx) {
   // new year
   if (c.doy === 0) {
     if (c.year > 1) {
-      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}) } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === c.year - 1 ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === c.year - 1 ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) });
+      w.hist.yearly.push({ y: c.year - 1, pop, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}) } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === c.year - 1 ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === c.year - 1 && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === c.year - 1 ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) });
       log(w, `Year ${c.year - 1} ends: ${pop} people, ${w.stats.yb} born, ${w.stats.yd} died, ${w.stats.yh} grain harvested.`, 'year');
     }
     w.stats.yb = w.stats.yd = w.stats.yh = w.stats.ys = w.stats.yf = 0;
@@ -1162,7 +1162,7 @@ function daily(w, c, fx) {
     }
     if (w.lost) w.lost.y = 0;
     if (w.cough) w.cough.y = w.cough.yd = 0;
-    if (w.ergot) w.ergot.y = w.ergot.yd = 0;
+    if (w.ergot) w.ergot.y = w.ergot.yd = w.ergot.py = 0;
     if (w.quarrel) w.quarrel.y = w.quarrel.yf = 0;
     if (w.hedge) w.hedge.y = 0;
     if (w.frost) w.frost.y = 0;
@@ -1891,7 +1891,15 @@ function rustSummary(w, R, C) {
 // feet, fits and visions. It keeps them in bed like a fever (p.sick, with p.eg set so the fever passes over them);
 // the small and the old can die of it; the healer's brew halves that. Nobody on the island knows the cause yet.
 // w.ergot { k outbreaks, n cases this one, d dead this one, all, lost, y / yd this year, t spurred grain in store,
-//   g spurred grain ever, sy year the spurs were last told, h times tended this outbreak, who first case's name } or undefined
+//   g spurred grain ever, sy year the spurs were last told, h times tended this outbreak, who first case's name,
+//   pk tick the spurs were blamed (0: not yet), pn who said so, p spurred grain heaped by the granary for picking,
+//   pg grain picked over ever, py this year, pw spurs and spoiled grain thrown on the fire ever, ps grain missed and sacked
+//   with the spurs still in, pf first picker } or null
+// Picking the spurs: when the cold fire leaves for the second time, the healer (or the eldest) puts it together: it came
+// both times with the spurred grain. From then on spurred sheaves are threshed apart and the grain heaped on hides by the
+// granary. The children (PICK_AGE-13) and the old sit round it by day and pick the black spurs out, a handful at a time.
+// A quarter of what they go through is thrown on the fire; the rest goes into the sacks clean, except what young or old
+// eyes miss (PICK_SLIP), which goes in with the spurs still in it and can still bring the cold fire, in a smaller dose.
 const ERGOT_YEAR = 6;        // not before this year
 const ERGOT_EAR = 0.45;      // growth from which the ear is open to it
 const ERGOT_SPELL = 3;       // a wet spell counts from its third day
@@ -1902,6 +1910,13 @@ const ERGOT_BOWL = 0.25;     // spurred grain eaten a head a day while any is le
 const ERGOT_RISK = 0.0015;   // daily chance someone eating it falls ill
 const ERGOT_DAYS = 6;        // ill for 6-13 days
 const ERGOT_GAP = 10;        // a body is not taken again for this many days after getting up
+const PICK_AGE = 7;          // youngest sat down at the heap
+const PICK_SIT = 3;          // hours a sitting
+const PICK_RATE = 12;        // grain gone through in a sitting
+const PICK_WASTE = 0.25;     // share of it thrown on the fire with the spurs
+const PICK_SLIP = (a) => (a < 10 ? 0.15 : a < 14 ? 0.08 : 0.12); // share missed: small fingers and old eyes
+const PICK_FROM = 8, PICK_TO = 17;
+const ERGOT_FRESH = () => ({ k: 0, n: 0, d: 0, all: 0, lost: 0, y: 0, yd: 0, t: 0, g: 0, sy: 0, h: 0, who: null, pk: 0, pn: null, p: 0, pg: 0, py: 0, pw: 0, ps: 0, pf: null });
 const ergotWet = (k) => k === 'rain' || k === 'fog' || k === 'storm';
 function ergotEar(w, c, wx) {
   if (c.year < ERGOT_YEAR || !ergotWet(wx) || w.wx.n < ERGOT_SPELL) return;
@@ -1913,14 +1928,16 @@ function ergotCut(w, p, f, y) {
   const sh = ergotShare(f);
   f.eg = undefined;
   if (!sh || y <= 0) return;
-  if (!w.ergot) w.ergot = { k: 0, n: 0, d: 0, all: 0, lost: 0, y: 0, yd: 0, t: 0, g: 0, sy: 0, h: 0, who: null };
+  if (!w.ergot) w.ergot = ERGOT_FRESH();
   const E = w.ergot, g = Math.round(y * sh);
-  E.t += g; E.g += g;
+  E.g += g;
+  if (E.pk) E.p += g; else E.t += g; // once the spurs are blamed, the spurred sheaves are threshed apart
   const c = clock(w.t);
   if (E.sy === c.year) return;
   E.sy = c.year;
   const n = w.fields.filter((o) => ergotShare(o) > 0 && o.stage === 'ripe').length + 1;
-  if (E.k === 0 && E.g === g) log(w, `${p.name} pulls a black spur out of an ear at the end of a row: hard and curved like a cockerel's claw, purple-black inside. After weeks that wet, ${n > 1 ? `the ears in ${plural(n, 'field', 'fields')} are full of them` : 'the ears are full of them'}. Nobody thinks anything of it, and they are threshed in with the rest.`, 'info');
+  if (E.pk) log(w, `Black spurs in ${plural(n, 'field', 'fields')} after the wet weeks. ${p.name} threshes those sheaves apart, and the grain is heaped on hides by the granary to be picked over before anyone eats it.`, 'info');
+  else if (E.k === 0 && E.g === g) log(w, `${p.name} pulls a black spur out of an ear at the end of a row: hard and curved like a cockerel's claw, purple-black inside. After weeks that wet, ${n > 1 ? `the ears in ${plural(n, 'field', 'fields')} are full of them` : 'the ears are full of them'}. Nobody thinks anything of it, and they are threshed in with the rest.`, 'info');
   else if (E.k === 0) log(w, `Black spurs among the ears again after the wet weeks, in ${plural(n, 'field', 'fields')}. They go into the sacks with the rest.`, 'info');
   else log(w, `Black spurs hang among the ears in ${plural(n, 'field', 'fields')} after the wet weeks, and are threshed in with the rest. Nobody connects them with the cold fire.`, 'bad');
 }
@@ -1932,6 +1949,7 @@ const ERGOT_SIGNS = [
 ];
 function ergotDay(w, c, fx) {
   const E = w.ergot;
+  if (E.p > w.food) E.p = Math.max(0, Math.floor(w.food)); // hunger eats into the heap
   // the sick get up again, or die
   let ill = 0;
   for (const p of w.people) {
@@ -1977,11 +1995,74 @@ function ergotEnds(w, c) {
     ? `The cold fire has left ${w.name}. It laid ${plural(E.n, 'islander', 'islanders')} low and took ${E.d} of them.`
     : `The cold fire has left ${w.name}. ${E.n === 1 ? `${E.who} is up again` : E.n === 2 ? 'Both who had it are up again' : `All ${E.n} who had it are up again`}, and nobody was lost.`;
   if (E.h && w.heal && w.heal.nm) text += ` ${w.heal.nm} sat by the beds with willow bark ${E.h === 1 ? 'once' : `${E.h} times`}.`;
+  if (E.k >= 2 && !E.pk && who) { ergotBlamed(w, who, text); E.n = E.d = E.h = 0; E.who = null; return; }
   if (E.k === 1) milestone(w, `${text} ${who ? who.name : 'The eldest'} has noticed that it came only after the grain stood wet in the ear, and only once the new grain was being eaten, but cannot say why.`);
   else if (E.d >= 2) milestone(w, `${text} They will speak of the cold fire of year ${c.year} for a long time.`);
   else log(w, text, E.d ? 'bad' : 'good');
   E.n = E.d = E.h = 0; E.who = null;
 }
+// the second time it leaves, someone puts it together: the cold fire came both times with the spurred grain
+function ergotBlamed(w, who, text) {
+  const E = w.ergot;
+  E.pk = w.t; E.pn = who.name;
+  milestone(w, `${text} ${who.name} has been turning it over since the first time. Both times it came after the grain stood wet in the ear, both times when the new sacks were opened, and both times the ears were full of black spurs. ${Cap(pron(who))} lays one of them on the hearthstone in front of everyone and says that is the cold fire, and that nobody on ${w.name} will eat a spur again. ` +
+    `From now on spurred sheaves will be threshed apart, and the children and the old will sit by the granary and pick the grain over before it goes in the sacks.`);
+}
+// the granary nearest the hearth: the heap of spurred grain lies on hides beside it
+function spurGranary(w) {
+  let b = null, bd = 1e9;
+  for (const o of w.buildings) {
+    if (o.kind !== 'granary' || o.progress < 1) continue;
+    const dd = d2(o.x, o.y, w.fire.x, w.fire.y);
+    if (dd < bd) { bd = dd; b = o; }
+  }
+  return b;
+}
+// a child or an old one with nothing better to do: a sitting at the heap, on a side of the granary by turns
+function spurTask(w, p, c) {
+  const E = w.ergot;
+  if (!E || !E.pk || E.p < 1 || c.hour < PICK_FROM || c.hour >= PICK_TO || p.sick) return null;
+  const b = spurGranary(w);
+  if (!b) return null;
+  let s = { x: b.x, y: b.y };
+  const ds = [[0, 1], [-1, 0], [1, 0], [0, -1]];
+  for (let k = 0; k < 4; k++) {
+    const [dx, dy] = ds[(p.id + k) % 4], x = b.x + dx, y = b.y + dy;
+    if (!inMap(x, y)) continue;
+    const t = tile(w, x, y);
+    if (t !== T.WATER && t !== T.BUILD) { s = { x, y }; break; }
+  }
+  if (!lineOfLand(w, p.x, p.y, s.x + 0.5, s.y + 0.5)) return null;
+  return { k: 'spur', x: s.x, y: s.y, h: PICK_SIT };
+}
+export const spurHeap = (w) => {
+  const E = w.ergot;
+  if (!E || !E.pk || E.p < 1) return null;
+  const b = spurGranary(w);
+  return b ? { x: b.x, y: b.y, n: E.p } : null;
+};
+function pickDone(w, p, pop) {
+  const E = w.ergot;
+  if (!E || E.p <= 0) return;
+  const a = ageY(w, p), n = Math.min(E.p, PICK_RATE);
+  const waste = Math.round(n * PICK_WASTE * 100) / 100, slip = Math.round(n * PICK_SLIP(a) * 100) / 100;
+  E.p = Math.round((E.p - n) * 100) / 100;
+  E.pg = Math.round((E.pg + n) * 100) / 100; E.py = Math.round((E.py + n) * 100) / 100;
+  E.pw = Math.round((E.pw + waste) * 100) / 100; E.ps = Math.round((E.ps + slip) * 100) / 100;
+  E.t = Math.round((E.t + slip) * 100) / 100; // missed: into the sacks with the clean
+  w.food = Math.max(0, Math.round((w.food - waste) * 100) / 100);
+  pop('picked', 'muted');
+  if (!E.pf) {
+    E.pf = p.name;
+    log(w, `${p.name}, ${Math.floor(a)}, sits cross-legged on the hide by the granary and picks the first black spur out of the heap, holding it up between finger and thumb before it goes in the fire. By evening the hide is ringed with ${a < 14 ? 'children' : 'old ones'} doing the same.`, 'good');
+  }
+  if (E.p < 1) { E.p = 0; log(w, `The last of the spurred grain has been picked over and sacked. ${Math.round(E.py)} grain went through ${w.name}'s fingers this year, and the spurs went in the fire.`, 'good'); }
+}
+export const spurPickers = (w) => {
+  let n = 0;
+  for (const q of w.people) if (q.task && q.task.k === 'spur') n++;
+  return n;
+};
 
 // ---------- rogueing ----------
 // After a rust year that reached ROGUE_LEARN fields, the healer (or the eldest) says sick grain must be kept apart
@@ -10445,6 +10526,7 @@ function idleTask(w, p, c, h, a) {
   else if (a < 14 && w.snow && snowOk(w, c) && (p.id + c.day) % 3 < SNOW_PLAY) p.task = snowTask(w, p, c) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
   else if (a < 14 && a >= WADE_AGE && w.wade && wadeOk(w, c, h) && (p.id + c.day) % 3 < (w.wx.k === 'heat' ? 2 : 1)) p.task = wadeTask(w, p) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
   else if (a < 14 && a >= TURN_AGE && w.hay && w.hay.w.length && (p.id + c.day) % 3 < 2 && (tt = turnTask(w, p, c))) reserve(w, p, tt);
+  else if (((a >= PICK_AGE && a < 14) || (a >= 65 && !p.hurt)) && w.ergot && w.ergot.p >= 1 && (tt = spurTask(w, p, c))) reserve(w, p, tt);
   else if (a < 14) p.task = (a >= APP_AGE && learnTask(w, p)) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
   else if (a >= 65 && !p.hurt && mktOn(w, c)) p.task = wander(w, p, w.fire.x, w.fire.y, 2, 3); // the old come out to watch the market
   else p.task = wander(w, p, homeOf(w, p).x, homeOf(w, p).y, 2, 4);
@@ -10593,6 +10675,8 @@ function finishMore(w, p, t, c, pop) {
     hayDone(w, p, t, pop);
   } else if (t.k === 'turn') {
     turnDone(w, p, t, pop);
+  } else if (t.k === 'spur') {
+    pickDone(w, p, pop);
   } else if (t.k === 'weave') {
     loomDone(w, p, pop);
   } else if (t.k === 'brew') {
@@ -12415,6 +12499,12 @@ const MIGRATIONS = {
   106: (w) => {
     if (w.ergot === undefined) w.ergot = null;
   },
+  // v107 -> v108: the spurs can be blamed and picked out (w.ergot gains pk, pn, p, pg, py, pw, ps, pf; task 'spur')
+  107: (w) => {
+    const E = w.ergot;
+    if (!E) return;
+    for (const [k, v] of Object.entries(ERGOT_FRESH())) if (E[k] === undefined) E[k] = v;
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -12475,7 +12565,8 @@ export function summary(w) {
     ranAway: (w.quarrel && w.quarrel.ran) || 0, cameBack: (w.quarrel && w.quarrel.back) || 0, awayNow: (w.quarrel && w.quarrel.el) ? `${w.quarrel.el.f.nm} and ${w.quarrel.el.m.nm}` : null,
     sick: w.people.filter((p) => p.sick && p.eg !== 1).length, burning: w.people.filter((p) => p.sick && p.eg === 1).length,
     fires: (w.ergot && w.ergot.k) || 0, fireLost: (w.ergot && w.ergot.lost) || 0, fireHad: (w.ergot && w.ergot.all) || 0,
-    spurred: w.ergot ? Math.round(w.ergot.t) : 0, spurFields: w.fields.filter((f) => ergotShare(f) > 0 && (f.stage === 'planted' || f.stage === 'ripe')).length, fevers: (w.fever && w.fever.k) || 0, feverLost: (w.fever && w.fever.lost) || 0,
+    spurred: w.ergot ? Math.round(w.ergot.t) : 0, spurKnown: !!(w.ergot && w.ergot.pk), spurBy: (w.ergot && w.ergot.pn) || null, spurHeap: w.ergot ? Math.round(w.ergot.p || 0) : 0,
+    spurPicked: w.ergot ? Math.round(w.ergot.pg || 0) : 0, spurPickedYear: w.ergot ? Math.round(w.ergot.py || 0) : 0, spurBurnt: w.ergot ? Math.round(w.ergot.pw || 0) : 0, spurMissed: w.ergot ? Math.round(w.ergot.ps || 0) : 0, spurPicking: spurPickers(w),spurFields: w.fields.filter((f) => ergotShare(f) > 0 && (f.stage === 'planted' || f.stage === 'ripe')).length, fevers: (w.fever && w.fever.k) || 0, feverLost: (w.fever && w.fever.lost) || 0,
     paths: w.paths || 0,
     graves: (w.yard && w.yard.n) || 0, lying: (w.graves || []).length,
     herbs: w.heal ? w.heal.s : 0, healer: (w.heal && w.heal.id != null && w.heal.nm) || null, tended: (w.heal && w.heal.n) || 0,

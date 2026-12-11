@@ -1134,3 +1134,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Survivors of a long case could lose toes or fingers (lame, slower walking) and be named for it in tales.
   - Late world (300+ people, 600+ fields) has big outbreaks of 40-80 cases; a fix above would trim those.
   - The fits and visions could tie into tempers (a quick temper raving starts a spat) or the stones vigil (seen as an omen).
+- Spur picking is done (w.ergot pk/pn/p heap/pg/py/pw/ps/pf; task 'spur', spurTask/pickDone/spurHeap; yearly `picked`; probe
+  scripts/_spurprobe.mjs [years]). Blamed after the second outbreak ends; children 7-13 and the old pick 12 grain a sitting.
+  Answers it invites:
+  - Picking skill: a child who sits at the heap every year misses fewer (PICK_SLIP falls with practice), and is named for sharp eyes.
+  - The burnt spurs (w.ergot.pw) could go to the healer instead: a little ergot eases a hard birth (the midwife) but kills in excess.
+  - The heap lies open by the granary: rats and rooks could eat at it, and rain on it could spoil it.
+  - In a big late-world year (40-80 cases before) the heap can reach several thousand grain; a winnowing basket for adults
+    on wet days would clear it faster.

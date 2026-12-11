@@ -133,6 +133,7 @@ function doingNow(p) {
   if (p.task && p.task.k === 'water') { const v = w.techs.includes('pottery') ? 'jar' : 'skin'; return p.task.b ? (p.x === p.px && p.y === p.py ? `pouring a ${v} of water out by the dry spring` : `carrying a ${v} of water home from the pool in the woods`) : p.x === p.px && p.y === p.py ? `filling a ${v} at the pool in the woods` : `walking out to the pool in the woods with an empty ${v}`; }
   if (p.task && p.task.k === 'cheese') return p.x === p.px && p.y === p.py ? 'pressing curd in a basket under a stone' : 'carrying a pail of milk to the cheese rack';
   if (p.task && p.task.k === 'hay') return p.x === p.px && p.y === p.py ? 'mowing grass by the goat pen for hay' : 'going out with a sickle to mow hay';
+  if (p.task && p.task.k === 'spur') return p.x === p.px && p.y === p.py ? 'picking black spurs out of the grain by the granary' : 'going to sit at the spur heap by the granary';
   if (p.task && p.task.k === 'turn') return p.x === p.px && p.y === p.py ? 'turning the hay in the swath with a forked stick' : 'running out with a forked stick to turn the hay';
   if (p.task && p.task.k === 'muck') return p.x === p.px && p.y === p.py ? 'forking muck over a bare field' : 'carrying a basket of muck from the heap by the pen';
   if (p.task && p.task.k === 'wrack') return p.task.b ? (p.x === p.px && p.y === p.py ? 'forking storm weed into a worn field' : 'carrying a dripping basket of weed up from the strand') : p.x === p.px && p.y === p.py ? 'filling a basket with weed on the strand' : 'walking down to the strand for storm weed';
@@ -739,6 +740,7 @@ function drawTerrain() {
     }
     break;
   }
+  const spurAt = S.spurHeap(w); // spurred grain waiting to be picked over
   // houses
   for (const b of w.buildings) {
     if (b.kind === 'granary') {
@@ -751,6 +753,12 @@ function drawTerrain() {
           const jx = b.x * TILE + 2 + k * 2, jy = b.y * TILE + 6;
           px(tc, jx, jy, JAR, 2, 2); px(tc, jx, jy, JAR_HI, 1, 1); px(tc, jx, jy - 1, '#7a3e22', 2, 1);
         }
+      }
+      if (spurAt && spurAt.x === b.x && spurAt.y === b.y) { // spurred grain heaped on a hide below the floor, black specks in it
+        const hx = b.x * TILE + 1, hy = (b.y + 1) * TILE, big = spurAt.n > 300 ? 2 : 1;
+        px(tc, hx - 1, hy, '#7a5a3a', 8, 2);
+        px(tc, hx + 1, hy - big + 1, '#cdb35a', 4, big); px(tc, hx + 2, hy - big, '#d9c06a', 2, 1);
+        px(tc, hx + 2, hy, '#2a1630'); px(tc, hx + 4, hy - big + 1, '#2a1630');
       }
       continue;
     }
@@ -2203,6 +2211,11 @@ function frame() {
         if (g === 2) { px(sc, sx + dir * 2, Y, '#d9c98a', 2, 1); px(sc, sx + dir * 3, Y - 1, '#cdbb72'); }
         else px(sc, sx + dir * 2, Y + 3, '#cdbb72', 2, 1);
       }
+      if (p.task && p.task.k === 'spur' && !moving) { // a hand dips to the heap and lifts a black spur toward the fire
+        const g = Math.floor(now / 330 + p.id) % 4, sx = (p.id & 1) ? X + 3 : X - 1;
+        px(sc, sx, Y + 3 - (g === 1 ? 1 : 0), '#f1c9a5');
+        if (g === 1) px(sc, sx, Y + 1, '#2a1630');
+      }
       if (p.task && p.task.k === 'snow' && !moving) {
         if (p.task.o != null) { if (Math.floor(now / 400 + p.id) % 2) px(sc, X + ((p.id & 1) ? -1 : 3), Y + 2, SNOW_W); } // patting snow onto the snowman
         else { // a snowball lobbed across the green
@@ -3392,7 +3405,7 @@ function glow(c, x, y, r, col) {
 const RES_CORE = ['pop', 'food', 'wood', 'house', 'field'];
 const RES_GROUPS = [
   ['Stores & crafts', ['gran', 'spring', 'pot', 'ale', 'loom', 'swap', 'mkt', 'cheese', 'bee', 'copse', 'path', 'herb']],
-  ['Fields', ['muck', 'frost', 'tide', 'rust', 'rogue', 'smudge', 'rook', 'rat']],
+  ['Fields', ['muck', 'frost', 'tide', 'rust', 'rogue', 'spur', 'smudge', 'rook', 'rat']],
   ['Beasts', ['wild', 'lone', 'bear', 'hunt', 'goat', 'dog']],
   ['Sea & sky', ['canoe', 'squall', 'seal', 'whale', 'wreck', 'wade', 'isle', 'jetty', 'raid', 'watch', 'moon', 'lore', 'fogl', 'bow', 'horn', 'blaze']],
   ['Folk', ['trade', 'by', 'race', 'tale', 'stones', 'grave']],
@@ -3455,6 +3468,7 @@ function updatePanels() {
     ...(s.surges ? [['tide', 'Storm tides', `${s.surgeNow ? '<span class="bad">the sea is over the low ground</span> · ' : ''}${s.saltNow ? `<span class="bad">${s.saltNow} ${s.saltNow === 1 ? 'field' : 'fields'} salted</span> · ` : ''}<span class="m">${s.surges} ${s.surges === 1 ? 'tide' : 'tides'} over the low ground · ${s.saltEver.toLocaleString()} fields drowned${s.surgeBoats ? ` · ${s.surgeBoats} ${s.surgeBoats === 1 ? 'dugout' : 'dugouts'} lost` : ''} · ${s.surgeWood.toLocaleString()} driftwood · last ${when(w.surge.last)}</span>`]] : []),
     ...(s.rusts ? [['rust', 'Rust', `${s.rusted ? `<span class="bad">${s.rusted} ${s.rusted === 1 ? 'field' : 'fields'} rusted</span> · ` : ''}<span class="m">${s.rusts} ${s.rusts === 1 ? 'outbreak' : 'outbreaks'} · ${s.rustEver.toLocaleString()} fields spotted · ~${s.rustGrain.toLocaleString()} grain lost · last ${when(w.rust.last)}</span>`]] : []),
     ...(s.rogue ? [['rogue', 'Rogueing', `${s.rogueing ? `<span class="fest">${s.rogueing} pulling rusted grain</span> · ` : ''}<span class="m">${s.rogueEver.toLocaleString()} ${s.rogueEver === 1 ? 'field' : 'fields'} pulled clean · ${s.rogueStopped} ${s.rogueStopped === 1 ? 'outbreak' : 'outbreaks'} stopped before the harvest${w.rogue.nm ? ` · taught by ${esc(w.rogue.nm)}` : ''}</span>`]] : []),
+    ...(s.spurKnown ? [['spur', 'Spurs', `${s.spurPicking ? `<span class="fest">${s.spurPicking} picking spurs by the granary</span> · ` : ''}${s.spurHeap ? `${s.spurHeap.toLocaleString()} <span class="m">grain on the heap · </span>` : ''}<span class="m">${s.spurPicked.toLocaleString()} picked over${s.spurPickedYear ? ` (${s.spurPickedYear.toLocaleString()} this year)` : ''} · ${s.spurBurnt.toLocaleString()} burnt with the spurs · ${s.spurMissed.toLocaleString()} missed${s.spurBy ? ` · blamed by ${esc(s.spurBy)}` : ''}</span>`]] : []),
     ...(s.smudge ? [['smudge', 'Smudge', `${s.smudgeFires ? `<span class="fest">${s.smudgeFires} ${s.smudgeFires === 1 ? 'fire' : 'fires'} smouldering in the fields</span> · ` : ''}<span class="m">${s.smudgeNights} ${s.smudgeNights === 1 ? 'night' : 'nights'} lit · ${s.smudgeSaved.toLocaleString()} ${s.smudgeSaved === 1 ? 'field' : 'fields'} saved${s.smudgeYear ? ` (${s.smudgeYear} this year)` : ''}</span>`]] : []),
     ...(s.crows ? [['rook', 'Rooks', `${s.crowDown ? `<span class="bad">${s.crowFlock} down on the grain</span>${s.scarers ? ` · <span class="fest">${s.scarers} ${s.scarers === 1 ? 'child' : 'children'} with clappers</span>` : ''} · ` : `${s.crowFlock} `}<span class="m">${s.crowDown ? '' : 'in the flock · '}${s.crowYear.toLocaleString()} grain eaten this year · ${s.crowStripped} ${s.crowStripped === 1 ? 'field' : 'fields'} picked bare${s.scaring ? ` · driven off ${s.scaredYear}x this year` : ''}${s.scarecrows ? ` · ${s.scarecrows} ${s.scarecrows === 1 ? 'scarecrow' : 'scarecrows'} turned them ${s.scareYear}x${s.scareFound ? ` · ${s.scareFound} found out` : ''}` : ''}</span>${s.scareMaking ? ` · <span class="fest">a scarecrow going up</span>` : ''}`]] : []),
     ...(w.spring && (s.springFailed || s.well) ? [['spring', s.wellRings ? 'Well' : 'Spring', (({ now, story }) => `${now ? now + ' · ' : ''}<span class="m">${story}</span>`)(waterNow(s))]] : []),
