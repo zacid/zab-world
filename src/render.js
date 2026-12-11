@@ -1835,11 +1835,14 @@ function drawHedges(pal, season) {
     if (open(-1, 0)) edges.push([0, 0, 0, 1, 1, 0]);
     if (open(1, 0)) edges.push([7, 0, 0, 1, -1, 0]);
     const bare = season === 3, leaf = bare ? '#4a3a3e' : age < 1 ? '#5e8a3e' : '#2f5a2a', dark = bare ? '#33282c' : '#22421e';
+    const holey = f.gp != null && w.t >= f.gp;
     for (const [x0, y0, sx, sy, ix, iy] of edges) {
       for (let k = 0; k < 8; k++) {
         const ex = X + x0 + sx * k, ey = Y + y0 + sy * k, hh = S.hash(f.x * 8 + k, f.y * 8 + x0 + y0, 41);
         if (age < 1 / 3) { if (k % 2 === 0) px(tc, ex, ey, '#6a5a3a'); continue; }      // bare slips heeled in a row
         if (age < 1) { if (k % 2 === 0 || age > 2 / 3) px(tc, ex, ey, k % 2 ? leaf : '#4e7a34'); continue; } // little bushes
+        // an old hedge gone thin: holes two or three pixels wide where only grey stems stand
+        if (holey && S.hash(f.x * 8 + (k >> 1), f.y * 8 + x0 * 3 + y0, 43) < 0.45) { if (k % 2 === 0) px(tc, ex, ey, '#6e625a'); continue; }
         px(tc, ex, ey, hh < 0.5 ? leaf : dark);
         if (hh > 0.3) px(tc, ex + ix, ey + iy, dark);
         if (pal.snow && hh > 0.4) px(tc, ex, ey, '#e8eef0');
@@ -2639,7 +2642,7 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = hedgeAt(mx, my))) {
       const a = (w.t - best.hg) / S.HEDGE_GROW, s = S.summary(w);
-      tip.innerHTML = `<b>Hawthorn hedge</b><br>${a < 1 / 3 ? 'slips just heeled in' : a < 1 ? `young thorn, ${Math.ceil((1 - a) * 3)} ${Math.ceil((1 - a) * 3) === 1 ? 'summer' : 'summers'} from holding` : 'a wall of thorn: the boars turn back'}<br><span class="m">planted ${when(best.hg)} · ${s.hedgesGrown} of ${s.hedges} hedges grown${s.hedgeTurned ? ` · ${s.hedgeTurned} boars turned` : ''}</span>`;
+      tip.innerHTML = `<b>Hawthorn hedge</b><br>${a < 1 / 3 ? 'slips just heeled in' : a < 1 ? `young thorn, ${Math.ceil((1 - a) * 3)} ${Math.ceil((1 - a) * 3) === 1 ? 'summer' : 'summers'} from holding` : best.gp != null ? '<span class="bad">grown old and thin at the foot: a boar can get through</span>' : w.t - best.hg >= S.HEDGE_OLD ? 'old thorn, tall and thinning at the foot' : 'a wall of thorn: the boars turn back'}<br><span class="m">planted ${when(best.hg)}${best.gp != null ? ` · gappy since ${when(best.gp)}` : ''} · ${s.hedgesGrown} of ${s.hedges} hedges grown${s.hedgesGappy ? `, ${s.hedgesGappy} gappy` : ''}${s.hedgeTurned ? ` · ${s.hedgeTurned} boars turned` : ''}${s.hedgeGapRaids ? ` · ${s.hedgeGapRaids} fields rooted through holes` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = rustAt(mx, my))) {
       const s = S.summary(w), dry = w.wx && w.wx.k === 'heat';
@@ -3534,7 +3537,7 @@ function updatePanels() {
     })()],
     ['house', 'Houses', `${s.houses}${s.roofsDown ? ` <span class="m">(${s.roofsDown} roofless)</span>` : ''}${s.street ? (({ houses, n, len, hall, hp, work, building, inHall, wake, nw }) =>
       ` <span class="m">· ${houses} along the street${n < len ? ` (${n}/${len} laid)` : ''} · ${hall ? `hall${nw ? `, ${nw} ${nw === 1 ? 'wake' : 'wakes'}` : ''}` : hp ? `hall ${work}%` : 'hall plot staked'}</span>${building ? ` <span class="fest">${building} at work on the ${n < len ? 'street' : 'hall'}</span>` : ''}${inHall ? ` <span class="fest">${inHall} in the hall</span>` : ''}${wake ? ` <span class="bad">wake for ${esc(wake.nm.join(' and '))}: ${wake.n} in the hall</span>` : ''}`)(s.street) : ''}`],
-    ['field', 'Fields', s.fencing ? `${s.fields} <span class="m">(${s.fenced} fenced${s.hedging ? ` · ${s.hedges} hedged, ${s.hedgesGrown} grown` : ''})</span>` : s.fields],
+    ['field', 'Fields', s.fencing ? `${s.fields} <span class="m">(${s.fenced} fenced${s.hedging ? ` · ${s.hedges} hedged, ${s.hedgesGrown} grown${s.hedgesGappy ? `, ${s.hedgesGappy} gappy` : ''}` : ''})</span>${s.hedgeGapYear ? ` <span class="bad">${s.hedgeGapYear} ${s.hedgeGapYear === 1 ? 'field' : 'fields'} rooted through old hedges this year</span>` : ''}` : s.fields],
     ...(s.muck ? [['muck', 'Muck', `${s.mucking ? `<span class="fest">${s.mucking} forking muck</span> · ` : ''}${s.wracking ? `<span class="fest">${s.wracking} carrying storm weed</span> · ` : ''}${s.leaGrazing ? '<span class="fest">goats on the clover</span> · ' : ''}${s.mucked} <span class="m">${s.mucked === 1 ? 'field' : 'fields'} mucked${s.weeded ? ` (${s.weeded} with weed)` : ''} · heap for ${s.muckHeap} more${s.wrackOn ? `, weed on the strand for ${s.wrackOn}` : ''} · soil ${s.soil}%${s.soilTired ? `, ${s.soilTired} tired` : ''}${s.lea ? ` · ${s.leaNow ? `${s.leaNow} resting under clover, ` : ''}${s.leaEver} rested in all (+${s.leaBack} soil${s.leaDung ? `, ${s.leaDung} of it goat dung` : ''})${s.leaGrazed ? `, ${s.leaGrazedYear ? `${s.leaGrazedYear.toLocaleString()} goat-days on the clover this year` : 'grazed by the goats'}${s.leaMilk ? ` for ${s.leaMilk.toLocaleString()} more milk in all` : ''}` : ''}` : ''} · ${s.muckGrainYear.toLocaleString()} more grain this year, ${s.muckGrain.toLocaleString()} in all</span>`]] : []),
     ...(s.frosts ? [['frost', 'Frost', `${s.frostBlack ? `<span class="bad">${s.frostBlack} ${s.frostBlack === 1 ? 'field' : 'fields'} frost-black</span> · ` : ''}<span class="m">${s.frosts} late ${s.frosts === 1 ? 'frost' : 'frosts'} · ${s.frostKilled.toLocaleString()} fields killed · last ${when(w.frost.last)}</span>`]] : []),
     ...(s.surges ? [['tide', 'Storm tides', `${s.surgeNow ? '<span class="bad">the sea is over the low ground</span> · ' : ''}${s.saltNow ? `<span class="bad">${s.saltNow} ${s.saltNow === 1 ? 'field' : 'fields'} salted</span> · ` : ''}<span class="m">${s.surges} ${s.surges === 1 ? 'tide' : 'tides'} over the low ground · ${s.saltEver.toLocaleString()} fields drowned${s.surgeBoats ? ` · ${s.surgeBoats} ${s.surgeBoats === 1 ? 'dugout' : 'dugouts'} lost` : ''} · ${s.surgeWood.toLocaleString()} driftwood · last ${when(w.surge.last)}</span>`]] : []),

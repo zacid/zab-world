@@ -618,5 +618,10 @@
   "at": "2026-12-11T07:36:45.793Z",
   "title": "Send grain rotting in the open heap to the trading boats",
   "body": "- Refine, SIM_VERSION 112 (w.land gains hp/yh; LAND_MUSTY 0.8 in sim.js). No new tech. Before, the trader turned boats away with \"no grain to spare\" while thousands of grain rotted outside the granaries, because the keep rule (450 per head) ignored the heap\n- Grain lying in the open heap now counts as spare and goes down to the jetty first. When that is all there is to offer, the far isle pays 0.8 of the going rate for it (haggling is judged against that price, so it is not counted as a loss)\n- Visible: a chronicle entry the first time the heap goes over, a line in later trade logs, \"(N off the open heap)\" in the Jetty row; yearly history gains heapSold\n- Watch: on the live probe 200-400 heap grain a year go over and salt stays stocked (spoilage halved) instead of running out. Verify runs 1394 ms/yr"
+ },
+ {
+  "at": "2026-12-11T12:30:37.325Z",
+  "title": "Let old hawthorn hedges go gappy so boars get back in",
+  "body": "- Challenge, SIM_VERSION 113 (f.gp; w.hedge gains gp/gt/gb/gy/gn/gf; HEDGE_OLD, HEDGE_GAP_ODDS, HEDGE_GAP_HOLD, hedgeDay in sim.js). No new tech. Ten visits were nearly all Refines and boar raids had stopped since the hedges grew in Y13\n- Each spring (day 40) a hedge 20+ years old has a 20% chance to be found bare at the foot. A gappy hedge turns a boar half the time instead of 97%, and a pig that breaks out of the sty can get through too. Nobody knows how to fix it yet, and no fence goes up behind it\n- Visible: chronicle entries for the first holes and the first boar through, log lines after that, gaps of grey stems in the hedge sprites, the hedge tip (\"grown old and thin at the foot\", gappy since), \"N gappy\" in the Fields row and a red note while boars root through old hedges this year; yearly history gains `gappy` and `gapRaids`\n- Watch: on the live probe the first holes show in Y30 and the first boar gets through in Y32. Raids go from 0-1 to 2-8 nights a year, with ~38 gappy hedges by Y41. Hedge laying would be the answer. Verify runs 1381 ms/yr"
  }
 ]

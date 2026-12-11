@@ -1183,3 +1183,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The far isle could take more musty grain in a thin year over there (feed for their pigs), or the island could send it as a peace gift.
   - The market on the green often ends "nobody needed anything" with 13-16 houses there; house wants may be too easily met.
   - The open heap still rots ~50% a year: a seasonal threshing-floor cover (hides, thatch) or pigs fed straight off the heap would cut it.
+- Gappy hedges are done, as a problem only (SIM_VERSION 113; f.gp tick found gappy, gappy(f) exported, HEDGE_OLD exported; w.hedge gp found
+  ever, gt/gf told flags, gb fields rooted through holes ever, gy this year, gn tonight; hedgeDay/hedgeWatcher in sim.js; yearly `gappy`,
+  `gapRaids`; probe scripts/_gapprobe.mjs [years] [seed|live]). Only cleared by fire (f.gp goes with f.hg). Nobody has an answer yet. Answers it invites:
+  - Hedge laying: in winter someone cuts the old stems half through and bends them over along the line (pleachers), stakes and binds
+    them; the hedge is thick again (clear f.gp, set f.hg to "laid" so it ages again from that winter). Learned after a few gap raids;
+    a "Hedger" byname for many laid. The natural answer.
+  - Until then the farmers could stuff the holes with dead thorn brush (like the thorn fold): cheap, rots in a year or two.
+  - Gaps could let the goats into the grain too (goat nibbling still treats a gappy hedge as whole), and deer in spring.
+  - Raids are 2-8 nights a year on the live probe; with only 2 boars held by HUNT_KEEP that is mild. A herd that grows when
+    the grain is easy to reach again would make the old hedges bite harder.
