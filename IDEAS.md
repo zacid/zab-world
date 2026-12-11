@@ -1149,3 +1149,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     the gulls and glints come back on screen as it fills toward FAR_CAP.
   - The gulls could be the sign the bold read: they only paddle out on days the flock is up (fd high), not at fd 12.
   - Seals following the bold out to the far ground (as before) would now be visible as heads in the dark patch.
+- Resting the far ground is done (w.canoe fp poor run, fr rest start tick or -1, rn rests ever, rb who called the first, ry rests this year;
+  FAR_BREED 40 doubles regen, FAR_POOR_RUN 3 trips that empty it, FAR_REST_TO 100; probe scripts/_restprobe.mjs [years]).
+  Answers it invites:
+  - A quick-tempered or hungry bold paddler could break the rest early (a spat at the landing fire, ties to the feud system).
+  - The near deep water (K.d) is fished the same way; once the far ground rests, the near water takes all the boats. It could rest too.
+  - Seals or the far isle's dugout could find the rested ground full and fish it first (a reason for the trader or a quarrel).
+  - The rest still holds through winter, when nothing refills; the bold could call it off at the spring equinox instead.

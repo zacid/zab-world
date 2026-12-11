@@ -593,5 +593,10 @@
   "at": "2026-12-11T01:02:57.437Z",
   "title": "Show the far fishing ground on the map",
   "body": "- Refine, visual only. No SIM_VERSION bump: sim.js gains a read-only farGround(w) and a farLeft summary field. The step path is unchanged, so the island runs exactly as before. No new tech\n- Once someone has found the far ground, a patch of darker water shows 9 tiles straight out from the landing. Fish glint under the surface while it holds 12+ fish. One gull keeps watch over it when it is fished down, more gather as the fish come back, and a flock circles low over the dugout and dives while a bold paddler fishes there\n- Hovering the patch shows how thick the fish are, who is out on it, who found it, how many have fished it, and the catch this year and in total. The Dugout row ends with \"far ground thick/fair/thin/fished down\"\n- Watch: on the live probe the far ground stays under 12 fish most of the year, because the bold go out as soon as it refills. So it is usually one gull and plain dark water, with a flock only on trip days. This shows the ground is overfished; a later visit could let it rest"
+ },
+ {
+  "at": "2026-12-11T01:52:56.044Z",
+  "title": "Let the bold rest the far fishing ground when it runs thin",
+  "body": "- Refine, SIM_VERSION 109 (w.canoe gains fp/fr/rn/rb/ry; farRest/farRested in sim.js; FAR_BREED/FAR_POOR/FAR_POOR_RUN/FAR_REST_TO). No new tech. Before, the bold fished the far ground the day it reached 12 fish, so it sat at 5-14 fish all year\n- A thin shoal now refills slowly (1 fish a day) and a shoal of 40+ twice as fast. After 3 trips in a row that empty it, the bold leave it alone and fish the near water until it holds 100 fish again\n- Visible: chronicle entries for the first rest and the first return, log lines for later ones, \"left to rest\" in the Dugout row and the far ground tip (days rested, fish, times rested). The gulls and glints over the patch now come back while it rests; yearly history gains `farRest`\n- Watch: on the live probe far fish rise from ~270 to ~300-430 a year, with 1-3 rests a year and the ground resting about half the year. Verify runs 1407 ms/yr"
  }
 ]
