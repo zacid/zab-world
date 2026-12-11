@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 114;
+export const SIM_VERSION = 115;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -178,6 +178,16 @@ const FOG_FALSE = 0.004;    // chance, on an evening before a clear day, of call
 const FOG_HEED = 0.85;       // chance, while the fog is kept, that a child or old one who would stray stays by the houses
 const FOG_FRESH = () => ({ fl: null, fnm: null, fg: -1, fn: 0, fh: 0, fm: 0, ff: 0, fk: 0, fc: 0 });
 const SKY_FRESH = () => ({ ri: null, rk: 1, ap: null, ay: 0, rn: 0 }); // reader id, readers so far, apprentice id and year taken on, nights read by the reader
+// frost signs: once the smudgers have sat up FROST_LORE_WASTE nights by fires in fields the frost never reached (the
+// snap broke in the night), the reader learns the signs of a cold snap breaking. On a smudge evening the reader looks
+// at tomorrow; "the cold breaks tonight" keeps the fires unlit. A wrong word leaves the young grain bare to the frost.
+// w.lore gains zl (tick learned), znm (who), zt (day the cold was said to break), zn calls, zh right, zw wrong, zs nights spared;
+// w.smudge gains wz (nights the fires burnt for nothing)
+const FROST_LORE_WASTE = 3;
+const FROST_HIT = 0.5;       // chance a breaking snap is read right by a new reader, plus LORE_HIT_SK at skill 100
+const FROST_FALSE = 0.06;    // chance, on an evening the cold holds, of saying it breaks (at skill 75; more when less)
+const FROST_FRESH = () => ({ zl: null, znm: null, zt: -1, zn: 0, zh: 0, zw: 0, zs: 0 });
+const BREAK_SIGNS = ['the wind has backed round to the south-west and smells of the sea', 'a bank of soft grey cloud is creeping up over the far isle', 'the stars have a blur round them', 'the hearth smoke rises and leans away inland', 'the gulls are crying high up, out over the water'];
 const FOG_SIGNS = ['the wind has died away and the sea lies flat and oily', 'the far isle stands up sharp and close, every tree on it plain', 'the dew is down on the grass before dark', 'the sea is warm and the air above it cold and still', 'the hearth smoke hangs in a flat sheet over the roofs'];
 const LORE_SIGNS = ['the sky in the west is red as an ember and mares\' tails stand high up', 'a long swell rolls in under a sea as flat as a plate', 'the gulls are coming in off the sea in a hurry', 'the hearth smoke beats down and creeps along the ground', 'a ring stands round the sun as it goes down'];
 
@@ -1362,6 +1372,7 @@ function weather(w, c) {
     endSpell(w, s);
     if (s.k === 'storm') { whaleStorm(w, c, s.n); wreckStorm(w, c, s.n); wrackStorm(w, c, s.n); }
     if (s.fk || s.fs) frostTold(w, s);
+    if (s.k === 'cold' && w.smudge && w.smudge.on.length) frostWasted(w); // the fires burnt all night and the snap broke under them
     if (s.k === 'fog' && w.lore && w.lore.fl == null && s.n >= FOG_LEARN && w.goats && ((w.fauna && w.fauna.fa) || (w.lost && w.lost.n) || s.gl)) learnFog(w, s);
     w.wx = newWx(next);
     if ((s.k === 'rain' || s.k === 'storm') && s.n >= BOW_RAIN && (next === 'clear' || next === 'heat') && c.season < 3) bowComes(w, c, s);
@@ -1384,7 +1395,7 @@ const stormDays = (w) => (w.hist.yearly || []).reduce((n, r) => n + (r.storms ||
 function learnLore(w) {
   const who = elder(w);
   if (!who || ageY(w, who) < LORE_AGE || stormDays(w) < LORE_STORMS) return;
-  w.lore = { nm: who.name, at: w.t, n: 0, h: 0, m: 0, f: 0, s: 0, y: 0, g: 0, on: -1, rd: who.name, ...FOG_FRESH(), ...SKY_FRESH() };
+  w.lore = { nm: who.name, at: w.t, n: 0, h: 0, m: 0, f: 0, s: 0, y: 0, g: 0, on: -1, rd: who.name, ...FOG_FRESH(), ...SKY_FRESH(), ...FROST_FRESH() };
   w.lore.ri = who.id;
   if (skillOf(who, 'sky') < SKY_FIRST) (who.sk || (who.sk = {})).sky = SKY_FIRST;
   if (!w.techs.includes('lore')) w.techs.push('lore');
@@ -1397,6 +1408,7 @@ function loreRead(w, c) {
   const who = skyReader(w, c);
   if (!who) return;
   skyPractise(w, who, SKY_EVE);
+  if (L.zl != null && nx && smudgeEve(w, c)) frostRead(w, c, L, who, nx);
   if (w.wx.k === 'storm' || !nx) return; // in a storm already: the stones stay on
   const sk = skillOf(who, 'sky');
   let call = false;
@@ -1404,7 +1416,36 @@ function loreRead(w, c) {
   else if ((nx === 'rain' || nx === 'fog') && rnd(w) < LORE_FALSE * skyFalse(sk)) call = true;
   if (!call) { if (L.fl != null && w.wx.k !== 'fog') fogRead(w, c, L, who, nx); return; }
   L.on = c.day + 1; L.n++; L.rd = who.name;
-  log(w, `At the evening fire ${who.name} looks out to sea: ${LORE_SIGNS[c.day % LORE_SIGNS.length]}. "A storm by morning." The ripe grain is cut by firelight and stones are hung on the thatch.`, 'info');
+  const ripe = w.fields.some((f) => f.stage === 'ripe');
+  log(w, `At the evening fire ${who.name} looks out to sea: ${LORE_SIGNS[c.day % LORE_SIGNS.length]}. "A storm by morning." ${ripe ? 'The ripe grain is cut by firelight and stones' : 'Stones'} are hung on the thatch.`, 'info');
+}
+// the same evening fire in a spring cold snap, when the smudge fires would go out tonight: will the cold hold till morning?
+function frostRead(w, c, L, who, nx) {
+  const sk = skillOf(who, 'sky');
+  let call = false;
+  if (nx !== 'cold') { if (rnd(w) < FROST_HIT + LORE_HIT_SK * sk / 100) call = true; }
+  else if (rnd(w) < FROST_FALSE * skyFalse(sk)) call = true;
+  if (!call) return;
+  L.zt = c.day + 1; L.zn++; L.rd = who.name;
+  log(w, `At the evening fire ${who.name} looks up: ${BREAK_SIGNS[c.day % BREAK_SIGNS.length]}. "The cold breaks tonight." The straw stays in the byre and the young sleep in their beds.`, 'info');
+}
+// a spring cold snap that has held long enough for the smudge fires to go out tonight, with young grain to keep
+function smudgeEve(w, c) {
+  if (!w.smudge || c.season !== 0 || c.year < FROST_YEAR || !w.wx || w.wx.k !== 'cold' || w.wx.n < FROST_SET_IN - 1) return false;
+  return w.fields.some((f) => f.stage === 'planted' && f.growth < 0.7);
+}
+// the smudgers sat up all night and the morning came in mild: after enough of those, the reader learns what a breaking snap looks like
+function frostWasted(w) {
+  const S = w.smudge;
+  S.wz++;
+  const L = w.lore;
+  if (!L || L.zl != null || S.wz < FROST_LORE_WASTE) return;
+  const who = aliveId(w, L.ri) || elder(w);
+  if (!who) return;
+  L.zl = w.t; L.znm = who.name;
+  milestone(w, `The smudgers trail in at dawn with red eyes and wet straw on their backs, and the grass is not even white: the cold broke in the night while they sat by their fires. That makes ${S.wz} nights of sleep and straw for nothing. ` +
+    `${who.name} thinks back over those nights, and the signs were there at dusk each time: the wind backing round to the south-west, soft cloud coming up over the far isle, a blur round the stars. ` +
+    `From now on, on a smudge evening, ${pron(who)} will look at the sky first, and if the cold is breaking the straw stays in the byre. ${w.name} learns the signs of the frost.`);
 }
 // who reads the sky tonight: the reader while able; a stand-in (the best eye) while the reader is sick or out lost;
 // a new reader (the best eye, the apprentice first among equals) once the old one is dead or too dim-sighted
@@ -1510,6 +1551,18 @@ function loreMorning(w, c, was, next) {
       L.fh++;
       if (L.fh === 1) milestone(w, `Grey fog lies over ${w.name} at first light, just as ${L.rd} said it would. The pen gate stays shut and the children are kept in. Out in the white a wolf howls, and finds nothing to take.`);
     } else { L.ff++; log(w, `${L.rd} called a fog, but the morning comes in ${next === 'clear' ? 'bright and clear' : next === 'rain' ? 'wet' : 'grey but open'}. The goats are let out late.`, 'info'); }
+  }
+  if (L.zt === c.day) {
+    L.zt = -1;
+    const r = aliveId(w, L.ri);
+    if (r) skyPractise(w, r, SKY_MORN);
+    if (next !== 'cold') {
+      L.zh++;
+      if (L.zh === 1) milestone(w, `The morning comes in mild, with the wind round in the south-west and no white on the grass, and the young grain stands green in every field. ${L.rd} said the cold would break, and nobody sat up for nothing.`);
+    } else {
+      L.zw++;
+      log(w, `${L.rd} said the cold would break, but the dawn comes in still and white, and there was no smoke over the young grain in the night.`, 'bad');
+    }
   }
   if (L.on === c.day) {
     L.on = -1;
@@ -2408,7 +2461,7 @@ export const smudgeOn = (w) => !!(w.smudge && w.smudge.on.length);
 function learnSmudge(w) {
   const who = elder(w);
   if (!who) return;
-  w.smudge = { n: 0, f: 0, s: 0, y: 0, nm: who.name, at: w.t, on: [], last: [], k: 0 };
+  w.smudge = { n: 0, f: 0, s: 0, y: 0, nm: who.name, at: w.t, on: [], last: [], k: 0, wz: 0 };
   if (!w.techs.includes('smudge')) w.techs.push('smudge');
   milestone(w, `Twice now the cold has come back after the sowing and blackened the young grain. ${who.name} has seen that the rows downwind of the hearth, where the smoke drifts in the night, came through green. ` +
     `From now on, when a spring cold snap sets in and the evenings are clear and still, the young will carry damp straw and green wood out to the fields at dusk and keep smoky fires going between the rows till dawn. ${w.name} learns to smudge the fields.`);
@@ -2424,6 +2477,7 @@ function smudgeHour(w, c) {
     return false;
   });
   if (h !== SMUDGE_FROM || c.season !== 0 || c.year < FROST_YEAR || !w.wx || w.wx.k !== 'cold' || w.wx.n < FROST_SET_IN - 1) return;
+  if (w.lore && w.lore.zt === c.day + 1) { w.lore.zs++; return; } // the reader says the cold breaks tonight
   const risk = w.fields.filter((f) => f.stage === 'planted' && f.growth < 0.7);
   if (!risk.length) return;
   const fx = w.fire.x, fy = w.fire.y;
@@ -12879,6 +12933,12 @@ const MIGRATIONS = {
       if (w.hedge.lat === undefined) w.hedge.lat = null;
     }
   },
+  // v114 -> v115: frost signs (w.lore gains zl, znm, zt, zn, zh, zw, zs; w.smudge gains wz). Wasted smudge nights
+  // are counted from now on, so a live island learns the signs only after FROST_LORE_WASTE more of them.
+  114: (w) => {
+    if (w.lore) for (const [k, v] of Object.entries(FROST_FRESH())) if (w.lore[k] === undefined) w.lore[k] = v;
+    if (w.smudge && w.smudge.wz === undefined) w.smudge.wz = 0;
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -13004,6 +13064,9 @@ export function summary(w) {
     wading: !!w.wade, waders: w.wade ? w.people.filter((p) => p.task && p.task.k === 'wade').length : 0,
     cockles: w.wade ? w.wade.g : 0, cocklesYear: w.wade ? w.wade.y : 0, cockleBed: w.wade ? w.wade.c : 0, wadeScares: w.wade ? w.wade.s : 0,
     smudge: !!w.smudge, smudgeFires: w.smudge ? w.smudge.on.length : 0, smudgeNights: w.smudge ? w.smudge.n : 0,
+    smudgeWasted: w.smudge ? w.smudge.wz || 0 : 0, frostLore: !!(w.lore && w.lore.zl != null), frostSpared: w.lore ? w.lore.zs || 0 : 0,
+    frostRight: w.lore ? w.lore.zh || 0 : 0, frostWrong: w.lore ? w.lore.zw || 0 : 0,
+    coldBreaks: !!(w.lore && w.lore.zt === c.day + 1 && c.hour >= LORE_READ),
     smudgeSaved: w.smudge ? w.smudge.s : 0, smudgeYear: w.smudge ? w.smudge.y : 0,
     rusts: w.rust ? w.rust.n : 0, rustOn: !!(w.rust && w.rust.cur), rusted: w.fields.filter((f) => f.ru != null && f.rg == null && growing(f)).length,
     rustEver: w.rust ? w.rust.k : 0, rustYear: w.rust ? w.rust.y : 0, rustGrain: w.rust ? w.rust.g : 0,

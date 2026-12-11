@@ -1231,3 +1231,8 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
 - Hedge laying is done (f.ly, w.hedge.ln). Laid hedges all go thin again together ~20 years later (live: ~Y52), so a
   wave of holes will come back at once. A hedger trade or skill (faster, neater laying) or hazel binders from the coppice
   could tie it to other systems. Holes found in spring still let boars in for one summer before they are laid.
+- Frost signs are done (w.lore zl/znm/zt/zn/zh/zw/zs, w.smudge.wz; frostRead/frostWasted/smudgeEve in sim.js; FROST_LORE_WASTE/HIT/FALSE;
+  probe scripts/_frostlore.mjs [years] [seed|live]). The reader only judges whether tonight's fires are needed. Answers it invites:
+  - The reader could also call a snap the evening before it starts, so the sowing waits (fields sown in the cold are killed anyway).
+  - A misread that costs many fields could shake the reader's standing (the next smudge evening the young go out anyway).
+  - The yearly history has no count of spared nights; a `spared` key would need a phrase in render.js yearText.

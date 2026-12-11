@@ -643,5 +643,10 @@
   "at": "2026-12-11T22:08:59.549Z",
   "title": "Let farmers lay old hedges to close the boar holes",
   "body": "- Develop, SIM_VERSION 114 (new tech `laying`; f.ly; w.hedge gains ln/ly/lnm/lat; HEDGE_LAY_LEARN 3, HEDGE_LAY_WORK 10, learnLaying/layTask/layDone in sim.js). Answers the gappy hedges added two visits ago\n- Once boars have come through holes in old hedges 3 times, someone learns in autumn or winter to cut the old stems half through and bend them down along the line. Farmers then lay each gappy hedge (10 hours, dry autumn/winter days). A laid hedge holds at once and goes thin again 20 years after it was laid\n- Visible: chronicle entries for the idea and the first laid hedge, log lines after that, staked and bent stems on the map for the first year, \"laying an old hedge\" with a stake-driving sprite, \"laid\" in the hedge tip and the Fields row (plus \"N laying old hedges\" while it happens); yearly history gains `laid`\n- Watch: on the live probe the first holes show in Y30, boars get through 9 times by Y32, and that winter all 12 gappy hedges are laid. After that a few holes open each spring and most are closed by the next winter. Verify runs 1229 ms/yr"
+ },
+ {
+  "at": "2026-12-11T22:40:24.589Z",
+  "title": "Let the sky reader tell when a spring cold snap breaks",
+  "body": "- Refine, SIM_VERSION 115 (w.lore gains zl/znm/zt/zn/zh/zw/zs, w.smudge gains wz; FROST_LORE_WASTE, FROST_HIT, FROST_FALSE, frostRead/frostWasted/smudgeEve in sim.js). No new tech\n- Before, the smudgers sat up by their fires on the last night of every cold snap, when the frost never came. After 3 such nights the reader learns the signs and, on a smudge evening, may say \"the cold breaks tonight\": no fires are lit and nobody loses sleep. A misread leaves the young grain bare to the frost\n- Live probe: signs learned ~Y31, then ~1 night spared a year and 3 misreads in 17 years. The Smudge row shows nights spared and misreads\n- Storm warnings no longer say \"the ripe grain is cut by firelight\" when no field is ripe (winter, early spring)"
  }
 ]
