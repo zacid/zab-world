@@ -219,7 +219,7 @@ function doingNow(p) {
   if (S.quarrelBruised(w, p)) return 'nursing a black eye from the feud';
   const fh = S.quarrelHouses(w);
   if (fh && a >= 14 && fh.includes(p.home) && (!p.task || p.task.k === 'idle' || p.task.k === 'gather')) { const C = w.quarrel.cur; return `muttering about ${p.home === C.a ? C.bn : C.an}'s house`; }
-  return p.task && p.task.k === 'fest' ? 'dancing at the midsummer fire' : a < 14 ? 'playing' : p.hurt ? 'nursing a wolf bite' : a >= 65 ? 'resting' : ({ harvest: 'harvesting', plant: 'sowing', clear: 'clearing a field', fence: 'weaving a fence', hedge: 'planting a hawthorn hedge', chop: 'felling trees', build: 'building', forage: 'foraging', fish: 'fishing', idle: 'idling', gather: 'at the fire',
+  return p.task && p.task.k === 'fest' ? 'dancing at the midsummer fire' : a < 14 ? 'playing' : p.hurt ? 'nursing a wolf bite' : a >= 65 ? 'resting' : ({ harvest: 'harvesting', plant: 'sowing', clear: 'clearing a field', fence: 'weaving a fence', hedge: 'planting a hawthorn hedge', lay: 'laying an old hedge', chop: 'felling trees', build: 'building', forage: 'foraging', fish: 'fishing', idle: 'idling', gather: 'at the fire',
     hunt: p.task && p.task.q === 'lone' ? `tracking ${(w.lone && w.lone.cur && w.lone.cur.nm) || 'the lone wolf'}` : p.task && p.task.q === 'wolf' ? 'hunting wolves' : p.task && p.task.q === 'deer' ? 'stalking deer' : 'hunting boar', haul: `carrying a ${(p.task && p.task.q) || 'boar'} home` })[p.task ? p.task.k : 'idle'] || 'idling';
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
@@ -364,9 +364,10 @@ function work(k, id, X, Y, now) {
     px(sc, X + 3, Y + 1 + (f >> 1), '#f1c9a5'); px(sc, X + 4, Y + 2 - (f >> 1), '#f1c9a5');
     px(sc, X + 4, Y + 3, '#cfc3a0', 1, 3 - (f % 3)); // the rope
     px(sc, X + 3, Y + 6 - (f % 3), '#8a6a44', 3, 2); px(sc, X + 4, Y + 6 - (f % 3), '#6b4a2e'); // the basket, clay heaped in it
-  } else if (k === 'build' || k === 'fence' || k === 'hedge' || k === 'dig' || k === 'crowman' || k === 'pit' || k === 'well') { // a mallet (spade, for digging) rising and falling
+  } else if (k === 'build' || k === 'fence' || k === 'hedge' || k === 'lay' || k === 'dig' || k === 'crowman' || k === 'pit' || k === 'well') { // a mallet (spade, for digging) rising and falling
     const f = ph(200) % 3, spade = k === 'dig' || k === 'pit' || k === 'well';
     if (k !== 'build' && k !== 'pit' && k !== 'well') px(sc, X + 4, Y, k === 'hedge' ? '#5f9a3e' : WOOD, 1, 4); // the stake or the slip being set
+    if (k === 'lay') { px(sc, X + 5, Y + 1, '#6e625a'); px(sc, X + 6, Y + 2, '#6e625a'); px(sc, X + 7, Y + 3, '#5f9a3e'); } // a bent stem laid along the line
     if (k === 'crowman') { px(sc, X + 2, Y + 1, '#7a5a36', 5, 1); px(sc, X + 4, Y - 1, '#d9c79a', 1, 1); } // the cross going up, its straw head on top
     if (f === 0) { px(sc, X + 3, Y - 2, WOOD, 1, 2); px(sc, X + 2, Y - 3, spade ? IRON : WOOD, 3, 1); }
     else { px(sc, X + 3, Y, WOOD, 1, 2); px(sc, X + 3, Y + 2, spade ? IRON : WOOD, 2, 1); }
@@ -1836,9 +1837,17 @@ function drawHedges(pal, season) {
     if (open(1, 0)) edges.push([7, 0, 0, 1, -1, 0]);
     const bare = season === 3, leaf = bare ? '#4a3a3e' : age < 1 ? '#5e8a3e' : '#2f5a2a', dark = bare ? '#33282c' : '#22421e';
     const holey = f.gp != null && w.t >= f.gp;
+    const laid = f.ly != null && w.t - f.ly < S.HEDGE_GROW / 3; // the first year after laying: bent stems and stakes
     for (const [x0, y0, sx, sy, ix, iy] of edges) {
       for (let k = 0; k < 8; k++) {
         const ex = X + x0 + sx * k, ey = Y + y0 + sy * k, hh = S.hash(f.x * 8 + k, f.y * 8 + x0 + y0, 41);
+        if (laid) { // stems bent down along the line, a stake every few, green shoots once the leaf is out
+          if (k % 3 === 1) { px(tc, ex, ey, '#8a6a44'); px(tc, ex + ix, ey + iy, '#8a6a44'); continue; }
+          px(tc, ex, ey, (k % 3 === 0) === (season !== 3 && hh > 0.5) ? '#5a4a40' : season === 3 ? '#4a3a3e' : '#4e7a34');
+          if (k % 3 === 2) px(tc, ex + ix, ey + iy, '#5a4a40');
+          if (pal.snow && hh > 0.5) px(tc, ex, ey, '#e8eef0');
+          continue;
+        }
         if (age < 1 / 3) { if (k % 2 === 0) px(tc, ex, ey, '#6a5a3a'); continue; }      // bare slips heeled in a row
         if (age < 1) { if (k % 2 === 0 || age > 2 / 3) px(tc, ex, ey, k % 2 ? leaf : '#4e7a34'); continue; } // little bushes
         // an old hedge gone thin: holes two or three pixels wide where only grey stems stand
@@ -2642,7 +2651,7 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = hedgeAt(mx, my))) {
       const a = (w.t - best.hg) / S.HEDGE_GROW, s = S.summary(w);
-      tip.innerHTML = `<b>Hawthorn hedge</b><br>${a < 1 / 3 ? 'slips just heeled in' : a < 1 ? `young thorn, ${Math.ceil((1 - a) * 3)} ${Math.ceil((1 - a) * 3) === 1 ? 'summer' : 'summers'} from holding` : best.gp != null ? '<span class="bad">grown old and thin at the foot: a boar can get through</span>' : w.t - best.hg >= S.HEDGE_OLD ? 'old thorn, tall and thinning at the foot' : 'a wall of thorn: the boars turn back'}<br><span class="m">planted ${when(best.hg)}${best.gp != null ? ` · gappy since ${when(best.gp)}` : ''} · ${s.hedgesGrown} of ${s.hedges} hedges grown${s.hedgesGappy ? `, ${s.hedgesGappy} gappy` : ''}${s.hedgeTurned ? ` · ${s.hedgeTurned} boars turned` : ''}${s.hedgeGapRaids ? ` · ${s.hedgeGapRaids} fields rooted through holes` : ''}</span>`;
+      tip.innerHTML = `<b>Hawthorn hedge</b><br>${a < 1 / 3 ? 'slips just heeled in' : a < 1 ? `young thorn, ${Math.ceil((1 - a) * 3)} ${Math.ceil((1 - a) * 3) === 1 ? 'summer' : 'summers'} from holding` : best.gp != null ? '<span class="bad">grown old and thin at the foot: a boar can get through</span>' : best.ly != null && w.t - best.ly < S.HEDGE_GROW / 3 ? 'newly laid: bent stems staked and bound, the boars turn back' : w.t - (best.ly != null ? best.ly : best.hg) >= S.HEDGE_OLD ? 'old thorn, tall and thinning at the foot' : 'a wall of thorn: the boars turn back'}<br><span class="m">planted ${when(best.hg)}${best.ly != null ? ` · laid ${when(best.ly)}` : ''}${best.gp != null ? ` · gappy since ${when(best.gp)}` : ''} · ${s.hedgesGrown} of ${s.hedges} hedges grown${s.hedgesGappy ? `, ${s.hedgesGappy} gappy` : ''}${s.hedgeTurned ? ` · ${s.hedgeTurned} boars turned` : ''}${s.hedgeGapRaids ? ` · ${s.hedgeGapRaids} fields rooted through holes` : ''}${s.hedgesLaid ? ` · ${s.hedgesLaid} laid` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = rustAt(mx, my))) {
       const s = S.summary(w), dry = w.wx && w.wx.k === 'heat';
@@ -3537,7 +3546,7 @@ function updatePanels() {
     })()],
     ['house', 'Houses', `${s.houses}${s.roofsDown ? ` <span class="m">(${s.roofsDown} roofless)</span>` : ''}${s.street ? (({ houses, n, len, hall, hp, work, building, inHall, wake, nw }) =>
       ` <span class="m">· ${houses} along the street${n < len ? ` (${n}/${len} laid)` : ''} · ${hall ? `hall${nw ? `, ${nw} ${nw === 1 ? 'wake' : 'wakes'}` : ''}` : hp ? `hall ${work}%` : 'hall plot staked'}</span>${building ? ` <span class="fest">${building} at work on the ${n < len ? 'street' : 'hall'}</span>` : ''}${inHall ? ` <span class="fest">${inHall} in the hall</span>` : ''}${wake ? ` <span class="bad">wake for ${esc(wake.nm.join(' and '))}: ${wake.n} in the hall</span>` : ''}`)(s.street) : ''}`],
-    ['field', 'Fields', s.fencing ? `${s.fields} <span class="m">(${s.fenced} fenced${s.hedging ? ` · ${s.hedges} hedged, ${s.hedgesGrown} grown${s.hedgesGappy ? `, ${s.hedgesGappy} gappy` : ''}` : ''})</span>${s.hedgeGapYear ? ` <span class="bad">${s.hedgeGapYear} ${s.hedgeGapYear === 1 ? 'field' : 'fields'} rooted through old hedges this year</span>` : ''}` : s.fields],
+    ['field', 'Fields', s.fencing ? `${s.fields} <span class="m">(${s.fenced} fenced${s.hedging ? ` · ${s.hedges} hedged, ${s.hedgesGrown} grown${s.hedgesGappy ? `, ${s.hedgesGappy} gappy` : ''}${s.hedgesLaid ? `, ${s.hedgesLaid} laid` : ''}` : ''})</span>${s.layingNow ? ` <span class="fest">${s.layingNow} laying old hedges</span>` : ''}${s.hedgeGapYear ? ` <span class="bad">${s.hedgeGapYear} ${s.hedgeGapYear === 1 ? 'field' : 'fields'} rooted through old hedges this year</span>` : ''}` : s.fields],
     ...(s.muck ? [['muck', 'Muck', `${s.mucking ? `<span class="fest">${s.mucking} forking muck</span> · ` : ''}${s.wracking ? `<span class="fest">${s.wracking} carrying storm weed</span> · ` : ''}${s.leaGrazing ? '<span class="fest">goats on the clover</span> · ' : ''}${s.mucked} <span class="m">${s.mucked === 1 ? 'field' : 'fields'} mucked${s.weeded ? ` (${s.weeded} with weed)` : ''} · heap for ${s.muckHeap} more${s.wrackOn ? `, weed on the strand for ${s.wrackOn}` : ''} · soil ${s.soil}%${s.soilTired ? `, ${s.soilTired} tired` : ''}${s.lea ? ` · ${s.leaNow ? `${s.leaNow} resting under clover, ` : ''}${s.leaEver} rested in all (+${s.leaBack} soil${s.leaDung ? `, ${s.leaDung} of it goat dung` : ''})${s.leaGrazed ? `, ${s.leaGrazedYear ? `${s.leaGrazedYear.toLocaleString()} goat-days on the clover this year` : 'grazed by the goats'}${s.leaMilk ? ` for ${s.leaMilk.toLocaleString()} more milk in all` : ''}` : ''}` : ''} · ${s.muckGrainYear.toLocaleString()} more grain this year, ${s.muckGrain.toLocaleString()} in all</span>`]] : []),
     ...(s.frosts ? [['frost', 'Frost', `${s.frostBlack ? `<span class="bad">${s.frostBlack} ${s.frostBlack === 1 ? 'field' : 'fields'} frost-black</span> · ` : ''}<span class="m">${s.frosts} late ${s.frosts === 1 ? 'frost' : 'frosts'} · ${s.frostKilled.toLocaleString()} fields killed · last ${when(w.frost.last)}</span>`]] : []),
     ...(s.surges ? [['tide', 'Storm tides', `${s.surgeNow ? '<span class="bad">the sea is over the low ground</span> · ' : ''}${s.saltNow ? `<span class="bad">${s.saltNow} ${s.saltNow === 1 ? 'field' : 'fields'} salted</span> · ` : ''}<span class="m">${s.surges} ${s.surges === 1 ? 'tide' : 'tides'} over the low ground · ${s.saltEver.toLocaleString()} fields drowned${s.surgeBoats ? ` · ${s.surgeBoats} ${s.surgeBoats === 1 ? 'dugout' : 'dugouts'} lost` : ''} · ${s.surgeWood.toLocaleString()} driftwood · last ${when(w.surge.last)}</span>`]] : []),
@@ -3680,7 +3689,7 @@ function yearText(h, now) {
       n(h.rusted, 'field spotted with rust', 'fields spotted with rust') + of(h.rusted, n(h.rogued, 'pulled clean', 'pulled clean')),
       n(h.mucked, 'field mucked', 'fields mucked') + of(h.mucked, g(h.muckGrain, 'more grain')), n(h.weed, 'basket of storm weed carried up', 'baskets of storm weed carried up'),
       n(h.rested, 'field rested under clover', 'fields rested under clover'), g(h.ashGrain, 'more grain off the ash'),
-      n(h.raids, 'boar raid', 'boar raids') + of(h.raids, n(h.gapRaids, 'through gappy hedges', 'through gappy hedges')), n(h.gappy, 'hedge gone gappy', 'hedges gone gappy'), n(h.hedgesNew, 'hedge planted', 'hedges planted'),
+      n(h.raids, 'boar raid', 'boar raids') + of(h.raids, n(h.gapRaids, 'through gappy hedges', 'through gappy hedges')), n(h.gappy, 'hedge gone gappy', 'hedges gone gappy'), n(h.hedgesNew, 'hedge planted', 'hedges planted'), n(h.laid, 'old hedge laid', 'old hedges laid'),
       g(h.rooks, 'grain to rooks') + of(h.rooks, n(h.scared, 'flock driven off', 'flocks driven off')), h.rats >= 50 && `${h.rats.toLocaleString()} grain eaten by rats`,
     ]],
     ['beasts', [

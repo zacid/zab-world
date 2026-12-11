@@ -1227,3 +1227,7 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Steady state is still the flat per-person-hour cost (act ~200-290 ms/yr self, walk ~110 ms/yr at 87 people). The next real
     gain needs fewer act() calls or less work per call: e.g. people asleep at home could skip act() until dawn unless an alarm
     is up, or idle adults could rest 3-4 h instead of 2 (measured ~2% only).
+
+- Hedge laying is done (f.ly, w.hedge.ln). Laid hedges all go thin again together ~20 years later (live: ~Y52), so a
+  wave of holes will come back at once. A hedger trade or skill (faster, neater laying) or hazel binders from the coppice
+  could tie it to other systems. Holes found in spring still let boars in for one summer before they are laid.
