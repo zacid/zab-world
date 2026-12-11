@@ -633,5 +633,10 @@
   "at": "2026-12-11T17:13:46.685Z",
   "title": "Let tempers soured by grief ease back over the years",
   "body": "- Refine, no SIM_VERSION bump, no new tech. A temper soured by a death (tw cause 'g') now comes back to what it was (often even-tempered) from the 2nd year on: 10% a year, x2.5 with a partner under the same roof or a child born since (griefEases, TEMPER_HEAL/TEMPER_HEAL_KIN; new cause 'e', \"the grief eased\", shown on the follow card)\n- Why: grief made quick tempers and nothing made even ones, so quick tempers kept climbing (live probe h 9 -> 31 of ~150 in 30 years). Now h 9 -> 22 and c 12 -> 29 of 161 over the same 30 years\n- aliveId now looks people up in a cached map by id instead of searching the list (same results, fingerprints match)\n- Watch: the first \"the grief eased\" line in the chronicle (live probe: Wenar, Y29 spring); verify speed is still ~1380 ms/yr of 1500"
+ },
+ {
+  "at": "2026-12-11T18:02:59.143Z",
+  "title": "Cut the slow first years after a world is loaded",
+  "body": "- Fix, speed only. No SIM_VERSION bump, no new tech; fingerprints match the old code over 15 live years, so the island runs exactly as before\n- Verify failed at 1509 ms/yr on the unchanged code. A loaded world's first year took 3.7 s against 1.1 s for the same year run warm: hot functions kept throwing away their compiled code as objects grew new keys (~120 recompiles, ~1.8 s of compiling)\n- The weather (w.wx), wolves/boars/deer and goats now get every key they can hold up front (wxShape, beastShape, goatShape), like people and fields already do; the commonest tasks share one shape (newTask). findLairs alone went from 21 recompiles to 3\n- Done-handlers skip the long if-chain for idle wanders, fish and forage; houseOf looks buildings up by id instead of searching the list\n- Verify now runs 1241-1253 ms/yr (pop 62 -> 96). Watch: steady years cost ~0.9 s at 90 people, so verify will tighten again as Hais grows past ~110"
  }
 ]

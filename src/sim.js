@@ -671,7 +671,7 @@ function cacheOf(w) {
     c = { tv: 0, siteTv: -1, site: null, shoreOf: null, shore: null,
       wt: U, wf: U, wb: U, ripe: U, fallow: U, raw: U, muckNone: U, jfT: U, jf: U, nhT: U, nh: U, gb: U, g: U, exTv: U, exN: U, ex: U,
       fenceNone: U, swapT: U, swapN: U, swapSt: U, swapS: U, swapNone: U, scareKey: U, scareF: U, scareAt: U, soilD: U, soilN: U, soilV: U,
-      hb: U, byId: U, rel: U, treesDay: U, trees: U, copS: U, copL: U, cop: U, wrackT: U, wrackN: U, hedgeNone: U, reach: U, wrackNone: U,
+      hb: U, hbA: U, byId: U, rel: U, treesDay: U, trees: U, copS: U, copL: U, cop: U, wrackT: U, wrackN: U, hedgeNone: U, reach: U, wrackNone: U,
       yardAt: U, blazeAt: U, pplA: U, pplN: U, pplId: U };
     CACHE.set(w, c);
   }
@@ -704,7 +704,7 @@ export function genesis(seed, epoch) {
     learned: { fire: 0, shelter: 0, gather: 0, farming: 0, woodcut: 0 },
     log: [], chronicle: [], hist: { daily: [], yearly: [] },
     stats: { births: 0, deaths: 0, peak: 0, yb: 0, yd: 0, yh: 0, ys: 0, yf: 0, hungry: false, cold: false, gl: { o: 500 } },
-    wx: { k: 'clear', n: 1, f: 0, r: 0, d: 0 }, lie: { d: 0, t: 0, f: -1 }, trk: { pr: [], n: 0, t: 0, k: 0, wl: null, ww: null }, thorn: null,
+    wx: newWx('clear'), lie: { d: 0, t: 0, f: -1 }, trk: { pr: [], n: 0, t: 0, k: 0, wl: null, ww: null }, thorn: null,
     beasts: [], fauna: null, fest: { y: 0, on: -1, n: 0, k: 0 }, tale: null,
     fever: { k: 0, n: 0, d: 0, all: 0 }, ergot: null, temper: { n: 0, y: 0, k: [] },
     wear: new Array(MAP * MAP).fill(0),
@@ -790,6 +790,14 @@ const fieldShape = (o) => ({
   id: o.id, x: o.x, y: o.y, stage: o.stage, growth: o.growth, rg: o.rg, rl: o.rl, ru: o.ru, fr: o.fr, burnt: o.burnt,
   lost: o.lost, root: o.root, flat: o.flat, mk: o.mk, fence: o.fence, hg: o.hg, gp: o.gp, sa: o.sa, sw: o.sw, sl: o.sl, wk: o.wk, rs: o.rs, lg: o.lg, eg: o.eg,
 });
+// the day's weather: one shape too, since nearly every hourly function reads w.wx.k and a spell that gains a key
+// (a fence blown down, a frost, a rainbow) would otherwise throw them all out of their compiled code
+const wxShape = (o) => ({ k: o.k, n: o.n, f: o.f, r: o.r, d: o.d, nx: o.nx, g: o.g, held: o.held, th: o.th, fs: o.fs, fk: o.fk, fn: o.fn, bow: o.bow, b: o.b, x: o.x, gl: o.gl });
+const newWx = (k) => wxShape({ k, n: 1, f: 0, r: 0, d: 0 });
+// wolves, boars and deer: run (a deer bolting) and pen (a wolf at the goat pen) come and go
+// goats: lm (gone lame), pf (in the sick fold) and im (sound again, for a while) come with foot rot
+const goatShape = (o) => ({ id: o.id, x: o.x, y: o.y, px: o.px, py: o.py, b: o.b, tx: o.tx, ty: o.ty, h: o.h, out: o.out, lm: o.lm, pf: o.pf, im: o.im });
+const beastShape = (o) => ({ id: o.id, k: o.k, x: o.x, y: o.y, px: o.px, py: o.py, out: o.out, tx: o.tx, ty: o.ty, h: o.h, prey: o.prey, f: o.f, rest: o.rest, run: o.run, pen: o.pen });
 const buildingShape = (o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, progress: o.progress, hands: o.hands, dmg: o.dmg, tie: o.tie, burnt: o.burnt, th: o.th, tp: o.tp, tr: o.tr, gd: o.gd, gp: o.gp, gq: o.gq, sd: o.sd, dk: o.dk });
 // rebuild a list loaded from JSON in the shared shape, keeping any key the shape does not know about
 function reshape(list, make) {
@@ -1349,7 +1357,7 @@ function weather(w, c) {
     if (s.k === 'storm') { whaleStorm(w, c, s.n); wreckStorm(w, c, s.n); wrackStorm(w, c, s.n); }
     if (s.fk || s.fs) frostTold(w, s);
     if (s.k === 'fog' && w.lore && w.lore.fl == null && s.n >= FOG_LEARN && w.goats && ((w.fauna && w.fauna.fa) || (w.lost && w.lost.n) || s.gl)) learnFog(w, s);
-    w.wx = { k: next, n: 1, f: 0, r: 0, d: 0 };
+    w.wx = newWx(next);
     if ((s.k === 'rain' || s.k === 'storm') && s.n >= BOW_RAIN && (next === 'clear' || next === 'heat') && c.season < 3) bowComes(w, c, s);
     if (next === 'storm' && w.lore) { /* told in loreMorning */ }
     else if (next === 'storm') log(w, 'Black clouds roll in off the sea. Everyone runs for shelter.', 'bad');
@@ -2498,7 +2506,7 @@ function findMeadow(w) {
 const beastHome = (w, k) => (k === 'wolf' ? w.fauna.den : k === 'deer' ? w.fauna.bed : k === 'lone' ? (w.lone && w.lone.cur && w.lone.cur.at) : w.fauna.lair);
 function addBeast(w, k) {
   const home = beastHome(w, k) || w.fire;
-  const b = { id: w.nextId++, k, x: home.x + 0.5, y: home.y + 0.5, px: 0, py: 0, out: 0, tx: null, ty: null, h: 0, prey: null, f: null, rest: 0 };
+  const b = beastShape({ id: w.nextId++, k, x: home.x + 0.5, y: home.y + 0.5, px: 0, py: 0, out: 0, tx: null, ty: null, h: 0, prey: null, f: null, rest: 0 });
   b.px = b.x; b.py = b.y;
   w.beasts.push(b);
   return b;
@@ -6647,7 +6655,7 @@ function findPenSite(w) {
 }
 const penMid = (G) => ({ x: G.pen.x + PEN_W / 2, y: G.pen.y + PEN_H / 2 });
 function addGoat(w, x, y, ageY) {
-  const g = { id: w.nextId++, x, y, px: x, py: y, b: w.t - Math.floor(ageY * TICKS_PER_YEAR), tx: null, ty: null, h: 0, out: 1 };
+  const g = goatShape({ id: w.nextId++, x, y, px: x, py: y, b: w.t - Math.floor(ageY * TICKS_PER_YEAR), tx: null, ty: null, h: 0, out: 1 });
   w.goats.herd.push(g); w.goats.n++;
   return g;
 }
@@ -7628,7 +7636,7 @@ const tradeBusy = (w, p) => { const id = p.id; return !!((w.pot && w.pot.id === 
 const apOf = (w, p) => TRADES.find((T) => { const o = T.of(w); return o && o.ap === p.id; });
 // score bonus in the pickers: the apprentice first, then whoever has the most skill
 const tradeEdge = (w, T, p) => { const o = T.of(w); return (o && o.ap === p.id ? 300 : 0) + skillOf(p, T.k); };
-const houseOf = (w, p) => (p && p.home != null ? w.buildings.find((b) => b.id === p.home && b.progress >= 1) : null);
+const houseOf = (w, p) => { if (!p || p.home == null) return null; const b = bldById(w).get(p.home); return b && b.progress >= 1 ? b : undefined; };
 // what a house is known as: the trade it holds now, or one it held for two masters or more
 export function houseTrade(w, b) {
   if (!b || !b.tr) return null;
@@ -8549,7 +8557,7 @@ function leaSpare(w, n, c) {
 function herdTask(w, p) {
   const G = w.goats;
   if (!G || G.hid !== p.id || !G.at || !G.herd.some((g) => g.lm == null) || p.hurt || p.haul) return null;
-  return { k: 'herd', x: G.at.x, y: G.at.y, h: 99 };
+  return newTask('herd', G.at.x, G.at.y, 99);
 }
 
 // ---------- dogs ----------
@@ -9751,6 +9759,15 @@ function release(w, p) {
   }
   p.task = null;
 }
+// The commonest tasks (a wander, the evening at the fire, a haul home, the herd) are built in one shape, and so are
+// a loaded world's, so the hourly reads of p.task in act() mostly see one hidden class instead of dozens. Unset keys
+// are undefined, which JSON leaves out. Only speed depends on this.
+const newTask = (k, x, y, h, q) => ({ k, key: undefined, x, y, h, sea: undefined, b: undefined, q });
+function taskShape(t) {
+  const n = { k: t.k, key: t.key, x: t.x, y: t.y, h: t.h, sea: t.sea, b: t.b, q: t.q };
+  for (const k in t) if (n[k] === undefined && t[k] !== undefined) n[k] = t[k];
+  return n;
+}
 function reserve(w, p, task) {
   if (task.key) {
     w.res[task.key] = p.id;
@@ -10586,18 +10603,19 @@ function forage(w, p) {
 function wander(w, p, cx, cy, r, h) {
   for (let tries = 0; tries < 5; tries++) {
     const x = cx + ri(w, r * 2 + 1) - r, y = cy + ri(w, r * 2 + 1) - r;
-    if (tile(w, x, y) !== T.WATER && lineOfLand(w, p.x, p.y, x + 0.5, y + 0.5)) return { k: 'idle', x, y, h };
+    if (tile(w, x, y) !== T.WATER && lineOfLand(w, p.x, p.y, x + 0.5, y + 0.5)) return newTask('idle', x, y, h);
   }
-  return { k: 'idle', x: cx, y: cy, h };
+  return newTask('idle', cx, cy, h);
 }
 
+// buildings by id (they are only ever added, so the count says when to look again)
+function bldById(w) {
+  const c = cacheOf(w);
+  if (c.hb !== w.buildings.length || c.hbA !== w.buildings) { c.hb = w.buildings.length; c.hbA = w.buildings; c.byId = new Map(); for (const o of w.buildings) if (!c.byId.has(o.id)) c.byId.set(o.id, o); }
+  return c.byId;
+}
 function homeOf(w, p) {
-  let b = null;
-  if (p.home != null) {
-    const c = cacheOf(w);
-    if (c.hb !== w.buildings.length) { c.hb = w.buildings.length; c.byId = new Map(); for (const o of w.buildings) c.byId.set(o.id, o); }
-    b = c.byId.get(p.home);
-  }
+  const b = p.home != null ? bldById(w).get(p.home) : null;
   return b && b.progress >= 1 ? b : { x: w.fire.x, y: w.fire.y + 1 };
 }
 
@@ -10669,7 +10687,7 @@ function act(w, p, c, fx) {
     if (p.task && p.task.k !== 'gather') release(w, p);
     if (!p.task) {
       const ang = (p.id * 2654435761) >>> 0;
-      p.task = { k: 'gather', x: w.fire.x + ((ang % 5) - 2), y: w.fire.y + (((ang >>> 8) % 3) - 1) + ((ang >>> 4) & 1 ? 1 : -1), h: 99 };
+      p.task = newTask('gather', w.fire.x + ((ang % 5) - 2), w.fire.y + (((ang >>> 8) % 3) - 1) + ((ang >>> 4) & 1 ? 1 : -1), 99);
     }
     walk(w, p, p.task.x + 0.5, p.task.y + 0.5);
     return;
@@ -10689,8 +10707,8 @@ function act(w, p, c, fx) {
     }
     if (p.task && p.task.k === 'herd') p.task = null;
   }
-  if (!p.task && p.haul && !p.hurt) p.task = { k: 'haul', x: w.fire.x, y: w.fire.y - 1, h: 1, q: p.haul };
-  if (!p.task && p.lg && w.wy && !p.hurt) p.task = { k: 'logs', x: w.wy.x + (p.id % WY_W), y: w.wy.y, h: 1 }; // the logs on the shoulder, to the woodyard
+  if (!p.task && p.haul && !p.hurt) p.task = newTask('haul', w.fire.x, w.fire.y - 1, 1, p.haul);
+  if (!p.task && p.lg && w.wy && !p.hurt) p.task = newTask('logs', w.wy.x + (p.id % WY_W), w.wy.y, 1); // the logs on the shoulder, to the woodyard
   if (!p.task) {
     if (a < 14 || a >= 65 || p.hurt) idleTask(w, p, c, h, a);
     else reserve(w, p, w.jobs ? jobHands(w, p, pickTask(w, p, c)) : pickTask(w, p, c));
@@ -10823,6 +10841,7 @@ function arrive(w, p, t, c, fx) {
 }
 
 function finish(w, p, t, c, fx) {
+  if (t.k === 'idle') return; // the commonest by far: a wander ends with nothing to show (and no trade practised)
   if (p.tr && w.jobs) jobPractise(w, p, t.k);
   const pop = (text, color) => fx && fx.push({ x: t.x + 0.5, y: t.y, text, color });
   // the longer ones live in their own functions (compiled on their own, like act's pieces)
@@ -10925,6 +10944,7 @@ function fenceDone(w, p, t, pop) {
 }
 // the rest of the tasks, each short or handed on to its own system
 function finishMore(w, p, t, c, pop) {
+  if (t.k === 'fish' || t.k === 'forage') { shoreDone(w, p, t, pop); return; } // the commonest work that ends here, before the long list
   if (t.k === 'thatch') {
     thatchDone(w, p, t, c, pop);
   } else if (t.k === 'rogue') {
@@ -11030,22 +11050,26 @@ function finishMore(w, p, t, c, pop) {
   } else if (t.k === 'dig') {
     const got = canoeDig(w, p, c);
     if (got) pop(got, 'build');
-  } else if (t.k === 'forage') {
-    const got = Math.min(w.wild, 3 + ri(w, 3));
-    w.wild -= got; w.food += got; gl(w, 'w', got);
-    if (got > 0) pop('+' + got, 'food');
   } else if (t.k === 'hunt') {
     if (t.key === 'h0') strike(w, p, t);
   } else if (t.k === 'haul') {
     const n = MEAT[t.q] || 0;
     w.food += n; gl(w, 'm', n); p.haul = undefined;
     pop('+' + n, 'meat');
-  } else if (t.k === 'fish') {
-    const got = Math.min(w.fish, 3 + ri(w, 4) + Math.floor(jobSkill(w, p, 'fish') / 35)); // a skilled fisher knows where they lie
-    w.fish -= got; w.food += got; gl(w, 'f', got);
-    deed(w, p, 'f', got);
-    if (got > 0) pop('+' + got, 'fish');
   }
+}
+// a basket of wild food from the woods, or a string of fish off the shore
+function shoreDone(w, p, t, pop) {
+  if (t.k === 'forage') {
+    const got = Math.min(w.wild, 3 + ri(w, 3));
+    w.wild -= got; w.food += got; gl(w, 'w', got);
+    if (got > 0) pop('+' + got, 'food');
+    return;
+  }
+  const got = Math.min(w.fish, 3 + ri(w, 4) + Math.floor(jobSkill(w, p, 'fish') / 35)); // a skilled fisher knows where they lie
+  w.fish -= got; w.food += got; gl(w, 'f', got);
+  deed(w, p, 'f', got);
+  if (got > 0) pop('+' + got, 'fish');
 }
 
 // ---------- snowmen ----------
@@ -12815,6 +12839,10 @@ export function migrate(w) {
   w.people = reshape(w.people, personShape);
   w.fields = reshape(w.fields, fieldShape);
   w.buildings = reshape(w.buildings, buildingShape);
+  if (w.wx) w.wx = reshape([w.wx], wxShape)[0];
+  w.beasts = reshape(w.beasts, beastShape);
+  if (w.goats) w.goats.herd = reshape(w.goats.herd, goatShape);
+  for (const p of w.people) if (p.task) p.task = taskShape(p.task);
   loosen(w, 5);
   return w;
 }

@@ -1213,3 +1213,17 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   The profile is flat (no function over ~5% self), so a real 2x needs structural work: longer idle rests for adults with nothing
   to do (behaviour changes slightly), fewer per-hour scans of everyone by deer/dogs/goats, and cheaper pickTask early-outs.
   Verify sits at ~1380 ms/yr with Hais at 62 -> 96 people; once the live start passes ~100 it will fail without this.
+- Cold-start speed pass done (wxShape, beastShape, goatShape, newTask/taskShape in sim.js; fingerprints unchanged). Findings:
+  - Most of verify's cost was the FIRST years after load, not the steady state: year 1 took 3.7 s cold vs 1.1 s for the same year
+    run again in a warm process (scripts/_warm.mjs, _warm2.mjs by month). With --no-opt cold and warm are equal, so it is all JIT:
+    ~250 Turbofan compiles in the cold year (~1.8 s, `node --no-concurrent-recompilation --turbo-stats`), half of them recompiles
+    after "wrong map" deopts when an object gains a key. Now year 1 is ~3.1 s, years 2-3 ~1.5-1.8 s, steady years ~0.9 s at 90 people.
+  - Tools: `node --trace-deopt-verbose scripts/_prof.mjs 2` then `node scripts/_deoptsum.mjs <saved output>` lists deopts by source
+    line; `scripts/_keys.mjs <path> [years]` lists the key sets objects take on (e.g. `beasts`, `goats.herd`, `people[].task`);
+    `scripts/_steadyprof.mjs 5 5` profiles warm years only; `scripts/_coldprof.mjs` compares cold vs warm per function.
+  - Any new object kept in w and read every hour (a herd, a beast, w.wx) should be built through a *Shape() with every key it can
+    ever hold, and reshaped in migrate(), or it costs recompiles on every load. Remaining cold deopts are mostly one-off
+    "insufficient type feedback" on rare branches; goatHour still recompiles on herder.task.k (17 task shapes).
+  - Steady state is still the flat per-person-hour cost (act ~200-290 ms/yr self, walk ~110 ms/yr at 87 people). The next real
+    gain needs fewer act() calls or less work per call: e.g. people asleep at home could skip act() until dawn unless an alarm
+    is up, or idle adults could rest 3-4 h instead of 2 (measured ~2% only).
