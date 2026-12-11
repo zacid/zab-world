@@ -603,5 +603,10 @@
   "at": "2026-12-11T02:37:22.814Z",
   "title": "Let tempers change over a life",
   "body": "- Refine, SIM_VERSION 110 (w.temper {n, y, k}; p.tw [old temper, year, cause]; shaken/grieve/heartened/temperYear in sim.js). No new tech. Tempers were fixed at birth\n- A beast's mauling can leave the bold or plain timid (25%/35%); after two years the nerve may come back (12% a year). The death of a partner or child can sour a steady or plain temper (10%). Earning Hunter, Wolf-slayer, finder or Swift can make the shy or plain bold. A quick temper cools beside a partner under one roof (15% a year with an even-tempered one, 4% otherwise) or past 50 (8% a year)\n- Visible: the first change of each kind is in the chronicle, later ones in the log; the person card shows \"was timid until year 38: mauled by a beast\"; yearly history gains `tempers`\n- Fix: soilWorth cached its value for a whole day, so a world saved mid-day could reckon differently from one run straight through (seed 4242 failed the determinism check once the random draws shifted). It now caches per hour\n- Watch: on the live probe ~1 change a year, mostly grief and mellowing; the first should come soon after the next death in a family"
+ },
+ {
+  "at": "2026-12-11T03:08:39.336Z",
+  "title": "Let tempers decide who goes to the den",
+  "body": "- Refine, SIM_VERSION 111 (w.fauna gains su/sh/bk; HUNT_FIERCE, HUNT_BOLD_ODDS/HARM, shyHunters/stepUp/huntShaken in sim.js). No new tech\n- The timid will not lead or follow a hunt for wolves, boars or the lone wolf (they still stalk deer). A bold lead takes the beast 20% more often and is hurt 40% more often; their kills get a line in the log\n- When every hunter by trade is timid (born so, or shaken by a mauling), a bold islander of any trade leads the den hunt instead. The first time is in the chronicle, later ones in the log\n- Hunt row: \"<name> too timid for the den\" in red while all hunters are timid, and a count of beasts taken by a bold spear\n- Watch: on the live probe ~2 bold kills a year; a mauled hunter (Lomi in the probe) sits out the den hunts until the nerve comes back"
  }
 ]

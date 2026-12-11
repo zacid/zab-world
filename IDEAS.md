@@ -1164,3 +1164,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A soured widow(er) could start the next feud, or refuse the peace cup; a mauled hunter could stop hunting (quarry pick).
   - The card could show the whole temper history, not only the last change; children could take after the changed temper.
   - Other caches keyed by day (cacheOf: treesDay and the like) may hide the same mid-day save/load trap as soilWorth did.
+- Tempers on the hunt are done (HUNT_FIERCE; timid skip wolf/boar/lone hunts; bold lead x1.2 kill, x1.4 harm; w.fauna su
+  step-ups, sh last timid hunter noted, bk bold kills; summary huntShaken/huntStepped/huntBold; probe scripts/_huntprobe.mjs [years]).
+  The step-up is rare on the live world (two bold hunters by trade); seed 4242 sees it in year 3. Answers it invites:
+  - The trade picker could steer the timid away from the hunt (and toward the loom or the fields) when a new hunter is chosen.
+  - Quick tempers keep climbing on the live probe (7 -> 24 of ~97 in 15 years): grief and inheritance outrun mellowing. Tune it.
+  - A bold lead gored at the den could make the whole village warier for a season (fewer fierce hunts, the pack grows).
+  - The timid could be the best at deer: a quiet stalker gets closer to the herd (deer odds up for 't').

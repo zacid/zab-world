@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 110;
+export const SIM_VERSION = 111;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -5115,6 +5115,35 @@ function inDaylight(w, p, c, x, y) {
   const dusk = w.fauna.fear > w.t ? 16 : 18;
   return c.hour + Math.ceil(Math.sqrt(d2(x + 0.5, y + 0.5, p.x, p.y)) / SPEED) + HUNT_WORK < dusk;
 }
+// Tempers on the hunt: the timid will not go near a den, a wallow or the lone wolf's lie (deer they will stalk). A bold
+// lead goes in closer than the rest: more beasts brought home, and more spears that end in a goring. When every hunter
+// by trade is timid (born so, or shaken by a mauling), the bold of any trade take down the spear for the den instead.
+// w.fauna gains su (hunts led by the bold in a timid hunter's place), sh (id of the timid hunter last noted), bk (beasts
+// taken with a bold lead)
+const HUNT_FIERCE = { wolf: 1, lone: 1, boar: 1 };
+const HUNT_BOLD_ODDS = 1.2;  // a bold lead's chance at the kill, times
+const HUNT_BOLD_HARM = 1.4;  // ... and of being hurt, times
+const HUNT_STEP_AGE = 16;
+// the healthy hunters by trade, if every one of them is timid (else null)
+function shyOf(w) {
+  let any = null;
+  for (const q of w.people) {
+    if (q.dead || q.sick || q.hurt || jobOf(w, q) !== 'hunt') continue;
+    if (q.tm !== 't') return null;
+    if (!any) any = q;
+  }
+  return any;
+}
+function shyHunters(w) { // once an hour, like jobFirst, so a reloaded world asks at the same moment
+  const cc = cacheOf(w);
+  if (cc.shyT !== w.t) { cc.shyT = w.t; cc.shy = shyOf(w); }
+  return cc.shy;
+}
+// read-only, for the panel: the timid hunter nobody has stepped in for yet, or the one the bold go in place of
+export function huntShaken(w) {
+  const s = w.fauna && w.techs.includes('hunting') ? shyOf(w) : null;
+  return s ? s.name : null;
+}
 function hunt(w, p, c) {
   if (!w.fauna || !w.techs.includes('hunting') || c.hour > 10 || ageY(w, p) > 55) return null;
   const F = w.fauna;
@@ -5122,16 +5151,36 @@ function hunt(w, p, c) {
   if (lead) { // a hunter rarely goes alone: the next free hand follows the trail
     const t = lead.task;
     if (w.res.h1 != null || !t || t.k !== 'hunt' || !inDaylight(w, p, c, t.x, t.y) || !lineOfLand(w, p.x, p.y, t.x + 0.5, t.y + 0.5)) return null;
+    if (p.tm === 't' && HUNT_FIERCE[t.q]) return null; // the timid will not follow anyone to the den
     return { k: 'hunt', key: 'h1', x: t.x, y: t.y, h: HUNT_WORK + 2, q: t.q };
   }
   if ((F.hunt || 0) > w.t || (w.wx && w.wx.k === 'fog')) return null; // no trail can be followed in fog
-  if (!jobFirst(w, p, 'hunt')) return null; // the hunters lead, the rest may follow
+  let shy = null;
+  if (!jobFirst(w, p, 'hunt')) { // the hunters lead, the rest may follow; the bold step in if the hunters are all timid
+    if (p.tm !== 'b' || ageY(w, p) < HUNT_STEP_AGE) return null;
+    shy = shyHunters(w);
+    if (!shy) return null;
+  }
   const q = quarry(w, c);
   if (!q) return null;
+  if (HUNT_FIERCE[q] ? p.tm === 't' : shy) return null; // the timid hunter still goes after the deer
   const at = q === 'lone' ? w.lone.cur.at : q === 'wolf' ? F.den : q === 'deer' ? F.mead : F.lair;
   if (d2(at.x, at.y, w.fire.x, w.fire.y) > HUNT_REACH || !inDaylight(w, p, c, at.x, at.y) || !lineOfLand(w, p.x, p.y, at.x + 0.5, at.y + 0.5)) return null;
   F.hunt = w.t + HUNT_GAP * TICKS_PER_DAY;
+  if (shy) stepUp(w, p, shy, q);
   return { k: 'hunt', key: 'h0', x: at.x, y: at.y, h: HUNT_WORK, q };
+}
+// a bold islander takes the spear down in place of a timid hunter
+function stepUp(w, p, shy, q) {
+  const F = w.fauna, first = !F.su;
+  F.su = (F.su || 0) + 1;
+  if (F.sh === shy.id) return;
+  F.sh = shy.id;
+  const place = q === 'boar' ? 'the wallow' : q === 'lone' ? `where ${(w.lone && w.lone.cur && w.lone.cur.nm) || 'the lone wolf'} lies up` : 'the den';
+  const why = shy.tw && shy.tw[2] === 'f' ? `since ${pron(shy)} was mauled in year ${shy.tw[1]}` : 'and has never had the stomach for it';
+  const text = `${shy.name} is ${w.name}'s hunter, but will not go near ${place} ${why}. ${p.name}, who is afraid of nothing, takes the ash spear down from the rafters instead.`;
+  if (first) milestone(w, `${text} From now on, when the one whose work it is cannot face the den, the boldest on ${w.name} goes in ${poss(shy)} place.`);
+  else log(w, text, 'info');
 }
 // the leader's hours at the lair are up: the beast is taken, gets away, or fights back
 function strike(w, p, t) {
@@ -5142,10 +5191,11 @@ function strike(w, p, t) {
   const mate = w.people.find((o) => o !== p && !o.dead && o.task && o.task.key === 'h1' && d2(o.x, o.y, p.x, p.y) < 9);
   const trail = trailOf(w, q); // fresh prints in the snow lead them straight to it
   const hs = jobSkill(w, p, 'hunt'); // a practised hunter gets closer, and keeps out of the way of tusks
-  const odds = (q === 'boar' ? 0.5 : q === 'deer' ? 0.45 : 0.35) * (mate ? 1 : 0.55) * (trail ? TRK_ODDS : 1) * (1 + hs / 250);
+  const bold = p.tm === 'b' && q !== 'deer'; // a bold lead goes right in on the beast
+  const odds = (q === 'boar' ? 0.5 : q === 'deer' ? 0.45 : 0.35) * (mate ? 1 : 0.55) * (trail ? TRK_ODDS : 1) * (1 + hs / 250) * (bold ? HUNT_BOLD_ODDS : 1);
   const onTrail = trail ? ` ${mate ? 'They' : p.sex === 'f' ? 'She' : 'He'} followed the prints in the fresh snow straight to it.` : '';
   if (trail) w.trk.t++;
-  const harm = (q === 'boar' ? 0.08 : q === 'deer' ? 0.02 : 0.1) * (mate ? 1 : 2) * (1 - hs / 250);
+  const harm = (q === 'boar' ? 0.08 : q === 'deer' ? 0.02 : 0.1) * (mate ? 1 : 2) * (1 - hs / 250) * (bold ? HUNT_BOLD_HARM : 1);
   const r = rnd(w), who = mate ? `${p.name} and ${mate.name}` : p.name;
   if (q === 'deer') {
     if (r < odds) {
@@ -5178,7 +5228,8 @@ function strike(w, p, t) {
     if (trail) w.trk.k++;
     const text = (q === 'boar'
       ? `${who} ${mate ? 'spear' : 'spears'} a boar in its wallow and ${mate ? 'carry' : 'drags'} it home.`
-      : `${who} ${mate ? 'track' : 'tracks'} the pack to its den and ${mate ? 'kill' : 'kills'} a wolf. Its pelt will hang by the fire.`) + onTrail;
+      : `${who} ${mate ? 'track' : 'tracks'} the pack to its den and ${mate ? 'kill' : 'kills'} a wolf. Its pelt will hang by the fire.`) + onTrail +
+      (bold ? (F.bk = (F.bk || 0) + 1) % 2 ? ` ${p.name} went in closer than anyone else would.` : ` ${p.name} took it on the spear point face to face.` : '');
     if (n === 1) milestone(w, q === 'boar' ? `${text} The first boar taken on ${w.name}; there is roast pork at the fire tonight.` : `${text} The first wolf ever slain on ${w.name}.`);
     else log(w, text, 'good');
     const dk = q === 'boar' ? 'b' : 'w';
@@ -12635,6 +12686,14 @@ const MIGRATIONS = {
   109: (w) => {
     if (w.temper === undefined) w.temper = { n: 0, y: 0, k: [] };
   },
+  // v110 -> v111: tempers on the hunt (w.fauna gains su hunts the bold led for a timid hunter, sh last noted, bk bold kills)
+  110: (w) => {
+    if (w.fauna) {
+      if (w.fauna.su === undefined) w.fauna.su = 0;
+      if (w.fauna.sh === undefined) w.fauna.sh = null;
+      if (w.fauna.bk === undefined) w.fauna.bk = 0;
+    }
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -12680,6 +12739,7 @@ export function summary(w) {
     fencing: w.techs.includes('fencing'), fenced: w.fields.filter((f) => f.fence).length,
     hedging: !!w.hedge, hedges: w.fields.filter((f) => f.hg != null).length, hedgesGrown: w.fields.filter((f) => hedged(w, f)).length, hedgeTurned: (w.hedge && w.hedge.k) || 0,
     boarsTaken: (w.fauna && w.fauna.sb) || 0, wolvesTaken: (w.fauna && w.fauna.sw) || 0,
+    huntShaken: huntShaken(w), huntStepped: (w.fauna && w.fauna.su) || 0, huntBold: (w.fauna && w.fauna.bk) || 0,
     deer: (w.beasts || []).filter((b) => b.k === 'deer').length, deerTaken: (w.fauna && w.fauna.sd) || 0,
     festival: !!(w.fest && w.fest.on === c.day && c.hour >= FEST_FROM && c.hour < FEST_TO), midsummers: (w.fest && w.fest.n) || 0,
     race: !!(w.fest && w.fest.rn), racing: raceNow(w, c) ? w.fest.race.rs.length : 0, raceWin: (raceOn(w, c) && w.fest.race.nm) || null,
