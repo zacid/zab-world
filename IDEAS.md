@@ -1178,3 +1178,8 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A faint "same day last year" tick per strip row would show whether this year is running ahead of or behind the last.
   - Tempers still need watching: quick tempers climbed 7 -> 24 of ~97 in 15 years on the live probe (grief and
     inheritance outrun mellowing). An even-tempered partner calming a quick one at home would counter the drift.
+- Heap grain to the boats is done (SIM_VERSION 112; w.land.hp/yh, LAND_MUSTY, yearly `heapSold`; `scripts/_heapprobe.mjs [years]`).
+  Only ~300 of a 2-5k heap goes over a year, because the island only buys what it wants (hides, salt, axes, amber). Answers it invites:
+  - The far isle could take more musty grain in a thin year over there (feed for their pigs), or the island could send it as a peace gift.
+  - The market on the green often ends "nobody needed anything" with 13-16 houses there; house wants may be too easily met.
+  - The open heap still rots ~50% a year: a seasonal threshing-floor cover (hides, thatch) or pigs fed straight off the heap would cut it.

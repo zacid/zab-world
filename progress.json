@@ -613,5 +613,10 @@
   "at": "2026-12-11T07:09:44.840Z",
   "title": "Show the year in progress on the history strips",
   "body": "- Refine, UI only; no SIM_VERSION bump, no new tech. The hard-years, good-years and food strips showed finished years only, so this year's trouble was not visible until New Year\n- The year-end record now comes from one exported function, yearRow(w, y). The sim writes it at New Year as before (yearly rows are byte-identical to the old code), and the History panel asks for the running year read-only\n- Each strip ends in a live column whose cells fill from the bottom as the year passes. It redraws once a game day while the panel is open. Hover says \"Year N so far · X% of the year gone\", and \"the harvest not in yet\" before reaping\n- The framed hardest or best year is still picked from finished years only. The food ledger's live bars grow as grain comes in and goes out"
+ },
+ {
+  "at": "2026-12-11T07:36:45.793Z",
+  "title": "Send grain rotting in the open heap to the trading boats",
+  "body": "- Refine, SIM_VERSION 112 (w.land gains hp/yh; LAND_MUSTY 0.8 in sim.js). No new tech. Before, the trader turned boats away with \"no grain to spare\" while thousands of grain rotted outside the granaries, because the keep rule (450 per head) ignored the heap\n- Grain lying in the open heap now counts as spare and goes down to the jetty first. When that is all there is to offer, the far isle pays 0.8 of the going rate for it (haggling is judged against that price, so it is not counted as a loss)\n- Visible: a chronicle entry the first time the heap goes over, a line in later trade logs, \"(N off the open heap)\" in the Jetty row; yearly history gains heapSold\n- Watch: on the live probe 200-400 heap grain a year go over and salt stays stocked (spoilage halved) instead of running out. Verify runs 1394 ms/yr"
  }
 ]
