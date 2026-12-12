@@ -3624,7 +3624,7 @@ function updatePanels() {
   const lie = s.snowLie >= 9 ? 'snow lying deep' : s.snowLie >= S.LIE_FULL ? 'snow on the ground' : s.snowLie ? (s.weather === 'snow' ? 'the snow settling' : 'patchy snow') : '';
   const sky = s.weather + (s.weather !== 'clear' && s.weatherDays > 1 ? ` (day ${s.weatherDays})` : '') + (lie ? `, ${lie}` : '');
   const lc = S.clock(Math.max(0, w.t - 1)); // the hour now under way (the island is worked out one hour ahead)
-  $('when').innerHTML = `Year ${lc.year} · ${S.SEASONS[lc.season]}, day ${lc.dos} · ${String(lc.hour).padStart(2, '0')}:00 · <span class="wx ${wxNow()}">${sky}</span>` + (s.hour >= 18 || s.hour < 6 ? ` · <span class="m">${S.moonName(Math.max(0, s.hour < 6 ? c.day - 1 : c.day))}</span>` : '') + (s.rainbow ? ` · <span class="fest">a rainbow${s.rainbowChasers ? `, ${s.rainbowChasers === 1 ? 'a child runs' : `${s.rainbowChasers} children run`} to find its end` : ''}</span>` : '') + (s.stormCalled ? ` · <span class="bad">${esc(s.skyReader)} reads the sky: a storm by morning</span>` : '') + (s.festival ? ' · <span class="fest">midsummer fire</span>' : '') + (s.racing ? ` · <span class="fest">${s.racing} running the race</span>` : s.raceWin ? ` · <span class="fest">${esc(s.raceWin)} wears the oak wreath</span>` : '') + (s.blaze ? ' · <span class="bad">wildfire</span>' : '') + (s.raiders && s.raiders !== 'gone' ? ` · <span class="bad">${s.raiders === 'in' ? 'a dugout creeps in from the dark' : s.raiders === 'ashore' ? 'raiders at the granary' : s.raiders === 'flee' ? 'raiders driven off' : 'the raiders row away'}</span>` : '') + (S.taleNow(w, c) ? ` · <span class="fest">the longest night${s.teller ? `: ${esc(s.teller)} tells a tale` : ''}</span>` : '');
+  $('when').innerHTML = `Year ${lc.year} · ${S.SEASONS[lc.season]}, day ${lc.dos} · ${String(lc.hour).padStart(2, '0')}:00 · <span class="wx ${wxNow()}">${sky}</span>` + (s.spell ? ` · <span class="${s.spell.k === 'kind' ? 'fest' : s.spell.known ? 'bad' : 'm'}">${s.spell.known ? `${s.spell.name}, ${SPELL_ORD[s.spell.yr] || `year ${s.spell.yr}`}` : `${s.spell.short} setting in?`}</span>` : '') + (s.hour >= 18 || s.hour < 6 ? ` · <span class="m">${S.moonName(Math.max(0, s.hour < 6 ? c.day - 1 : c.day))}</span>` : '') + (s.rainbow ? ` · <span class="fest">a rainbow${s.rainbowChasers ? `, ${s.rainbowChasers === 1 ? 'a child runs' : `${s.rainbowChasers} children run`} to find its end` : ''}</span>` : '') + (s.stormCalled ? ` · <span class="bad">${esc(s.skyReader)} reads the sky: a storm by morning</span>` : '') + (s.festival ? ' · <span class="fest">midsummer fire</span>' : '') + (s.racing ? ` · <span class="fest">${s.racing} running the race</span>` : s.raceWin ? ` · <span class="fest">${esc(s.raceWin)} wears the oak wreath</span>` : '') + (s.blaze ? ' · <span class="bad">wildfire</span>' : '') + (s.raiders && s.raiders !== 'gone' ? ` · <span class="bad">${s.raiders === 'in' ? 'a dugout creeps in from the dark' : s.raiders === 'ashore' ? 'raiders at the granary' : s.raiders === 'flee' ? 'raiders driven off' : 'the raiders row away'}</span>` : '') + (S.taleNow(w, c) ? ` · <span class="fest">the longest night${s.teller ? `: ${esc(s.teller)} tells a tale` : ''}</span>` : '');
   $('res').innerHTML = resPanel([
     ['pop', 'People', `${s.pop} <span class="m">(${s.children} young${s.incomers ? `, ${s.incomers} came over` : ''})</span>` + (s.incBoat === 'in' ? ' <span class="fest">a household from the far isle coming over</span>' : '') + (s.sick ? ` <span class="bad">${s.sick} sick</span>` : '') + (s.lodged ? ` <span class="m">(${s.lodged} little ${s.lodged === 1 ? 'one' : 'ones'} carried out of fever houses)</span>` : '') + (s.burning ? ` <span class="bad">${s.burning} with the cold fire</span>` : '') + (s.coughing ? ` <span class="bad">${s.coughing} whooping${s.nursing ? `, ${s.nursing} sitting up with them` : ''}${s.coughEased ? `, ${s.coughEased} dosed with thyme` : ''}</span>` : '') + (s.lost ? ` <span class="bad">${esc(s.lost)} lost in the fog</span>` : '') + (s.quarrel ? ` <span class="bad">feud: ${esc(s.quarrel)}${s.quarrelHot && s.quarrelHot.length ? ` (${esc(s.quarrelHot.join(' and '))} quick to anger)` : ''}${s.bruised ? `, ${s.bruised} laid up after a fight` : ''}${s.lovers ? `; ${esc(s.lovers)} caught meeting across it` : ''}</span>` : '') + (s.loversOut ? ' <span class="fest">two out after dark</span>' : '')],
     ['food', 'Grain', (s.food > s.safe ? `${s.food.toLocaleString()} <span class="m">(${(s.food - s.safe).toLocaleString()} rotting)</span>` : s.food.toLocaleString()) + (() => { // how long the stores last, and whether that is enough to raise another child on
@@ -3845,7 +3845,8 @@ function drawHistory() {
     let st = '';
     if (h) st = yearText(h, now ? `now ${s.season.toLowerCase()}, day ${s.day}` : null);
     const list = (ev[y] || []).map((e) => `<div class="ev"><span class="se">${esc(S.SEASONS[S.clock(e.t).season])}</span>${esc(e.text)}</div>`).join('');
-    return `<div class="yr${now ? ' now' : ''}" id="hy${y}"><div class="yh"><b>Year ${y}${now ? ' · in progress' : ''}</b><span class="rd">${esc(when)}</span></div>`
+    const sp = h && h.sp && S.SPELLS[h.sp];
+    return `<div class="yr${now ? ' now' : ''}" id="hy${y}"><div class="yh"><b>Year ${y}${now ? ' · in progress' : ''}</b>${sp ? ` <span class="m">· ${esc(sp.name)}</span>` : ''}<span class="rd">${esc(when)}</span></div>`
       + (st ? `<div class="ys">${st}</div>` : '') + (list || '<div class="quiet">A quiet year.</div>') + '</div>';
   };
   let html = '';
@@ -3909,11 +3910,14 @@ const GOOD = [
 // the two strips: rows, canvas, caption, cell colour, the class put on the year it jumps to, and its words
 const STRIPS = {
   hard: { rows: HARD, cv: 'hband', cap: 'hbcap', rgb: '224,96,90', cls: 'hl', none: 'nothing went wrong',
-    head: (t) => `hard years · darker red is worse · the last column is this year so far, filling as it goes · the framed year was the hardest: ${t}` },
+    head: (t) => `hard years · darker red is worse · the last column is this year so far, filling as it goes · the framed year was the hardest${(w.hist.yearly || []).some((h) => h.sp) ? ' · the bar beneath marks spells: blue wet, pale hard winters, sand dry, green long summers' : ''}: ${t}` },
   good: { rows: GOOD, cv: 'gband', cap: 'gbcap', rgb: '89,240,139', cls: 'gl', none: 'nothing much to remember',
     head: (t) => `good years · brighter green is better · the framed year was the best: ${t}` },
 };
 const sb = { hard: null, good: null }; // layout of each drawn strip, for hover and click
+const SPELL_ORD = ['', 'the first year', 'the second year', 'the third year', 'the fourth year', 'the fifth year', 'the sixth year', 'the seventh year'];
+const SPELL_BAND = 4; // px under the strip: a coloured bar under the years of each spell (hard winters, wet, dry, long summers)
+const spellWords = (h) => (h.sp && S.SPELLS[h.sp] ? ` · <span class="m">in ${S.SPELLS[h.sp].name}</span>` : '');
 function stripScore(rows, yearly) {
   // each kind counts from 0 (its quietest year) to 1 (its biggest); a year's score is the sum
   const mx = rows.map(([, f]) => Math.max(0, ...yearly.map(f)));
@@ -3923,7 +3927,7 @@ function stripScore(rows, yearly) {
 const soFar = (h) => `<b>Year ${h.y} so far</b> · ${Math.round(h.fr * 100)}% of the year gone · ${h.pop} people · ${h.harvest ? `${h.harvest.toLocaleString()} grain harvested` : 'the harvest not in yet'}`;
 function stripText(k, h) {
   const xs = STRIPS[k].rows.flatMap(([, , d]) => d(h)).filter(Boolean);
-  return `${h.now ? soFar(h) : `<b>Year ${h.y}</b> · ${h.pop} people · ${h.harvest} grain harvested`}<br>${xs.length ? esc(xs.join(' · ')) : STRIPS[k].none}`;
+  return `${h.now ? soFar(h) : `<b>Year ${h.y}</b> · ${h.pop} people · ${h.harvest} grain harvested`}${spellWords(h)}<br>${xs.length ? esc(xs.join(' · ')) : STRIPS[k].none}`;
 }
 // The finished years plus the one still running (now, with fr the share of it gone), so each strip ends in a live
 // column built by the same yearRow the sim writes at New Year. It is read-only: nothing in the world changes.
@@ -3987,9 +3991,9 @@ function drawStrip(k) {
   const S0 = STRIPS[k], cvs = $(S0.cv), cap = $(S0.cap), yearly = yrs;
   cvs.hidden = cap.hidden = (w.hist.yearly || []).length < 2; sb[k] = null;
   if (cvs.hidden) return;
-  const rows = S0.rows, RH = 9 * dpr, GAP = 2 * dpr;
-  cvs.style.height = `${(rows.length * (RH + GAP)) / dpr}px`;
-  const W = (cvs.width = cvs.clientWidth * dpr), H = (cvs.height = rows.length * (RH + GAP));
+  const rows = S0.rows, RH = 9 * dpr, GAP = 2 * dpr, band = yearly.some((h) => h.sp) ? SPELL_BAND * dpr : 0;
+  cvs.style.height = `${(rows.length * (RH + GAP) + band) / dpr}px`;
+  const W = (cvs.width = cvs.clientWidth * dpr), H0 = rows.length * (RH + GAP), H = (cvs.height = H0 + band);
   const g = cvs.getContext('2d');
   g.clearRect(0, 0, W, H);
   g.font = `${Math.round(10 * dpr)}px "Share Tech Mono", monospace`; g.textBaseline = 'middle'; g.textAlign = 'left';
@@ -4013,7 +4017,17 @@ function drawStrip(k) {
   const done = yearly.filter((h) => !h.now).length, sc = stripScore(rows, yearly).slice(0, done), top = sc.indexOf(Math.max(...sc));
   // a thin white frame round the hardest (or best) year so far
   g.strokeStyle = '#e8e8e8'; g.lineWidth = dpr;
-  g.strokeRect(Math.round(L + top * cw) + dpr / 2, dpr / 2, Math.max(1, Math.round(cw - pad)) - dpr, H - GAP - dpr);
+  g.strokeRect(Math.round(L + top * cw) + dpr / 2, dpr / 2, Math.max(1, Math.round(cw - pad)) - dpr, H0 - GAP - dpr);
+  // spells of years: an unbroken bar in the spell's colour under its run of years (hover a year for its name)
+  if (band) {
+    const by = H0 + Math.round(dpr / 2), bh = Math.max(dpr, band - 2 * dpr);
+    yearly.forEach((h, i) => {
+      const sp = h.sp && S.SPELLS[h.sp];
+      if (!sp) return;
+      g.fillStyle = `rgba(${sp.rgb},${h.now ? 0.45 : 0.8})`;
+      g.fillRect(Math.round(L + i * cw), by, Math.ceil(cw), bh);
+    });
+  }
   sb[k] = { L, cw, n, top };
   stripCap(k, -1);
 }

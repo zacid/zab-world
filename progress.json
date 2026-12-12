@@ -708,5 +708,10 @@
   "at": "2026-12-12T18:49:34.968Z",
   "title": "Mow the regrown meadow a second time for hay",
   "body": "- Refine, SIM_VERSION 127 (w.hay gains mt/m2/af/ak/an/ay/nb; AFTER_TICKS exported, AFTER_* in sim.js; afterTile/afterReady/learnAfter). No new tech.\n- The meadow within reach of the pen gave only ~1,500 of the 1,800 goat-days wanted, so on live Hais the stack ran out 40-80 days before spring every winter.\n- Learned the first summer the sickles find nothing left to cut while the stack is short. After that, ground mown 30+ days ago is cut again for half the hay (15 goat-days a tile).\n- Live probe: the stack carries the whole herd through winter from Y30, with ~250 left by spring. Mown stubble greens back on the map after 30 days; tooltip and History show the second cut.\n- Watch for: the chronicle line \"It has grown a second time\" next summer, and `hayAfter` in the yearly history."
+ },
+ {
+  "at": "2026-12-12T23:04:55.900Z",
+  "title": "Let the weather run in spells of several years",
+  "body": "- Owner request part 1, SIM_VERSION 129 (w.clim; SPELLS, WX_SPELL, climYear/spellNamed/spellEnds in sim.js). No new tech\n- Every few years a spell of 3-5 years begins: hard winters, wet years, dry years or long summers. Each one shifts the daily weather odds by season and the year's harvest luck (wet -0.15, dry -0.12, hard -0.04, long summers +0.18)\n- After the first year of a spell the eldest names it in the chronicle and the village changes how it works: a third more firewood in hard winters, fewer goats kept over winter in hard or dry years, more grain kept back from brewing and trade in wet, dry and hard years (less in long summers). The end of a spell is told in the chronicle, and it becomes a tale on the longest night\n- Visible: the spell in the header (\"the wet years, the second year\"), a coloured bar under the History strips, and the spell's name on each year in History\n- Watch: live probe gets hard winters Y30-33 (goats 11 -> 8), wet years Y41-45 (grain per head ~310 against ~410 in ordinary years) and long summers Y49-52. Verify runs 1274 ms/yr"
  }
 ]

@@ -2,11 +2,6 @@
 
 ## Owner requests (do these next, one per visit)
 
-- A more dynamic world, part 1, spells of weather: years should not all be drawn from the same average. Let the
-  island drift through spells that last several years, like a run of hard winters, a wet spell with poor harvests
-  and foot rot, or a kind spell of long summers. The village changes how it works during a spell (more firewood
-  cut, more grain kept back, fewer goats over winter), and the elders talk of "the wet years" afterwards in the
-  tales. Show the current spell in the header and mark spells on the history strips.
 - A more dynamic world, part 2, the far isle has its own fortunes: keep a simple state for the far isle (people,
   grain, mood) that moves year to year. Good years bring more boats, better trade and marriage offers. A famine
   brings beggars, raids or a family asking to move over. A quarrel can close the trade for a few years, and a peace
@@ -1342,3 +1337,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - hayWant uses the summer herd (kids included), but 4-7 are culled at doy 280; sizing it on goatCap would stop the over-mowing.
   - Mowing the clover leys (w.lea) or hedge banks for hay once the near meadow is cut twice; or a reach that grows with the herd.
   - A hay meadow kept shut from the goats in spring (the herd grazes it bare now), so the first cut is heavier.
+- Spells of years are done (SIM_VERSION 129; w.clim {k usual|hard|wet|dry|kind, y, n, kn year named, nm, past [{k, a, b, nm}]}; SPELLS, WX_SPELL,
+  SPELL_* in sim.js; climYear/spellNamed/spellEnds; spellNow() exported; yearly `sp`; spell bar under the History strips;
+  `scripts/_spellprobe.mjs [years] [seed|live]`). Spells run 3-5 years with 3-7 ordinary years between. Answers it invites:
+  - The far isle (owner request part 2) could share the spell: wet years there too mean a thin year over the water and hungry boats.
+  - Dry years push the spring and the well through heat days and w.harvest; watch whether they bring too many wildfires.
+  - Long summers raise more children, so the ordinary years after them feel lean ("the island will pay for them"); that could be made real.
+  - An elder who has lived through two spells of a kind could name the next one in its first year instead of the second.
+  - Hard winters could freeze the shallows (no cockles, no fishing for days) and bring the wolves in closer.

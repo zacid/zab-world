@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 128;
+export const SIM_VERSION = 129;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -127,6 +127,35 @@ const WX_ODDS = [ // per season, weights out of 100
   [['clear', 36], ['rain', 34], ['fog', 10], ['storm', 12], ['cold', 8]],
   [['clear', 37], ['snow', 34], ['fog', 5], ['cold', 16], ['storm', 8]],
 ];
+// spells of years (w.clim): runs of several years with their own sky. Each kind shifts the day odds above, season by
+// season (spring, summer, autumn, winter), and the year's growing luck (w.harvest). After a spell's first year the eldest
+// names it and the village works differently until it is over; afterwards it is remembered in the tales.
+export const SPELLS = {
+  usual: { name: 'ordinary years', short: 'ordinary years', crop: 0, wx: [[], [], [], []] },
+  hard:  { name: 'the hard winters', short: 'hard winters', crop: -0.04, rgb: '160,200,230',
+    wx: [[['cold', 6], ['clear', -6]], [['storm', 2], ['clear', -2]], [['cold', 8], ['storm', 3], ['clear', -11]], [['cold', 12], ['snow', 8], ['clear', -20]]] },
+  wet:   { name: 'the wet years', short: 'wet years', crop: -0.15, rgb: '110,150,200',
+    wx: [[['rain', 14], ['clear', -12], ['cold', -2]], [['rain', 16], ['heat', -9], ['clear', -7]], [['rain', 10], ['fog', 4], ['clear', -14]], [['fog', 3], ['clear', -3]]] },
+  dry:   { name: 'the dry years', short: 'dry years', crop: -0.12, rgb: '214,170,100',
+    wx: [[['rain', -14], ['clear', 14]], [['heat', 14], ['rain', -10], ['clear', -4]], [['rain', -10], ['clear', 10]], [['snow', -8], ['clear', 8]]] },
+  kind:  { name: 'the long summers', short: 'long summers', crop: 0.18, rgb: '89,240,139',
+    wx: [[['clear', 10], ['cold', -4], ['rain', -6]], [['clear', 6], ['storm', -5], ['rain', -4], ['heat', 3]], [['clear', 12], ['storm', -6], ['rain', -6]], [['cold', -6], ['clear', 6]]] },
+};
+const SPELL_KINDS = [['hard', 3], ['wet', 3], ['kind', 3], ['dry', 2]]; // weights for the next spell (never the same kind twice running)
+const SPELL_LEN = 3, SPELL_SPAN = 3;     // a spell runs 3-5 years
+const SPELL_GAP = 3, SPELL_GAP_SPAN = 5; // with 3-7 ordinary years between spells
+const SPELL_PAST = 12;                   // spells remembered for the tales
+const SPELL_FUEL = 1.3;                  // the woodpile is built this much higher in the hard winters
+const SPELL_GOATS = 4;                   // and in hard or dry years one goat in this many more goes to the pot before winter
+const SPELL_KEEP = { hard: 1.2, wet: 1.4, dry: 1.4, kind: 0.85 }; // grain kept back from brewing and trade, x the usual
+const WX_SPELL = {}; // the day odds for each kind of spell, built once from WX_ODDS
+for (const [k, s] of Object.entries(SPELLS)) WX_SPELL[k] = WX_ODDS.map((row, si) => row.map(([q, p]) => {
+  let v = p;
+  for (const [dq, d] of s.wx[si]) if (dq === q) v += d;
+  return [q, Math.max(1, v)];
+}));
+const WX_TOTAL = {};
+for (const k of Object.keys(WX_SPELL)) WX_TOTAL[k] = WX_SPELL[k].map((row) => row.reduce((a, [, p]) => a + p, 0));
 const WX_GROW = { clear: 1, rain: 1.25, storm: 1, heat: 0.4, cold: 0.5, snow: 0, fog: 0.8 };
 // sea fog: nobody can see the fish or follow a trail, people grope along off the paths, and the
 // wolves, hidden in the grey, come out of the trees by day
@@ -737,7 +766,7 @@ export function genesis(seed, epoch) {
     stats: { births: 0, deaths: 0, peak: 0, yb: 0, yd: 0, yh: 0, ys: 0, yf: 0, hungry: false, cold: false, gl: { o: 500 } },
     wx: newWx('clear'), lie: { d: 0, t: 0, f: -1 }, trk: { pr: [], n: 0, t: 0, k: 0, wl: null, ww: null }, thorn: null,
     beasts: [], fauna: null, fest: { y: 0, on: -1, n: 0, k: 0 }, tale: null,
-    fever: { k: 0, n: 0, d: 0, all: 0 }, lodge: null, pan: null, bench: null, ergot: null, temper: { n: 0, y: 0, k: [] },
+    fever: { k: 0, n: 0, d: 0, all: 0 }, clim: climShape(), lodge: null, pan: null, bench: null, ergot: null, temper: { n: 0, y: 0, k: [] },
     wear: new Array(MAP * MAP).fill(0),
     graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, climb: climbShape(), smudge: null, moon: null, rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, laid: null, cb: cbShape(), rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, surge: null, ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, mkt: null, street: null, jobs: null, pigs: null, roll: [],
   };
@@ -1000,7 +1029,7 @@ export const GL_OUT = ['e', 'r', 't', 'a', 'x', 'g', 's', 'd', 'b'];
 // One year's line in the History: written at New Year for the year just gone, and asked for by the History panel
 // (read-only) for the year still running, so its strips can show a column that fills in as the days pass.
 export function yearRow(w, y) {
-  return { y, pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
+  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
 }
 function gl(w, k, n) {
   const L = w.stats.gl;
@@ -1199,8 +1228,10 @@ function daily(w, c, fx) {
     }
     w.stats.yb = w.stats.yd = w.stats.yh = w.stats.ys = w.stats.yf = 0;
     w.stats.gl = { o: w.food };
-    w.harvest = Math.round((0.65 + rnd(w) * 0.65) * 100) / 100;
-    if (w.harvest < 0.8) log(w, `A dry spring. The elders fear a thin harvest${w.techs.includes('granary') && w.food < w.people.length * birthBar(w, 0) ? ', and the young couples will wait for the grain to come in before another child' : ''}.`, 'bad');
+    climYear(w, c);
+    w.harvest = Math.round((0.65 + SPELLS[spellOf(w)].crop + rnd(w) * 0.65) * 100) / 100;
+    if (w.harvest < 0.8 && spellOf(w) === 'wet') log(w, `A sodden spring. The seed lies cold in the wet furrows and the elders fear a thin harvest${w.techs.includes('granary') && w.food < w.people.length * birthBar(w, 0) ? ', and the young couples will wait for the grain to come in before another child' : ''}.`, 'bad');
+    else if (w.harvest < 0.8) log(w, `A dry spring. The elders fear a thin harvest${w.techs.includes('granary') && w.food < w.people.length * birthBar(w, 0) ? ', and the young couples will wait for the grain to come in before another child' : ''}.`, 'bad');
     else if (w.harvest > 1.15) log(w, 'Warm rains this spring. The soil feels rich.', 'good');
     for (const f of w.fields) { if (f.stage === 'harvested') f.stage = 'fallow'; if (f.flat) f.flat = undefined; f.root = f.lost = f.burnt = f.fr = f.ru = f.rl = f.rg = f.eg = undefined; }
     leaYear(w, c);
@@ -1378,9 +1409,9 @@ const spellLen = (n) => COUNT[n] || (n === 14 ? 'Two weeks' : `${n} days`);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function rollWx(w, season, k) {
-  const odds = WX_ODDS[season];
+  const sp = spellOf(w), odds = WX_SPELL[sp][season];
   if (odds.some(([q]) => q === k) && rnd(w) < WEATHER[k].stay) return k;
-  let r = rnd(w) * 100;
+  let r = rnd(w) * WX_TOTAL[sp][season];
   for (const [q, p] of odds) { if (r < p) return q; r -= p; }
   return odds[odds.length - 1][0];
 }
@@ -1407,6 +1438,65 @@ function weather(w, c) {
   if (w.wx.k === 'fog') w.stats.yg = (w.stats.yg || 0) + 1;
   if (w.lore === null && s.k === 'storm' && next !== 'storm' && s.r) learnLore(w);
   if (w.lore) w.wx.nx = rollWx(w, clock(w.t + TICKS_PER_DAY).season, w.wx.k);
+}
+
+// ---------- spells of years ----------
+// w.clim { k kind now, y first year, n years it runs, kn year the eldest named it (null until then), nm who named it,
+// past [{k, a first year, b last year, nm}] }. Chosen at New Year; the islanders only know a spell once they have
+// lived through a year of it, and only then change how they work.
+const climShape = () => ({ k: 'usual', y: 1, n: SPELL_GAP + 1, kn: null, nm: null, past: [] });
+const spellOf = (w) => (w.clim ? w.clim.k : 'usual');
+const spellKnown = (w) => !!(w.clim && w.clim.k !== 'usual' && w.clim.kn != null);
+export const spellNow = (w) => { const C = w.clim; return C && C.k !== 'usual' ? { k: C.k, name: SPELLS[C.k].name, short: SPELLS[C.k].short, yr: clock(w.t).year - C.y + 1, known: C.kn != null, nm: C.nm } : null; };
+const spellKeep = (w) => (spellKnown(w) ? SPELL_KEEP[w.clim.k] : 1);
+const SPELL_NAMED = {
+  hard: (who, nm) => `The winter just gone froze the water troughs through and iced the sea along the rocks, and the frosts came early and went late. ${who} says that over the sea the old ones called this the hard winters, and that they come for years together. Until they pass the woodpile is to be built a third higher, and fewer goats kept over the winter. ${nm} is in for the hard winters.`,
+  wet: (who, nm) => `All last year the rain came in off the sea: the paths went to mud, the grain stood grey in the ear and the hay would not dry. ${who} says one wet year brings others, and calls them the wet years. Until they are over more grain is kept back in the stores, and the brewer and the traders are given less of it. ${nm} is in for the wet years.`,
+  dry: (who, nm) => `All last year the rain held off, and by midsummer the grass was brown as a hide. ${who} says one dry year brings others, and calls them the dry years. Grain is kept back against a thin harvest, and fewer goats are kept on the burnt grass. ${nm} is in for the dry years.`,
+  kind: (who, nm) => `Last summer was long and golden, the grain standing high and the evenings warm enough to sleep outside, and ${who} says such summers come in runs. ${who} calls them the long summers and says to make the most of them while they last: the brewer is let have more grain, and the traders too. ${nm} is in for the long summers.`,
+};
+const SPELL_COUNT = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
+const SPELL_TALE = {
+  hard: 'how the sea froze along the rocks, the woodpile was the size of a house by autumn and still it was gone before the spring',
+  wet: 'how it rained until the grain sprouted in the ear, the paths were rivers of mud and the goats limped in the pen',
+  dry: 'how the spring sank between its stones, the grass burnt brown by midsummer and the grain came up thin',
+  kind: 'how the summers went on and on, the grain stood higher than the children and nobody went to bed before dark',
+};
+function climYear(w, c) {
+  const C = w.clim || (w.clim = climShape());
+  if (c.year < C.y + C.n) { if (C.k !== 'usual' && C.kn == null && c.year > C.y) spellNamed(w, C, c); return; }
+  if (C.k !== 'usual') spellEnds(w, C, c);
+  if (C.k !== 'usual') { C.k = 'usual'; C.n = SPELL_GAP + ri(w, SPELL_GAP_SPAN); }
+  else {
+    const last = C.past.length ? C.past[C.past.length - 1].k : null, opts = SPELL_KINDS.filter(([k]) => k !== last);
+    let r = rnd(w) * opts.reduce((a, [, p]) => a + p, 0);
+    C.k = opts[opts.length - 1][0];
+    for (const [k, p] of opts) { if (r < p) { C.k = k; break; } r -= p; }
+    C.n = SPELL_LEN + ri(w, SPELL_SPAN);
+  }
+  C.y = c.year; C.kn = null; C.nm = null;
+}
+function spellNamed(w, C, c) {
+  const e = elder(w);
+  if (!e) return;
+  C.kn = c.year; C.nm = e.name;
+  const before = C.past.filter((s) => s.k === C.k).pop();
+  const like = before ? ` The old ones remember ${SPELLS[C.k].name} of year ${before.a}, and nod.` : '';
+  milestone(w, SPELL_NAMED[C.k](e.name, w.name) + like);
+}
+function spellEnds(w, C, c) {
+  const a = C.y, b = c.year - 1, n = b - a + 1, nm = SPELLS[C.k].name;
+  C.past.push({ k: C.k, a, b, nm: C.nm });
+  if (C.past.length > SPELL_PAST) C.past.shift();
+  const rows = (w.hist.yearly || []).filter((r) => r.pop), per = (r) => r.harvest / r.pop;
+  const inS = rows.filter((r) => r.y >= a && r.y <= b), out = rows.filter((r) => (r.y < a || r.y > b) && r.y > 2 && !r.sp);
+  let crop = '';
+  if (inS.length && out.length) {
+    const q = inS.reduce((s, r) => s + per(r), 0) / inS.length / (out.reduce((s, r) => s + per(r), 0) / out.length);
+    crop = q < 0.85 ? ' The harvests ran thin all through them.' : q > 1.12 ? ' The harvests were the best anyone can remember.' : '';
+  }
+  if (C.kn == null) { log(w, `The odd run of ${SPELLS[C.k].short} has passed, and the island's weather goes back to its old ways.`, 'info'); return; }
+  milestone(w, `${Cap(nm)} are over: ${SPELL_COUNT[n] || n} years of them, from year ${a} to year ${b}.${crop} ${C.k === 'kind' ? 'The old ones say the island will pay for them yet.' : `The village goes back to its old ways, and ${nm} go into the tales.`}`);
 }
 
 // ---------- sky lore ----------
@@ -4071,6 +4161,7 @@ function taleChoices(w, t) {
     const fd = fogDead.length ? ` ${fogDead.length === 1 ? fogDead[0].n : fogDead.slice(0, -1).map((g) => g.n).join(', ') + ' and ' + fogDead[fogDead.length - 1].n} went out into it and did not come home.` : '';
     out.push({ key: 'fog', lore: 1, text: `of the fog: how it comes in off the sea without a sound, how a child who strays past the last house cannot find the way back, and how the wolves walk in it by day.${fd} Nobody fidgets.` });
   }
+  for (const s of (w.clim ? w.clim.past : [])) if (s.nm) out.push({ key: 'sp' + s.a, text: `of ${SPELLS[s.k].name}, from year ${s.a} to year ${s.b}: ${SPELL_TALE[s.k]}. ${s.nm === t.name ? `${t.name} named them ${t.sex === 'f' ? 'herself' : 'himself'}.` : `It was ${s.nm} who named them.`} The children ask when they will come again, and nobody can say.` });
   const m = /^(\d+) settlers/.exec((w.chronicle[0] && w.chronicle[0].text) || '');
   const founder = t.born < 0 && t.born % TICKS_PER_YEAR === 0 && t.id < 40; // came ashore at the first hour
   if (m) out.push({ key: 'land', text: `of the landing: how ${m[1]} people came over the sea in the first spring with seed grain, stone axes and a pot of embers, and lit the fire they are sitting round.${founder ? ` ${He} was one of them, ${Math.floor(-t.born / TICKS_PER_YEAR)} years old, and ${pron(t)} remembers the smell of the wet ashes.` : ''}` });
@@ -4517,7 +4608,7 @@ function landTrade(w, p) {
   const jars = jarsSpare(w), jugs = jugsSpare(w);
   // grain rotting out in the open heap is spare whatever the keep says: it goes down first, but it is grey and musty
   // and the far isle pays less for it when that is all there is to offer
-  const keepSpare = Math.floor(w.food - pop * LAND_KEEP), open = w.techs.includes('granary') ? Math.floor(w.food - storeCap(w)) : 0;
+  const keepSpare = Math.floor(w.food - pop * LAND_KEEP * spellKeep(w)), open = w.techs.includes('granary') ? Math.floor(w.food - storeCap(w)) : 0;
   const grain = Math.max(0, Math.min(LAND_GRAIN, Math.max(keepSpare, open)));
   const musty = grain > 0 && keepSpare < grain && open >= grain;
   const rate = musty ? Math.round(rate1 * LAND_MUSTY * 100) / 100 : rate1;
@@ -7473,7 +7564,8 @@ function goatDay(w, c) {
     if (k) log(w, k === 1 ? 'A kid is born in the goat pen, all legs.' : `${plural(k, 'kid', 'kids')} are born in the goat pen and are soon butting heads.`, 'good');
   }
   if (c.doy === 280 && n) { // autumn: the old, and whatever the grass cannot carry through the year, go to the pot
-    const { cap, lea } = goatGraze(w);
+    const g0 = goatGraze(w), lea = g0.lea, lean = spellKnown(w) && (w.clim.k === 'hard' || w.clim.k === 'dry');
+    const cap = lean ? Math.max(3, g0.cap - Math.ceil(g0.cap / SPELL_GOATS)) : g0.cap; // in a hard or dry spell the hay will not stretch so far
     const byAge = [...G.herd].sort((a, b) => a.b - b.b || a.id - b.id);
     const kill = byAge.filter((g) => w.t - g.b >= GOAT_OLD * TICKS_PER_YEAR);
     const young = byAge.length - kill.length;
@@ -7481,7 +7573,7 @@ function goatDay(w, c) {
     const spared = Math.min(young, cap) - Math.min(young, cap - lea); // kept only because of the clover
     if (kill.length) {
       killGoats(w, kill);
-      log(w, `${plural(kill.length, 'goat is', 'goats are')} killed before winter. Meat for the smoke, ${kill.length === 1 ? 'a hide' : 'hides'} for the doorways.`, 'info');
+      log(w, `${plural(kill.length, 'goat is', 'goats are')} killed before winter${lean && byAge.length > cap ? `, more than in other years: in ${SPELLS[w.clim.k].name} the herd is kept small` : ''}. Meat for the smoke, ${kill.length === 1 ? 'a hide' : 'hides'} for the doorways.`, 'info');
     }
     if (spared) leaSpare(w, spared, c);
   }
@@ -8352,7 +8444,7 @@ function harvestHome(w, c, fx) {
 function brewTask(w, p, c) {
   const L = w.ale;
   if (!L || L.id !== p.id || L.v || c.hour < 8 || c.hour > 14 || w.res.ab != null) return null;
-  if (L.a + ALE_BREW > aleCap(w) + (landBuilt(w) ? LAND_JUGS : 0) || w.food < w.people.length * ALE_KEEP + BREW_GRAIN) return null;
+  if (L.a + ALE_BREW > aleCap(w) + (landBuilt(w) ? LAND_JUGS : 0) || w.food < w.people.length * ALE_KEEP * spellKeep(w) + BREW_GRAIN) return null;
   const at = aleAt(w);
   return at ? { k: 'brew', key: 'ab', x: at.x, y: at.y, h: 3 } : null;
 }
@@ -10287,7 +10379,7 @@ const SHED_WORK = 24;       // hours
 const r2 = (x) => Math.round(x * 100) / 100;
 export const wyGreen = (Y) => { let s = 0; for (const g of Y.gr) s += g[1]; return r2(s); };
 const housesUp = (w) => { let n = 0; for (const b of w.buildings) if (isHouse(b) && b.progress >= 1) n++; return n; };
-export const fuelTarget = (w) => Math.round(housesUp(w) * FUEL_PER_HOUSE * FUEL_DAYS + FUEL_SPARE);
+export const fuelTarget = (w) => Math.round((housesUp(w) * FUEL_PER_HOUSE * FUEL_DAYS + FUEL_SPARE) * (spellKnown(w) && w.clim.k === 'hard' ? SPELL_FUEL : 1));
 export const timberTarget = (w) => HOUSE_COST * 4 + w.buildings.length * 6;
 // wood felled or dragged in; before there is a yard it goes straight on the pile
 function logsIn(w, n) {
@@ -13812,6 +13904,9 @@ const MIGRATIONS = {
     const at = s || { x: w.goats.pen.x, y: w.goats.pen.y + PEN_H - 1 };
     w.pigs.x = at.x; w.pigs.sy = at.y;
   },
+  // v128 -> v129: spells of years (w.clim). The years so far count as ordinary ones; the first spell can begin at the
+  // coming New Year.
+  128: (w) => { if (!w.clim) w.clim = { ...climShape(), y: clock(w.t).year, n: 1 }; },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -13850,7 +13945,7 @@ export function summary(w) {
     granaries: w.buildings.filter((b) => b.progress >= 1 && b.kind === 'granary').length, safe: storeCap(w),
     heapGranaries: w.heap ? w.heap.n : 0, heapBy: w.heap ? w.heap.nm : null, heapAt: w.heap ? w.heap.m : null,
     births: w.stats.births, deaths: w.stats.deaths, peak: w.stats.peak,
-    weather: w.wx ? WEATHER[w.wx.k].name : 'clear', weatherDays: w.wx ? w.wx.n : 1, snowLie: w.lie ? w.lie.d : 0,
+    weather: w.wx ? WEATHER[w.wx.k].name : 'clear', weatherDays: w.wx ? w.wx.n : 1, spell: spellNow(w), spellsPast: w.clim ? w.clim.past.length : 0, snowLie: w.lie ? w.lie.d : 0,
     tracks: w.techs.includes('tracks'), trackPrints: w.trk && trkFresh(w) ? w.trk.pr.length : 0, trackWarns: w.trk ? w.trk.n : 0,
     trackHunts: w.trk ? w.trk.t : 0, trackTaken: w.trk ? w.trk.k : 0,
     trackWarnNow: !!(w.trk && w.trk.wl != null && w.t - w.trk.wl < TRK_FEAR && w.fauna && w.fauna.fear > w.t),
