@@ -1291,3 +1291,9 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     the fever from a lodger would be a sad story worth a line.
   - Winter cold is now the biggest killer of 1-5 year olds on the live probe (4 in 30 years); a warm corner by the hearth for the small
     ones on bitter nights would tie to the firewood yard.
+- Salted hay is done (SIM_VERSION 124; w.hay sl, sk, sw, sn, sb, sy, sc; HAY_SALT_PER/HEAT/KEEP/BACK, haySalt/saltBack in sim.js; yearly `haySalt`;
+  probe scripts/_saltprobe.mjs [years] [seed|live]). Learned at the first rush after a stack fire with a basket on hand. Answers it invites:
+  - In summers with no boats (feud, lean year) the salt runs out and the stack burns again; salt panned from seawater on the beach
+    (a shallow clay pan, boiled over driftwood) would free the island from the boats, and is a natural use for the kiln clay.
+  - Goats that lick salted hay could milk better or go lame less (a salt lick by the pen).
+  - The trader keeps 8+3 baskets but meat uses ~18 a year, so the store is often near empty by midsummer; SALT_KEEP could grow with the pigs.

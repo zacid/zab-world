@@ -688,5 +688,10 @@
   "at": "2026-12-12T08:20:14.318Z",
   "title": "Carry small children out of a fever house",
   "body": "- Refine, SIM_VERSION 123 (w.lodge; p.lh; LODGE_AGE 6, LODGE_ROOM 8; feverHouse/learnLodge/lodgeHost/lodgeDay/lodgeHome in sim.js, lodgedWith exported). No new tech\n- Fever spreads mostly inside a house (0.1 a day per sick housemate) and kills the under-sixes most. Once a small child dies of it after it went through the child's own house, and there is a healer, the island learns to carry children aged 1-5 out of a fever house: to a grandparent's house if that one is clear, else the nearest clear house with room. They sleep there (homeOf follows p.lh) until the outbreak ends, and are moved on if the fever reaches the host\n- Visible: a chronicle milestone when it is learned, a log line per house (\"carries little X across to his grandmother Y's house\"), \"(N little ones carried out of fever houses)\" in the People row, the follow card, and a History line under sickness (yearly `lodged`, `lodgedWell`)\n- Watch: live probe learns it in Y29; 63 children carried out over 30 years, 2 caught it anyway, fever deaths at 1-5 fell from 8 to 5. Verify runs 1281 ms/yr"
+ },
+ {
+  "at": "2026-12-12T08:52:32.194Z",
+  "title": "Salt damp hay so the haystack stops catching fire",
+  "body": "- After a stack fire, the trader strews salt from the far-isle boats on damp hay rushed onto the stack; salted damp hay gives off a fifth of the heat\n- Spring and summer keep 2 baskets back from the meat for the hay, and the trader wants 3 more salt on hand, so the boats' salt now has a second use\n- Live probe: stack fires drop from 2 in 3 summers to 1 in 11; the one left comes in a summer the boats brought no salt\n- Hay row shows \"stacked damp, salted\"; History shows hay burnt in the stack and salt strewn per year (SIM_VERSION 124)"
  }
 ]
