@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 121;
+export const SIM_VERSION = 122;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -6534,7 +6534,7 @@ function learnHerbs(w) {
   const F = w.fever, who = heir(w, null);
   if (!who) return;
   w.techs.push('herbs');
-  w.heal = { id: who.id, nm: who.name, s: 6, n: 0, k: 1, mw: null };
+  w.heal = { id: who.id, nm: who.name, s: 6, n: 0, k: 1, mw: null, mh: 0, ap: null, an: 0, mk: 0, pt: 0 };
   const lost = (w.graves || []).filter((g) => g.why === 'died of the fever').pop();
   milestone(w, `${lost ? `After ${lost.n} is laid in the earth, ${who.name}` : `Worn out by nursing the fever, ${who.name}`} walks to the edge of the woods and comes back with willow bark and bitter leaves. ${who.sex === 'f' ? 'She' : 'He'} steeps them by the fire and spoons the brew into the sick. ${w.name} learns the herb lore, and has a healer.`);
   if (F) F.t = 0;
@@ -6548,12 +6548,24 @@ function herbs(w, c) {
   if (c.doy === 0) H.s = Math.floor(H.s * HERB_KEEP); // last year's leaves crumble to dust
   const cur = aliveId(w, H.id);
   if (cur && ageY(w, cur) < HEAL_OLD) return;
-  const next = heir(w, cur || (H.id != null ? { id: H.id, home: null } : null)); // the dead healer's children still come first
+  const ap = H.ap != null ? aliveId(w, H.ap) : null, taught = ap && ap !== cur && !ap.sick && ageY(w, ap) >= 16 && ageY(w, ap) < HEAL_OLD;
+  if (cur && ap && ap !== cur && ap.sick && ageY(w, ap) < HEAL_OLD) return; // the old healer keeps the basket until the pupil is up again
+  const next = taught ? ap : heir(w, cur || (H.id != null ? { id: H.id, home: null } : null)); // the pupil first, then the dead healer's children
   if (!next) { if (!cur) H.id = null; return; }
   const before = H.nm;
   H.id = next.id; H.nm = next.name; H.k++;
-  if (cur) milestone(w, `${cur.name} is too stiff now to walk to the woods. ${pron(cur)[0].toUpperCase() + pron(cur).slice(1)} hands ${poss(cur)} herb basket to ${next.name}, and the names of every leaf with it.`);
-  else milestone(w, `With ${before} gone, ${next.name} takes down the herb basket from its peg. ${w.name} has its ${['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][H.k] || `${H.k}th`} healer.`);
+  const seen = taught ? H.an || 0 : 0;
+  const hands = !H.mw ? '' : seen >= 10 ? ` ${next.name} has held the lamp at ${seen} births at ${before}'s side, and knows the work.` : seen ? ` ${next.name} has watched at only ${plural(seen, 'birth', 'births')}, and the rest must be learnt as ${pron(next)} goes.` : ` ${next.name} has never seen a birth through, and will have to learn it at the bedside.`;
+  H.mh = seen; H.mk = seen >= MW_HANDS ? 1 : 0; H.ap = null; H.an = 0;
+  if (cur) milestone(w, `${cur.name} is too stiff now to walk to the woods. ${pron(cur)[0].toUpperCase() + pron(cur).slice(1)} hands ${poss(cur)} herb basket to ${next.name}, and the names of every leaf with it.${hands}`);
+  else milestone(w, `With ${before} gone, ${next.name} takes down the herb basket from its peg. ${w.name} has its ${['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][H.k] || `${H.k}th`} healer.${hands}`);
+}
+// for the follow card and the stats: the healer's hands at births, and who is learning them
+export function midwifeOf(w) {
+  const H = w.heal;
+  if (!H || !H.mw) return null;
+  const ap = H.ap != null ? aliveId(w, H.ap) : null;
+  return { mh: H.mh || 0, word: handsWord(H.mh || 0), ap: ap ? ap.name : null, apId: ap ? ap.id : null, an: ap ? H.an || 0 : 0 };
 }
 // the healer's own work: the sick first, then the woods when the bundles run low
 function healerTend(w, p, c) {
@@ -6575,8 +6587,45 @@ function healerTend(w, p, c) {
 export const MW_DAYS = 40;          // days a newborn is looked in on
 export const NEWBORN_RISK = 0.0025; // daily, in the first forty days
 export const INFANT_RISK = 0.0001;  // daily, from then until two
-export const MW_GUARD = 0.35;       // a newborn seen yesterday carries this much of the risk
 export const MW_LEARN = 2;          // babies in the burying ground before the healer takes it on
+// The midwife's hands: a healer new to births watches less well and turns fewer hard labours than one who has seen
+// many through (w.heal.mh births at this healer's own hands). From MW_PUPIL_AGE the healer brings the one she means to
+// hand the basket to (w.heal.ap) to every birth to hold the lamp and watch (w.heal.an births seen), and that one starts
+// with those births in her hands when the basket passes. A healer who dies before she has taught anyone leaves
+// a beginner. w.heal.mk: the healer's hands have been told as sure.
+export const MW_HANDS = 20;         // births before the hands are sure
+const MW_GUARD_NEW = 0.5, MW_GUARD_SURE = 0.25; // newborn risk carried after a visit, beginner and sure hands
+const CB_MW_NEW = 0.85, CB_MW_SURE = 0.6;      // share of hard births still hard with a midwife there
+const MW_PUPIL_AGE = 48;            // the healer starts to teach from this age
+const handsShare = (H) => Math.min(MW_HANDS, (H && H.mh) || 0) / MW_HANDS;
+export const mwGuard = (H) => MW_GUARD_NEW - (MW_GUARD_NEW - MW_GUARD_SURE) * handsShare(H);
+const cbMw = (H) => CB_MW_NEW - (CB_MW_NEW - CB_MW_SURE) * handsShare(H);
+export const handsWord = (n) => n < 3 ? 'new to births' : n < 10 ? 'still learning' : n < MW_HANDS ? 'steady' : n < 60 ? 'sure-handed' : 'the surest hands on the island';
+function pupilOk(w, o, hl) {
+  if (!o || o.dead || o === hl || o.sick) return false;
+  const a = ageY(w, o);
+  return a >= 16 && a < MW_PUPIL_AGE;
+}
+// the healer at a birth brings her pupil along, choosing one the first time she is old enough to think of it
+function mwPupil(w, H, hl, mom, k) {
+  if (ageY(w, hl) < MW_PUPIL_AGE) return;
+  let ap = H.ap != null ? aliveId(w, H.ap) : null;
+  if (ap && ap !== hl && ageY(w, ap) < MW_PUPIL_AGE && (ap.sick || ap === mom)) return; // abed, or the one in labour: she misses this one
+  if (!pupilOk(w, ap, hl)) {
+    const was = ap;
+    ap = heir(w, hl);
+    if (!pupilOk(w, ap, hl)) return;
+    H.ap = ap.id; H.an = 0;
+    const kin = ap.mother === hl.id || ap.father === hl.id ? `${poss(hl)} own ${ap.sex === 'f' ? 'daughter' : 'son'}` : ap.home === hl.home ? `who shares ${poss(hl)} roof` : null;
+    if (!H.pt) {
+      H.pt = 1;
+      milestone(w, `${hl.name} is past ${Math.floor(ageY(w, hl))} now, and ${poss(hl)} eyes are not what they were by firelight. When ${mom.name}'s time comes, ${pron(hl)} sends for ${ap.name}${kin ? `, ${kin},` : ''} to hold the lamp and watch ${poss(hl)} hands. ${Cap(pron(hl))} says nobody learns this from being told: from now on ${ap.name} comes to every birth on ${w.name} until the work is in ${poss(ap)} own hands.`);
+    } else log(w, `${was ? `${was.name} can no longer come to the births. ` : ''}${hl.name} takes ${ap.name} along to ${mom.name}'s lying-in to hold the lamp and learn the work.`, 'info');
+  }
+  if (ap === mom) return;
+  H.an = (H.an || 0) + 1;
+  if (H.an === MW_HANDS) log(w, `${ap.name} has held the lamp at ${MW_HANDS} births now, and at ${k.name}'s it is ${poss(ap)} hands that bring the baby, with ${hl.name} watching.`, 'good');
+}
 export const newborn = (w, p) => w.t - p.born < MW_DAYS * TICKS_PER_DAY;
 const babyGraves = (w) => (w.graves || []).filter((g) => g.d - g.b < 2 * TICKS_PER_YEAR).length;
 function midwifeTask(w, p, c) {
@@ -6601,7 +6650,12 @@ function midwifeBirth(w, mom, dad, k, c) {
     const she = pron(hl), She = she[0].toUpperCase() + she.slice(1);
     milestone(w, `${mom.name}'s time comes in the night, and ${hl.name} sits up with her by the fire until the baby comes: ${k.sex === 'f' ? 'a daughter' : 'a son'}, ${k.name}, small and loud. ${hl.name} has stood at the graveside of ${n} babies on ${w.name}, and has not forgotten one of them. ${She} says the first weeks are the worst, when a child can slip away in the night without a sound. From now on ${she} will be there whenever a child is born, and every morning until it is forty days old ${she} will look in at the door, feel its forehead and see that it is feeding. ${w.name} has a midwife.`);
   }
-  H.mw.n++;
+  H.mw.n++; H.mh = (H.mh || 0) + 1;
+  if (H.mh === MW_HANDS && !H.mk) {
+    H.mk = 1;
+    log(w, `${hl.name} has brought ${MW_HANDS} babies into the world with ${poss(hl)} own hands now. ${Cap(pron(hl))} can tell by touch how a child lies, and fewer births go hard when ${pron(hl)} is there.`, 'good');
+  }
+  mwPupil(w, H, hl, mom, k);
   k.mw = c.day - 1; // still to be looked in on today
   return true;
 }
@@ -6615,7 +6669,6 @@ function midwifeBirth(w, mom, dad, k, c) {
 // motherless baby (a nurse's id, CB_GOAT or CB_PAP)
 const CB_HARD = 0.12;               // chance a birth is a hard one
 const CB_FIRST = 1.6, CB_OLD = 1.8, CB_YOUNG = 1.3; // first child, mother 37 or over, mother under 20
-const CB_MW = 0.7;                  // a midwife at the birth turns some hard ones
 const CB_DAYS = 14;                 // days abed after a hard birth
 const CB_RISK = 0.02;             // daily, in those days
 const CB_TENDED = 0.5;              // ... when the healer sat with her today or yesterday
@@ -6625,7 +6678,7 @@ const cbShape = (o = {}) => ({ n: o.n || 0, d: o.d || 0, y: o.y || 0, yd: o.yd |
 export const childbedNow = (w, p) => p.cb != null && p.cb > w.t;
 function hardBirth(w, mom, k, mw, first) {
   const a = ageY(w, mom);
-  let q = CB_HARD * (first ? CB_FIRST : 1) * (a >= 37 ? CB_OLD : a < 20 ? CB_YOUNG : 1) * (mw ? CB_MW : 1);
+  let q = CB_HARD * (first ? CB_FIRST : 1) * (a >= 37 ? CB_OLD : a < 20 ? CB_YOUNG : 1) * (mw ? cbMw(w.heal) : 1); // the midwife's hands turn some hard ones
   if (rnd(w) >= q) return false;
   const C = w.cb || (w.cb = cbShape());
   C.n++; C.y++;
@@ -9476,7 +9529,7 @@ function lifeAndDeath(w, c) {
     if (dry && frail) risk += dry;
     if (a > OLD_FROM) { const k = (a - OLD_FROM) / 30; risk += k * k * k * 0.012; }
     const nb = a < 2 && newborn(w, p);
-    if (nb) risk += NEWBORN_RISK * (p.mw != null && c.day - p.mw <= 1 ? MW_GUARD : 1);
+    if (nb) risk += NEWBORN_RISK * (p.mw != null && c.day - p.mw <= 1 ? mwGuard(w.heal) : 1);
     else if (a < 2) risk += INFANT_RISK;
     let fed = fed1;
     if (guard && frail && p.home != null) {
@@ -13297,6 +13350,14 @@ const MIGRATIONS = {
   119: (w) => { if (w.laid === undefined) w.laid = null; },
   // v120 -> v121: childbed (w.cb; p.cb, p.nk). Births before now all went well; the danger starts with the next one.
   120: (w) => { w.cb = cbShape(w.cb || undefined); },
+  // v121 -> v122: the midwife's hands (w.heal gains mh, ap, an, mk, pt). The births counted so far are given to the
+  // healer there now; nobody is learning at her side yet.
+  121: (w) => {
+    const H = w.heal;
+    if (!H) return;
+    const n = (H.mw && H.mw.n) || 0;
+    Object.assign(H, { mh: H.mh != null ? H.mh : n, ap: H.ap != null ? H.ap : null, an: H.an || 0, mk: H.mk != null ? H.mk : n >= MW_HANDS ? 1 : 0, pt: H.pt || 0 });
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -13371,7 +13432,7 @@ export function summary(w) {
     paths: w.paths || 0,
     graves: (w.yard && w.yard.n) || 0, lying: (w.graves || []).length,
     herbs: w.heal ? w.heal.s : 0, healer: (w.heal && w.heal.id != null && w.heal.nm) || null, tended: (w.heal && w.heal.n) || 0,
-    midwife: !!(w.heal && w.heal.mw), mwBirths: (w.heal && w.heal.mw && w.heal.mw.n) || 0, mwVisits: (w.heal && w.heal.mw && w.heal.mw.v) || 0, mwLost: (w.heal && w.heal.mw && w.heal.mw.l) || 0,
+    midwife: !!(w.heal && w.heal.mw), mwHands: midwifeOf(w), mwBirths: (w.heal && w.heal.mw && w.heal.mw.n) || 0, mwVisits: (w.heal && w.heal.mw && w.heal.mw.v) || 0, mwLost: (w.heal && w.heal.mw && w.heal.mw.l) || 0,
     newborns: w.heal && w.heal.mw ? w.people.filter((p) => newborn(w, p)).map((p) => p.name) : [],
     cbHard: w.cb ? w.cb.n : 0, cbLost: w.cb ? w.cb.d : 0, cbAbed: w.people.filter((p) => childbedNow(w, p)).map((p) => p.name),
     nursed: w.people.filter((p) => p.nk != null).map((p) => ({ nm: p.name, by: p.nk >= 0 ? (aliveId(w, p.nk) || {}).name || null : p.nk === CB_GOAT ? 'goat' : 'pap' })),

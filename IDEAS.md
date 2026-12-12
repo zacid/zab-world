@@ -1275,3 +1275,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The goat-fed baby needs milk all year; a nanny kept in kid for it, or cheese held back, ties the herd to the nursery.
   - The midwife's skill could grow with births attended (CB_MW falling from 0.7), passed to an apprentice like sky reading.
   - Childbed only shows in the Herbs row, which needs the herbs tech; a new world shows nothing on screen before herb lore.
+- The midwife's hands are done (SIM_VERSION 122; w.heal mh/ap/an/mk/pt; MW_HANDS, MW_PUPIL_AGE, mwGuard/cbMw/mwPupil/midwifeOf in sim.js;
+  probe scripts/_mwprobe.mjs [years] prints the pupil and handover lines from the live world). Answers it invites:
+  - The pupil could learn the herbs too (gathering with the healer), so a taught healer tends fevers better than one who just picks up the basket.
+  - Healer and pupil could split the newborn visits on busy days.
+  - Newborn and small-child deaths still come mostly from winter cold and fever (live probe: 43 of 87 deaths in 30 years were under 6).
+    A warm lying-in corner by the hearth in winter could tie to the firewood yard.
+  - A healer with many births could earn a byname ('the Midwife') and a longest-night tale about the hardest birth she turned.
