@@ -2,11 +2,6 @@
 
 ## Owner requests (do these next, one per visit)
 
-- A more dynamic world, part 2, the far isle has its own fortunes: keep a simple state for the far isle (people,
-  grain, mood) that moves year to year. Good years bring more boats, better trade and marriage offers. A famine
-  brings beggars, raids or a family asking to move over. A quarrel can close the trade for a few years, and a peace
-  feast or a marriage between eldest families can open it again. What happens on Hais changes it too (gifts in
-  their thin year, a raid turned away). Show it in a short "the far isle" line in the panel.
 - A more dynamic world, part 3, the land changes: let the land visibly change year to year. Woods creep slowly
   over grass nobody uses and back over fields left fallow too long. Burnt ground goes grass, then scrub, then young
   wood. Storm tides eat a little of the beach and sand builds up somewhere else. Well-trodden ways become paths.
@@ -1345,3 +1340,14 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Long summers raise more children, so the ordinary years after them feel lean ("the island will pay for them"); that could be made real.
   - An elder who has lived through two spells of a kind could name the next one in its first year instead of the second.
   - Hard winters could freeze the shallows (no cockles, no fishing for days) and bring the wolves in closer.
+- Far isle fortunes are done (SIM_VERSION 130; w.isle.fo {p, g 0..3, m -6..6, q, y, lean, ln, run, sh, why, pf, ps, hb, gv, h}; isleYear/foMood/
+  foPeople/foPeaceDay in sim.js, FO_* constants; FO_STORE/foMoodWord/foShut exported; isleFoText() heads the Far isle row; yearly isleQ/isleMood/isleP;
+  `scripts/_foprobe.mjs [years] [seed|live]`). Their harvest is the mean of w.harvest and their own roll under the same spell; famine is a thin or
+  poor year on bare barns. A hungry far isle only raids at mood <= 0, so raids fell to ~2 a century on seed 4242 (first one Y70) and the raid-driven
+  techs (watch, gifts, moon) come later on new worlds. Mood sits at its kin baseline (max 2) most years. Answers it invites:
+  - Mood rarely moves without a famine: small yearly events (a dowry quarrel, a guest insulted at the feast, a far-isle boat lost that Hais
+    searches for) would let it wander. A History strip of their harvest and mood beside the spell bar would show both shores side by side.
+  - The far isle's head count only changes the guest count and the incomer odds; a crowded far isle could found a camp on a far beach of Hais.
+  - The peace gift needs the dugout; without one the sea stays shut until it times out. A peace match for the eldest's grandchild could be
+    sought on purpose (word sent with a trader) instead of left to chance at the feast.
+  - Hais could ask the far isle for grain or seed corn in its own thin year, repaid when the far isle is short.

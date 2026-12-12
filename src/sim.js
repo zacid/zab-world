@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 129;
+export const SIM_VERSION = 130;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -1029,7 +1029,7 @@ export const GL_OUT = ['e', 'r', 't', 'a', 'x', 'g', 's', 'd', 'b'];
 // One year's line in the History: written at New Year for the year just gone, and asked for by the History panel
 // (read-only) for the year still running, so its strips can show a column that fills in as the days pass.
 export function yearRow(w, y) {
-  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
+  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
 }
 function gl(w, k, n) {
   const L = w.stats.gl;
@@ -1351,6 +1351,7 @@ function daily(w, c, fx) {
   if (w.quarrel !== undefined) quarrelDay(w, c, fx);
   if (w.inc !== undefined) incDay(w, c);
   if (w.land !== undefined) landDay(w, c);
+  if (w.isle && w.isle.fo && w.isle.fo.sh) foPeaceDay(w, c);
   if (w.land && w.pan !== undefined) panDay(w, c, wx);
   if (w.street !== undefined) streetDay(w, c);
   if (w.heal !== undefined) herbs(w, c);
@@ -4260,11 +4261,13 @@ function landAt(w, x, y, out) {
 function boatComes(w, c) {
   if (c.year < ISLE_YEAR || Math.min(FEST_WOOD, Math.floor(fuelOf(w) / 4)) < 6 || (w.isle && w.isle.boat)) return; // only a towering fire is seen
   if (w.isle && w.isle.feud >= c.year) return; // the summer after a raid, nobody from the far isle dares show their face
-  if (rnd(w) >= (w.isle ? ISLE_COME * (w.raid && w.raid.lean === c.year ? ISLE_HUNGRY : 1) : ISLE_SEEN)) return;
+  const F = w.isle && w.isle.fo, peace = !!(F && F.pf === c.year);
+  const come = !w.isle ? ISLE_SEEN : peace ? 1 : ISLE_COME * (w.raid && w.raid.lean === c.year ? ISLE_HUNGRY : F ? FO_COME[F.q] : 1) * (F && F.m < 0 ? 0.7 : 1);
+  if (rnd(w) >= come) return;
   const L = landing(w);
   if (!L) return;
   w.isle ||= { n: 0, wed: 0, gone: 0, hides: 0, grain: 0, boat: null };
-  const gs = [], n = 2 + ri(w, 3);
+  const gs = [], n = 2 + ri(w, 3) + (F && F.p >= 80 ? 1 : 0) + (peace ? 1 : 0);
   for (let i = 0; i < n; i++) {
     gs.push({ nm: makeName(w), sex: rnd(w) < 0.5 ? 'f' : 'm', a: 18 + ri(w, 20), x: L.sx + 0.5, y: L.sy + 0.5, px: L.sx + 0.5, py: L.sy + 0.5, k: 'boat' });
   }
@@ -4285,7 +4288,8 @@ function isleWed(w) {
     if (g.k !== 'fest') continue;
     const p = w.people.find((o) => !o.dead && o.sex !== g.sex && o.partner == null && ageY(w, o) >= 17 && ageY(w, o) <= 45 &&
       Math.abs(ageY(w, o) - g.a) < 14 && alone(w, o) && !inLove(w, o));
-    if (!p || rnd(w) >= ISLE_WED) continue;
+    const F = w.isle.fo, wed = ISLE_WED * (F && (F.q === 3 || F.m >= 3) ? 1.3 : F && F.m < 0 ? 0.6 : 1); // a good year over there means a dowry
+    if (!p || rnd(w) >= wed) continue;
     const q = addPerson(w, g.sex, g.a, null, null, null);
     q.name = g.nm; q.x = q.px = g.x; q.y = q.py = g.y;
     q.partner = p.id; p.partner = q.id;
@@ -4293,6 +4297,12 @@ function isleWed(w) {
     B.gs.splice(B.gs.indexOf(g), 1);
     B.wed = `${g.nm} of the far isle is pledged to ${p.name} and will stay on ${w.name}`;
     w.isle.wed++;
+    foPeople(w, -1); foMood(w, 1);
+    if (F && F.pf === clock(w.t).year) { // a match at the peace feast seals it
+      const e = elder(w), kin = e && (p.mother === e.id || p.father === e.id || w.people.some((k) => (k.id === p.mother || k.id === p.father) && (k.mother === e.id || k.father === e.id)));
+      if (kin) B.wed += `: ${e.name}'s own ${p.mother === e.id || p.father === e.id ? (p.sex === 'f' ? 'daughter' : 'son') : (p.sex === 'f' ? 'granddaughter' : 'grandson')}, so the eldest houses of both shores are joined`;
+      foMood(w, kin ? 2 : 1);
+    }
     return;
   }
 }
@@ -4311,6 +4321,11 @@ function isleFeast(w) {
     I.grain += take; I.hides += give;
     text += ` They trade ${plural(give, 'hide', 'hides')} for ${take} grain.`;
   }
+  const F = I.fo;
+  if (F && F.pf === y) {
+    text += ` It is a peace feast: the guests' eldest and ${elder(w) ? elder(w).name : "the island's eldest"} drink from one cup, and what lay between the shores${F.why ? ` since ${F.why}` : ''} is put away.`;
+    F.pf = 0; F.why = null; foMood(w, 2);
+  } else if (F && F.q === 3 && !lean) text += ' They have had a good year over there, and say so.';
   if (B.wed) text += ` ${B.wed}.`;
   if (I.feud) { text += ' Nobody speaks of the stolen grain.'; delete I.feud; }
   return text;
@@ -4318,10 +4333,11 @@ function isleFeast(w) {
 // a thin year on the far isle: the guests come with nothing to trade. Once the islanders have been robbed they
 // know what that means, and send each guest home with a sack of grain; that year no dugout comes by night.
 function isleGift(w, B, R, y) {
-  if (!R.n) return ' They are thin and have brought nothing to trade, and their eyes keep going to the granaries.';
+  if (!R.n) { foMood(w, -1, 'a hungry summer when they went home from the midsummer fire empty-handed'); return ' They are thin and have brought nothing to trade, and their eyes keep going to the granaries.'; }
   const want = B.gs.filter((g) => !g.isl).length * GIFT_SACK;
   const give = Math.max(0, Math.min(want, Math.floor(w.food * GIFT_SHARE), Math.floor(w.food - w.people.length * GIFT_KEEP)));
-  if (give < GIFT_SACK) return ' They are thin and have brought nothing to trade, and there is no grain to spare for them.';
+  if (give < GIFT_SACK) { foMood(w, -1, 'a hungry summer when they went home from the midsummer fire empty-handed'); return ' They are thin and have brought nothing to trade, and there is no grain to spare for them.'; }
+  foMood(w, 2); // the grain itself is counted into their stores at New Year
   if (!w.techs.includes('gifts')) {
     w.techs.push('gifts');
     const who = elder(w), nm = who ? who.name : 'The eldest';
@@ -4360,7 +4376,7 @@ function boatLeaves(w, B) {
       !w.people.some((k) => !k.dead && (k.mother === o.id || k.father === o.id) && ageY(w, k) < 14));
     if (p && rnd(w) < ISLE_LEAVE) {
       rollCall(w, { id: p.id, n: p.name, x: p.sex, b: p.born, d: w.t, why: 'sailed away to the far isle', m: p.mother, f: p.father, pt: null, by: byname(p) });
-      release(w, p); p.dead = true; I.gone++; unname(w, p);
+      release(w, p); p.dead = true; I.gone++; unname(w, p); foPeople(w, 1);
       B.gs.push({ nm: p.name, sex: p.sex, a: Math.floor(ageY(w, p)), x: B.x, y: B.y, px: p.x, py: p.y, k: 'boat', isl: 1 });
       if (I.gone === 1) milestone(w, `At first light the guests push off for the far isle, and ${p.name} goes with them. Nobody on ${w.name} was left for ${p.sex === 'f' ? 'her' : 'him'} to marry. The first islander to leave ${w.name} waves from the boat until it is gone into the haze.`);
       else log(w, `${p.name} sails away with the guests to the far isle.`, 'info');
@@ -4474,8 +4490,8 @@ function landDay(w, c) {
   const L = w.land;
   if (c.doy === 0) { L.y = 0; L.yg = 0; L.ys = 0; L.yh = 0; }
   if (L.fy !== c.year && c.doy >= LAND_FROM - 5) { // word of the far isle's own harvest comes with the first boat of the summer
-    const r = rnd(w);
-    L.fy = c.year; L.fq = w.raid && w.raid.lean === c.year ? 0 : r < 0.2 ? 1 : r < 0.75 ? 2 : 3;
+    const r = rnd(w), F = w.isle && w.isle.fo;
+    L.fy = c.year; L.fq = F && F.y === c.year ? F.q : w.raid && w.raid.lean === c.year ? 0 : r < 0.2 ? 1 : r < 0.75 ? 2 : 3;
   }
   const back = saltBack(w, c);
   if (L.s > back) L.s = Math.max(back, Math.round((L.s - SALT_USE) * 1000) / 1000);
@@ -4490,7 +4506,8 @@ function landBoat(w, c) {
   if (!mk) {
     if (c.doy < LAND_FROM || c.doy > LAND_TO || dayNo(w) < L.nd || !landCalm(wx) || (w.fest && w.fest.on === c.day)) return;
     if ((w.isle && (w.isle.boat || w.isle.feud >= c.year)) || (w.raid && w.raid.cur)) return;
-    if (rnd(w) >= LAND_COME * (L.fq === 0 ? 1.5 : 1)) return;
+    const F = w.isle && w.isle.fo;
+    if (rnd(w) >= LAND_COME * (F ? FO_TRADE[L.fq] * (F.m < 0 ? 0.6 : 1) : L.fq === 0 ? 1.5 : 1)) return;
   }
   const n = 2 + (rnd(w) < 0.35 ? 1 : 0), gs = [];
   for (let i = 0; i < n; i++) gs.push({ nm: makeName(w), sex: rnd(w) < 0.4 ? 'f' : 'm', a: 18 + ri(w, 30), x: L.sx + 0.5, y: L.sy + 0.5, px: L.sx + 0.5, py: L.sy + 0.5, k: 'boat' });
@@ -4651,7 +4668,7 @@ function landTrade(w, p) {
   w.hides = (w.hides || 0) + got.h; L.x = Math.round((L.x + got.x) * 1000) / 1000; L.s = Math.round((L.s + got.s) * 1000) / 1000; L.am += got.a;
   for (const k of ['h', 's', 'x', 'a']) L.got[k] += got[k];
   if (L.fq === 0 && L.yg >= LAND_FED && L.fed !== y) {
-    L.fed = y;
+    L.fed = y; foMood(w, 1);
     if (w.raid && w.raid.n) log(w, `${w.name} has sent ${L.yg} grain over to the far isle this summer at the jetty. Nobody there will need to come for the granary by night this year.`, 'good');
   }
   const paid = [nj && plural(nj, 'jar', 'jars'), nu && plural(nu, 'jug of ale', 'jugs of ale'), ng && `${ng} grain`].filter(Boolean);
@@ -4662,6 +4679,8 @@ function landTrade(w, p) {
   if (L.y === 1 && L.n > 1 && L.fq !== 2) log(w, `Word comes over with the boat: the far isle has had a ${landWord(L.fq)} harvest this year.`, 'info');
   const hh = B.gs[0] && B.gs[0].sex === 'f' ? 'her' : 'his';
   const feel = saved >= 3 ? ` ${head} throws up ${hh} hands: ${who} has knocked ${saved} grain off the price.` : saved <= -2 ? ` ${head} talks ${who} up: it costs ${-saved} grain more than it should have.` : '';
+  const F = w.isle && w.isle.fo;
+  if (F && L.fq === 0 && saved >= 3 && F.hb !== y) { F.hb = y; foMood(w, -1, `the hungry summer ${who} beat their traders down at the jetty`); } // a hard bargain is remembered in a hungry year
   const heapy = hg > 0 && L.hp > hg ? ` ${hg === ng ? 'All of the grain' : `${hg} of the grain`} comes off the open heap${musty ? ', and the musty smell knocks the price down' : ''}.` : '';
   log(w, `${who} haggles with ${head} ${B.mk ? 'at the far-isle trestle on the green and carries home' : 'under the lean-to at the jetty and comes back up the beach with'} ${landGoods(got)}, for ${pay}.${dear}${heapy}${feel}`, 'good');
   if (got.x && L.got.x === got.x) { log(w, `The new axe head is lashed to a handle the same evening. It is a hard, fine-grained grey stone that the island does not have, and it bites twice as deep as the old flints.`, 'good'); }
@@ -5078,7 +5097,8 @@ function incDay(w, c) {
   if (I && (I.cur || c.year - I.y < INC_GAP)) return;
   if (w.isle.feud >= c.year || w.people.length >= INC_POP || w.food < w.people.length * INC_FOOD) return;
   const lean = !!(w.raid && w.raid.lean === c.year - 1); // the thin year was last year; this is the hungry spring after it
-  if (rnd(w) >= INC_ODDS * (lean ? INC_LEAN : 1)) return;
+  const F = w.isle.fo, full = !!(F && F.p >= 90); // a crowded far isle has no ground left for its younger sons
+  if (rnd(w) >= INC_ODDS * (lean ? INC_LEAN : 1) * (full ? 1.5 : 1) * (F && F.m < 0 ? 0.5 : 1)) return;
   w.inc ||= { n: 0, p: 0, y: 0, on: null, cur: null, last: null };
   w.inc.on = c.day + 1 + ri(w, INC_WIN);
   w.inc.lean = lean ? 1 : 0;
@@ -5143,6 +5163,7 @@ function incLand(w, c, B) {
   else if (mum) mum.wants = true;
   I.n++; I.p += B.gs.length; I.y = c.year;
   I.last = { nm: B.nm, n: B.gs.length, y: c.year };
+  foPeople(w, -B.gs.length); foMood(w, 1);
   const kids = B.gs.filter((g) => g.r === 'c'), N = B.gs.length;
   const who = kids.length ? `${B.gs.filter((g) => g.r !== 'c').map((g) => g.nm).join(' and ')} with ${kids.length === 1 ? (kids[0].a < 2 ? 'a baby' : 'a child') : `${kids.length} children`}` : `${B.gs[0].nm} and ${B.gs[1].nm}, hardly grown`;
   B.gs = [];
@@ -5162,10 +5183,95 @@ function incLand(w, c, B) {
 // After a raid w.isle.feud holds the next year: no boat comes to that midsummer fire.
 function raidYear(w, c) {
   const I = w.isle;
+  const sent = (w.raid ? w.raid.yv || 0 : 0) + (w.land ? w.land.yg || 0 : 0); // grain that went over last year, given or traded
   if (w.raid) w.raid.yg = w.raid.yv = 0;
   if (!I || !I.n) return;
   w.raid ||= { n: 0, g: 0, yg: 0, d: 0, lean: 0, y: 0, on: null, cur: null, peace: 0, pg: 0, yv: 0, gift: 0 };
-  if (rnd(w) < RAID_LEAN / (1 + Math.min(I.wed, 2))) w.raid.lean = c.year; // kin on both shores make them think twice
+  isleYear(w, c, sent);
+}
+
+// ---------- the far isle's fortunes ----------
+// The far isle has its own year: the same sea and much the same sky, but its own fields and its own stores. Good years
+// fill its barns and its boats; two bad ones in a row empty them, and a hungry far isle either comes begging or, if it
+// bears Hais a grudge, comes by night. What Hais does moves its mood: grain given or sold in a thin year, weddings and
+// households taken in warm it; raiders driven off with brands, or a hard bargain in a hungry summer, sour it. Soured
+// far enough, it shuts the sea for two or three years; then a peace feast at midsummer (or a gift rowed over in the
+// dugout) opens it again.
+// w.isle.fo { p people, g stores 0..FO_G, m mood toward Hais -FO_M..FO_M, q this year's harvest 0 thin..3 good, y year,
+//   lean last famine year, run good harvests running, sh year the sea stays shut until, why what shut it, pf peace feast
+//   year, ps year a peace gift was rowed over, gv help counted into next year's stores, h [[y, q, p, g, m]] }
+const FO_G = 3, FO_M = 6, FO_HIST = 12;
+const FO_PMIN = 30, FO_PMAX = 120;
+const FO_DELTA = [-2, 0, 1, 1];         // stores after a thin, poor, fair, good harvest
+export const FO_COME = [0.7, 0.85, 1, 1.35]; // x ISLE_COME at midsummer
+const FO_TRADE = [1.5, 1, 1, 1.3];      // x LAND_COME: hungry or laden, they come more
+const FO_SHUT = -3;                     // mood at which the sea is shut
+const FO_RAID = 0;                      // a hungry far isle comes by night only if its mood is no better than this
+const FO_HELP = 250;                    // grain sent over in a year that counts as a season's food for them
+const FO_PEACE = 200;                   // grain rowed over in the dugout as a peace gift
+const FO_PEACE_DAY = 40;                // a calm spring day for it
+const foKin = (w) => Math.min(2, Math.floor(((w.isle.wed || 0) + (w.isle.gone || 0) + (w.inc ? w.inc.n : 0)) / 4));
+const foShape = (w, q) => ({ p: 60, g: 2, m: foKin(w), q: q == null ? 2 : q, y: 0, lean: 0, ln: 0, run: 0, sh: 0, why: null, pf: 0, ps: 0, hb: 0, gv: 0, h: [] });
+export const FO_STORE = ['bare', 'low', 'fair', 'full'];
+export const foMoodWord = (m) => (m <= FO_SHUT ? 'angry' : m < 0 ? 'cool' : m === 0 ? 'wary' : m <= 2 ? 'friendly' : 'warm');
+export const foShut = (w, y) => !!(w.isle && w.isle.fo && w.isle.fo.sh >= y);
+function isleYear(w, c, sent) {
+  const I = w.isle, F = I.fo || (I.fo = foShape(w)), R = w.raid;
+  const own = 0.65 + SPELLS[spellOf(w)].crop + rnd(w) * 0.65; // their own fields under the same spell of years
+  const hv = (w.harvest + own) / 2, q = hv < 0.8 ? 0 : hv < 0.93 ? 1 : hv < 1.15 ? 2 : 3;
+  const help = F.gv + (sent >= FO_HELP * 3 ? 2 : sent >= FO_HELP ? 1 : 0);
+  F.g = Math.max(0, Math.min(FO_G, F.g + FO_DELTA[q] + help)); F.gv = 0;
+  F.q = q; F.y = c.year; F.run = q === 3 ? F.run + 1 : 0;
+  const kin = foKin(w); // the mood drifts back to what kin on both shores make it, but not while the sea is shut
+  if (F.m > kin) F.m--; else if (F.m < kin && !(F.sh >= c.year)) F.m++;
+  const lean = F.g === 0 && q <= 1;
+  if (lean) {
+    F.ln = F.lean === c.year - 1 ? (F.ln || 1) + 1 : 1;
+    F.lean = c.year; R.lean = c.year; F.m = Math.max(-FO_M, F.m - 1);
+    F.p = Math.max(FO_PMIN, F.p - 2 - ri(w, 3));
+    const ask = F.m > FO_RAID ? 'Its people will come begging this summer.' : `Its people are hungry, and there is no love lost between them and ${w.name}.`;
+    log(w, F.ln === 1 ? `Word comes over the water that the far isle's harvest has failed and its barns are bare. ${ask}`
+      : `A ${F.ln === 2 ? 'second' : F.ln === 3 ? 'third' : `${F.ln}th`} hungry year on the far isle: its barns were not filled last autumn either, and there are fewer of them now. ${ask}`, 'bad');
+  } else {
+    if (F.lean === c.year - 1 && F.ln >= 2) log(w, `The far isle has a harvest in its barns again, after ${F.ln} hungry years. There are about ${F.p} of them left over there.`, 'info');
+    if (F.g >= 3 && q >= 2) F.p = Math.min(FO_PMAX, F.p + 1 + ri(w, 2));
+  }
+  if (F.run === 3) log(w, `The far isle has had three good harvests running. Its barns are full, there are more of them every year, and its boats come over laden.`, 'good');
+  if (F.sh && F.sh === c.year - 1) { // the sea has been shut long enough: they will come to the midsummer fire again
+    F.sh = 0; F.pf = c.year; F.m = Math.max(F.m, FO_SHUT + 2);
+    log(w, `Over the winter the far isle's anger has cooled. A fisher out past the surf is hailed from one of their boats: they will come to the midsummer fire, and make peace there.`, 'good');
+  }
+  F.h.push([c.year, q, F.p, F.g, F.m]);
+  if (F.h.length > FO_HIST) F.h.shift();
+}
+// something Hais did moves the far isle's mood; soured far enough, the sea is shut
+function foMood(w, d, why) {
+  const F = w.isle && w.isle.fo;
+  if (!F) return;
+  const y = clock(w.t).year;
+  F.m = Math.max(-FO_M, Math.min(FO_M, F.m + d));
+  if (d < 0 && F.m <= FO_SHUT && !(F.sh >= y)) {
+    F.sh = y + 1 + ri(w, 2); F.why = why; F.pf = 0;
+    w.isle.feud = Math.max(w.isle.feud || 0, F.sh);
+    log(w, `Word comes from the far isle: after ${why}, no boat of theirs will come to ${w.name} until year ${F.sh + 1}, not for the dance and not to trade. ${w.land ? 'The jetty stands empty.' : ''}`.trim(), 'bad');
+  }
+}
+// people moving between the shores
+function foPeople(w, d) { const F = w.isle && w.isle.fo; if (F) F.p = Math.max(FO_PMIN, Math.min(FO_PMAX, F.p + d)); }
+// while the sea is shut, the eldest may send grain over in the dugout on a calm spring day
+function foPeaceDay(w, c) {
+  const F = w.isle && w.isle.fo, K = w.canoe;
+  if (!F || !(F.sh >= c.year) || F.ps === c.year || c.doy < FO_PEACE_DAY || c.season > 0 || !K || !K.ok || K.at != null) return;
+  const wx = w.wx ? w.wx.k : 'clear';
+  if (wx !== 'clear' || w.food < w.people.length * GIFT_KEEP + FO_PEACE) return;
+  const e = elder(w), p = (K.hid != null && aliveId(w, K.hid)) || e;
+  if (!p) return;
+  F.ps = c.year;
+  w.food = Math.round((w.food - FO_PEACE) * 100) / 100; gl(w, 'g', FO_PEACE);
+  F.gv++; F.m = Math.min(FO_M, F.m + 3);
+  const open = F.m > FO_SHUT;
+  if (open) { F.sh = c.year - 1; w.isle.feud = c.year - 1; F.pf = c.year; }
+  log(w, `${e && e !== p ? `${e.name} has ${FO_PEACE} grain sacked up, and ` : ''}${p.name} paddles it over the water to the far isle in the dugout, alone, with a green branch in the bow. ${open ? `${p.name} comes back at dusk with a branch of theirs: the far isle will come to the midsummer fire this year, and make peace there.` : `${p.name} comes back at dusk with the sacks taken but no answer.`}`, open ? 'good' : 'info');
 }
 // the finished granary nearest the sea
 function raidTarget(w) {
@@ -5179,6 +5285,7 @@ function raidTarget(w) {
 function raidNight(w, c, wx) {
   const R = w.raid;
   if (R.lean !== c.year || R.gift === c.year || (w.land && w.land.fed === c.year) || R.cur || R.on != null || R.y === c.year) return;
+  if (w.isle && w.isle.fo && w.isle.fo.m > FO_RAID) return; // friends who are hungry come begging by day
   if (!raidSeason(c) || wx === 'storm' || wx === 'snow') return;
   if (wx !== 'fog' && !moonDark(c.day)) return; // under a bright moon a boat is seen a mile off
   if (w.food < RAID_RICH || (w.isle && w.isle.boat) || !raidTarget(w)) return;
@@ -5273,7 +5380,7 @@ function raidOver(w, C) {
   const R = w.raid;
   C.st = 'out';
   R.n++; R.g += C.take; R.yg += C.take;
-  if (w.isle) w.isle.feud = clock(w.t).year + 1;
+  if (w.isle) w.isle.feud = Math.max(w.isle.feud || 0, clock(w.t).year + 1);
   if (C.woke == null) C.tell = 1;
   else { R.d++; raidTold(w, C); }
 }
@@ -5293,6 +5400,8 @@ function raidTold(w, C) {
   }
   if (R.n === 1) milestone(w, `${text} The far isle has had a thin year, and its people have not forgotten the granaries they saw at midsummer. Next summer nobody on ${w.name} will look for their boat.`);
   else log(w, text, 'bad');
+  if (C.woke == null) foMood(w, -1, 'the night their raiders emptied the granary');
+  else foMood(w, C.hurt != null ? -3 : -2, C.hurt != null ? 'the night their raiders were driven off with brands and blood was spilt' : 'the night their raiders were driven off from the granary with brands');
 }
 
 // ---------- the beach watch ----------
@@ -5371,6 +5480,7 @@ function watchSees(w, C) {
     `${p.name} snatches a burning branch from the fire, runs down to the water's edge and shouts. The paddles stop; the boat swings round and slides back into the night. Not a grain is lost.`;
   if (W.s === 1) milestone(w, `${text} The far isle knows now that ${w.name} is watching.`);
   else log(w, text, 'good');
+  foMood(w, -1, 'the night their dugout was shouted off the beach');
   return true;
 }
 
@@ -13907,6 +14017,15 @@ const MIGRATIONS = {
   // v128 -> v129: spells of years (w.clim). The years so far count as ordinary ones; the first spell can begin at the
   // coming New Year.
   128: (w) => { if (!w.clim) w.clim = { ...climShape(), y: clock(w.t).year, n: 1 }; },
+  // v129 -> v130: the far isle's fortunes (w.isle.fo). Its stores start fair and its mood at what kin on both shores
+  // make it; this year's harvest is the one the traders already told of, and a feud already running stays as it is.
+  129: (w) => {
+    if (!w.isle || w.isle.fo) return;
+    const y = clock(w.t).year, R = w.raid, L = w.land;
+    w.isle.fo = foShape(w, L && L.fy === y ? L.fq : R && R.lean === y ? 0 : 2);
+    w.isle.fo.y = y;
+    if (R && R.lean === y) { w.isle.fo.g = 0; w.isle.fo.lean = y; }
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -14003,6 +14122,7 @@ export function summary(w) {
     gifts: (w.raid && w.raid.peace) || 0, giftGrain: (w.raid && w.raid.pg) || 0, gifted: !!(w.raid && w.raid.gift === c.year),
     incomers: w.inc ? w.inc.p : 0, incHouses: w.inc ? w.inc.n : 0, incBoat: w.inc && w.inc.cur ? w.inc.cur.st : null, incDue: !!(w.inc && w.inc.on != null),
     raiders: w.raid && w.raid.cur ? w.raid.cur.st : null, feud: !!(w.isle && w.isle.feud >= c.year),
+    isleFo: w.isle && w.isle.fo ? (({ q, p, g, m, sh, lean, pf, run }) => ({ q, p, g, m, shut: sh >= c.year ? sh + 1 : 0, lean: lean === c.year, peace: pf === c.year, run }))(w.isle.fo) : null,
     crafts: craftsNow(w), jobs: jobsNow(w), thatching: w.people.filter((p) => p.task && p.task.k === 'thatch' && p.x === p.px && p.y === p.py).length, learning: w.people.filter((p) => p.task && p.task.k === 'learn').length,
     jars: w.pot ? w.pot.j : 0, jarsWet: w.pot ? w.pot.wet : 0, jarsSealed: Math.round(sealed(w)), potter: (w.pot && w.pot.id != null && w.pot.nm) || null, firings: w.pot ? w.pot.f : 0,
     snowmen: w.snow ? w.snow.men.filter((m) => m.s >= 3).length : 0, snowmenEver: w.snow ? w.snow.n : 0,
