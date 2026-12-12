@@ -1149,9 +1149,9 @@ function drawPen(pal) {
 function drawSty(pal, rod, stake) {
   const P = w.pigs;
   if (!P) return;
-  const X = P.x * TILE, Y = P.y * TILE;
+  const X = P.x * TILE, Y = P.sy * TILE;
   px(tc, X, Y, pal.snow ? '#9c9286' : '#4e3b28', 8, 8);
-  for (let k = 0; k < 5; k++) { const h = S.hash(P.x * 5 + k, P.y, 97); px(tc, X + 1 + ((h * 6) | 0), Y + 3 + ((h * 37) | 0) % 4, pal.snow ? '#b8b0a4' : '#3a2a1c', 2, 1); } // wallow
+  for (let k = 0; k < 5; k++) { const h = S.hash(P.x * 5 + k, P.sy, 97); px(tc, X + 1 + ((h * 6) | 0), Y + 3 + ((h * 37) | 0) % 4, pal.snow ? '#b8b0a4' : '#3a2a1c', 2, 1); } // wallow
   px(tc, X, Y, pal.snow ? '#e4e8ec' : '#7a5232', 8, 2); // the lean-to
   for (let k = 0; k < 8; k++) { px(tc, X + k, Y + 7, k % 3 === 0 ? stake : rod); if (k > 1) { px(tc, X, Y + k, k % 3 === 0 ? stake : rod); px(tc, X + 7, Y + k, k % 3 === 0 ? stake : rod); } }
   px(tc, X + 2, Y + 6, '#3b2a1a', 4, 1); // the trough
@@ -1159,7 +1159,7 @@ function drawSty(pal, rod, stake) {
 }
 function styAt(mx, my) {
   const P = w.pigs;
-  return P && Math.floor(mx) === P.x && Math.floor(my) === P.y ? P : null;
+  return P && Math.floor(mx) === P.x && Math.floor(my) === P.sy ? P : null;
 }
 // pigs: sows 5x3, pinkish grey with a dark snout; the young 4x2, striped brown like their wild kin while small, plain as
 // they fatten. By day they root about just outside the sty; at night they lie in a heap under the lean-to. A pig that
@@ -1171,7 +1171,7 @@ function drawPigs(now) {
   const P = w.pigs;
   if (!P) return;
   const c = S.clock(w.t), day = c.hour >= 7 && c.hour < 19 && !(w.wx && (w.wx.k === 'storm' || w.wx.k === 'snow'));
-  const X0 = P.x * TILE, Y0 = P.y * TILE;
+  const X0 = P.x * TILE, Y0 = P.sy * TILE;
   const young = Math.min(6, P.y), all = P.s.length + young;
   const sowC = { b: '#c8a89c', e: '#9c7c70', t: '#9c7c70', l: '#5a443a', s: '#3a2a24' };
   const plain = P.f >= 45, yC = plain ? { b: '#b8968a', e: '#8a6a5e', t: '#8a6a5e', l: '#4a362c', s: '#3a2a24' } : { b: '#8a6440', e: '#5a4028', t: '#5a4028', l: '#3a2a1c', s: '#2a1e14' };
@@ -1187,7 +1187,7 @@ function drawPigs(now) {
   const wildS = Math.min(P.ws || 0, P.s.length), wildY = P.y ? Math.min(young, Math.round(young * Math.min(1, (P.w || 0) / P.y))) : 0;
   const wildC = { b: '#5e4230', e: '#3a2818', t: '#3a2818', l: '#2a1d15', s: '#1e140e' };
   for (let i = 0; i < all; i++) {
-    const sow = i < P.s.length, wild = sow ? i >= P.s.length - wildS : i - P.s.length < wildY, h = S.hash(P.x * 13 + i, P.y * 7 + Math.floor(now / 2600 + i * 0.37), 98), h2 = S.hash(i, Math.floor(now / 2600 + i * 0.37), 99);
+    const sow = i < P.s.length, wild = sow ? i >= P.s.length - wildS : i - P.s.length < wildY, h = S.hash(P.x * 13 + i, P.sy * 7 + Math.floor(now / 2600 + i * 0.37), 98), h2 = S.hash(i, Math.floor(now / 2600 + i * 0.37), 99);
     let X, Y;
     if (day) { // rooting about in the trodden ground round the sty
       const a = Math.floor(h * 4);

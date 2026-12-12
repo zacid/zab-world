@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 127;
+export const SIM_VERSION = 128;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -7102,7 +7102,7 @@ function healerGather(w, p, c) {
 // in autumn under the oaks. In spring the sows farrow; on the first day of winter the fat young go to the knife and
 // the pork comes into the stores, one young sow kept back for every few thousand grain the stores lose a year. A
 // hungry pig in spring or summer pushes out under the wattle and roots up the nearest open field; a fence or a grown
-// hedge keeps it off. w.pigs { x, y sty tile, s [birth tick of each sow], y young, f their fatness 0-100, fd fed
+// hedge keeps it off. w.pigs { x, sy sty tile, s [birth tick of each sow], y young, f their fatness 0-100, fd fed
 // today 0-1, n killed ever, m pork ever, ym this year, e swill ever, ye this year, r fields rooted ever, yr this year,
 // o { f, x, y, t } a pig loose on a field until tick t, k killing days, nm / at who found them and when, fr first farrow }
 const PIG_EAT = 2;                  // grain a day a pig would eat if it could
@@ -7131,6 +7131,14 @@ function styOf(w) {
     const dd = d2(x + 0.5, y + 0.5, w.fire.x + 0.5, w.fire.y + 0.5) + hash(x, y, w.seed + 67) * 4;
     if (dd > bd) { bd = dd; best = { x, y }; }
   }
+  if (best) return best;
+  let bn = Infinity; // the ring round the pen has filled up: take the nearest open grass
+  const cx = G.pen.x + PEN_W / 2, cy = G.pen.y + PEN_H / 2;
+  for (let y = G.pen.y - 8; y <= G.pen.y + PEN_H + 8; y++) for (let x = G.pen.x - 8; x <= G.pen.x + PEN_W + 8; x++) {
+    if (!inMap(x, y) || tile(w, x, y) !== T.GRASS || isStool(w, idx(x, y)) || (w.wear && w.wear[idx(x, y)] >= PATH_AT)) continue;
+    const dd = d2(x + 0.5, y + 0.5, cx, cy) + hash(x, y, w.seed + 67) * 0.5;
+    if (dd < bn) { bn = dd; best = { x, y }; }
+  }
   return best;
 }
 const pigRot = (w) => (w.damp ? Math.max(w.damp.ly, w.damp.y) : 0);
@@ -7146,7 +7154,7 @@ function pigsCome(w, c) {
   const s = styOf(w), at = s || { x: w.goats.pen.x, y: w.goats.pen.y + PEN_H - 1 };
   if (s) setTile(w, idx(s.x, s.y), T.BUILD);
   const k = 3 + ri(w, 3), rot = Math.round(pigRot(w) / 100) * 100;
-  w.pigs = { x: at.x, y: at.y, s: [], y: k, f: 5, fd: 0, n: 0, m: 0, ym: 0, e: 0, ye: 0, r: 0, yr: 0, o: null, k: 0, nm: who.name, at: w.t, fr: 0, ...PIG_WILD_FRESH() };
+  w.pigs = { x: at.x, sy: at.y, s: [], y: k, f: 5, fd: 0, n: 0, m: 0, ym: 0, e: 0, ye: 0, r: 0, yr: 0, o: null, k: 0, nm: who.name, at: w.t, fr: 0, ...PIG_WILD_FRESH() };
   w.techs.push('pigs');
   milestone(w, `In the bracken by the boar wallow ${who.name} hears squealing and finds a nest of trodden grass with ${k} striped piglets in it, and no sow anywhere. ` +
     `${Cap(pron(who))} carries them home in ${poss(who)} cape. ${eld && eld !== who ? `${eld.name}, the eldest,` : 'The eldest'} looks from the piglets to the grey, sour grain swept off the granary floors, ` +
@@ -7289,7 +7297,7 @@ function pigOut(w, P, n, c) {
   let best = null, bd = PIG_ROOT * PIG_ROOT;
   for (const f of w.fields) {
     if ((f.stage !== 'planted' && f.stage !== 'ripe') || f.fence || (hedged(w, f) && f.gp == null)) continue; // a pig finds the hole in an old hedge
-    const dd = d2(f.x, f.y, P.x, P.y);
+    const dd = d2(f.x, f.y, P.x, P.sy);
     if (dd < bd) { bd = dd; best = f; }
   }
   if (!best) return;
@@ -13794,6 +13802,15 @@ const MIGRATIONS = {
     if (!w.hay) return;
     for (const [k, v] of Object.entries(HAY_FRESH())) if (w.hay[k] === undefined) w.hay[k] = v;
     if (w.hay.mt.length !== w.hay.m.length) w.hay.mt = w.hay.m.map(() => w.t);
+  },
+  // v127 -> v128: the sty's row was written under the same key as the young pigs and lost, so the sty stood in the
+  // sea at the top of the map. Keep the row as sy and put the sty back beside the goat pen.
+  127: (w) => {
+    if (!w.pigs || w.pigs.sy != null || !w.goats || !w.goats.pen) return;
+    const s = styOf(w);
+    if (s) setTile(w, idx(s.x, s.y), T.BUILD);
+    const at = s || { x: w.goats.pen.x, y: w.goats.pen.y + PEN_H - 1 };
+    w.pigs.x = at.x; w.pigs.sy = at.y;
   },
 };
 export function migrate(w) {
