@@ -663,5 +663,10 @@
   "at": "2026-12-12T00:20:14.914Z",
   "title": "Let children climb trees and sometimes fall",
   "body": "- Children 7-13 climb trees at the wood's edge on fine afternoons, spring to autumn; bold ones go most days and higher, timid ones never\n- A fall is usually a bruise (4 days in), a quarter are broken arms (14 days, can turn a bold child timid), about 1 in 14 kill\n- \"Fell from a tree\" was only a label on the random daily risk; that share of a child's base risk (0.00003 -> 0.00002) now comes from real climbs\n- New \"Trees\" row under Folk, a child sprite up in the branches, and falls/broken arms in the History year line\n- Watch: ~0.7 falls a year at Hais's size; a death every ten years or so"
+ },
+ {
+  "at": "2026-12-12T00:49:52.858Z",
+  "title": "Let the goatherd's dog mind the herd when nobody else can",
+  "body": "- Refine, SIM_VERSION 119 (w.goats gains dg/dh/yd/df/dt, each dog gains hd; DOG_HERD 300, DOG_HOLD 0.85, herdDog/dogHerdTold in sim.js). No new tech\n- A dog that has gone out with the herd at the goatherd's heel for 300 hours learns the work. Before, goats got into the young grain whenever the herder was sick, hurt, mourning or not yet chosen (live Hais: after Mian died in Y28)\n- When the herder cannot go out, the trained dog takes the goats out alone and keeps them off the grain 85% of hours. It does not take them onto the clover. The dog moves with the herd on the map\n- Live Hais: Mab starts trained (she already follows the herder). Over 15 live years there were no grain-nibbling spells, against 4 in the first 28 years. The Goats row shows the dog minding them, and yearly history gains `dogHerd` hours\n- Watch: when Mab dies, there is a gap until the next herder's dog has learned the herd"
  }
 ]

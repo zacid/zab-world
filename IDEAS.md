@@ -1252,3 +1252,9 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Children climb only on clear or hot days and only in the afternoon; most child afternoons are still plain wandering (idle ~60%).
   - A favourite climbing tree could be spared by the woodcutters, or a felled one mourned by the children; a rope swing later.
   - A child up a tree could be the first to see a wreck, a sail or a wolf at the wood edge (ties to the watch).
+- The herd dog is done (SIM_VERSION 119; w.goats dg/dh/yd/df/dt, dog hd; DOG_HERD, DOG_HOLD, herdDog/dogHerdTold in sim.js; yearly `dogHerd`;
+  `scripts/_dogherdprobe.mjs [years] [seed|live]`). Only one dog knows the herd at a time, so its death leaves a gap. Answers it invites:
+  - A young dog learns from the old one (hours out with the herd dog count too), so the work passes down the line.
+  - A trained herd dog lets the goats graze farther (GOAT_REACH up) and barks at the pen on wolf nights even when the herder sleeps elsewhere.
+  - A child herder who goes off to climb trees or wade leaves the herd to the dog; a bold child could skip herding more often.
+  - A byname for a dog that keeps the herd many seasons, told in a longest-night tale.
