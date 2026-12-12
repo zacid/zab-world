@@ -116,6 +116,7 @@ function doingNow(p) {
   if (p.task && p.task.k === 'wreck' && WC) return WC.st === 'carry' ? `carrying ${WC.nm} up from the ${WC.side} beach` : p.x === p.px && p.y === p.py ? 'kneeling over the stranger in the surf' : `running down to the wreck on the ${WC.side} beach`;
   const lw = p.lh != null && S.lodgedWith(w, p);
   if (lw && (p.asleep || !p.task || p.task.k === 'idle')) return p.asleep ? `asleep at ${lw}'s house, carried out of a fever house` : `playing by ${lw}'s door until the fever is gone from home`;
+  if (p.asleep && S.benchTonight(w, S.clock(w.t)) && w.bench.ids.includes(p.id)) return a < 6 ? 'asleep on the hall benches by the long fire, out of the bitter cold' : a >= 14 && a < 60 ? 'asleep in the hall with the little one, by the long fire' : 'dozing on the hall benches by the long fire, out of the bitter cold';
   if (p.asleep) return 'asleep at home';
   if (S.childbedNow(w, p)) return `abed after a hard birth${p.tend != null && p.tend >= S.clock(w.t).day - 1 && w.heal ? `, ${w.heal.nm} sitting with her` : ', pale and feverish'}`;
   if (p.nk != null && a < 1) { const o = p.nk >= 0 && w.people.find((q) => q.id === p.nk); return o ? `a motherless baby, at ${o.name}'s breast with her own` : p.nk === S.CB_GOAT ? "a motherless baby, fed goat's milk off a rag" : 'a motherless baby, fed a thin pap off a finger'; }
@@ -491,6 +492,16 @@ function drawHall(now) {
   if (!St) return null;
   const X = St.hx * TILE, Y = St.hy * TILE, lc = S.clock(Math.max(0, w.t - 1));
   const full = S.hallBuilt(w) && (S.taleNow(w, lc) || S.wakeNow(w, lc)); // the longest night, or a wake
+  const bench = !full && S.hallBuilt(w) && S.benchTonight(w, lc) && (lc.hour >= 20 || lc.hour < 7); // a bitter night: the frail asleep by the banked fire
+  if (bench) { // a low red glow in the shutters, a thin steady smoke
+    const f = Math.floor(now / 900) % 2, glow = ['#c8642a', '#b0522a'];
+    for (const wx of [4, 5, 10, 11]) px(sc, X + wx, Y + 5, glow[(f + (wx >> 2)) % 2]);
+    px(sc, X + 7, Y + 7, 'rgba(220,120,60,0.18)', 2, 1);
+    for (let i = 0; i < 3; i++) {
+      const life = 3600, t = ((now + i * 1200) % life) / life;
+      px(sc, X + 7 + Math.round(Math.sin(now / 900 + i) * t * 1.5), Y - Math.round(t * 7), `rgba(180,180,180,${(0.4 * (1 - t)).toFixed(2)})`);
+    }
+  }
   if (full) {
     const f = Math.floor(now / 170) % 3, glow = ['#ffcf6a', '#f5a640', '#ffe08a'];
     for (const wx of [4, 5, 10, 11]) px(sc, X + wx, Y + 5, glow[(f + wx) % 3]);
@@ -500,7 +511,7 @@ function drawHall(now) {
       px(sc, X + 7 + Math.round(Math.sin(now / 700 + i) * t * 2), Y - Math.round(t * 9), `rgba(190,190,190,${(0.5 * (1 - t)).toFixed(2)})`);
     }
   }
-  return { hall: true, full, x: St.hx + 1, y: St.hy + 0.5 };
+  return { hall: true, full, bench, x: St.hx + 1, y: St.hy + 0.5 };
 }
 function drawPath(x, y, X, Y, v, pal) {
   const dirt = pal.snow ? '#a1998c' : '#6f5a3e', edge = pal.snow ? '#b3ada3' : '#7f6a4a', stone = pal.snow ? '#8d8579' : '#8f8170';
@@ -2574,8 +2585,8 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.hall) {
       const H = S.streetSummary(w);
-      tip.innerHTML = H.hall ? `<b>The hall</b><br>${H.inHall ? `<span class="fest">the longest night: ${H.inHall} inside round the long fire</span>` : H.wake ? `<span class="bad">the wake for ${esc(H.wake.nm.join(' and '))}: ${H.wake.n} sitting up</span>` : 'room for the whole island under one roof'}<br>` +
-          `<span class="m">${H.nt} longest ${H.nt === 1 ? 'night' : 'nights'} kept here${H.nc ? ` · ${H.nc} ${H.nc === 1 ? 'quarrel' : 'quarrels'} ended at its fire` : ''}${H.nw ? ` · ${H.nw} ${H.nw === 1 ? 'wake' : 'wakes'}${H.wl && !H.wake ? `, the last for ${esc(H.wl.nm)} in year ${H.wl.y}` : ''}` : ''} · ${H.houses} houses along the street${H.nm ? ` · paced out by ${esc(H.nm)}` : ''}</span>`
+      tip.innerHTML = H.hall ? `<b>The hall</b><br>${H.inHall ? `<span class="fest">the longest night: ${H.inHall} inside round the long fire</span>` : H.wake ? `<span class="bad">the wake for ${esc(H.wake.nm.join(' and '))}: ${H.wake.n} sitting up</span>` : H.bed ? `<span class="fest">a bitter night: ${H.bed} of the small and the old asleep by the banked fire</span>` : 'room for the whole island under one roof'}<br>` +
+          `<span class="m">${H.nt} longest ${H.nt === 1 ? 'night' : 'nights'} kept here${H.bn ? ` · ${H.bn} bitter ${H.bn === 1 ? 'night' : 'nights'} the frail slept here` : ''}${H.nc ? ` · ${H.nc} ${H.nc === 1 ? 'quarrel' : 'quarrels'} ended at its fire` : ''}${H.nw ? ` · ${H.nw} ${H.nw === 1 ? 'wake' : 'wakes'}${H.wl && !H.wake ? `, the last for ${esc(H.wl.nm)} in year ${H.wl.y}` : ''}` : ''} · ${H.houses} houses along the street${H.nm ? ` · paced out by ${esc(H.nm)}` : ''}</span>`
         : `<b>Hall plot</b><br>${H.hp ? `going up · ${H.work}% done` : 'staked out; waiting for timber'}<br><span class="m">a long hall for the longest night · street ${H.n}/${H.len} laid</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.pan) {
@@ -3627,8 +3638,8 @@ function updatePanels() {
       const fw = low ? `<span class="bad">${Yd.firewood.toLocaleString()} firewood</span>` : `${Yd.firewood.toLocaleString()} firewood`;
       return `${s.timber.toLocaleString()} <span class="m">seasoned · ${Yd.green.toLocaleString()} green · ${fw}${Yd.timberBurnt && s.season === 'Winter' && low ? ' · timber on the hearths' : ''}${Yd.fire ? ` · <span class="bad">the woodyard is burning · ${Yd.fire.beating} fighting it</span>` : Yd.shed != null && Yd.shed < 100 ? ` · <span class="fest">woodshed going up, ${Yd.shed}%</span>` : ''}</span>`;
     })()],
-    ['house', 'Houses', `${s.houses}${s.roofsDown ? ` <span class="m">(${s.roofsDown} roofless)</span>` : ''}${s.street ? (({ houses, n, len, hall, hp, work, building, inHall, wake, nw }) =>
-      ` <span class="m">· ${houses} along the street${n < len ? ` (${n}/${len} laid)` : ''} · ${hall ? `hall${nw ? `, ${nw} ${nw === 1 ? 'wake' : 'wakes'}` : ''}` : hp ? `hall ${work}%` : 'hall plot staked'}</span>${building ? ` <span class="fest">${building} at work on the ${n < len ? 'street' : 'hall'}</span>` : ''}${inHall ? ` <span class="fest">${inHall} in the hall</span>` : ''}${wake ? ` <span class="bad">wake for ${esc(wake.nm.join(' and '))}: ${wake.n} in the hall</span>` : ''}`)(s.street) : ''}`],
+    ['house', 'Houses', `${s.houses}${s.roofsDown ? ` <span class="m">(${s.roofsDown} roofless)</span>` : ''}${s.street ? (({ houses, n, len, hall, hp, work, building, inHall, wake, nw, bed }) =>
+      ` <span class="m">· ${houses} along the street${n < len ? ` (${n}/${len} laid)` : ''} · ${hall ? `hall${nw ? `, ${nw} ${nw === 1 ? 'wake' : 'wakes'}` : ''}` : hp ? `hall ${work}%` : 'hall plot staked'}</span>${building ? ` <span class="fest">${building} at work on the ${n < len ? 'street' : 'hall'}</span>` : ''}${inHall ? ` <span class="fest">${inHall} in the hall</span>` : ''}${bed && !inHall ? ` <span class="fest">${bed} frail asleep in the hall</span>` : ''}${wake ? ` <span class="bad">wake for ${esc(wake.nm.join(' and '))}: ${wake.n} in the hall</span>` : ''}`)(s.street) : ''}`],
     ['field', 'Fields', s.fencing ? `${s.fields} <span class="m">(${s.fenced} fenced${s.hedging ? ` · ${s.hedges} hedged, ${s.hedgesGrown} grown${s.hedgesGappy ? `, ${s.hedgesGappy} gappy` : ''}${s.hedgesLaid ? `, ${s.hedgesLaid} laid` : ''}` : ''})</span>${s.layingNow ? ` <span class="fest">${s.layingNow} laying old hedges</span>` : ''}${s.hedgeGapYear ? ` <span class="bad">${s.hedgeGapYear} ${s.hedgeGapYear === 1 ? 'field' : 'fields'} rooted through old hedges this year</span>` : ''}${laidRow(s)}` : s.fields + laidRow(s)],
     ...(s.muck ? [['muck', 'Muck', `${s.mucking ? `<span class="fest">${s.mucking} forking muck</span> · ` : ''}${s.wracking ? `<span class="fest">${s.wracking} carrying storm weed</span> · ` : ''}${s.leaGrazing ? '<span class="fest">goats on the clover</span> · ' : ''}${s.mucked} <span class="m">${s.mucked === 1 ? 'field' : 'fields'} mucked${s.weeded ? ` (${s.weeded} with weed)` : ''} · heap for ${s.muckHeap} more${s.wrackOn ? `, weed on the strand for ${s.wrackOn}` : ''} · soil ${s.soil}%${s.soilTired ? `, ${s.soilTired} tired` : ''}${s.lea ? ` · ${s.leaNow ? `${s.leaNow} resting under clover, ` : ''}${s.leaEver} rested in all (+${s.leaBack} soil${s.leaDung ? `, ${s.leaDung} of it goat dung` : ''})${s.leaGrazed ? `, ${s.leaGrazedYear ? `${s.leaGrazedYear.toLocaleString()} goat-days on the clover this year` : 'grazed by the goats'}${s.leaMilk ? ` for ${s.leaMilk.toLocaleString()} more milk in all` : ''}` : ''}` : ''} · ${s.muckGrainYear.toLocaleString()} more grain this year, ${s.muckGrain.toLocaleString()} in all</span>`]] : []),
     ...(s.frosts ? [['frost', 'Frost', `${s.frostBlack ? `<span class="bad">${s.frostBlack} ${s.frostBlack === 1 ? 'field' : 'fields'} frost-black</span> · ` : ''}<span class="m">${s.frosts} late ${s.frosts === 1 ? 'frost' : 'frosts'} · ${s.frostKilled.toLocaleString()} fields killed · last ${when(w.frost.last)}</span>`]] : []),
@@ -3766,7 +3777,7 @@ function yearText(h, now) {
     ['weather', [
       n(h.storms, 'storm day', 'storm days'), n(h.fog, 'fog day', 'fog days'), n(h.dry, 'day the spring ran dry', 'days the spring ran dry') + of(h.dry, n(h.thirst, 'thirsty', 'thirsty')),
       n(h.squalls, 'squall at sea', 'squalls at sea'), n(h.tides, 'storm tide', 'storm tides') + of(h.tides, n(h.salted, 'field salted', 'fields salted')),
-      n(h.held, 'roof held by the storm stones', 'roofs held by the storm stones'), n(h.burnt, 'acre burnt by wildfire', 'acres burnt by wildfire'), n(h.bows, 'rainbow', 'rainbows'),
+      n(h.held, 'roof held by the storm stones', 'roofs held by the storm stones'), n(h.hallNights, 'bitter night the frail slept in the hall', 'bitter nights the frail slept in the hall'), n(h.burnt, 'acre burnt by wildfire', 'acres burnt by wildfire'), n(h.bows, 'rainbow', 'rainbows'),
     ]],
     ['fields', [
       `${(h.harvest || 0).toLocaleString()} grain harvested${now && !h.harvest ? ' (not in yet)' : ''}`, n(h.flattened, 'field flattened', 'fields flattened') + of(h.flattened, g(h.laidGrain, 'grain cut where it lay')),

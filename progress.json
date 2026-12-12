@@ -698,5 +698,10 @@
   "at": "2026-12-12T13:17:43.816Z",
   "title": "Add a salt pan by the jetty so salt lasts past winter",
   "body": "- Develop, SIM_VERSION 125 (new tech `saltpan`; w.pan; PAN_* and panDay/panTask/panDone/panSanded/panSummary in sim.js; task kind 'pan', key sp; yearly `saltMade`).\n- Far-isle salt came only with summer boats and ran out every winter, so spoilage went back to full rate each spring. The first clear spring day with no salt left, the trader finds a dried rock pool and a clay-lined pan is dug on the sand by the jetty.\n- Spring tides (new and full moon) fill it; dry days crust it (faster in summer heat); rain thins the brine or melts a crust left lying; a storm tide buries it in sand and it must be dug out again. Each crust is raked into 1 basket in the jetty store.\n- Live probe: learned in Y29 spring, ~8-10 baskets a year, and spring salt holds at 2-4 baskets instead of 0. Shown on the map, in a hover tip and in the Jetty row.\n- Watch: whether the boats still sell as much salt (the trader still buys up to the old keep), and the spring gap in years with few boats."
+ },
+ {
+  "at": "2026-12-12T18:14:21.517Z",
+  "title": "Sleep the frail in the hall on bitter winter nights",
+  "body": "- Refine, SIM_VERSION 126 (w.bench; BENCH_* and benchHour/benchBed/coldLost in sim.js; benchTonight exported). No new tech.\n- On a bitter winter evening, once the hall stands and the cold has killed someone, under-6s, mothers of babies and over-60s sleep by the hall's long fire. The cold reaches them at 35% of the usual risk, and each night burns 3 firewood\n- The sick, children with whooping cough and children lodged out of a fever house stay at home. The healer (or the eldest) thinks of it first\n- Live Hais: the milestone comes this winter, then 10-27 hall nights a winter. Under-6 cold deaths over 25 years fell from 3 to 1\n- On screen: a low red glow and thin smoke in the hall on those nights, a line on the hall tooltip and the Houses row, \"asleep on the hall benches\" on the follow card, and a History count per year"
  }
 ]

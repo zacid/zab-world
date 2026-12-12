@@ -1307,3 +1307,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Boiling brine over driftwood in a clay pot in autumn and winter (the kiln clay) when the sun is too weak; costs timber.
   - The pan could get its own keeper and a byname ("the Salter"), or children sent down to rake it.
   - Cost: the pan state changes once a day; panTask in pickTask returns early unless a digging spell or a crust is waiting (verify 1282 ms/yr).
+- Bitter nights in the hall are done (SIM_VERSION 126; w.bench {nm, at, n, k, y, yk, yr, d, ids, sp}; BENCH_* and benchHour/benchBed/coldLost in sim.js,
+  benchTonight exported; yearly `hallNights`, `hallSlept`; probes scripts/_benchprobe.mjs [years] [seed|live], scripts/_benchcmp.mjs [years] [seed|live] [old|new]).
+  Only on 'cold' winter days. When the woodyard is bare (stats.cold) there is no wood for the long fire either. Answers it invites:
+  - Houses whose sleepers are all in the hall could skip their own hearth that night (one fire saves wood, the real reason for the custom).
+  - Crowding and disease: a fever or the cough could pass along the benches. The healer keeps the sick out, but someone not yet showing it could get in.
+  - A bench-keeper who sits up feeding the long fire all night (a worker lost the next morning), or an old one telling stories to children who cannot sleep.
+  - The hay ran out 41 days short in Y28 on the live world after the Y26 stack fire; later winters mostly last because the herd is culled to fit.
