@@ -597,7 +597,14 @@ function drawTerrain() {
     // tired soil: the grain stands thin, gaps in the rows and shorter, paler ears (more gaps the more worn)
     const sl = S.soilOf(f), gap = sl < S.SOIL_TIRED ? (S.SOIL_TIRED + 5 - sl) / 40 : 0;
     const thin = (r, k) => gap > 0 && S.hash(f.x * 4 + k, f.y * 4 + r, 59) < gap;
-    if (f.stage === 'planted') {
+    if (f.flat && (f.stage === 'planted' || f.stage === 'ripe')) { // laid by the storm: stalks lying slant across the rows, darker the longer they lie wet
+      const rip = f.stage === 'ripe', spoilt = (f.lost || 0) >= 0.55;
+      const stalk = rip ? (spoilt ? '#8a7a3e' : '#c9a845') : spoilt ? '#6f8a3a' : '#7fae3c', ear = rip ? (spoilt ? '#4a4a2a' : '#e6c14a') : '#9bbf3c';
+      for (let r = 0; r < 4; r++) {
+        const o = (S.hash(f.x * 4, f.y * 4 + r, 61) * 2) | 0;
+        px(tc, X + o, Y + r * 2 + 1, stalk, 5, 1); px(tc, X + o + 5, Y + r * 2, ear, 2, 1);
+      }
+    } else if (f.stage === 'planted') {
       const g = Math.max(1, Math.round(f.growth * 3));
       for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) if (!thin(r, k)) px(tc, X + k * 2, Y + r * 2 + 2 - g, f.growth > 0.7 ? '#9bbf3c' : '#5fae47', 1, g);
     } else if (f.stage === 'ripe') {
@@ -1053,9 +1060,19 @@ function heapAt(mx, my) {
   return x >= r.x - 2 && x <= r.x + r.mw + 2 && y >= r.y - 3 && y <= r.y + r.mh + 3 ? r : null;
 }
 function muckAt(mx, my) { // a mucked or worn field under the pointer
-  if (!w.muck && !w.blaze) return null;
+  if (!w.muck && !w.blaze && !w.laid) return null;
   const x = Math.floor(mx), y = Math.floor(my);
-  return w.fields.find((f) => (f.mk || S.ergotShare(f) > 0 || (f.sl != null && (w.muck || f.sl > 100))) && f.x === x && f.y === y) || null;
+  return w.fields.find((f) => (f.mk || S.ergotShare(f) > 0 || laidUp(f) || (f.sl != null && (w.muck || f.sl > 100))) && f.x === x && f.y === y) || null;
+}
+function laidRow(s) { // the Fields row: storm-laid grain still to be cut, and what cutting it has saved this year
+  return (s.laidNow ? ` <span class="bad">${s.laidNow} laid flat by the storm</span>` : '') + (s.laidYear ? ` <span class="m">· ${s.laidYear.toLocaleString()} grain cut where it lay this year</span>` : '');
+}
+function laidUp(f) { return !!f.flat && (f.stage === 'planted' || f.stage === 'ripe'); }
+function laidTip(f) { // the storm-laid grain under the pointer
+  if (!laidUp(f)) return '';
+  const l = Math.round((f.lost || 0) * 100);
+  return `<br><span class="bad">laid flat by the storm</span> · ${f.stage === 'ripe' ? 'cut where it lies, bent double' : 'still filling, lying in the mud'}` +
+    `<br><span class="m">about ${l}% of it spoilt · each wet day it lies there spoils more${f.stage === 'ripe' ? ', the grain sprouting in the ear' : ''}</span>`;
 }
 function soilWord(sl) { return sl > 100 ? 'rich with ash' : sl >= 97 ? 'in good heart' : sl >= S.SOIL_TIRED ? 'a little worn' : sl >= 75 ? 'tired' : 'worn out'; }
 function drawPen(pal) {
@@ -2726,6 +2743,7 @@ function frame() {
         : best.mk
         ? `<b>${best.wk ? 'Weeded field' : 'Mucked field'}</b><br>${best.stage === 'planted' ? 'the grain comes up thick and dark' : best.stage === 'ripe' ? 'heavy ears, ready to cut' : best.wk ? 'forked over with storm weed from the strand' : 'forked over with muck from the pen'} · soil ${soilWord(sl)}<br><span class="m">${sl}% of full strength, ${best.mk} put back by the ${best.wk ? 'weed' : 'muck'}</span>`
         : `<b>${worn ? 'Tired field' : 'Field'}</b><br>soil ${worn ? `<span class="bad">${soilWord(sl)}</span>` : soilWord(sl)}${best.stage === 'ripe' || best.stage === 'planted' ? (worn ? ' · the grain stands thin' : '') : ''}<br><span class="m">${sl}% of full strength · each harvest takes some out; muck or a rest puts it back</span>`;
+      tip.innerHTML += laidTip(best);
       if (S.ergotShare(best) > 0 && (best.stage === 'ripe' || best.stage === 'planted')) tip.innerHTML += `<br><span class="bad">black spurs among the ears</span> <span class="m">· stood wet ${best.eg} days in the ear · about ${Math.round(S.ergotShare(best) * 100)}% of its grain</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = stoolAt(mx, my)) != null) {
@@ -3558,7 +3576,7 @@ function updatePanels() {
     })()],
     ['house', 'Houses', `${s.houses}${s.roofsDown ? ` <span class="m">(${s.roofsDown} roofless)</span>` : ''}${s.street ? (({ houses, n, len, hall, hp, work, building, inHall, wake, nw }) =>
       ` <span class="m">· ${houses} along the street${n < len ? ` (${n}/${len} laid)` : ''} · ${hall ? `hall${nw ? `, ${nw} ${nw === 1 ? 'wake' : 'wakes'}` : ''}` : hp ? `hall ${work}%` : 'hall plot staked'}</span>${building ? ` <span class="fest">${building} at work on the ${n < len ? 'street' : 'hall'}</span>` : ''}${inHall ? ` <span class="fest">${inHall} in the hall</span>` : ''}${wake ? ` <span class="bad">wake for ${esc(wake.nm.join(' and '))}: ${wake.n} in the hall</span>` : ''}`)(s.street) : ''}`],
-    ['field', 'Fields', s.fencing ? `${s.fields} <span class="m">(${s.fenced} fenced${s.hedging ? ` · ${s.hedges} hedged, ${s.hedgesGrown} grown${s.hedgesGappy ? `, ${s.hedgesGappy} gappy` : ''}${s.hedgesLaid ? `, ${s.hedgesLaid} laid` : ''}` : ''})</span>${s.layingNow ? ` <span class="fest">${s.layingNow} laying old hedges</span>` : ''}${s.hedgeGapYear ? ` <span class="bad">${s.hedgeGapYear} ${s.hedgeGapYear === 1 ? 'field' : 'fields'} rooted through old hedges this year</span>` : ''}` : s.fields],
+    ['field', 'Fields', s.fencing ? `${s.fields} <span class="m">(${s.fenced} fenced${s.hedging ? ` · ${s.hedges} hedged, ${s.hedgesGrown} grown${s.hedgesGappy ? `, ${s.hedgesGappy} gappy` : ''}${s.hedgesLaid ? `, ${s.hedgesLaid} laid` : ''}` : ''})</span>${s.layingNow ? ` <span class="fest">${s.layingNow} laying old hedges</span>` : ''}${s.hedgeGapYear ? ` <span class="bad">${s.hedgeGapYear} ${s.hedgeGapYear === 1 ? 'field' : 'fields'} rooted through old hedges this year</span>` : ''}${laidRow(s)}` : s.fields + laidRow(s)],
     ...(s.muck ? [['muck', 'Muck', `${s.mucking ? `<span class="fest">${s.mucking} forking muck</span> · ` : ''}${s.wracking ? `<span class="fest">${s.wracking} carrying storm weed</span> · ` : ''}${s.leaGrazing ? '<span class="fest">goats on the clover</span> · ' : ''}${s.mucked} <span class="m">${s.mucked === 1 ? 'field' : 'fields'} mucked${s.weeded ? ` (${s.weeded} with weed)` : ''} · heap for ${s.muckHeap} more${s.wrackOn ? `, weed on the strand for ${s.wrackOn}` : ''} · soil ${s.soil}%${s.soilTired ? `, ${s.soilTired} tired` : ''}${s.lea ? ` · ${s.leaNow ? `${s.leaNow} resting under clover, ` : ''}${s.leaEver} rested in all (+${s.leaBack} soil${s.leaDung ? `, ${s.leaDung} of it goat dung` : ''})${s.leaGrazed ? `, ${s.leaGrazedYear ? `${s.leaGrazedYear.toLocaleString()} goat-days on the clover this year` : 'grazed by the goats'}${s.leaMilk ? ` for ${s.leaMilk.toLocaleString()} more milk in all` : ''}` : ''}` : ''} · ${s.muckGrainYear.toLocaleString()} more grain this year, ${s.muckGrain.toLocaleString()} in all</span>`]] : []),
     ...(s.frosts ? [['frost', 'Frost', `${s.frostBlack ? `<span class="bad">${s.frostBlack} ${s.frostBlack === 1 ? 'field' : 'fields'} frost-black</span> · ` : ''}<span class="m">${s.frosts} late ${s.frosts === 1 ? 'frost' : 'frosts'} · ${s.frostKilled.toLocaleString()} fields killed · last ${when(w.frost.last)}</span>`]] : []),
     ...(s.surges ? [['tide', 'Storm tides', `${s.surgeNow ? '<span class="bad">the sea is over the low ground</span> · ' : ''}${s.saltNow ? `<span class="bad">${s.saltNow} ${s.saltNow === 1 ? 'field' : 'fields'} salted</span> · ` : ''}<span class="m">${s.surges} ${s.surges === 1 ? 'tide' : 'tides'} over the low ground · ${s.saltEver.toLocaleString()} fields drowned${s.surgeBoats ? ` · ${s.surgeBoats} ${s.surgeBoats === 1 ? 'dugout' : 'dugouts'} lost` : ''} · ${s.surgeWood.toLocaleString()} driftwood · last ${when(w.surge.last)}</span>`]] : []),
@@ -3698,7 +3716,8 @@ function yearText(h, now) {
       n(h.held, 'roof held by the storm stones', 'roofs held by the storm stones'), n(h.burnt, 'acre burnt by wildfire', 'acres burnt by wildfire'), n(h.bows, 'rainbow', 'rainbows'),
     ]],
     ['fields', [
-      `${(h.harvest || 0).toLocaleString()} grain harvested${now && !h.harvest ? ' (not in yet)' : ''}`, n(h.flattened, 'field flattened', 'fields flattened'),
+      `${(h.harvest || 0).toLocaleString()} grain harvested${now && !h.harvest ? ' (not in yet)' : ''}`, n(h.flattened, 'field flattened', 'fields flattened') + of(h.flattened, g(h.laidGrain, 'grain cut where it lay')),
+      bad(n(h.laidRot, 'laid field rotted in the wet', 'laid fields rotted in the wet')),
       n(h.frosted, 'field killed by late frost', 'fields killed by late frost') + of(h.frosted, n(h.smudged, 'saved by smudge fires', 'saved by smudge fires')),
       n(h.rusted, 'field spotted with rust', 'fields spotted with rust') + of(h.rusted, n(h.rogued, 'pulled clean', 'pulled clean')),
       n(h.mucked, 'field mucked', 'fields mucked') + of(h.mucked, g(h.muckGrain, 'more grain')), n(h.weed, 'basket of storm weed carried up', 'baskets of storm weed carried up'),

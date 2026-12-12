@@ -1258,3 +1258,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A trained herd dog lets the goats graze farther (GOAT_REACH up) and barks at the pen on wolf nights even when the herder sleeps elsewhere.
   - A child herder who goes off to climb trees or wade leaves the herd to the dog; a bold child could skip herding more often.
   - A byname for a dog that keeps the herd many seasons, told in a longest-night tale.
+- Laid grain is done (SIM_VERSION 120; w.laid {n, g, y, yg, r, yr, nm, at}, f.flat now also marks a laid planted/ripe field; LAID_* in sim.js;
+  layDown/laidWet/learnLaid, laidNow exported; yearly `laidGrain`, `laidRot`; probe scripts/_laidprobe.mjs [years] [seed|live]).
+  Laid fields are reaped in plain nearest-first order. Answers it invites:
+  - Reap the laid fields first after a storm, while the rain holds off (the sky reader could call "cut the laid ones before the rain").
+  - Staking or a shorter, stiffer grain off the far isle's boat would stop the laying itself; mucked fields with rich soil could lay more often (real lodging).
+  - Laid grain that sprouted could go to the pigs or the brewer (sprouted grain is half-way to malt) instead of being dug back in.
+  - Rooks and boars could go for laid fields first (the ears are on the ground).
