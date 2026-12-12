@@ -1282,3 +1282,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Newborn and small-child deaths still come mostly from winter cold and fever (live probe: 43 of 87 deaths in 30 years were under 6).
     A warm lying-in corner by the hearth in winter could tie to the firewood yard.
   - A healer with many births could earn a byname ('the Midwife') and a longest-night tale about the hardest birth she turned.
+- Fever houses are done (SIM_VERSION 123; w.lodge {at, nm, on, n, k, c, y, yk}, p.lh lodging house id; LODGE_* and lodgeDay/lodgeHost/lodgeHome
+  in sim.js; yearly `lodged`, `lodgedWell`; probe scripts/_why.mjs [years] tallies live deaths by cause and age band). Answers it invites:
+  - Babies under 1 stay with the mother and still die of fever most ("fell into a fever one night" in quietDeath is INFANT_RISK, not the
+    fever itself). A wet nurse or grandmother could take a baby out too if the mother is the one who is sick.
+  - The same rule could serve the whooping cough (it passes in the house as well), but the cough also spreads where children play.
+  - A house that takes children in often could be remembered ("Fenfen's house, where the little ones go"); a grandmother who catches
+    the fever from a lodger would be a sad story worth a line.
+  - Winter cold is now the biggest killer of 1-5 year olds on the live probe (4 in 30 years); a warm corner by the hearth for the small
+    ones on bitter nights would tie to the firewood yard.
