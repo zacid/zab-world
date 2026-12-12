@@ -1245,3 +1245,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - "fell from a tree at the edge of the woods" (ages 6-13) is just text over the base daily risk, yet it is the top cause for that age
     on the live probe (7 of 95 deaths in 30 years). Tie it to children playing by the woods, or lower the base risk for children.
 - The longest night now names the year's dead. Chronicle quotes in the tales are still bare first sentences out of context; tales could prefer "firsts" (first bear, first fire) and tell them whole. Also many years lose 3-5 babies/children to fever; the yearly naming makes that visible and a later visit could look at infant care in winter.
+
+- Tree climbing is done (SIM_VERSION 118; w.climb n f b d yf yb yd y sh ln lt lk; climbOk/climbToday/climbTask/climbDone, KID_RISK, CLIMB_*; temper cause 'l';
+  yearly fell/broke; probe scripts/_climbprobe.mjs [years] [seed|live], scripts/_kidtasks.mjs tallies child tasks at 15:00). Answers it invites:
+  - A broken arm is bound by a parent in text only; the healer (w.heal) could set it and shorten the 14 days.
+  - Children climb only on clear or hot days and only in the afternoon; most child afternoons are still plain wandering (idle ~60%).
+  - A favourite climbing tree could be spared by the woodcutters, or a felled one mourned by the children; a rope swing later.
+  - A child up a tree could be the first to see a wreck, a sail or a wolf at the wood edge (ties to the watch).

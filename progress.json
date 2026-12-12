@@ -658,5 +658,10 @@
   "at": "2026-12-11T23:43:59.899Z",
   "title": "Give coughing children honey and thyme from the healer",
   "body": "- Once the whooping cough has killed a child, the healer remembers it when the cough next comes back (live Hais: ~Y31)\n- Each day, coughing children aged 1-5 get honey and thyme (risk x0.45) while honey is in store; babies under 1, and everyone once the honey is gone, get thyme steam (x0.65)\n- One honey or herb bundle lasts 4 child-days; uses ~100 honey per outbreak, so mead and honey dressings now compete for it\n- Shown in the People row, on the follow card and in History (sickness); SIM_VERSION 117 adds the new w.cough fields\n- Live probe to Y58: 10 children dead of the cough in all, against 14 without it"
+ },
+ {
+  "at": "2026-12-12T00:20:14.914Z",
+  "title": "Let children climb trees and sometimes fall",
+  "body": "- Children 7-13 climb trees at the wood's edge on fine afternoons, spring to autumn; bold ones go most days and higher, timid ones never\n- A fall is usually a bruise (4 days in), a quarter are broken arms (14 days, can turn a bold child timid), about 1 in 14 kill\n- \"Fell from a tree\" was only a label on the random daily risk; that share of a child's base risk (0.00003 -> 0.00002) now comes from real climbs\n- New \"Trees\" row under Folk, a child sprite up in the branches, and falls/broken arms in the History year line\n- Watch: ~0.7 falls a year at Hais's size; a death every ten years or so"
  }
 ]

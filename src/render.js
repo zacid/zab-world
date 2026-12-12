@@ -172,6 +172,7 @@ function doingNow(p) {
     const m = p.task.o != null && w.snow && w.snow.men.find((o) => o.id === p.task.o);
     return m ? (m.s >= 2 ? "rolling a snowman's head" : 'rolling a snowman') : 'throwing snowballs';
   }
+  if (p.task && p.task.k === 'climb') return p.x === p.px && p.y === p.py ? (p.id + Math.floor(w.t / 2)) % 3 ? 'up a tree at the edge of the woods' : 'sitting astride a high branch, looking out over the island' : 'running off to climb the trees';
   if (p.task && p.task.k === 'wade') return p.x === p.px && p.y === p.py ? (p.id + Math.floor(w.t / 2)) % 3 ? 'paddling in the shallows' : 'feeling for cockles with their toes' : 'running down to the shallows';
   if (p.task && p.task.k === 'stone') {
     const C = w.stones && w.stones.cur, still = p.x === p.px && p.y === p.py;
@@ -2262,6 +2263,17 @@ function frame() {
       const g = Math.floor(now / 900 + p.id * 1.3) % 5;
       px(sc, X + 3, Y + (g === 0 ? 0 : 1), ALE_CUP_COL, 1, 2); if (g === 0) px(sc, X + 3, Y - 1, ALE_FROTH);
     }
+    if (age < 14 && p.task && p.task.k === 'climb' && !moving) { // up in the crown of the tree: head and shirt among the leaves, legs dangling, now and then a hand up to the next branch
+      const g = Math.floor(now / 520 + p.id * 5) % 6, high = p.tm === 'b' ? 2 : 0;
+      const CX = sub((x + p.task.dx * 0.85) * TILE) - 1, CY = sub((y + p.task.dy * 0.85) * TILE) - 6 - high - (g === 3 ? 1 : 0);
+      px(sc, CX - 1, CY + 3, '#6e4c2e', 5, 1); // the branch
+      px(sc, CX + 1, CY + 1, '#f1c9a5'); px(sc, CX, CY + 2, '#f4f4f4', 3, 1);
+      px(sc, CX + (g % 2), CY + 4, '#555'); px(sc, CX + 2 - (g % 2), CY + 4, '#555'); // legs swinging
+      if (g === 2 || g === 3) px(sc, CX + ((p.id & 1) ? 3 : -1), CY, '#f1c9a5'); // reaching up
+      if (g === 5) px(sc, CX + ((p.id & 1) ? -2 : 4), CY + 1, '#4f8f3a'); // a shaken leaf
+      shown.push({ p, x, y });
+      continue;
+    }
     if (age < 14 && p.task && p.task.k === 'wade' && !moving) { // knee-deep in the surf, a ring of foam round the legs, now and then a splash
       const WX = sub((x + p.task.dx * 0.55) * TILE) - 1, WY = sub((y + p.task.dy * 0.55) * TILE) - 3;
       const g = Math.floor(now / 330 + p.id * 3) % 6, bend = g === 4; // bent double over a cockle
@@ -3492,7 +3504,7 @@ const RES_GROUPS = [
   ['Fields', ['muck', 'frost', 'tide', 'rust', 'rogue', 'spur', 'smudge', 'rook', 'rat']],
   ['Beasts', ['wild', 'lone', 'bear', 'hunt', 'goat', 'dog']],
   ['Sea & sky', ['canoe', 'squall', 'seal', 'whale', 'wreck', 'wade', 'isle', 'jetty', 'raid', 'watch', 'moon', 'lore', 'fogl', 'bow', 'horn', 'blaze']],
-  ['Folk', ['trade', 'by', 'race', 'tale', 'stones', 'grave']],
+  ['Folk', ['trade', 'by', 'race', 'climb', 'tale', 'stones', 'grave']],
 ];
 const RES_KEY = 'island.stats';
 let resOpen = (() => { try { return localStorage.getItem(RES_KEY) === 'open'; } catch { return false; } })();
@@ -3606,6 +3618,7 @@ function updatePanels() {
     ...(s.jobs ? [['trade', 'Trades', `${Object.keys(S.JOBS).filter((k) => s.jobs.have[k]).map((k) => `${s.jobs.have[k]} ${s.jobs.have[k] === 1 ? S.JOBS[k].who : S.JOBS[k].many}`).join(' · ')}${s.jobs.skilled ? ` <span class="m">(${s.jobs.skilled} skilled)</span>` : ''}${s.thatching ? ` <span class="fest">${s.thatching} on the roofs, thatching</span>` : ''}`]] : []),
     ...(named.length ? [['by', 'Named', `<span class="by">${named.map((p) => esc(p.name + ' ' + S.byname(p))).join(' · ')}</span>`]] : []),
     ...(s.race || s.racing ? [['race', 'Race', `${s.racing ? `<span class="fest">${s.racing} out to the stake and back</span> · ` : s.raceWin ? `<span class="fest">${esc(s.raceWin)} in the oak wreath</span> · ` : ''}<span class="m">${s.races} run at midsummer${s.raceLast ? ` · last won by ${esc(s.raceLast.nm)}, ${s.raceLast.a}, in year ${s.raceLast.y}` : ''}</span>`]] : []),
+    ...(s.climbs ? [['climb', 'Trees', `${s.climbing ? `<span class="fest">${s.climbing} ${s.climbing === 1 ? 'child' : 'children'} up the trees</span> · ` : ''}${s.climbLast && w.t - s.climbLast.t < 3 * S.TICKS_PER_DAY ? `<span class="bad">${esc(s.climbLast.nm)} ${['fell', 'broke an arm', 'was killed in a fall'][s.climbLast.k]}</span> · ` : ''}<span class="m">${s.climbYear} ${s.climbYear === 1 ? 'fall' : 'falls'} this year · ${s.climbFalls} in all${s.climbBroken ? ` · ${s.climbBroken} broken ${s.climbBroken === 1 ? 'arm' : 'arms'}` : ''}${s.climbLost ? ` · ${s.climbLost} killed` : ''}</span>`]] : []),
     ...(s.tales ? [['tale', 'Tales', `${s.tales} <span class="m">told on the longest night${w.tale.lore ? ' · the children heed the fog' : ''}</span>`]] : []),
     ...(s.stones ? [['stones', 'Stones', `${s.stoneHauling ? `<span class="fest">${s.stoneHauling} on the ropes, the stone for ${esc(s.stoneHaul)}</span> · ` : ''}${s.vigilNow ? `<span class="fest">${esc(s.vigilNow)} sitting the night out</span> · ` : ''}${s.stonesUp} <span class="m">of ${S.STONE_RING.length} standing${s.stoneHaul && !s.stoneHauling ? ` · the stone for ${esc(s.stoneHaul)} is on its way` : ''}${s.stoneFeet ? ` · ${s.stoneFeet} ${s.stoneFeet === 1 ? 'foot' : 'feet'} crushed` : ''}${s.vigil ? ` · ${s.vigilSat} grown by a night there${s.vigilRan ? `, ${s.vigilRan} ran home` : ''}` : ''}</span>${s.vigilShy.length ? ` <span class="m">·</span> ${esc(s.vigilShy.join(', '))} <span class="m">must sit it again</span>` : ''}`]] : []),
     ...(w.yard ? [['grave', 'Graves', `${s.lying} <span class="m">in the burying ground</span>`]] : []),
@@ -3673,6 +3686,7 @@ function yearText(h, now) {
       n(h.joined, 'couple brought under one roof', 'couples brought under one roof'), n(h.fostered, 'child fostered', 'children fostered'),
       n(h.tempers, 'temper changed', 'tempers changed'), n(h.spats, 'spat between neighbours', 'spats between neighbours') + of(h.spats, n(h.fights, 'came to blows', 'came to blows')),
       n(h.lost, 'search in the fog', 'searches in the fog'), n(h.snowmen, 'snowman', 'snowmen'),
+      n(h.fell, 'child fell from a tree', 'children fell from trees') + of(h.fell, n(h.broke, 'broke an arm', 'broke an arm')),
     ]],
     ['sickness', [
       h.sick && `${h.sick} fell sick with fever`, h.coughs && `${h.coughs} coughing${of(h.coughs, bad(n(h.coughDied, 'died', 'died')))}`,

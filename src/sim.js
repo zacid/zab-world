@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 117;
+export const SIM_VERSION = 118;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -725,7 +725,7 @@ export function genesis(seed, epoch) {
     beasts: [], fauna: null, fest: { y: 0, on: -1, n: 0, k: 0 }, tale: null,
     fever: { k: 0, n: 0, d: 0, all: 0 }, ergot: null, temper: { n: 0, y: 0, k: [] },
     wear: new Array(MAP * MAP).fill(0),
-    graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, smudge: null, moon: null, rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, surge: null, ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, mkt: null, street: null, jobs: null, pigs: null, roll: [],
+    graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, climb: climbShape(), smudge: null, moon: null, rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, surge: null, ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, mkt: null, street: null, jobs: null, pigs: null, roll: [],
   };
   // name the island
   let nm = '';
@@ -985,7 +985,7 @@ export const GL_OUT = ['e', 'r', 't', 'a', 'x', 'g', 's', 'd', 'b'];
 // One year's line in the History: written at New Year for the year just gone, and asked for by the History panel
 // (read-only) for the year still running, so its strips can show a column that fills in as the days pass.
 export function yearRow(w, y) {
-  return { y, pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}) } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
+  return { y, pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0 } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}) } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
 }
 function gl(w, k, n) {
   const L = w.stats.gl;
@@ -5378,7 +5378,7 @@ function stepUp(w, p, shy, q) {
   if (F.sh === shy.id) return;
   F.sh = shy.id;
   const place = q === 'boar' ? 'the wallow' : q === 'lone' ? `where ${(w.lone && w.lone.cur && w.lone.cur.nm) || 'the lone wolf'} lies up` : 'the den';
-  const why = shy.tw && shy.tw[2] === 'f' ? `since ${pron(shy)} was mauled in year ${shy.tw[1]}` : 'and has never had the stomach for it';
+  const why = shy.tw && shy.tw[2] === 'l' ? `since ${pron(shy)} fell from the oak in year ${shy.tw[1]}` : shy.tw && shy.tw[2] === 'f' ? `since ${pron(shy)} was mauled in year ${shy.tw[1]}` : 'and has never had the stomach for it';
   const text = `${shy.name} is ${w.name}'s hunter, but will not go near ${place} ${why}. ${p.name}, who is afraid of nothing, takes the ash spear down from the rafters instead.`;
   if (first) milestone(w, `${text} From now on, when the one whose work it is cannot face the den, the boldest on ${w.name} goes in ${poss(shy)} place.`);
   else log(w, text, 'info');
@@ -5683,7 +5683,7 @@ const TEMPER_OLD = 0.08;     // a year, quick temper past TEMPER_OLD_AGE
 const TEMPER_OLD_AGE = 50;
 const TEMPER_HEAL = 0.1;     // a year, chance a temper soured by grief comes back to what it was (from the 2nd year on)
 const TEMPER_HEAL_KIN = 2.5; // x that with a partner under the same roof, or a child born since the loss
-const TEMPER_WHY = { f: 'mauled by a beast', r: 'the fright wore off', g: 'soured by grief', n: 'earned a name', m: 'years beside a calmer partner', a: 'mellowed with age', e: 'the grief eased' };
+const TEMPER_WHY = { f: 'mauled by a beast', r: 'the fright wore off', g: 'soured by grief', n: 'earned a name', m: 'years beside a calmer partner', a: 'mellowed with age', e: 'the grief eased', l: 'a bad fall from a tree' };
 function temperShift(w, p, to, why, text) {
   const T = w.temper || (w.temper = { n: 0, y: 0, k: [] });
   p.tw = [p.tm || 0, clock(w.t).year, why];
@@ -5730,9 +5730,11 @@ function temperYear(w, c) {
   for (const p of w.people) {
     if (p.dead) continue;
     const a = ageY(w, p), His = Cap(poss(p));
-    if (p.tm === 't' && p.tw && p.tw[2] === 'f' && c.year - p.tw[1] >= 2 && rnd(w) < TEMPER_NERVE) {
+    if (p.tm === 't' && p.tw && (p.tw[2] === 'f' || p.tw[2] === 'l') && c.year - p.tw[1] >= 2 && rnd(w) < TEMPER_NERVE) {
       const was = p.tw[0] || null;
-      temperShift(w, p, was, 'r', `${p.name} walks out alone to the edge of the trees at dusk, for the first time since ${p.sex === 'f' ? 'she' : 'he'} was mauled in year ${p.tw[1]}. ${His} nerve has come back.`);
+      temperShift(w, p, was, 'r', p.tw[2] === 'l'
+        ? `${p.name} goes up the big oak at the edge of the woods again, slowly, testing every branch, for the first time since the fall in year ${p.tw[1]}. ${His} nerve has come back.`
+        : `${p.name} walks out alone to the edge of the trees at dusk, for the first time since ${p.sex === 'f' ? 'she' : 'he'} was mauled in year ${p.tw[1]}. ${His} nerve has come back.`);
       continue;
     }
     if (p.tm === 'h' && p.tw && p.tw[2] === 'g' && c.year - p.tw[1] >= 2 && griefEases(w, p, c)) continue;
@@ -9229,7 +9231,7 @@ function quietDeath(w, p, a, nb, c) {
     return ['took to bed with a pain in the chest and was gone by morning', `felt ${his} heart give out at the end of a long day`, `went to lie down at midday and did not get up again`][v % 3];
   }
   if (a < 6) return ['took a fever and was gone in three days', 'was taken by a sudden sickness of the belly', 'wandered down to the spring pool alone and was found in the water'][v % 3];
-  if (a < 14) return ['took a fever and was gone in three days', 'fell from a tree at the edge of the woods', 'was taken by a sudden sickness of the belly'][v % 3];
+  if (a < 14) return ['took a fever and was gone in three days', 'stepped on a thorn, and the foot swelled and went bad', 'was taken by a sudden sickness of the belly'][v % 3];
   const m = p.tr && MISHAP[p.tr];
   if (m && v % 2 === 0) return m[(v >> 1) % m.length];
   return ['was taken by a sudden fever', 'fell sick with a swelling of the throat and did not get better', 'took a wasting sickness over the season'][v % 3];
@@ -9278,7 +9280,7 @@ function lifeAndDeath(w, c) {
     if (p.dead) continue;
     const a = ageY(w, p);
     const frail = a < 6 || a > 55;
-    let risk = 0.00003;
+    let risk = a >= 6 && a < 14 ? KID_RISK : 0.00003; // the falls out of the trees are counted where they happen (climbDone)
     if (dry && frail) risk += dry;
     if (a > OLD_FROM) { const k = (a - OLD_FROM) / 30; risk += k * k * k * 0.012; }
     const nb = a < 2 && newborn(w, p);
@@ -10969,7 +10971,7 @@ function idleTask(w, p, c, h, a) {
   else if (a < 14 && a >= WADE_AGE && w.wade && wadeOk(w, c, h) && (p.id + c.day) % 3 < (w.wx.k === 'heat' ? 2 : 1)) p.task = wadeTask(w, p) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
   else if (a < 14 && a >= TURN_AGE && w.hay && w.hay.w.length && (p.id + c.day) % 3 < 2 && (tt = turnTask(w, p, c))) reserve(w, p, tt);
   else if (((a >= PICK_AGE && a < 14) || (a >= 65 && !p.hurt)) && w.ergot && w.ergot.p >= 1 && (tt = spurTask(w, p, c))) reserve(w, p, tt);
-  else if (a < 14) p.task = (a >= APP_AGE && learnTask(w, p)) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
+  else if (a < 14) p.task = (a >= APP_AGE && learnTask(w, p)) || (climbOk(w, c, h) && climbToday(w, p, c, a) && climbTask(w, p)) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
   else if (a >= 65 && !p.hurt && mktOn(w, c)) p.task = wander(w, p, w.fire.x, w.fire.y, 2, 3); // the old come out to watch the market
   else p.task = wander(w, p, homeOf(w, p).x, homeOf(w, p).y, 2, 4);
 }
@@ -11200,6 +11202,8 @@ function finishMore(w, p, t, c, pop) {
     bowDone(w, p);
   } else if (t.k === 'wade') {
     wadeDone(w, p, c, pop);
+  } else if (t.k === 'climb') {
+    climbDone(w, p, c, pop);
   } else if (t.k === 'whale') {
     whaleCut(w, p, pop);
   } else if (t.k === 'seal') {
@@ -11829,6 +11833,72 @@ function wadeDone(w, p, c, pop) {
     ? `${p.name} ${how}. The other children scream from the beach. ${who.name}${kin} comes running, goes in to the chest, gets hold of ${them} by the hair and drags ${them} back, coughing and blue.${after}`
     : `${p.name} ${how}. The other children scream, but there is nobody grown on the beach; at last ${p.name} kicks free of the current and crawls back up the sand, coughing and blue.`;
   if (Wd.s === 1) milestone(w, text); else log(w, text, 'bad');
+}
+// Up the trees at the edge of the woods: on fine afternoons from spring to autumn some of the children climb. The bold go
+// up most days and higher; the timid stay on the ground and watch. Now and then one falls: mostly a bruise or a twisted
+// ankle, sometimes a broken arm that keeps them in for a fortnight (and can leave a bold child timid), rarely worse.
+// A child who has fallen stays out of the trees for the rest of the year.
+// w.climb { n spells ever, f falls ever, b broken arms ever, d killed ever, yf falls this year, yb, yd, y year of the
+// counts, sh [ids who fell this year], ln last fallen name, lt tick, lk 0 bruise | 1 broken | 2 killed }
+const KID_RISK = 0.00002;    // a day, the base risk for a child of 6 to 13 (the rest of the old 0.00003 was falls from trees)
+const CLIMB_AGE = 7;         // from this age
+const CLIMB_R = 14;          // tiles from the hearth the children go to climb
+const CLIMB_FROM = 13, CLIMB_TO = 19; // hours
+const CLIMB_SHARE = { b: 4, t: 0 }; // days out of 6 a child goes up, by temper (the rest: 2)
+const CLIMB_FALL = 0.005;    // chance a spell ends in a fall
+const CLIMB_FALL_BOLD = 1.5; // the bold go higher
+const CLIMB_BREAK = 0.25;    // of the falls: a broken arm
+const CLIMB_DEAD = 0.07;    // of the falls: the child does not get up
+const CLIMB_HURT = 4, CLIMB_BROKEN = 14; // days kept in
+const CLIMB_SHAKE = 0.35;    // chance a broken arm leaves a bold child timid
+export const climbShape = (o) => ({ n: 0, f: 0, b: 0, d: 0, yf: 0, yb: 0, yd: 0, y: 0, sh: [], ln: null, lt: -1, lk: 0, ...(o || {}) });
+const climbOk = (w, c, h) => c.season < 3 && h >= CLIMB_FROM && h < CLIMB_TO && !!w.wx && (w.wx.k === 'clear' || w.wx.k === 'heat');
+function climbToday(w, p, c, a) {
+  if (a < CLIMB_AGE || p.hurt || p.sick || !w.climb) return false;
+  const s = CLIMB_SHARE[p.tm] ?? 2;
+  if (!s || (p.id + c.day) % 6 >= s) return false;
+  return !(w.climb.y === c.year && w.climb.sh.includes(p.id));
+}
+// a tree on the edge of the woods near the hearth, and the open ground at its foot
+function climbTask(w, p) {
+  const fx = w.fire.x, fy = w.fire.y, R = CLIMB_R, R2 = R * R, spots = [];
+  for (let y = fy - R; y <= fy + R; y++) for (let x = fx - R; x <= fx + R; x++) {
+    if (d2(x, y, fx, fy) > R2 || tile(w, x, y) !== T.FOREST) continue;
+    for (let k = 0; k < 4; k++) {
+      const dx = k === 0 ? 1 : k === 1 ? -1 : 0, dy = k === 2 ? 1 : k === 3 ? -1 : 0, g = tile(w, x - dx, y - dy);
+      if (g === T.GRASS || g === T.SAND || g === T.ROAD) { spots.push(x - dx, y - dy, dx, dy); break; }
+    }
+  }
+  if (!spots.length) return null;
+  const i = ri(w, spots.length >> 2) << 2, x = spots[i], y = spots[i + 1];
+  if (!lineOfLand(w, p.x, p.y, x + 0.5, y + 0.5)) return null;
+  return { k: 'climb', x, y, dx: spots[i + 2], dy: spots[i + 3], h: 2 + ri(w, 2) };
+}
+function climbDone(w, p, c, pop) {
+  const C = w.climb || (w.climb = climbShape());
+  if (C.y !== c.year) { C.y = c.year; C.yf = 0; C.yb = 0; C.yd = 0; C.sh = []; }
+  C.n++;
+  if (rnd(w) >= CLIMB_FALL * (p.tm === 'b' ? CLIMB_FALL_BOLD : 1)) return;
+  C.f++; C.yf++; C.sh.push(p.id); C.ln = p.name; C.lt = w.t;
+  const r = rnd(w), His = Cap(poss(p)), his = poss(p), them = p.sex === 'f' ? 'her' : 'him';
+  const ma = w.people.find((o) => !o.dead && (o.id === p.mother || o.id === p.father) && !o.asleep);
+  if (r < CLIMB_DEAD) {
+    C.d++; C.yd++; C.lk = 2;
+    die(w, p, 'fell from the top of a tree at the edge of the woods');
+    return;
+  }
+  if (r < CLIMB_DEAD + CLIMB_BREAK) {
+    C.b++; C.yb++; C.lk = 1;
+    p.hurt = Math.max(p.hurt || 0, w.t + CLIMB_BROKEN * TICKS_PER_DAY);
+    pop('fell', 'bad');
+    log(w, `A branch gives under ${p.name} high up in a tree at the edge of the woods. ${His} arm is broken in the fall, and ${ma ? `${ma.name} carries ${them} home and binds it` : `the other children carry ${them} home between them, and it is bound`} between two straight sticks. No more climbing this year.`, 'bad');
+    if (p.tm === 'b' && rnd(w) < CLIMB_SHAKE) temperShift(w, p, 't', 'l', `${p.name} was always the first up the trees and the highest. Since the fall ${pron(p)} will not go past the lowest branch, and stands at the foot calling the others down.`);
+    return;
+  }
+  C.lk = 0;
+  p.hurt = Math.max(p.hurt || 0, w.t + CLIMB_HURT * TICKS_PER_DAY);
+  pop('fell', 'bad');
+  log(w, `${p.name} slips from a branch at the edge of the woods and lands hard. ${['Nothing is broken, but', `${His} ankle swells up, and`, `${His} back is one big bruise, and`][ri(w, 3)]} ${his} climbing is done for the year.`, 'info');
 }
 function wadeDay(w, c) {
   if (!w.wade) { learnWade(w, c); return; }
@@ -13012,6 +13082,7 @@ const MIGRATIONS = {
   // v116 -> v117: honey and thyme for the whooping cough (w.cough gains cu, cn, sh, st, hs, ht, yh, yt, td). Thought of
   // the next time the cough comes, if it has taken a child before and there is a healer.
   116: (w) => { if (w.cough) COUGH_DOSED(w.cough); },
+  117: (w) => { w.climb = climbShape(w.climb); },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -13134,6 +13205,10 @@ export function summary(w) {
     surges: w.surge ? w.surge.n : 0, saltNow: w.surge && w.surge.s ? w.fields.filter((f) => f.sa != null).length : 0,
     saltEver: w.surge ? w.surge.k : 0, saltYear: w.surge ? w.surge.y : 0, surgeWood: w.surge ? w.surge.g : 0,
     surgeBoats: w.surge ? w.surge.b : 0, surgeNow: surgeWet(w),
+    climbs: w.climb ? w.climb.n : 0, climbing: w.people.filter((p) => p.task && p.task.k === 'climb' && p.x === p.px && p.y === p.py).length,
+    climbFalls: w.climb ? w.climb.f : 0, climbBroken: w.climb ? w.climb.b : 0, climbLost: w.climb ? w.climb.d : 0,
+    climbYear: w.climb && w.climb.y === clock(w.t).year ? w.climb.yf : 0,
+    climbLast: w.climb && w.climb.ln ? { nm: w.climb.ln, k: w.climb.lk, t: w.climb.lt } : null,
     wading: !!w.wade, waders: w.wade ? w.people.filter((p) => p.task && p.task.k === 'wade').length : 0,
     cockles: w.wade ? w.wade.g : 0, cocklesYear: w.wade ? w.wade.y : 0, cockleBed: w.wade ? w.wade.c : 0, wadeScares: w.wade ? w.wade.s : 0,
     smudge: !!w.smudge, smudgeFires: w.smudge ? w.smudge.on.length : 0, smudgeNights: w.smudge ? w.smudge.n : 0,
