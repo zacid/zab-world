@@ -2,6 +2,27 @@
 
 ## Owner requests (do these next, one per visit)
 
+- A more dynamic world, part 1, spells of weather: years should not all be drawn from the same average. Let the
+  island drift through spells that last several years, like a run of hard winters, a wet spell with poor harvests
+  and foot rot, or a kind spell of long summers. The village changes how it works during a spell (more firewood
+  cut, more grain kept back, fewer goats over winter), and the elders talk of "the wet years" afterwards in the
+  tales. Show the current spell in the header and mark spells on the history strips.
+- A more dynamic world, part 2, the far isle has its own fortunes: keep a simple state for the far isle (people,
+  grain, mood) that moves year to year. Good years bring more boats, better trade and marriage offers. A famine
+  brings beggars, raids or a family asking to move over. A quarrel can close the trade for a few years, and a peace
+  feast or a marriage between eldest families can open it again. What happens on Hais changes it too (gifts in
+  their thin year, a raid turned away). Show it in a short "the far isle" line in the panel.
+- A more dynamic world, part 3, the land changes: let the land visibly change year to year. Woods creep slowly
+  over grass nobody uses and back over fields left fallow too long. Burnt ground goes grass, then scrub, then young
+  wood. Storm tides eat a little of the beach and sand builds up somewhere else. Well-trodden ways become paths.
+  Keep it slow (a few tiles a year) so the map from ten years ago looks clearly different from today, but never
+  takes away a field or house without a story line.
+- A more dynamic world, part 4, people want things: give some grown islanders an ambition that steers what they
+  choose and makes stories. Examples are to become eldest, to build a house for a match, to bring home a boar, to
+  see the far isle, or to beat a rival. Let rivalries between two families build and fade. When the eldest dies,
+  the next eldest is chosen by a small, visible contest of standing rather than by age alone. Put the ambition in
+  the person panel and let it come true or fail in the diary.
+
 
 Loose, unordered. Take whatever the island needs most; add new ideas at the bottom.
 
