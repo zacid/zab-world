@@ -673,5 +673,10 @@
   "at": "2026-12-12T01:21:02.768Z",
   "title": "Let farmers cut storm-laid grain where it lies",
   "body": "- Refine, SIM_VERSION 120 (w.laid; LAID_* in sim.js; layDown/laidWet/learnLaid; laidNow exported). No new tech. A storm-flattened field used to turn fallow at once, so it lost the whole crop (Hais lost 12-14 fields a year in Y24-25)\n- Once learned (first storm that lays a field from year 3; live Hais: Y28 summer), a laid field stays sown and is cut by hand at 6 hours instead of 4. It loses 35% when it goes down (20% if still green), plus 10% per wet day once ripe (4% while green). Past 80% it rots and is dug back in\n- Visible: a chronicle entry when it is learned, slanting stalks that darken as they spoil, a field tip (\"laid flat by the storm\", % spoilt), \"N laid flat\" in the Fields row, and yearly `laidGrain`/`laidRot` in History\n- Watch: on the live probe ~7.7k grain was saved over 15 years and 5 fields rotted. Verify runs 1322 ms/yr"
+ },
+ {
+  "at": "2026-12-12T03:12:17.507Z",
+  "title": "Let hard births endanger mothers, and wet-nurse orphans",
+  "body": "- Challenge, SIM_VERSION 121 (w.cb; p.cb, p.nk; CB_* in sim.js; hardBirth/wetNurse/feedOrphan/orphanDay/childbedDeath). No new tech. Until now a birth never went wrong for the mother\n- About 1 birth in 9 is hard (more for a first child, a mother under 20 or over 37; fewer with the midwife there). The mother is abed 14 days at 2% a day risk, halved on days the healer sits with her\n- A baby under one whose mother dies of any cause goes to the breast of a woman nursing her own baby under one. If no woman can nurse it, it gets goat's milk off a rag (or pap if there are no goats) and has a much higher daily risk until one\n- Visible: chronicle lines for each hard birth and nurse, a milestone for the first mother lost, \"in childbed\" and \"on goat's milk\" in the Herbs row, follow-card text, hard births and mothers lost in History\n- Watch: live probe has 15 hard births and 1 mother lost (Y44) in 30 years, and 4 babies wet-nursed. Verify runs 1265 ms/yr"
  }
 ]

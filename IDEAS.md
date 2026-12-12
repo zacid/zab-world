@@ -1265,3 +1265,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Staking or a shorter, stiffer grain off the far isle's boat would stop the laying itself; mucked fields with rich soil could lay more often (real lodging).
   - Laid grain that sprouted could go to the pigs or the brewer (sprouted grain is half-way to malt) instead of being dug back in.
   - Rooks and boars could go for laid fields first (the ears are on the ground).
+- Childbed is done, as a problem only (SIM_VERSION 121; w.cb {n, d, y, yd, wn, g, p, k, nm, at, told}, p.cb tick the danger ends, p.nk nurse id or
+  CB_GOAT/CB_PAP; hardBirth/wetNurse/motherless/feedOrphan/orphanDay/childbedDeath in sim.js, CB_* constants; childbedNow exported; yearly
+  `hardBirths`, `childbed`; probe scripts/_cbprobe.mjs [years] [seed|live]). Live probe: ~1 hard birth in 9, ~1 mother lost per 30 years. Answers it invites:
+  - Ergot against the bleeding: the healer learns that a pinch of the spurs the children pick out of the grain (w.ergot) stops a childbed bleed
+    (CB_RISK down sharply), but too much is poison. This links two systems that already exist.
+  - A widower with a motherless baby and small children could remarry sooner, or the baby could be fostered into the wet nurse's house.
+  - Milk-kin: a child nursed by another woman is "milk brother/sister" to her children; they could never marry, and stand together in feuds.
+  - The goat-fed baby needs milk all year; a nanny kept in kid for it, or cheese held back, ties the herd to the nursery.
+  - The midwife's skill could grow with births attended (CB_MW falling from 0.7), passed to an apprentice like sky reading.
+  - Childbed only shows in the Herbs row, which needs the herbs tech; a new world shows nothing on screen before herb lore.
