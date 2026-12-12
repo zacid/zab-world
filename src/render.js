@@ -568,7 +568,12 @@ function drawTerrain() {
   ashAt = new Map();
   if (w.blaze) for (const a of w.blaze.ash) ashAt.set(a[0], a);
   if (S.blazeOn(w)) for (const [i] of w.blaze.cur.b) ashAt.set(i, 'lit');
-  const mown = w.hay && w.hay.m.length ? new Set(w.hay.m) : null;
+  let mown = null; // stubble: cut in the last month, or cut a second time; older first-cut ground has grown back green
+  if (w.hay && w.hay.m.length) {
+    mown = new Set(w.hay.m2 || []);
+    const mt = w.hay.mt || [];
+    for (let k = 0; k < w.hay.m.length; k++) if (mt[k] == null || w.t - mt[k] < S.AFTER_TICKS) mown.add(w.hay.m[k]);
+  }
   const swaths = new Map();
   if (w.hay && w.hay.w) for (const s of w.hay.w) swaths.set(s.i, s);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -2742,7 +2747,7 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (hayAt(mx, my)) {
       const s = S.summary(w), pct = s.hayWant ? Math.min(100, Math.round((s.hayStack / s.hayWant) * 100)) : 0;
-      tip.innerHTML = `<b>Haystack</b><br>${s.hayStack ? `hay for ${s.hayStack} goat-days · ${pct}% of a winter for the herd` : 'only the bed of brushwood'}${s.haying ? ` · <span class="fest">${s.haying} mowing</span>` : ''}${s.haySwath ? ` · ${s.haySwath} ${s.haySwath === 1 ? 'swath' : 'swaths'} drying` : ''}${s.hayTurning ? ` · <span class="fest">${s.hayTurning} ${s.hayTurning === 1 ? 'child' : 'children'} turning it</span>` : ''}${s.hayFire ? ' · <span class="bad">on fire</span>' : s.hayHeat ? (s.haySalted ? ' · <span class="fest">stacked damp, salted against the heat</span>' : ' · <span class="bad">heating inside: stacked damp</span>') : s.haySalted ? ' · stacked damp, salted' : ''}${s.hayOut ? ' · <span class="bad">eaten to the ground</span>' : ''}<br><span class="m">${s.hayYear} goat-days cut this year${s.hayTurned ? ` · ${s.hayTurned} ${s.hayTurned === 1 ? 'swath' : 'swaths'} turned by the children` : ''}${s.haySoaked ? ` · ${s.haySoaked} lost to rain in the swath` : ''}${s.hayFires ? ` · ${s.hayFires === 1 ? 'one fire' : `${s.hayFires} fires`}, ${s.hayBurnt} burnt` : ''}${s.haySaltEver ? ` · ${s.haySaltEver} ${s.haySaltEver === 1 ? 'basket' : 'baskets'} of salt strewn in the damp hay${s.haySaltCooled ? `, ${s.haySaltCooled === 1 ? 'one stack' : `${s.haySaltCooled} stacks`} cooled sound` : ''}` : ''} · ${s.hayGrain.toLocaleString()} grain kept out of the goats since ${esc(w.hay.nm)} first cut the grass ${when(w.hay.at)}</span>`;
+      tip.innerHTML = `<b>Haystack</b><br>${s.hayStack ? `hay for ${s.hayStack} goat-days · ${pct}% of a winter for the herd` : 'only the bed of brushwood'}${s.haying ? ` · <span class="fest">${s.haying} mowing</span>` : ''}${s.haySwath ? ` · ${s.haySwath} ${s.haySwath === 1 ? 'swath' : 'swaths'} drying` : ''}${s.hayTurning ? ` · <span class="fest">${s.hayTurning} ${s.hayTurning === 1 ? 'child' : 'children'} turning it</span>` : ''}${s.hayFire ? ' · <span class="bad">on fire</span>' : s.hayHeat ? (s.haySalted ? ' · <span class="fest">stacked damp, salted against the heat</span>' : ' · <span class="bad">heating inside: stacked damp</span>') : s.haySalted ? ' · stacked damp, salted' : ''}${s.hayOut ? ' · <span class="bad">eaten to the ground</span>' : ''}<br><span class="m">${s.hayYear} goat-days cut this year${s.hayAfter ? `, ${s.hayAfter} of it from the second cut` : ''}${s.hayTurned ? ` · ${s.hayTurned} ${s.hayTurned === 1 ? 'swath' : 'swaths'} turned by the children` : ''}${s.haySoaked ? ` · ${s.haySoaked} lost to rain in the swath` : ''}${s.hayFires ? ` · ${s.hayFires === 1 ? 'one fire' : `${s.hayFires} fires`}, ${s.hayBurnt} burnt` : ''}${s.haySaltEver ? ` · ${s.haySaltEver} ${s.haySaltEver === 1 ? 'basket' : 'baskets'} of salt strewn in the damp hay${s.haySaltCooled ? `, ${s.haySaltCooled === 1 ? 'one stack' : `${s.haySaltCooled} stacks`} cooled sound` : ''}` : ''} · ${s.hayGrain.toLocaleString()} grain kept out of the goats since ${esc(w.hay.nm)} first cut the grass ${when(w.hay.at)}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (styAt(mx, my)) {
       const s = S.summary(w);
@@ -3799,7 +3804,7 @@ function yearText(h, now) {
       g(h.cockles, 'cockles dug by the children'), g(h.sealFish, 'fish eaten by the seals'),
     ]],
     ['larder', [
-      n(h.cheese, 'cheese pressed', 'cheeses pressed') + of(h.cheese, g(h.cheeseEaten, 'eaten')), h.hay && `${h.hay.toLocaleString()} hay made${of(h.hay, g(h.hayFed, 'fed'))}${h.hayBurnt ? `, ${h.hayBurnt.toLocaleString()} burnt in the stack` : ''}${h.haySalt ? `, ${h.haySalt} salt strewn on the damp` : ''}`,
+      n(h.cheese, 'cheese pressed', 'cheeses pressed') + of(h.cheese, g(h.cheeseEaten, 'eaten')), h.hay && `${h.hay.toLocaleString()} hay made${of(h.hay, g(h.hayFed, 'fed'))}${h.hayAfter ? `, ${h.hayAfter.toLocaleString()} of it the second cut` : ''}${h.hayBurnt ? `, ${h.hayBurnt.toLocaleString()} burnt in the stack` : ''}${h.haySalt ? `, ${h.haySalt} salt strewn on the damp` : ''}`,
       n(h.saltMade, 'basket of salt raked off the pan', 'baskets of salt raked off the pan'),
       h.honey && `${h.honey} honey from ${n(h.hives, 'hive', 'hives') || 'the hives'}`, h.pork && `${h.pork.toLocaleString()} pork from ${n(h.pigs, 'pig', 'pigs') || 'the pigs'}`,
       g(h.brewed, 'grain brewed into ale'), n(h.woven, 'blanket woven', 'blankets woven'), n(h.jars, 'jar in the stores', 'jars in the stores'), !now && g(h.keptDry, 'grain kept dry in jars'), // the sim only closes this count at New Year

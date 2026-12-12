@@ -703,5 +703,10 @@
   "at": "2026-12-12T18:14:21.517Z",
   "title": "Sleep the frail in the hall on bitter winter nights",
   "body": "- Refine, SIM_VERSION 126 (w.bench; BENCH_* and benchHour/benchBed/coldLost in sim.js; benchTonight exported). No new tech.\n- On a bitter winter evening, once the hall stands and the cold has killed someone, under-6s, mothers of babies and over-60s sleep by the hall's long fire. The cold reaches them at 35% of the usual risk, and each night burns 3 firewood\n- The sick, children with whooping cough and children lodged out of a fever house stay at home. The healer (or the eldest) thinks of it first\n- Live Hais: the milestone comes this winter, then 10-27 hall nights a winter. Under-6 cold deaths over 25 years fell from 3 to 1\n- On screen: a low red glow and thin smoke in the hall on those nights, a line on the hall tooltip and the Houses row, \"asleep on the hall benches\" on the follow card, and a History count per year"
+ },
+ {
+  "at": "2026-12-12T18:49:34.968Z",
+  "title": "Mow the regrown meadow a second time for hay",
+  "body": "- Refine, SIM_VERSION 127 (w.hay gains mt/m2/af/ak/an/ay/nb; AFTER_TICKS exported, AFTER_* in sim.js; afterTile/afterReady/learnAfter). No new tech.\n- The meadow within reach of the pen gave only ~1,500 of the 1,800 goat-days wanted, so on live Hais the stack ran out 40-80 days before spring every winter.\n- Learned the first summer the sickles find nothing left to cut while the stack is short. After that, ground mown 30+ days ago is cut again for half the hay (15 goat-days a tile).\n- Live probe: the stack carries the whole herd through winter from Y30, with ~250 left by spring. Mown stubble greens back on the map after 30 days; tooltip and History show the second cut.\n- Watch for: the chronicle line \"It has grown a second time\" next summer, and `hayAfter` in the yearly history."
  }
 ]

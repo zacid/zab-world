@@ -1314,3 +1314,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Crowding and disease: a fever or the cough could pass along the benches. The healer keeps the sick out, but someone not yet showing it could get in.
   - A bench-keeper who sits up feeding the long fire all night (a worker lost the next morning), or an old one telling stories to children who cannot sleep.
   - The hay ran out 41 days short in Y28 on the live world after the Y26 stack fire; later winters mostly last because the herd is culled to fit.
+- The aftermath is done (SIM_VERSION 127; w.hay mt/m2/af/ak/an/ay/nb; afterTile/afterReady/learnAfter in sim.js, AFTER_* constants, AFTER_TICKS
+  exported; render.js stubble greens back after AFTER_TICKS; yearly `hayAfter`; `scripts/_hayprobe.mjs [years] [seed|live]` prints the stack every 10 days).
+  Cause of the short stacks: only ~51 grass tiles within HAY_REACH of the pen, and rain and storms take ~25% of the stack between the cut and winter. Answers it invites:
+  - A thatched cap or a raised hay barn would cut HAY_RAIN/HAY_STORM (the summer log already says the stack is thatched, but it still loses ~1% a storm day).
+  - hayWant uses the summer herd (kids included), but 4-7 are culled at doy 280; sizing it on goatCap would stop the over-mowing.
+  - Mowing the clover leys (w.lea) or hedge banks for hay once the near meadow is cut twice; or a reach that grows with the herd.
+  - A hay meadow kept shut from the goats in spring (the herd grazes it bare now), so the first cut is heavier.
