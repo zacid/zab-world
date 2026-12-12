@@ -1297,3 +1297,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     (a shallow clay pan, boiled over driftwood) would free the island from the boats, and is a natural use for the kiln clay.
   - Goats that lick salted hay could milk better or go lame less (a salt lick by the pen).
   - The trader keeps 8+3 baskets but meat uses ~18 a year, so the store is often near empty by midsummer; SALT_KEEP could grow with the pigs.
+- The salt pan is done (SIM_VERSION 125; tech 'saltpan', w.pan {x, y, nm, at, b, st 0 empty|1 brine|2 crust, d, n, yy, f, k, wa, ml, sc}; PAN_* and
+  panDay/panTask/panDone/panSanded/panSummary in sim.js; drawSaltPan/panWord in render.js; yearly `saltMade`; probe scripts/_panprobe.mjs [years] [seed|live]).
+  ~8-10 baskets a year; spring salt holds at 2-4 instead of 0. Answers it invites:
+  - The trader still buys salt up to SALT_KEEP + HAY_SALT_KEEP in summer, so the pan mostly saves grain. A "winter keep" (buy and rake to ~15 by
+    autumn) would carry the store through to the boats; or the pan's surplus could go over to the far isle as a trade good.
+  - In spring and summer saltBack keeps 2 baskets for the hay, and spoilage only halves above that, so 2.0 in hand still spoils at the full rate.
+  - Salt fish: a herring-like run salted down in jars for winter, now that the island makes its own salt (ties pottery, dugout and the pan).
+  - Boiling brine over driftwood in a clay pot in autumn and winter (the kiln clay) when the sun is too weak; costs timber.
+  - The pan could get its own keeper and a byname ("the Salter"), or children sent down to rake it.
+  - Cost: the pan state changes once a day; panTask in pickTask returns early unless a digging spell or a crust is waiting (verify 1282 ms/yr).

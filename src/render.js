@@ -2183,6 +2183,7 @@ function frame() {
   for (const o of drawHayHeat(now)) flames.push(o);
   const canoe = drawCanoe(now);
   const jetty = drawJetty(now);
+  const pan = drawSaltPan(now);
   const market = drawMarket(now);
   const hall = drawHall(now);
   const seals = drawSeals(hf, now);
@@ -2397,6 +2398,11 @@ function frame() {
       else if (p.task.k === 'clay' && Math.floor(now / 320 + p.id) % 2) px(sc, X + 3, Y + 3, '#857e72', 2, 1); // digging at the bank
       else if (p.task.k === 'jetty') { const up = Math.floor(now / 260 + p.id) % 2; px(sc, X + 3, Y + (up ? 0 : 2), '#8a6a4a', 1, 2); px(sc, X + 3, Y + (up ? -1 : 1), '#6f6a62', 2, 1); } // a stone maul swung at a post
       else if (p.task.k === 'barter' && Math.floor(now / 700 + p.id) % 3 === 0) px(sc, X + 3, Y + 1, '#f1c9a5'); // a hand out over the goods
+      else if (p.task.k === 'pan') { // a wooden rake drawn across the crust, or a spade into the sand
+        const k = Math.floor(now / 380 + p.id) % 2;
+        if (p.task.r) { px(sc, X + 3, Y + 1, '#9a7a4e', 1, 3); px(sc, X + 2 + k * 2, Y + 4, '#9a7a4e', 3, 1); }
+        else { px(sc, X + 3, Y + (k ? 1 : 2), '#8a6a4a', 1, 2); px(sc, X + 3, Y + (k ? 3 : 4), '#6f6a62', 2, 1); }
+      }
     }    if (spin && !p.task && !moving && !p.sick && ((age >= 7 && age < 14) || age >= 55)) { // a drop spindle twirling on its thread
       const sy = age < 14 ? Y + 2 : Y + 1, g = Math.floor(now / 150 + p.id) % 2;
       px(sc, X + 3, sy - 1, LOOM_WARP, 1, 3); px(sc, X + 3 - g, sy + 2, '#8a6c4c', 2, 1);
@@ -2449,7 +2455,7 @@ function frame() {
   const rooks = drawRooks(frac, now);
   drawBees(hf, now);
   drawVatFroth(now);
-  const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now), jetty ? [jetty] : [], market, hall ? [hall] : []);
+  const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now), jetty ? [jetty] : [], pan ? [pan] : [], market, hall ? [hall] : []);
   const beasts = drawBeasts(frac, now);
   const goats = drawGoats(frac, now);
   drawPigs(now);
@@ -2571,6 +2577,11 @@ function frame() {
       tip.innerHTML = H.hall ? `<b>The hall</b><br>${H.inHall ? `<span class="fest">the longest night: ${H.inHall} inside round the long fire</span>` : H.wake ? `<span class="bad">the wake for ${esc(H.wake.nm.join(' and '))}: ${H.wake.n} sitting up</span>` : 'room for the whole island under one roof'}<br>` +
           `<span class="m">${H.nt} longest ${H.nt === 1 ? 'night' : 'nights'} kept here${H.nc ? ` · ${H.nc} ${H.nc === 1 ? 'quarrel' : 'quarrels'} ended at its fire` : ''}${H.nw ? ` · ${H.nw} ${H.nw === 1 ? 'wake' : 'wakes'}${H.wl && !H.wake ? `, the last for ${esc(H.wl.nm)} in year ${H.wl.y}` : ''}` : ''} · ${H.houses} houses along the street${H.nm ? ` · paced out by ${esc(H.nm)}` : ''}</span>`
         : `<b>Hall plot</b><br>${H.hp ? `going up · ${H.work}% done` : 'staked out; waiting for timber'}<br><span class="m">a long hall for the longest night · street ${H.n}/${H.len} laid</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if (guest && guest.pan) {
+      const P = S.panSummary(w), wd = panWord(P);
+      tip.innerHTML = `<b>Salt pan</b><br>${P.at ? `<span class="fest">${esc(P.at)} ${P.raking ? 'raking up the crust' : 'digging it out'}</span> · ` : ''}${wd}<br>` +
+        `<span class="m">${P.n} ${P.n === 1 ? 'basket' : 'baskets'} of salt raked${P.y ? ` (${P.y} this year)` : ''}${P.lost ? ` · ${P.lost} lost to the rain` : ''}${P.sc ? ` · sanded by ${P.sc} storm ${P.sc === 1 ? 'tide' : 'tides'}` : ''}${P.nm ? ` · thought of by ${esc(P.nm)}` : ''}<br>filled by the spring tides at new and full moon</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.land) {
       const s = S.landSummary(w), B = w.land.cur, g = guest.g;
@@ -3064,6 +3075,41 @@ function drawJetty(now) {
     }
   }
   return { land: true, jetty: true, x: st.x, y: st.y };
+}
+// what the pan holds now, in words (the tip and the Jetty row)
+function panWord(P) {
+  if (!P.built) return `${P.sc ? 'full of storm sand' : 'being dug and clay-lined'}, ${P.work}% done`;
+  if (P.st === 0) return clockNow().season === 3 ? 'empty for the winter' : 'empty, waiting for the spring tide';
+  if (P.st === 1) return `sea water drying, ${P.dry}% of the way to a crust`;
+  return P.full ? 'a crust left lying: the store is full' : 'a crust of salt ready to rake';
+}
+// ---------- the salt pan ----------
+// a shallow clay-lined square on the sand by the jetty: dark wet clay when empty, sea water that pales towards grey as it
+// dries, then a white crust with grey flecks waiting for the rake. While it is being dug, a pit with spoil heaped beside it.
+const PAN_RIM = '#8a7458', PAN_CLAY = '#5e5040', PAN_SEA = [58, 106, 138], PAN_THICK = [150, 162, 166];
+function drawSaltPan(now) {
+  const P = w.pan;
+  if (!P) return null;
+  const X = P.x * TILE + 1, Y = P.y * TILE + 1, snow = snowCover() > 0.5;
+  if (P.b < S.PAN_WORK) { // dug a spell at a time: a darker hole growing across the sand, the spoil beside it
+    const k = Math.max(1, Math.round((P.b / S.PAN_WORK) * 6));
+    px(sc, X, Y, PAN_CLAY, k, 6); px(sc, X + 6, Y + 5, '#c8b07a', 1, 1);
+    if (P.b) px(sc, X - 1, Y, PAN_RIM, 1, 6);
+    return { pan: true, x: P.x + 0.5, y: P.y + 0.5 };
+  }
+  px(sc, X - 1, Y - 1, PAN_RIM, 8, 1); px(sc, X - 1, Y + 6, PAN_RIM, 8, 1); px(sc, X - 1, Y, PAN_RIM, 1, 6); px(sc, X + 6, Y, PAN_RIM, 1, 6);
+  if (snow) px(sc, X, Y, '#d8dde2', 6, 6);
+  else if (P.st === 0) px(sc, X, Y, PAN_CLAY, 6, 6);
+  else if (P.st === 1) {
+    const f = Math.min(1, P.d / S.PAN_DRY), c = PAN_SEA.map((v, i) => Math.round(v + (PAN_THICK[i] - v) * f));
+    px(sc, X, Y, `rgb(${c[0]},${c[1]},${c[2]})`, 6, 6);
+    if (f > 0.5) px(sc, X, Y, '#d8d4ca', 6, 1); // salt creeping in from the edges
+    if (Math.floor(now / 1400 + P.x) % 5 === 0) px(sc, X + 1 + (Math.floor(now / 7000) % 4), Y + 2, 'rgba(230,240,250,0.7)'); // a glint on the brine
+  } else {
+    px(sc, X, Y, '#e6e2d8', 6, 6);
+    px(sc, X + 1, Y + 2, '#b8b2a4'); px(sc, X + 4, Y + 1, '#b8b2a4'); px(sc, X + 3, Y + 4, '#b8b2a4');
+  }
+  return { pan: true, x: P.x + 0.5, y: P.y + 0.5 };
 }
 function drawLandBoat(frac, now) {
   const out = [], L = w.land, B = L && L.cur;
@@ -3624,7 +3670,7 @@ function updatePanels() {
       const now = J.boat === 'moored' ? `<span class="fest">${J.bartering ? 'haggling under the lean-to' : 'a trading boat tied up'}</span> · ` : J.boat === 'in' ? '<span class="fest">a trading boat coming in</span> · ' : '';
       const kept = [J.salt >= 1 && `${Math.floor(J.salt)} salt`, J.axes > 0 && `${Math.ceil(J.axes)} good ${Math.ceil(J.axes) === 1 ? 'axe' : 'axes'}`, J.amber && `${J.amber} amber`].filter(Boolean).join(', ');
       const hg = J.trader ? ` · traded by ${esc(J.trader)}, ${S.skillWord(J.traderSkill)} (${J.traderSkill})${J.haggledYear ? `, ${J.haggledYear > 0 ? `${J.haggledYear} grain saved` : `${-J.haggledYear} grain lost`} haggling this year` : ''}` : J.traderNo ? ' · nobody does the trading now' : ' · nobody does the trading yet';
-      return `${now}${J.boatsYear} <span class="m">${J.boatsYear === 1 ? 'boat' : 'boats'} this year${J.grainYear ? `, ${J.grainYear} grain sent over${J.heapYear ? ` (${J.heapYear} off the open heap)` : ''}` : ''}${hg} · ${J.year} year over there: a hide ${J.prices.h}, salt ${J.prices.s}, axe ${J.prices.x}, amber ${J.prices.a} grain${kept ? ` · in hand ${kept}` : ''}${J.worn ? ` · ${J.worn} ${J.worn === 1 ? 'bride wears' : 'brides wear'} amber` : ''}${J.fed ? ' · fed: no boat by night this year' : ''}</span>`;
+      return `${now}${J.boatsYear} <span class="m">${J.boatsYear === 1 ? 'boat' : 'boats'} this year${J.grainYear ? `, ${J.grainYear} grain sent over${J.heapYear ? ` (${J.heapYear} off the open heap)` : ''}` : ''}${hg} · ${J.year} year over there: a hide ${J.prices.h}, salt ${J.prices.s}, axe ${J.prices.x}, amber ${J.prices.a} grain${kept ? ` · in hand ${kept}` : ''}${J.salt < 1 ? ' · <span class="bad">no salt left</span>' : ''}</span>${J.pan ? ` · ${J.pan.raking ? '<span class="fest">raking salt off the pan</span>' : J.pan.st === 2 && !J.pan.full && J.pan.built ? '<span class="fest">salt crust ready on the pan</span>' : `<span class="m">salt pan ${panWord(J.pan)}</span>`}<span class="m">${J.pan.n ? `, ${J.pan.n} raked${J.pan.y ? ` (${J.pan.y} this year)` : ''}` : ''}` : '<span class="m">'}${J.worn ? ` · ${J.worn} ${J.worn === 1 ? 'bride wears' : 'brides wear'} amber` : ''}${J.fed ? ' · fed: no boat by night this year' : ''}</span>`;
     })()]] : []),
     ...(s.cheese ? [['cheese', 'Cheese', `${s.cheeseFed ? '<span class="fest">shared out by the fire</span> · ' : s.cheeseMaking ? '<span class="fest">curd in the press</span> · ' : ''}${s.cheeseRack} <span class="m">${s.cheeseRack === 1 ? 'round' : 'rounds'} on the rack · ${s.cheeseYear} pressed this year · eaten on ${s.cheeseDays} bitter ${s.cheeseDays === 1 ? 'day' : 'days'}</span>`]] : []),
     ...(s.dogsCame ? [['dog', 'Dogs', s.dogs ? `${s.dogs} <span class="m">· ${w.dogs.d.filter((d) => w.t - d.b >= S.TICKS_PER_YEAR).map((d) => { const o = w.people.find((q) => q.id === d.own); return esc(d.nm) + (o ? ' with ' + esc(o.name) : ''); }).join(' · ') || 'all pups'}${s.dogsTurned ? ` · ${s.dogsTurned} ${s.dogsTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}${s.dogsFound ? ` · ${s.dogsFound} lost found` : ''}${s.dogsRats ? ` · ${s.dogsRats} rats` : ''}</span>` : '<span class="m">none left</span>']] : []),
@@ -3743,6 +3789,7 @@ function yearText(h, now) {
     ]],
     ['larder', [
       n(h.cheese, 'cheese pressed', 'cheeses pressed') + of(h.cheese, g(h.cheeseEaten, 'eaten')), h.hay && `${h.hay.toLocaleString()} hay made${of(h.hay, g(h.hayFed, 'fed'))}${h.hayBurnt ? `, ${h.hayBurnt.toLocaleString()} burnt in the stack` : ''}${h.haySalt ? `, ${h.haySalt} salt strewn on the damp` : ''}`,
+      n(h.saltMade, 'basket of salt raked off the pan', 'baskets of salt raked off the pan'),
       h.honey && `${h.honey} honey from ${n(h.hives, 'hive', 'hives') || 'the hives'}`, h.pork && `${h.pork.toLocaleString()} pork from ${n(h.pigs, 'pig', 'pigs') || 'the pigs'}`,
       g(h.brewed, 'grain brewed into ale'), n(h.woven, 'blanket woven', 'blankets woven'), n(h.jars, 'jar in the stores', 'jars in the stores'), !now && g(h.keptDry, 'grain kept dry in jars'), // the sim only closes this count at New Year
       bad(n(h.rationed, 'day on measured bowls', 'days on measured bowls')),
