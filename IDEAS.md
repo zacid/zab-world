@@ -2,11 +2,6 @@
 
 ## Owner requests (do these next, one per visit)
 
-- A more dynamic world, part 4, people want things: give some grown islanders an ambition that steers what they
-  choose and makes stories. Examples are to become eldest, to build a house for a match, to bring home a boar, to
-  see the far isle, or to beat a rival. Let rivalries between two families build and fade. When the eldest dies,
-  the next eldest is chosen by a small, visible contest of standing rather than by age alone. Put the ambition in
-  the person panel and let it come true or fail in the diary.
 
 
 Loose, unordered. Take whatever the island needs most; add new ideas at the bottom.
@@ -1358,3 +1353,15 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The dunes only move on the landward side; real coast change (sand bars, a lost landing) would need w.shore and seaReach rebuilt.
   - Field sprawl still eats the woods (forest ~75-200 tiles at Y100 on test seeds, same as before); the Then view shows it plainly.
   - The old furrows of a field gone wild could still show under the brambles for years, or a marker stone where it was given up.
+- Wishes, bad blood and the choosing are done (SIM_VERSION 132; w.amb {ch, cn, cy, cv, hv, ct, cs, n, k, f, rv [{a, b, h, y, m}], wl [{id, k, y, r, b, t, s}],
+  wp [[id, k, year, ok]]}; WISH_* / RIVAL_WIN / ISLE_WISH* / CHOOSE_* / RV_* in sim.js; wishDay/pickWish/wishCheck/wishEnd/choose/standing/rvHeat/
+  rivalYear; elder() now returns the chosen eldest; wishWords/wishWas/eldestWords/badBloodNow/choosingWho exported; `scripts/_wishprobe.mjs
+  [years] [seed|live] [lines]`, `scripts/_wishbench.mjs head|new [years]`). Wishes live in w.amb, not on the person: adding p.wi/p.wd to people
+  cost ~10% in verify (person objects changing shape in act()). Live probe: ~2-4 choosings and ~15 wishes per 15 years; rival wishes and boar
+  wishes are the common ones; choosings go roughly 26-8-5 to a byname holder. Answers it invites:
+  - The eldest could do something with the seat: settle a quarrel sooner, say who gets the next house, or pick the trade for a young one.
+  - A choosing lost by a hot temper could start a feud at once (the loser's house walks out), not only add bad blood.
+  - More kinds of wish: a great catch from the dugout, a child named after a dead parent, to be buried beside someone, to run the race.
+  - The far-isle wish only comes true at midsummer with guests; a wisher could also row over in the dugout on a calm day and come back.
+  - Rivals now only compare deed scores; the midsummer race between two rivals' children, or a spear-throw, would make it a visible contest.
+  - The hall or the hearth could show the eldest's seat on the map (a carved stool) and who sits in it.

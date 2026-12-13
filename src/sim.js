@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 131;
+export const SIM_VERSION = 132;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -1373,6 +1373,7 @@ function daily(w, c, fx) {
   pairing(w);
   housing(w);
   homesDay(w, c);
+  wishDay(w, c, fx);
 
   w.hist.daily.push([c.day, w.people.length, Math.round(w.food), Math.round(w.timber)]);
   if (w.hist.daily.length > 400) w.hist.daily.splice(0, w.hist.daily.length - 400);
@@ -4564,15 +4565,22 @@ function boatLeaves(w, B) {
   for (const g of B.gs) { g.x = B.x; g.y = B.y; g.k = 'boat'; }
   const I = w.isle, pop = w.people.length;
   if (B.el) loveGone(w, B);
-  if (pop >= ISLE_CROWD) {
-    const p = w.people.find((o) => !o.dead && o.partner == null && !o.sick && !o.hurt && ageY(w, o) >= 17 && ageY(w, o) <= 30 && alone(w, o) && !inLove(w, o) &&
+  const wishers = pop >= ISLE_WISH_POP && !!w.amb && w.amb.wl.some((o) => o.k === 'i');
+  if (pop >= ISLE_CROWD || wishers) {
+    const free = (o) => !o.dead && o.partner == null && !o.sick && !o.hurt && ageY(w, o) >= 17 && ageY(w, o) <= 34 && !inLove(w, o) &&
       !(w.heal && w.heal.id === o.id) && !(w.horn && w.horn.hid === o.id) && !(w.goats && w.goats.hid === o.id) && !(w.lost && w.lost.cur && w.lost.cur.id === o.id) &&
-      !w.people.some((k) => !k.dead && (k.mother === o.id || k.father === o.id) && ageY(w, k) < 14));
-    if (p && rnd(w) < ISLE_LEAVE) {
+      !w.people.some((k) => !k.dead && (k.mother === o.id || k.father === o.id) && ageY(w, k) < 14);
+    const wisher = wishers ? w.people.find((o) => wishIs(w, o, 'i') && free(o)) : null; // one who has always wanted to see it goes first
+    const p = wisher || (pop >= ISLE_CROWD ? w.people.find((o) => ageY(w, o) <= 30 && free(o) && alone(w, o)) : null);
+    if (p && rnd(w) < (wisher ? ISLE_WISH : ISLE_LEAVE)) {
+      const wy = wisher ? wishOf(w, p).y : 0;
+      if (wisher) wishEnd(w, p, clock(w.t), 1, null);
       rollCall(w, { id: p.id, n: p.name, x: p.sex, b: p.born, d: w.t, why: 'sailed away to the far isle', m: p.mother, f: p.father, pt: null, by: byname(p) });
       release(w, p); p.dead = true; I.gone++; unname(w, p); foPeople(w, 1);
       B.gs.push({ nm: p.name, sex: p.sex, a: Math.floor(ageY(w, p)), x: B.x, y: B.y, px: p.x, py: p.y, k: 'boat', isl: 1 });
-      if (I.gone === 1) milestone(w, `At first light the guests push off for the far isle, and ${p.name} goes with them. Nobody on ${w.name} was left for ${p.sex === 'f' ? 'her' : 'him'} to marry. The first islander to leave ${w.name} waves from the boat until it is gone into the haze.`);
+      const why = wisher ? `${p.name} has wanted to see the far isle since year ${wy}, and has a bundle tied up before the guests are awake.` : `Nobody on ${w.name} was left for ${p.sex === 'f' ? 'her' : 'him'} to marry.`;
+      if (I.gone === 1) milestone(w, `At first light the guests push off for the far isle, and ${p.name} goes with them. ${why} The first islander to leave ${w.name} waves from the boat until it is gone into the haze.`);
+      else if (wisher) log(w, `${why} At first light ${pron(p)} sails away with them to the far isle, and does not look back until the boat is past the point.`, 'good');
       else log(w, `${p.name} sails away with the guests to the far isle.`, 'info');
     }
   }
@@ -5942,7 +5950,9 @@ function wrackDone(w, p, t, pop) {
 }
 
 // ---------- the hunt ----------
-const elder = (w) => w.people.filter((p) => !p.dead && ageY(w, p) >= 14).sort((a, b) => a.born - b.born || a.id - b.id)[0];
+const oldestGrown = (w) => w.people.filter((p) => !p.dead && ageY(w, p) >= 14).sort((a, b) => a.born - b.born || a.id - b.id)[0];
+// the eldest: whoever was chosen at the last choosing (w.amb.ch), else simply the oldest grown islander
+const elder = (w) => { const ch = w.amb && w.amb.ch != null ? aliveId(w, w.amb.ch) : null; return ch || oldestGrown(w); };
 function learnHunting(w) {
   if (w.techs.includes('hunting')) return;
   w.techs.push('hunting');
@@ -5998,6 +6008,7 @@ export function huntShaken(w) {
   const s = w.fauna && w.techs.includes('hunting') ? shyOf(w) : null;
   return s ? s.name : null;
 }
+const huntKeen = (w, p) => { const W = wishOf(w, p); return !!W && (W.k === 'b' || W.k === 'r') && p.tm !== 't' && ageY(w, p) >= WISH_AGE; };
 function hunt(w, p, c) {
   if (!w.fauna || !w.techs.includes('hunting') || c.hour > 10 || ageY(w, p) > 55) return null;
   const F = w.fauna;
@@ -6010,13 +6021,15 @@ function hunt(w, p, c) {
   }
   if ((F.hunt || 0) > w.t || (w.wx && w.wx.k === 'fog')) return null; // no trail can be followed in fog
   let shy = null;
-  if (!jobFirst(w, p, 'hunt')) { // the hunters lead, the rest may follow; the bold step in if the hunters are all timid
+  const own = jobFirst(w, p, 'hunt'), keen = !own && huntKeen(w, p); // one who has sworn to bring home a boar, or to outdo a rival, leads too
+  if (!own && !keen) { // the hunters lead, the rest may follow; the bold step in if the hunters are all timid
     if (p.tm !== 'b' || ageY(w, p) < HUNT_STEP_AGE) return null;
     shy = shyHunters(w);
     if (!shy) return null;
   }
   const q = quarry(w, c);
   if (!q) return null;
+  if (keen && wishIs(w, p, 'b') && q !== 'boar') return null;
   if (HUNT_FIERCE[q] ? p.tm === 't' : shy) return null; // the timid hunter still goes after the deer
   const at = q === 'lone' ? w.lone.cur.at : q === 'wolf' ? F.den : q === 'deer' ? F.mead : F.lair;
   if (d2(at.x, at.y, w.fire.x, w.fire.y) > HUNT_REACH || !inDaylight(w, p, c, at.x, at.y) || !lineOfLand(w, p.x, p.y, at.x + 0.5, at.y + 0.5)) return null;
@@ -6600,6 +6613,12 @@ function quarrelDay(w, c, fx) {
   }
   const homes = quarrelHomes(w, c);
   if (!homes) return;
+  // old bad blood flares up by itself
+  const R = w.amb && w.amb.rv.find((r) => r.h >= RV_FEUD);
+  if (R && rnd(w) < RV_FEUD_DAY) {
+    const A2 = homes.find((b) => b.id === R.a), B2 = homes.find((b) => b.id === R.b);
+    if (A2 && B2) return quarrelBegin(w, c, [A2, B2], fx);
+  }
   const heads = new Map(); // each house's head in one pass (as houseHead)
   for (const p of w.people) {
     if (p.dead || p.home == null || ageY(w, p) < 18) continue;
@@ -6643,6 +6662,7 @@ function quarrelBegin(w, c, homes, fx, ale) {
   const heat = a.tm === 'h' ? ` Nobody is surprised: ${a.name} was always quick to anger.` : b.tm === 'h' ? ` ${b.name} has never in ${poss(b)} life let a thing go.` : '';
   if (heat) Q.ch = (Q.ch || 0) + 1;
   Q.cur = { a: A.id, b: B.id, ai: a.id, bi: b.id, an: a.name, bn: b.name, d: c.day, why: k, n: 0, f: 0 };
+  rvHeat(w, A.id, B.id, 4);
   if (lov) Q.cur.lv = { f: lov.f.id, m: lov.m.id, fn: lov.f.name, mn: lov.m.name, fh: a.name, mh: b.name, d: c.day, n: 0, on: null, x: 0, y: 0, at: 'beach', s: 1, k: c.day + LOVE_KEPT, go: 0 };
   if (first && !w.techs.includes('feud')) w.techs.push('feud');
   if (fx) fx.push({ x: A.x + 0.5, y: A.y - 0.5, text: 'a quarrel', color: 'sick' });
@@ -6653,6 +6673,7 @@ function quarrelBegin(w, c, homes, fx, ale) {
 function quarrelSpat(w, c, C, a, b, fx, ale) {
   const Q = w.quarrel, flip = rnd(w) < 0.5, x = flip ? b : a, y = flip ? a : b;
   C.n++; Q.y++;
+  rvHeat(w, C.a, C.b, 1);
   const fit = (id) => { let best = null; for (const p of w.people) { const ag = ageY(w, p); if (!p.dead && p.home === id && ag >= 16 && ag <= 45 && !p.sick && !p.hurt && (!best || Math.abs(ag - 24) < Math.abs(ageY(w, best) - 24))) best = p; } return best; };
   const p = fit(C.a), q = fit(C.b);
   const hot = p && q ? (p.tm === 'h' ? p : q.tm === 'h' ? q : null) : null, cool = p && q && (p.tm === 'c' || q.tm === 'c');
@@ -6661,6 +6682,7 @@ function quarrelSpat(w, c, C, a, b, fx, ale) {
   lose.hurt = Math.max(lose.hurt || 0, w.t + days * TICKS_PER_DAY);
   if (!Q.br.includes(lose.id)) Q.br.push(lose.id);
   C.f++; Q.f++; Q.yf++;
+  rvHeat(w, C.a, C.b, 1);
   if (fx) fx.push({ x: lose.x, y: lose.y - 0.5, text: 'blows', color: 'sick' });
   const where = ale ? 'by the hearth at the harvest home, over the ale, with the whole village pulling them apart' : ['behind the granary', 'down at the landing', 'at the edge of the fields', 'by the spring', 'in the middle of the path'][ri(w, 5)];
   log(w, `Words turn to blows between ${win.name} and ${lose.name} ${where}.${hot ? ` ${hot.name}, quick to anger as ever, swings first.` : ''} ${lose.name} comes home with a split lip and an eye swelling shut, and is no use for ${days} days.${C.f === 1 && Q.f === 1 ? ` Nobody on ${w.name} has struck anyone before.` : ''}`, 'bad');
@@ -6669,6 +6691,7 @@ function quarrelSpat(w, c, C, a, b, fx, ale) {
 function quarrelGrave(w, alive, C) {
   const dead = alive && alive.id === C.ai ? C.bn : C.an;
   quarrelOver(w);
+  rvHeat(w, C.a, C.b, -2);
   const wed = loveWed(w, C, (f, m) => ` Before the month is out ${f} and ${m}, who have been slipping out to meet all along, are joined at the fire, and nobody says a word against it.`);
   if (!alive) return log(w, `${C.an} and ${C.bn} are both in the burying ground now, and their houses have forgotten what the quarrel was about.${wed}`, 'info');
   log(w, `${dead} is laid in the earth, and ${alive.name} comes to the graveside and stands with ${dead}'s house. Whatever the quarrel was, it goes into the ground too. The thorn branches are taken off the doorsteps.${wed}`, 'good');
@@ -6711,6 +6734,7 @@ function quarrelMend(w, c, at, mead) {
   const by = who ? `${who.name}${calm ? `, who has never been heard to raise ${poss(who)} voice,` : ''}` : 'the eldest', bowl = mead ? 'with mead' : 'from the spring';
   const first = Q.cup == null;
   quarrelOver(w);
+  rvHeat(w, C.a, C.b, -4);
   Q.m++;
   // and to seal it, a match across the two doorsteps if there is one to be had: the secret lovers first
   let seal = loveWed(w, C, (f, m) => known
@@ -6732,6 +6756,282 @@ function quarrelMend(w, c, at, mead) {
   } else if (firstCool) {
     milestone(w, `On ${night} it is not ${eldest ? eldest.name : 'the eldest'} who carries the peace cup but ${by} and nobody minds: ${C.an} and ${C.bn} would not drink for a sharp word, and from ${who.name} there are none. They drink from it in front of everyone. ${len} of not speaking are over.${seal} From now on the bowl goes to whoever keeps the coolest head.`);
   } else log(w, `On ${night} ${by} brings ${C.an} and ${C.bn} to the fire, and they drink from the peace cup in front of everyone. ${len} of not speaking are over.${seal}`, 'good');
+}
+
+// ---------- wishes, bad blood and the choosing of the eldest ----------
+// A grown islander may take a wish (w.amb.wl [{ id, k, y year taken, t target id, s [mine, theirs] deed scores at the
+// start, r roofs and b boars at the start }]; kept off the person, so the hourly walk always sees the same shape of
+// islander) that steers what they pick and comes true or fails in the chronicle:
+//   b  to bring home a boar: may take the spear down and lead a boar hunt, and goes to any hunt before other work
+//   h  to raise a roof for a match: works on every building going up, and once a roof is up is the first to be paired
+//   i  to see the far isle: the first to go with the midsummer guests, even on a small island; gives it up on marrying
+//   r  to outdo someone of a house the family has bad blood with: out with the hunters; a lead of deeds decides it
+//   e  to be chosen eldest: stands at the next choosing, with more weight behind them
+// When it ends, w.amb.wp [[id, k, year, 1 came true | 0 failed | 2 let go]] keeps it for the follow card (living only).
+// Houses build up bad blood (w.amb.rv [{ a, b house ids, h heat, y year it began, m most heat }]) through feuds, blows
+// and close choosings; it cools a point a year, the peace cup takes most of it away, and hot enough it starts a feud.
+// The eldest is chosen: w.amb { ch id, cn name, cy year chosen (null: simply the oldest), cv [names stood against],
+//   hv [hands for each, winner first], ct { d day of the choosing, was name } pending, cs choosings held,
+//   n wishes ever, k came true, f failed }.
+// When the eldest dies or sails away, three nights later the oldest grown islanders (and one who wishes it) stand by
+// the fire and everyone grown raises a hand for one of them: standing (age, deeds, byname, kin, trade, temper) plus
+// kinship with the one raising the hand, less any bad blood between their houses.
+const WISH_AGE = 16;         // grown enough to want something out loud
+const WISH_DAY = 0.0012;     // daily chance for each grown islander without a wish (about one in two years)
+const WISH_SHARE = 4;        // at most one wish held for every this many grown islanders
+const WISH_REST = 2;         // years after a wish ends before the same islander takes another
+const WISH_YEARS = { b: 6, h: 8, i: 8, r: 6, e: 25 };
+const WISH_BOARS = 2;        // at most this many sworn to bring home a boar at once (one or two boars are taken a year)
+const RIVAL_WIN = 4;         // lead of deed score (since the wish) that settles a rivalry
+const ISLE_WISH = 0.6;       // chance one who wishes to see the far isle goes with the guests
+const ISLE_WISH_POP = 20;    // people on the island before even a wisher would leave it
+const CHOOSE_DAYS = 3;       // nights between the eldest's death and the choosing
+const CHOOSE_AGE = 30;       // old enough to stand
+const CHOOSE_KIN = 10;       // a hand goes to kin
+const CHOOSE_BAD = 12;       // and not to a house with bad blood
+const CHOOSE_WHIM = 22;      // the rest is liking, and what was said at the spring that morning
+const RV_HOT = 3;            // bad blood enough for a rival wish, and to sway a hand
+const RV_FEUD = 7;           // hot enough to start a feud by itself
+const RV_FEUD_DAY = 0.004;   // daily chance it does, once it is that hot
+const RV_TOP = 12, RV_MAX = 2;
+const ambShape = () => ({ ch: null, cn: null, cy: null, cv: [], hv: null, ct: null, cs: 0, n: 0, k: 0, f: 0, rv: [], wl: [], wp: [] });
+function wishOf(w, p) {
+  const L = w.amb ? w.amb.wl : null;
+  if (!L || !L.length) return null;
+  for (const o of L) if (o.id === p.id) return o;
+  return null;
+}
+const wishIs = (w, p, k) => { const W = wishOf(w, p); return !!W && W.k === k; };
+function wishPast(w, p) {
+  if (!w.amb) return null;
+  for (const o of w.amb.wp) if (o[0] === p.id) return o;
+  return null;
+}
+const deedScore = (p) => { const d = p.dd || {}; return 3 * ((d.b || 0) + (d.d || 0) + (d.w || 0)) + 4 * (d.r || 0) + 2 * (d.h || 0) + 3 * (d.l || 0) + Math.floor((d.f || 0) / 300) + Math.floor((d.g || 0) / 3000); };
+const houseName = (w, id) => { const h = houseHead(w, id); return h ? `${h.name}'s house` : 'an empty house'; };
+function rvOf(w, a, b) {
+  const A = w.amb;
+  if (!A || a == null || b == null || a === b) return null;
+  return A.rv.find((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a)) || null;
+}
+const badBlood = (w, a, b) => { const r = rvOf(w, a, b); return !!r && r.h >= RV_HOT; };
+function rvHeat(w, a, b, n) {
+  const A = w.amb;
+  if (!A || a == null || b == null || a === b) return;
+  let r = rvOf(w, a, b);
+  if (!r) {
+    if (n <= 0) return;
+    if (A.rv.length >= RV_MAX) { A.rv.sort((x, y) => x.h - y.h || x.y - y.y); if (A.rv[0].h > n) return; A.rv.shift(); }
+    r = { a, b, h: 0, y: clock(w.t).year, m: 0 };
+    A.rv.push(r);
+  }
+  r.h = Math.max(0, Math.min(RV_TOP, r.h + n));
+  if (r.h > r.m) r.m = r.h;
+}
+function rivalYear(w) {
+  const A = w.amb;
+  for (const r of A.rv.slice()) {
+    const ha = houseHead(w, r.a), hb = houseHead(w, r.b);
+    r.h = Math.max(0, r.h - (ha && hb ? 1 : 3));
+    if (r.h > 0) continue;
+    A.rv = A.rv.filter((o) => o !== r);
+    if (r.m >= RV_HOT && ha && hb) log(w, `Nobody can quite say any more what ${ha.name}'s house and ${hb.name}'s house had against each other. The bad blood of year ${r.y} has gone cold.`, 'info');
+  }
+}
+// who stands at the choosing: the three oldest grown islanders of 30 or more, one of them in favour of one who wishes it
+export function choosingWho(w) {
+  const old = w.people.filter((p) => !p.dead && ageY(w, p) >= CHOOSE_AGE).sort((a, b) => a.born - b.born || a.id - b.id);
+  const cand = old.slice(0, 3), wisher = old.find((p) => wishIs(w, p, 'e') && !cand.includes(p));
+  if (wisher) cand[Math.min(cand.length, 2)] = wisher;
+  return cand;
+}
+function standing(w, p) {
+  const d = p.dd || {};
+  let s = Math.floor(ageY(w, p));
+  if (d.by) s += 8;
+  s += Math.min(8, (d.b || 0) + (d.d || 0) + (d.w || 0)) + Math.min(6, 2 * (d.r || 0)) + Math.min(6, d.h || 0) + Math.min(4, 2 * (d.l || 0));
+  const kids = new Set();
+  for (const o of w.people) if (!o.dead && (o.mother === p.id || o.father === p.id)) kids.add(o.id);
+  let kin = kids.size;
+  for (const o of w.people) if (!o.dead && (kids.has(o.mother) || kids.has(o.father))) kin++;
+  s += Math.min(12, 2 * kin);
+  const tr = tradeOf(w, p);
+  if (tr && tr.sk != null) s += Math.min(8, Math.floor(tr.sk / 10));
+  if (w.heal && w.heal.id === p.id) s += 6;
+  s += { c: 6, b: 2, t: -2, h: -5 }[p.tm] || 0;
+  if (wishIs(w, p, 'e')) s += 5;
+  return s;
+}
+const kinTo = (v, q) => v.partner === q.id || v.mother === q.id || v.father === q.id || q.mother === v.id || q.father === v.id || sibling(v, q) || (v.home != null && v.home === q.home);
+function choose(w, c, fx) {
+  const A = w.amb, was = A.ct.was;
+  A.ct = null;
+  const grown = w.people.filter((p) => !p.dead && ageY(w, p) >= WISH_AGE);
+  if (!grown.length) return;
+  const cand = choosingWho(w);
+  if (cand.length < 2) {
+    const p = cand[0] || oldestGrown(w);
+    if (!p) return;
+    A.ch = p.id; A.cn = p.name; A.cy = c.year; A.cv = []; A.hv = null;
+    return log(w, `${p.name} takes the eldest's place by the hearth that ${was || 'the dead'} kept. There is nobody old enough to stand against ${p.sex === 'f' ? 'her' : 'him'}.`, 'info');
+  }
+  const st = cand.map((p) => Math.floor(standing(w, p) / 2)), hands = cand.map(() => 0); // halved: no one is that far above the rest
+  for (const v of grown) {
+    let bi = 0, bs = -1e9;
+    for (let i = 0; i < cand.length; i++) {
+      const q = cand[i];
+      const s = v === q ? 1e6 : st[i] + (kinTo(v, q) ? CHOOSE_KIN : 0) - (badBlood(w, v.home, q.home) ? CHOOSE_BAD : 0) + ri(w, CHOOSE_WHIM);
+      if (s > bs) { bs = s; bi = i; }
+    }
+    hands[bi]++;
+  }
+  let wi = 0;
+  for (let i = 1; i < cand.length; i++) if (hands[i] > hands[wi] || (hands[i] === hands[wi] && st[i] > st[wi])) wi = i;
+  const win = cand[wi], him = win.sex === 'f' ? 'her' : 'him', first = !A.cs, total = grown.length;
+  const order = cand.map((p, i) => i).sort((a, b) => hands[b] - hands[a] || a - b);
+  const counts = order.map((i) => `${plural(hands[i], 'hand', 'hands')} for ${cand[i].name}`);
+  const kinHands = grown.filter((v) => v !== win && kinTo(v, win)).length;
+  const why = win.dd && win.dd.by ? `${pron(win)} is ${win.name} ${byname(win)}, and nobody has forgotten why`
+    : win.tm === 'c' ? `nobody has ever heard ${win.name} raise ${poss(win)} voice`
+    : kinHands * 2 >= hands[wi] ? `half the hands that went up for ${him} are ${poss(win)} own kin`
+    : win === cand[0] ? `${win.name} has seen the most winters` : `${win.name} is the one people already go to`;
+  const eldest = cand[0], gap = Math.floor(ageY(w, eldest) - ageY(w, win));
+  const sour = win === eldest ? '' : eldest.tm === 'h' ? ` ${eldest.name}, the oldest of them, gets up and walks out into the dark.`
+    : ` ${eldest.name}, ${gap >= 2 ? `older by ${gap} years` : 'the oldest of them by a few months'}, nods and moves along the bench.`;
+  A.ch = win.id; A.cn = win.name; A.cy = c.year; A.cv = cand.filter((p) => p !== win).map((p) => p.name); A.hv = order.map((i) => hands[i]); A.cs++;
+  const text = `Three nights after ${was || 'the eldest'} is laid in the earth, the grown islanders gather at the hearth to say who will sit in the eldest's place. ${andJoin(cand.map((p) => p.name).join('; '))} stand up by the fire, and one by one the hands go up: ${andJoin(counts.join('; '))}. ${win.name} takes the seat, because ${why}.${sour}`;
+  if (first) milestone(w, `${text} Until now the eldest was simply whoever had seen the most winters. From now on ${w.name} chooses.`);
+  else log(w, text, 'good');
+  if (fx) fx.push({ x: w.fire.x + 0.5, y: w.fire.y - 1, text: 'the choosing', color: 'food' });
+  // a close choosing leaves bad blood between the houses; a wish to be eldest comes true or is lost
+  for (let i = 0; i < cand.length; i++) {
+    const p = cand[i];
+    if (p !== win && hands[i] * 3 >= total) rvHeat(w, win.home, p.home, 3);
+    const W = wishOf(w, p);
+    if (!W || W.k !== 'e') continue;
+    if (p === win) wishEnd(w, p, c, 1, null);
+    else wishEnd(w, p, c, 0, `${p.name} wanted the eldest's place for ${c.year - W.y > 1 ? 'years' : 'a long time'} and has not got it. ${Cap(pron(p))} does not sit near the hearth for a while.`);
+  }
+}
+function wishEnd(w, p, c, ok, text) {
+  const A = w.amb, W = wishOf(w, p);
+  if (!W) return;
+  A.wl = A.wl.filter((o) => o !== W);
+  A.wp = A.wp.filter((o) => o[0] !== p.id);
+  A.wp.push([p.id, W.k, c.year, ok]);
+  if (ok === 1) A.k++; else A.f++;
+  if (text) log(w, text, ok === 1 ? 'good' : 'info');
+}
+const WISH_SET = {
+  b: (w, p) => `${p.name} has never brought down a boar, and says at the fire that ${pron(p)} will before the leaves turn twice.`,
+  h: (w, p) => `${p.name} says ${pron(p)} will not be joined to anyone until ${pron(p)} has raised a roof with ${poss(p)} own hands.`,
+  i: (w, p) => `${p.name} sits on the rocks below the hearth most evenings, looking at the grey line of the far isle, and says ${pron(p)} will stand on it one day.`,
+  r: (w, p, t) => `${p.name}${houseHead(w, p.home) === p ? '' : ` of ${houseName(w, p.home)}`} cannot hear ${t.name}'s name without spitting, and means to outdo ${t.sex === 'f' ? 'her' : 'him'} in front of the whole island.`,
+  e: (w, p) => `${p.name} has started sitting nearer the eldest's place at the hearth and giving advice nobody asked for. Everyone can see ${pron(p)} means to be chosen eldest one day.`,
+};
+function pickWish(w, c, p) {
+  const a = ageY(w, p), A = w.amb, opts = [];
+  const was = wishPast(w, p), again = (k) => !!was && was[1] === k && was[3] !== 1; // nobody swears the same thing twice after it came to nothing
+  const held = (k) => { let n = 0; for (const o of A.wl) if (o.k === k) n++; return n; };
+  if (w.fauna && w.fauna.lair && w.techs.includes('hunting') && a <= 35 && !(p.dd && p.dd.b) && p.tm !== 't' && jobOf(w, p) !== 'hunt' && !again('b') && held('b') < WISH_BOARS) opts.push(['b', p.tm === 'b' ? 3 : 2]);
+  if (a >= 17 && a <= 30 && p.partner == null && !inLove(w, p) && !again('h')) opts.push(['h', 3]);
+  if (w.isle && w.techs.includes('farisle') && a >= 17 && a <= 30 && p.partner == null && !p.fi && !inLove(w, p) && !again('i')) opts.push(['i', p.tm === 'b' ? 5 : 3]);
+  let t = null;
+  if (a <= 45 && p.home != null) for (const r of A.rv) {
+    if (r.h < RV_HOT || (r.a !== p.home && r.b !== p.home)) continue;
+    const other = r.a === p.home ? r.b : r.a;
+    for (const o of w.people) if (!o.dead && o.home === other && ageY(w, o) >= WISH_AGE && Math.abs(ageY(w, o) - a) <= 12 && (!t || Math.abs(ageY(w, o) - a) < Math.abs(ageY(w, t) - a))) t = o;
+  }
+  if (t) opts.push(['r', p.tm === 'h' ? 8 : 5]);
+  if (a >= 35 && A.ch !== p.id && !again('e') && !held('e') && (p.dd && p.dd.by || p.tm === 'b' || p.tm === 'h' || (tradeOf(w, p) && tradeOf(w, p).sk >= 40))) opts.push(['e', 2]);
+  if (!opts.length) return false;
+  let n = ri(w, opts.reduce((s, o) => s + o[1], 0)), k = opts[0][0];
+  for (const o of opts) { if (n < o[1]) { k = o[0]; break; } n -= o[1]; }
+  const d = p.dd || {};
+  A.wl.push({ id: p.id, k, y: c.year, r: d.h || 0, b: d.b || 0, t: k === 'r' ? t.id : null, s: k === 'r' ? [deedScore(p), deedScore(t)] : null });
+  A.n++;
+  const text = WISH_SET[k](w, p, t);
+  if (A.n === 1) log(w, `${text} On ${w.name} the grown have begun to say out loud what they want from their lives, and the others hold them to it.`, 'good');
+  else log(w, text, 'info');
+  return true;
+}
+function wishCheck(w, c, p, W) {
+  const d = p.dd || {}, yrs = c.year - W.y, a = ageY(w, p), he = pron(p), He = Cap(he);
+  const pt = p.partner != null ? aliveId(w, p.partner) : null;
+  if (W.k === 'b') {
+    if ((d.b || 0) > W.b) return wishEnd(w, p, c, 1, `${p.name} said ${he} would bring down a boar, and ${he} has: the tusks go up over ${poss(p)} door, and the children come to touch them.`);
+    if (yrs >= WISH_YEARS.b || a > 45) return wishEnd(w, p, c, 0, `${p.name} has given up on the boar. ${He} said ${he} would bring one down, but ${yrs} years have gone by and the wallow is still theirs.`);
+  } else if (W.k === 'h') {
+    if ((d.h || 0) > W.r && pt) return wishEnd(w, p, c, 1, `${p.name} said ${he} would raise a roof before ${he} took anyone to the fire, and ${he} did: ${poss(p)} hands are in the beams, and ${pt.name} is ${poss(p)} match.`);
+    if (yrs >= WISH_YEARS.h) return wishEnd(w, p, c, 0, (d.h || 0) > W.r ? `${p.name} raised a roof as ${he} said ${he} would, but nobody has come to share one with ${p.sex === 'f' ? 'her' : 'him'}.` : `${p.name} has not raised a roof in ${yrs} years of saying ${he} would, and has stopped saying it.`);
+  } else if (W.k === 'i') {
+    if (pt) return wishEnd(w, p, c, 0, `${p.name} used to watch the far isle from the rocks every evening. Now ${he} is joined to ${pt.name}, and does not go down to the rocks any more.`);
+    if (yrs >= WISH_YEARS.i || a > 34) return wishEnd(w, p, c, 0, `${p.name} has stopped looking out at the far isle. It will stay a grey line on the sea.`);
+  } else if (W.k === 'r') {
+    const t = aliveId(w, W.t);
+    if (!t) return wishEnd(w, p, c, 2, null);
+    const mine = deedScore(p) - W.s[0], theirs = deedScore(t) - W.s[1];
+    if (mine - theirs >= RIVAL_WIN) {
+      rvHeat(w, p.home, t.home, 2);
+      return wishEnd(w, p, c, 1, `${p.name} has outdone ${t.name} at last, and the whole island has seen it. ${houseName(w, p.home)[0].toUpperCase() + houseName(w, p.home).slice(1)} holds its head high; ${houseName(w, t.home)} will not forget it.`);
+    }
+    if (theirs - mine >= RIVAL_WIN) { rvHeat(w, p.home, t.home, 1); return wishEnd(w, p, c, 0, `${t.name} has done more than ${p.name} again and again, and everyone has seen it. ${p.name} no longer says ${t.name}'s name at all.`); }
+    if (yrs >= WISH_YEARS.r || !badBlood(w, p.home, t.home)) return wishEnd(w, p, c, 2, `${p.name} and ${t.name} have stopped trying to outdo each other. Neither of them could say who won.`);
+  } else if (W.k === 'e') {
+    if (w.amb.ch === p.id) return wishEnd(w, p, c, 1, null);
+    if (yrs >= WISH_YEARS.e) return wishEnd(w, p, c, 2, null);
+  }
+}
+function wishDay(w, c, fx) {
+  const A = w.amb || (w.amb = ambShape());
+  if (A.ch == null && !A.ct) { const o = oldestGrown(w); if (o) { A.ch = o.id; A.cn = o.name; } }
+  else if (A.ch != null && !aliveId(w, A.ch)) { A.ct = { d: c.day + CHOOSE_DAYS, was: A.cn }; A.ch = null; }
+  if (A.ct && c.day >= A.ct.d) choose(w, c, fx);
+  if (c.doy === 0) rivalYear(w);
+  // the dead and the gone take their wishes with them
+  if (A.wl.length) A.wl = A.wl.filter((o) => aliveId(w, o.id));
+  if (c.doy === 0 && A.wp.length) A.wp = A.wp.filter((o) => aliveId(w, o[0]));
+  for (const W of A.wl.slice()) wishCheck(w, c, aliveId(w, W.id), W);
+  let grown = 0;
+  for (const p of w.people) if (!p.dead && ageY(w, p) >= WISH_AGE) grown++;
+  const cap = Math.ceil(grown / WISH_SHARE);
+  if (A.wl.length >= cap) return;
+  const has = new Set(A.wl.map((o) => o.id));
+  for (const p of w.people) {
+    if (p.dead || has.has(p.id)) continue;
+    const a = ageY(w, p);
+    if (a < WISH_AGE || a > 60 || p.sick) continue;
+    const was = wishPast(w, p);
+    if ((was && c.year - was[2] < WISH_REST) || rnd(w) >= WISH_DAY) continue;
+    if (pickWish(w, c, p) && A.wl.length >= cap) break;
+  }
+}
+// read-only, for the follow card and the panel
+const WISH_PAST = { b: 'wished to bring home a boar', h: 'wished to raise a roof for a match', i: 'wished to see the far isle', r: 'wished to outdo a rival', e: 'wished to be chosen eldest' };
+export function wishWords(w, p) {
+  const W = p && wishOf(w, p);
+  if (!W) return null;
+  const t = W.t != null ? aliveId(w, W.t) : null;
+  return { b: 'to bring home a boar', h: 'to raise a roof for a match', i: 'to see the far isle', r: `to outdo ${t ? t.name : 'a rival'}${t && t.home != null ? ` of ${houseName(w, t.home)}` : ''}`, e: 'to be chosen eldest' }[W.k] + ` (since year ${W.y})`;
+}
+export function wishWas(w, p) {
+  const d = p && wishPast(w, p);
+  if (!d) return null;
+  return { text: `${WISH_PAST[d[1]]}: ${d[3] === 1 ? 'it came true' : d[3] === 2 ? 'let it go' : 'it came to nothing'} in year ${d[2]}`, ok: d[3] === 1 };
+}
+export function eldestWords(w, p) {
+  const A = w.amb;
+  if (!A || !p) return null;
+  if (A.ct && choosingWho(w).includes(p)) return { now: true, text: 'stands at the choosing of the eldest' };
+  if (A.ch !== p.id) return null;
+  if (A.cy == null) return { text: `the eldest on ${w.name}, as the oldest` };
+  return { text: `the eldest on ${w.name}, chosen in year ${A.cy}${A.cv.length ? ` over ${andJoin(A.cv.join('; '))}` : ''}${A.hv ? ` with ${A.hv[0]} of ${A.hv.reduce((s, n) => s + n, 0)} hands` : ''}` };
+}
+export function badBloodNow(w) {
+  if (!w.amb) return [];
+  const out = [];
+  for (const r of w.amb.rv) { const a = houseHead(w, r.a), b = houseHead(w, r.b); if (r.h >= RV_HOT && a && b) out.push(`${a.name}'s and ${b.name}'s houses`); }
+  return out;
 }
 
 // ---------- lovers across the thorn branch ----------
@@ -10407,13 +10707,15 @@ function lifeAndDeath(w, c) {
 const sibling = (a, b) => (a.mother != null && a.mother === b.mother) || (a.father != null && a.father === b.father);
 const matches = (w, f, o) => !o.dead && o.sex === 'm' && o.partner == null && ageY(w, o) >= 17 &&
   Math.abs(ageY(w, o) - ageY(w, f)) < 14 && !sibling(f, o) && f.mother !== o.id && o.mother !== f.id && !apart(w, f, o) && !inLove(w, f) && !inLove(w, o) && !vigilShy(f) && !vigilShy(o);
+// one who swore to raise a roof before taking a match, and has
+const roofRaised = (w, p) => { const W = wishOf(w, p); return !!W && W.k === 'h' && ((p.dd && p.dd.h) || 0) > W.r; };
 function mate(w, f) {
-  return w.people.find((o) => matches(w, f, o));
+  return (w.amb && w.amb.wl.length ? w.people.find((o) => roofRaised(w, o) && matches(w, f, o)) : null) || w.people.find((o) => matches(w, f, o));
 }
 function pairing(w) {
   for (const f of w.people) {
     if (f.dead || f.sex !== 'f' || f.partner != null || ageY(w, f) < 17) continue;
-    if (rnd(w) >= 0.012) continue;
+    if (rnd(w) >= (roofRaised(w, f) ? 0.036 : 0.012)) continue;
     const m = mate(w, f);
     if (!m) continue;
     f.partner = m.id; m.partner = f.id; f.wants = true;
@@ -11078,6 +11380,11 @@ function pickTask(w, p, c) {
     const jk = jobTask(w, p, c);
     if (jk) return jk;
   }
+  // one who has sworn to bring home a boar, or to outdo a rival, is first to the hunt
+  if (huntKeen(w, p)) {
+    const hk = hunt(w, p, c);
+    if (hk) return hk;
+  }
   // then out to the wood's edge if the bundles are running low
   if (w.heal && w.heal.id === p.id) {
     const hk = healerGather(w, p, c);
@@ -11105,7 +11412,7 @@ function pickTask(w, p, c) {
   const ek = beeTask(w, p, c);
   if (ek) return ek;
   // construction
-  const bAll = jobFirst(w, p, 'build') || needHouse(w); // a roof somebody is waiting for: all hands; otherwise the builders'
+  const bAll = jobFirst(w, p, 'build') || needHouse(w) || wishIs(w, p, 'h'); // a roof somebody is waiting for: all hands; otherwise the builders' (and whoever has sworn to raise one)
   let b = nearest(L.raw, p, (o) => o.progress < 1 && free('b' + o.id) && (bAll || !!o.dmg));
   if (b) return { k: 'build', key: 'b' + b.id, x: b.x, y: b.y, h: 4 };
   const building = L.raw.some((o) => o.progress < 1);
@@ -14235,6 +14542,15 @@ const MIGRATIONS = {
       if (S.sc.length < SCRUB_MAX) S.sc.push([i, 1 + (Math.floor(h * 100) % 3), w.t]);
     }
   },
+  // v131 -> v132: wishes, bad blood and the choosing (w.amb with its wl and wp lists). The oldest grown islander keeps the eldest's
+  // place until the first choosing; nobody holds a wish yet. A feud going on now leaves its houses with bad blood.
+  131: (w) => {
+    if (!w.amb) w.amb = ambShape();
+    const o = oldestGrown(w);
+    if (w.amb.ch == null && o) { w.amb.ch = o.id; w.amb.cn = o.name; }
+    const C = w.quarrel && w.quarrel.cur;
+    if (C) rvHeat(w, C.a, C.b, 4 + Math.min(4, C.n || 0));
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -14295,6 +14611,10 @@ export function summary(w) {
     races: (w.fest && w.fest.rn) || 0, raceLast: (w.fest && w.fest.rl) || null,
     coughing: w.people.filter((p) => p.cg).length, nursing: w.cough ? w.cough.nu.length : 0, coughEased: w.cough ? w.cough.td || 0 : 0, coughs: (w.cough && w.cough.k) || 0, coughLost: (w.cough && w.cough.lost) || 0, coughHad: w.people.filter((p) => p.cgi).length,
     quarrel: quarrelOf(w) ? `${w.quarrel.cur.an}'s and ${w.quarrel.cur.bn}'s houses` : null, quarrels: (w.quarrel && w.quarrel.k) || 0,
+    eldest: (elder(w) || {}).name || null, eldestChosen: (w.amb && w.amb.cy) || null, choosings: (w.amb && w.amb.cs) || 0,
+    choosing: w.amb && w.amb.ct ? choosingWho(w).map((p) => p.name) : null, badBlood: badBloodNow(w),
+    wishes: w.amb ? w.amb.wl.length : 0, wishList: w.people.filter((p) => wishOf(w, p)).map((p) => `${p.name}: ${wishWords(w, p)}`),
+    wishesTrue: (w.amb && w.amb.k) || 0, wishesFailed: (w.amb && w.amb.f) || 0,
     quarrelFights: (w.quarrel && w.quarrel.f) || 0, quarrelsMended: (w.quarrel && w.quarrel.m) || 0, peaceCup: !!(w.quarrel && w.quarrel.cup != null),
     bruised: w.quarrel ? w.people.filter((p) => quarrelBruised(w, p)).length : 0,
     tempers: (() => { const n = { h: 0, c: 0, b: 0, t: 0 }; for (const p of w.people) if (p.tm) n[p.tm]++; return n; })(),
