@@ -162,6 +162,8 @@ html,body { margin:0; height:100%; background:#04070d; color:var(--fg); font:14p
 #away .when { color:var(--muted); margin-right:6px; font-size:11px; }
 #away a { color:inherit; text-decoration:underline dotted; text-underline-offset:3px; cursor:pointer; }
 #away .news { margin-top:10px; padding-top:6px; border-top:1px solid rgba(89,240,139,.4); color:var(--accent); }
+#then { left:50%; bottom:56px; transform:translateX(-50%); max-width:min(560px, calc(100% - 24px)); font-size:13px; text-align:center; pointer-events:none; }
+#then b { font-weight:normal; color:var(--accent); } #then .m { color:var(--muted); }
 #newbtn { left:50%; bottom:12px; transform:translateX(-50%); border-color:var(--accent); color:var(--accent); z-index:3; }
 #who .diary { margin-top:6px; padding-top:4px; border-top:1px dashed rgba(255,255,255,.12); }
 #who .dy { padding:1px 0; color:#cfd3d8; }
@@ -187,7 +189,8 @@ html,body { margin:0; height:100%; background:#04070d; color:var(--fg); font:14p
 <div id="app">
   <canvas id="c"></canvas>
   <div id="top"><div id="title">…</div><div id="when"></div><div id="soon" hidden></div><div id="badge" hidden>demo · fast-forwarded world</div></div>
-  <div id="nav"><button class="btn" id="skybtn">✦ Sky</button><button class="btn" id="histbtn">≡ History</button><button class="btn" id="kinbtn">⋔ Families</button></div>
+  <div id="nav"><button class="btn" id="skybtn">✦ Sky</button><button class="btn" id="histbtn">≡ History</button><button class="btn" id="kinbtn">⋔ Families</button><button class="btn" id="thenbtn" title="The island as it was">◷ Then</button></div>
+  <div class="panel" id="then" hidden></div>
   <div class="panel" id="res"></div>
   <div class="panel" id="graph"><canvas id="spark"></canvas><div id="sparkcap"></div></div>
   <div class="panel" id="chron"><div class="hd">Chronicle</div><div id="log"></div></div>

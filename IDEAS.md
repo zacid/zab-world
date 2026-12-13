@@ -2,11 +2,6 @@
 
 ## Owner requests (do these next, one per visit)
 
-- A more dynamic world, part 3, the land changes: let the land visibly change year to year. Woods creep slowly
-  over grass nobody uses and back over fields left fallow too long. Burnt ground goes grass, then scrub, then young
-  wood. Storm tides eat a little of the beach and sand builds up somewhere else. Well-trodden ways become paths.
-  Keep it slow (a few tiles a year) so the map from ten years ago looks clearly different from today, but never
-  takes away a field or house without a story line.
 - A more dynamic world, part 4, people want things: give some grown islanders an ambition that steers what they
   choose and makes stories. Examples are to become eldest, to build a house for a match, to bring home a boar, to
   see the far isle, or to beat a rival. Let rivalries between two families build and fade. When the eldest dies,
@@ -1351,3 +1346,15 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The peace gift needs the dugout; without one the sea stays shut until it times out. A peace match for the eldest's grandchild could be
     sought on purpose (word sent with a trader) instead of left to chance at the feast.
   - Hais could ask the far isle for grain or seed corn in its own thin year, repaid when the far isle is short.
+- The changing land is done (SIM_VERSION 131; w.terra {sc [[tile, stage, tick]], n/y, s/ys, d/dy, m/my, ml, f/fy, ago [{y, s}]}, f.sn last sown;
+  scrubStart/scrubDay/duneBlow/marram/wildField/terraYear/landTold in sim.js, SCRUB_* / DUNE_* / MARRAM / WILD_YEARS / TERRA_* constants;
+  landSince/landThen/scrubOf exported; drawScrub/scrubTip and the Then view (buildThen/drawThen/thenCaption, #thenbtn, #then) in render.js;
+  yearly woods/open/sand/scrub/newWood/dunes/marram/wilded and a 'land' group in History; `scripts/_landprobe.mjs [years] [seed|live] [wild]`,
+  `scripts/_landcmp.mjs base|new [seed]` compares against HEAD). Woods creep back ~3 tiles a year through bramble -> gorse -> thicket; dunes and
+  marram each move ~4 tiles a year and sand stays within ~290-320. Every field is sown every year on all test seeds, so wildField only fires
+  in a shrinking village (forced in the probe). Answers it invites:
+  - Scrub as a resource: blackberries in autumn (wild food), gorse cut for kindling or the kiln, thorn brash for the goat pen or a dead hedge.
+  - Goats and pigs could browse scrub back on their grazing (today only paths, mowing and the plough clear it).
+  - The dunes only move on the landward side; real coast change (sand bars, a lost landing) would need w.shore and seaReach rebuilt.
+  - Field sprawl still eats the woods (forest ~75-200 tiles at Y100 on test seeds, same as before); the Then view shows it plainly.
+  - The old furrows of a field gone wild could still show under the brambles for years, or a marker stone where it was given up.

@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 130;
+export const SIM_VERSION = 131;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -807,6 +807,7 @@ export function genesis(seed, epoch) {
     if (tile(w, x, y) === T.FOREST || tile(w, x, y) === T.SAND) { w.tiles[idx(x, y)] = T.GRASS; w.wood[idx(x, y)] = 0; }
   for (const [ax, ay] of [[0, 0], [1, 0], [-1, 0]]) w.tiles[idx(cx + ax, cy + ay)] = T.BUILD;
   w.shore = findShore(w);
+  w.terra = terraShape(w);
   w.fish = FISH_CAP;
   w.techs.push('fishing');
 
@@ -848,7 +849,7 @@ const personShape = (o) => ({
 });
 const fieldShape = (o) => ({
   id: o.id, x: o.x, y: o.y, stage: o.stage, growth: o.growth, rg: o.rg, rl: o.rl, ru: o.ru, fr: o.fr, burnt: o.burnt,
-  lost: o.lost, root: o.root, flat: o.flat, mk: o.mk, fence: o.fence, hg: o.hg, gp: o.gp, ly: o.ly, sa: o.sa, sw: o.sw, sl: o.sl, wk: o.wk, rs: o.rs, lg: o.lg, eg: o.eg,
+  lost: o.lost, root: o.root, flat: o.flat, mk: o.mk, fence: o.fence, hg: o.hg, gp: o.gp, ly: o.ly, sa: o.sa, sw: o.sw, sl: o.sl, wk: o.wk, rs: o.rs, lg: o.lg, eg: o.eg, sn: o.sn,
 });
 // the day's weather: one shape too, since nearly every hourly function reads w.wx.k and a spell that gains a key
 // (a fence blown down, a frost, a rainbow) would otherwise throw them all out of their compiled code
@@ -958,7 +959,7 @@ function addField(w, at) {
   if (!s) return null;
   const ash = ashSoil(w, idx(s.x, s.y));
   setTile(w, idx(s.x, s.y), T.FIELD);
-  const f = fieldShape({ id: w.nextId++, x: s.x, y: s.y, stage: 'fallow', growth: 0 });
+  const f = fieldShape({ id: w.nextId++, x: s.x, y: s.y, stage: 'fallow', growth: 0, sn: w.t });
   if (ash > 100) {
     const B = w.blaze, y = clock(w.t).year;
     f.sl = ash; B.af++;
@@ -1029,7 +1030,7 @@ export const GL_OUT = ['e', 'r', 't', 'a', 'x', 'g', 's', 'd', 'b'];
 // One year's line in the History: written at New Year for the year just gone, and asked for by the History panel
 // (read-only) for the year still running, so its strips can show a column that fills in as the days pass.
 export function yearRow(w, y) {
-  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
+  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.terra ? terraRow(w) : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
 }
 function gl(w, k, n) {
   const L = w.stats.gl;
@@ -1268,6 +1269,7 @@ function daily(w, c, fx) {
     if (w.cheese) { w.cheese.y = 0; w.cheese.ye = 0; }
     if (w.spring) { w.spring.yd = 0; w.spring.yt = 0; w.spring.yc = 0; }
     crowYear(w);
+    if (w.terra) terraYear(w, c);
     raidYear(w, c);
     if (w.hides) w.hides = Math.floor(w.hides * 0.6); // hides crack and wear out over a year of use
     let rot = 0; // wattle rots at the stakes over a wet year
@@ -1321,9 +1323,11 @@ function daily(w, c, fx) {
     else if (w.tiles[i] === T.GRASS && rnd(w) < 0.05 && !(w.wear && w.wear[i] >= PATH_AT) && !(w.hay && w.hay.m.includes(i)) && !nearBuild(w, x, y, 1) &&
       ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => tile(w, x + a, y + b) === T.FIELD) &&
       [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => tile(w, x + a, y + b) === T.FOREST)) {
-      setTile(w, i, T.FOREST); w.wood[i] = 1;
+      if (w.terra) scrubStart(w, i, 1); // brambles first; the trees follow in a year or two
+      else { setTile(w, i, T.FOREST); w.wood[i] = 1; }
     }
   }
+  if (w.terra) terraDay(w, c, wx);
   if (w.wear) paths(w, c);
   // winter fuel; a cold snap doubles it, and even out of winter it sends people to the woodpile
   const burn = c.season === 3 ? (wx === 'cold' ? 2 : wx === 'snow' ? 1.3 : 1) : wx === 'cold' ? 0.5 : 0;
@@ -1856,6 +1860,10 @@ function surgeDay(w, c, wx) {
       : `A storm tide at the ${moon} runs up over the beach and into the hollows behind it.${near2}`) + `${shore} ${wood} driftwood is dragged up off the tide line.`;
     if (n >= 5 || boat) milestone(w, text); else log(w, text, n || bed ? 'bad' : 'info');
   }
+  if (w.terra) { // the tide leaves the dunes heaped up over the turf behind them
+    const hit = duneBlow(w, 1 + ri(w, DUNE_TIDE));
+    if (hit.length) log(w, `Where the tide broke through, the dunes ${sideOf(w, hit[0] % MAP, (hit[0] / MAP) | 0)} of the village have slumped forward: ${hit.length === 1 ? 'a strip of turf lies' : `${hit.length} strips of turf lie`} under wet sand.`, 'info');
+  }
 }
 // fields that a sea a little higher than this one would have reached
 function lowFields(w, R, lv) {
@@ -1877,6 +1885,192 @@ function saltWash(w, S, wx) {
   S.s = left;
   if (was && !left) log(w, 'The rain has washed the last of the salt out of the drowned fields. They can be dug over and sown again.', 'good');
 }
+
+// ---------- the changing land ----------
+// Open ground nobody walks or mows does not go straight to woods: brambles come first, then gorse and thorn, then a
+// thicket with birch coming up through it, and only then young wood. Burnt ground goes the same way once its grass is up.
+// Storm winds blow sand up over the turf behind the beach, and marram binds old sand far from the waves back into turf.
+// A field nobody has sown for WILD_YEARS goes back to brambles. Every TERRA_SNAP years the map is kept, so the
+// eldest can tell what has changed and the page can show the island as it was.
+// w.terra { sc [[tile, stage 1 bramble | 2 gorse | 3 thicket, tick]], n thickets grown to young wood ever, y this year,
+//   s scrub begun ever, ys this year, d tiles sand blew over ever, dy this year, m tiles marram bound ever, my this year,
+//   ml year marram was last told, f fields gone wild ever, fy this year, ago [{ y, s tiles as digits }] }
+const SCRUB_GROW = 1 / 140;  // daily chance a patch of scrub thickens a stage
+const SCRUB_WOOD = 1 / 160;  // daily chance a thicket has grown into young wood
+const SCRUB_MAX = 400;       // patches of scrub kept track of at once
+const ASH_SCRUB = 0.004;     // daily chance brambles come into a burn whose grass is up (ASH_SPROUT days on)
+const DUNE_STORM = 0.15;     // chance a storm day blows sand over a strip of turf behind the beach
+const DUNE_TIDE = 3;         // tiles of turf a storm tide leaves under sand, at most
+const MARRAM = 0.025;        // daily chance in spring and summer that marram binds an inland tile of sand back to turf
+const WILD_YEARS = 4;        // years a field can lie unsown before the brambles take it
+const TERRA_SNAP = 5;        // years between the maps kept
+const TERRA_KEEP = 3;        // maps kept (the oldest is 10-15 years back)
+const terraShape = (w) => ({ sc: [], n: 0, y: 0, s: 0, ys: 0, d: 0, dy: 0, m: 0, my: 0, ml: -1, f: 0, fy: 0, ago: [{ y: clock(w.t).year, s: w.tiles.join('') }] });
+const isScrub = (w, i) => !!(w.terra && w.terra.sc.some((e) => e[0] === i));
+function scrubStart(w, i, st) {
+  const S = w.terra;
+  if (S.sc.length >= SCRUB_MAX || S.sc.some((e) => e[0] === i)) return;
+  S.sc.push([i, st, w.t]); S.s++; S.ys++;
+}
+// once a day: scrub thickens, and a thicket that has stood long enough is young wood
+function scrubDay(w) {
+  const S = w.terra, L = S.sc, mown = w.hay && w.hay.m.length ? w.hay.m : null;
+  for (let k = L.length - 1; k >= 0; k--) {
+    const e = L[k], i = e[0];
+    // ploughed, built on, trodden into a path or mown for hay: the scrub is gone
+    if (w.tiles[i] !== T.GRASS || (w.wear && w.wear[i] >= PATH_AT) || (mown && mown.includes(i))) { L.splice(k, 1); continue; }
+    if (e[1] < 3) { if (rnd(w) < SCRUB_GROW) e[1]++; continue; }
+    if (rnd(w) >= SCRUB_WOOD) continue;
+    const x = i % MAP, y = (i - x) / MAP;
+    if (nearBuild(w, x, y, 1) || DIRS4.some(([a, b]) => tile(w, x + a, y + b) === T.FIELD)) continue; // grubbed out at the edge of the plough
+    setTile(w, i, T.FOREST); w.wood[i] = 1;
+    L.splice(k, 1); S.n++; S.y++;
+  }
+}
+// tiles something has been set down on (the dugout, the watch fire, the clay bank, the salt pan, the stones ...): the
+// sand and turf there are left as they are. Any {x, y} pair (or bx/by, cx/cy ...) one or two levels into the world counts.
+const SPOT_KEYS = [['x', 'y'], ['bx', 'by'], ['cx', 'cy'], ['kx', 'ky'], ['lx', 'ly'], ['hx', 'hy'], ['sx', 'sy'], ['gx', 'gy'], ['tx', 'ty']];
+const SPOT_SKIP = new Set(['people', 'beasts', 'fields', 'buildings', 'log', 'chronicle', 'hist', 'graves', 'roll', 'tiles', 'wood', 'wear', 'res', 'prog', 'terra', 'goats', 'dogs']);
+function landmarks(w) {
+  const s = new Set();
+  const add = (o, deep) => {
+    if (!o || typeof o !== 'object') return;
+    if (Array.isArray(o)) { if (deep) for (const v of o) add(v, false); return; }
+    for (const [a, b] of SPOT_KEYS) {
+      const x = o[a], y = o[b];
+      if (Number.isInteger(x) && Number.isInteger(y) && inMap(x, y)) for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (inMap(xx, yy)) s.add(idx(xx, yy));
+    }
+    if (deep) for (const k in o) add(o[k], false);
+  };
+  for (const k in w) if (!SPOT_SKIP.has(k)) add(w[k], true);
+  if (w.goats && w.goats.pen) add(w.goats.pen, false);
+  if (w.yard) add(w.yard, false);
+  return s;
+}
+const nearWater = (w, x, y, r) => { for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) if (tile(w, xx, yy) === T.WATER) return true; return false; };
+// turf just behind the beach (touching sand, not the sea) that a storm can bury
+function duneSpots(w, keep) {
+  const out = [], mown = w.hay && w.hay.m.length ? w.hay.m : null;
+  for (let y = 1; y < MAP - 1; y++) for (let x = 1; x < MAP - 1; x++) {
+    const i = idx(x, y);
+    if (w.tiles[i] !== T.GRASS || keep.has(i) || (w.wear && w.wear[i] >= PATH_AT) || (mown && mown.includes(i))) continue;
+    let sand = 0, sea = false;
+    for (const [a, b] of DIRS4) { const t = w.tiles[idx(x + a, y + b)]; if (t === T.SAND) sand++; else if (t === T.WATER) sea = true; }
+    if (!sand || sea || !nearWater(w, x, y, 3) || nearBuild(w, x, y, 1)) continue;
+    out.push(i);
+  }
+  return out;
+}
+// sand blown or washed up over n tiles of turf in one stretch of shore; returns the tiles buried
+function duneBlow(w, n) {
+  const keep = landmarks(w), spots = duneSpots(w, keep);
+  if (!spots.length) return [];
+  const at = spots[ri(w, spots.length)], ax = at % MAP, ay = (at - ax) / MAP, S = w.terra, hit = [];
+  spots.sort((a, b) => d2(a % MAP, (a / MAP) | 0, ax, ay) - d2(b % MAP, (b / MAP) | 0, ax, ay) || a - b);
+  for (const i of spots) {
+    if (hit.length >= n || d2(i % MAP, (i / MAP) | 0, ax, ay) > 9) break;
+    setTile(w, i, T.SAND); w.wood[i] = 0; hit.push(i);
+  }
+  for (let k = S.sc.length - 1; k >= 0; k--) if (hit.includes(S.sc[k][0])) S.sc.splice(k, 1);
+  S.d += hit.length; S.dy += hit.length;
+  return hit;
+}
+// an old tile of sand well back from the waves, with turf on two sides, grows over
+function marram(w, c) {
+  const keep = landmarks(w), out = [];
+  for (let y = 2; y < MAP - 2; y++) for (let x = 2; x < MAP - 2; x++) {
+    const i = idx(x, y);
+    if (w.tiles[i] !== T.SAND || keep.has(i) || nearWater(w, x, y, 1) || nearBuild(w, x, y, 1)) continue;
+    let turf = 0;
+    for (const [a, b] of DIRS4) { const t = w.tiles[idx(x + a, y + b)]; if (t === T.GRASS || t === T.FOREST || t === T.FIELD) turf++; }
+    if (turf >= 2) out.push(i);
+  }
+  if (!out.length) return;
+  const i = out[ri(w, out.length)], S = w.terra;
+  setTile(w, i, T.GRASS); w.wood[i] = 0;
+  S.m++; S.my++;
+  if (S.ml !== c.year) { S.ml = c.year; log(w, `Marram grass has crept over the old sand ${sideOf(w, i % MAP, (i / MAP) | 0)} of the village, well back from the waves, and bound it into turf.`, 'info'); }
+}
+function terraDay(w, c, wx) {
+  scrubDay(w);
+  if (wx === 'storm' && rnd(w) < DUNE_STORM) {
+    const hit = duneBlow(w, 1 + ri(w, 2));
+    if (hit.length) log(w, `The storm drives sand up off the beach ${sideOf(w, hit[0] % MAP, (hit[0] / MAP) | 0)} of the village: ${hit.length === 1 ? 'a strip of turf behind the dunes lies' : `${hit.length} strips of turf behind the dunes lie`} under it.`, 'info');
+  }
+  if (c.season <= 1 && rnd(w) < MARRAM) marram(w, c);
+}
+// a field nobody has sown in WILD_YEARS, at the edge of the woods or the scrub, is given up to the brambles
+function wildField(w, c) {
+  const S = w.terra, old = WILD_YEARS * TICKS_PER_YEAR;
+  for (let k = 0; k < w.fields.length; k++) {
+    const f = w.fields[k];
+    if (f.stage !== 'fallow' || f.sa != null || f.rs != null || f.sn == null || w.t - f.sn < old || w.res['f' + f.id] != null) continue;
+    let edge = false;
+    for (let yy = f.y - 1; yy <= f.y + 1 && !edge; yy++) for (let xx = f.x - 1; xx <= f.x + 1; xx++) {
+      if (tile(w, xx, yy) === T.FOREST || (inMap(xx, yy) && isScrub(w, idx(xx, yy)))) { edge = true; break; }
+    }
+    if (!edge || w.people.some((p) => p.task && (p.task.f === f.id || p.task.key === 'f' + f.id))) continue;
+    const yrs = Math.floor((w.t - f.sn) / TICKS_PER_YEAR), who = elder(w), side = sideOf(w, f.x, f.y);
+    w.fields.splice(k, 1);
+    const i = idx(f.x, f.y);
+    setTile(w, i, T.GRASS); w.wood[i] = 0;
+    scrubStart(w, i, 2);
+    S.f++; S.fy++;
+    milestone(w, `${who ? who.name : 'The eldest'} walks out to the old field ${side} of the village that nobody has sown for ${yrs} years. Brambles have come in over the furrows from the edge of the woods, and a birch sapling stands knee high in the middle of it. ` +
+      `There are not the hands to win it back. ${who ? `${who.name} pulls up the sapling, looks at it and throws it down again` : 'The sapling is left standing'}: the field is given back to the woods.`);
+    return; // one a year is enough to tell
+  }
+}
+// every TERRA_SNAP years the map is kept; once one is 10 years old the eldest tells how the land has changed since
+function terraYear(w, c) {
+  const S = w.terra;
+  wildField(w, c);
+  S.y = S.ys = S.dy = S.my = S.fy = 0;
+  const last = S.ago[S.ago.length - 1];
+  if (last && c.year - last.y < TERRA_SNAP) return;
+  const was = S.ago[0];
+  if (was && c.year - was.y >= 10) landTold(w, c, was);
+  S.ago.push({ y: c.year, s: w.tiles.join('') });
+  while (S.ago.length > TERRA_KEEP) S.ago.shift();
+}
+// what has changed since the map of year was.y, counted by kind; exported for the page
+export function landSince(w, was) {
+  const o = { wood: 0, felled: 0, plough: 0, wild: 0, sand: 0, turf: 0, wx: 0, wy: 0 };
+  if (!was) return o;
+  for (let i = 0; i < MAP * MAP; i++) {
+    const a = was.s.charCodeAt(i) - 48, b = w.tiles[i];
+    if (a === b) continue;
+    if (b === T.FOREST) { o.wood++; o.wx += i % MAP; o.wy += (i / MAP) | 0; }
+    else if (a === T.FOREST) o.felled++;
+    if (b === T.FIELD && a !== T.FIELD) o.plough++;
+    if (a === T.FIELD && b !== T.FIELD) o.wild++;
+    if (b === T.SAND) o.sand++;
+    else if (a === T.SAND) o.turf++;
+  }
+  return o;
+}
+function landTold(w, c, was) {
+  const o = landSince(w, was), who = elder(w), yrs = c.year - was.y;
+  const bits = [];
+  if (o.wood) bits.push(`the woods have come back over ${plural(o.wood, 'acre', 'acres')}${o.wood >= 6 ? `, most of it ${sideOf(w, Math.round(o.wx / o.wood), Math.round(o.wy / o.wood))} of the village` : ''}`);
+  if (o.felled) bits.push(`${plural(o.felled, 'acre', 'acres')} of trees have come down for timber or the plough`);
+  if (o.plough) bits.push(`${plural(o.plough, 'new field has', 'new fields have')} been broken`);
+  if (o.wild) bits.push(`${plural(o.wild, 'old field has', 'old fields have')} gone back to brambles`);
+  if (o.sand) bits.push(`the dunes have crept over ${plural(o.sand, 'strip', 'strips')} of turf behind the beach`);
+  if (o.turf) bits.push(`marram has bound ${plural(o.turf, 'patch', 'patches')} of old sand into turf`);
+  if (!bits.length) return;
+  const list = bits.length === 1 ? bits[0] : bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1];
+  milestone(w, `On the first morning of the year ${who ? who.name : 'the eldest'} climbs the rise behind the hearth and looks out over ${w.name}, and it is not the island of ${yrs} years ago. In that time ${list}.`);
+}
+const scrubCount = (w) => (w.terra ? w.terra.sc.length : 0);
+function terraRow(w) {
+  const S = w.terra;
+  let wood = 0, grass = 0, sand = 0;
+  for (let i = 0; i < MAP * MAP; i++) { const t = w.tiles[i]; if (t === T.FOREST) wood++; else if (t === T.GRASS) grass++; else if (t === T.SAND) sand++; }
+  return { woods: wood, open: grass, sand, scrub: S.sc.length, ...(S.y ? { newWood: S.y } : {}), ...(S.dy ? { dunes: S.dy } : {}), ...(S.my ? { marram: S.my } : {}), ...(S.fy ? { wilded: S.fy } : {}) };
+}
+export const scrubOf = (w) => (w.terra ? w.terra.sc : []);
+export const landThen = (w) => (w.terra && w.terra.ago.length ? w.terra.ago[0] : null);
 
 // a spell ends: tell the chronicle if it was one people will remember
 function endSpell(w, s) {
@@ -11889,7 +12083,7 @@ function finish(w, p, t, c, fx) {
     const f = w.fields.find((o) => 'f' + o.id === t.key);
     if (f && f.stage === 'fallow' && f.sa == null && f.rs == null) {
       const fr = f.fr != null;
-      f.stage = 'planted'; f.growth = 0; f.flat = f.root = f.fr = f.ru = f.rl = f.rg = f.lost = f.eg = undefined; pop(fr ? 'sown again' : 'sown', 'muted');
+      f.stage = 'planted'; f.growth = 0; f.sn = w.t; f.flat = f.root = f.fr = f.ru = f.rl = f.rg = f.lost = f.eg = undefined; pop(fr ? 'sown again' : 'sown', 'muted');
       if (fr && w.wx.k !== 'cold' && !w.fields.some((o) => o.fr != null)) log(w, 'The last of the frost-black fields is dug over and sown again.', 'good');
     }
   } else if (t.k === 'build') buildDone(w, p, t, pop);
@@ -13165,9 +13359,10 @@ function blazeDay(w, c, was, wasN) {
 function ashDay(w, a) {
   const [i, t, k] = a, age = (w.t - t) / TICKS_PER_DAY, tt = w.tiles[i];
   if (age >= ASH_KEEP || (k === 2 ? tt !== T.FOREST : tt !== T.GRASS)) return false;
-  if (k === 2 || age < ASH_SPROUT || rnd(w) >= ASH_TREE) return true;
+  if (k === 2 || age < ASH_SPROUT || rnd(w) >= (w.terra ? ASH_SCRUB : ASH_TREE)) return true;
   const x = i % MAP, y = (i - x) / MAP;
   if ((w.wear && w.wear[i] >= PATH_AT) || nearBuild(w, x, y, 1) || DIRS4.some(([ax, ay]) => tile(w, x + ax, y + ay) === T.FIELD)) return true;
+  if (w.terra) { scrubStart(w, i, 1); return true; } // brambles and fireweed, then thorn, then young wood; the ash still feeds a field broken here
   setTile(w, i, T.FOREST); w.wood[i] = 1;
   return false;
 }
@@ -14026,6 +14221,20 @@ const MIGRATIONS = {
     w.isle.fo.y = y;
     if (R && R.lean === y) { w.isle.fo.g = 0; w.isle.fo.lean = y; }
   },
+  // v130 -> v131: the changing land (w.terra, f.sn). Today's map is the first one kept; every field counts as sown today,
+  // so none can go wild for WILD_YEARS. No scrub stands yet: it starts with the next tile the woods creep over.
+  130: (w) => {
+    if (!w.terra) w.terra = terraShape(w);
+    for (const f of w.fields) if (f.sn == null) f.sn = w.t;
+    // the rough edges already there: some of the unused turf along the woods is bramble and thorn by now
+    const S = w.terra, mown = w.hay && w.hay.m ? w.hay.m : [];
+    for (let y = 1; y < MAP - 1; y++) for (let x = 1; x < MAP - 1; x++) {
+      const i = idx(x, y), h = hash(x, y, w.seed + 131);
+      if (w.tiles[i] !== T.GRASS || h >= 0.3 || (w.wear && w.wear[i] >= WEAR_SEEN) || mown.includes(i) || nearBuild(w, x, y, 1)) continue;
+      if (!DIRS4.some(([a, b]) => w.tiles[idx(x + a, y + b)] === T.FOREST) || DIRS4.some(([a, b]) => w.tiles[idx(x + a, y + b)] === T.FIELD)) continue;
+      if (S.sc.length < SCRUB_MAX) S.sc.push([i, 1 + (Math.floor(h * 100) % 3), w.t]);
+    }
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -14061,6 +14270,7 @@ export function summary(w) {
       fires: w.wy.fn || 0, fireBurnt: Math.round(w.wy.fx || 0), trough: !!w.wy.fb, lastFire: w.wy.fl == null ? -1 : w.wy.fl,
       carrying: w.people.filter((p) => p.lg > 0 && p.task && p.task.k === 'logs').length, splitting: w.people.filter((p) => p.task && p.task.k === 'split' && p.x === p.px && p.y === p.py).length } : null,
     houses: w.buildings.filter((b) => b.progress >= 1 && isHouse(b)).length, fields: w.fields.length,
+    terra: w.terra ? { scrub: w.terra.sc.length, stages: [1, 2, 3].map((k) => w.terra.sc.filter((e) => e[1] === k).length), newWood: w.terra.n, dunes: w.terra.d, marram: w.terra.m, wilded: w.terra.f, maps: w.terra.ago.map((a) => a.y) } : null,
     granaries: w.buildings.filter((b) => b.progress >= 1 && b.kind === 'granary').length, safe: storeCap(w),
     heapGranaries: w.heap ? w.heap.n : 0, heapBy: w.heap ? w.heap.nm : null, heapAt: w.heap ? w.heap.m : null,
     births: w.stats.births, deaths: w.stats.deaths, peak: w.stats.peak,

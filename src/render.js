@@ -568,6 +568,8 @@ function drawTerrain() {
   ashAt = new Map();
   if (w.blaze) for (const a of w.blaze.ash) ashAt.set(a[0], a);
   if (S.blazeOn(w)) for (const [i] of w.blaze.cur.b) ashAt.set(i, 'lit');
+  scrubAt = new Map();
+  for (const e of S.scrubOf(w)) scrubAt.set(e[0], e[1]);
   let mown = null; // stubble: cut in the last month, or cut a second time; older first-cut ground has grown back green
   if (w.hay && w.hay.m.length) {
     mown = new Set(w.hay.m2 || []);
@@ -598,6 +600,8 @@ function drawTerrain() {
     for (let k = 0; k < 5; k++) { const hh = S.hash(x * 5 + k, y, 17); px(tc, X + ((hh * 8) | 0), Y + ((hh * 64) | 0) % 8, k < 3 ? tp.grass[1] : tp.grass[2]); }
     const ash = ashAt.get(i);
     if (ash) drawAsh(X, Y, x, y, ash, tp);
+    const scr = t === S.T.GRASS && scrubAt.get(i);
+    if (scr) drawScrub(X, Y, x, y, scr, tp, c.season);
     if (t === S.T.FOREST && S.isStool(w, i)) drawStool(X, Y, w.wood[i] / 12, tp, h);
     else if (t === S.T.FOREST) drawTree(tc, X, Y, w.wood[i] / 12, tp, h);
     else if (t === S.T.GRASS && w.wear && w.wear[i] >= S.WEAR_SEEN) drawPath(x, y, X, Y, w.wear[i], tp);
@@ -942,6 +946,88 @@ function thorn(X, Y, pal) {
   for (const k of [1, 3, 5]) px(tc, X + k + 1, Yb - 1, '#4a3424'); // thorns sticking up
   for (const k of [2, 6]) px(tc, X + k, Yb, pal.snow ? '#b0303a' : '#9b2a22'); // haws
 }
+// ---------- the island as it was ----------
+// The oldest map the island keeps (10-15 years back once it has been kept that long), drawn over the live scene while
+// the Then button is on. Thin white lines ring every tile that has changed since.
+let thenOn = false, thenEdges = [];
+const thenCv = document.createElement('canvas'); thenCv.width = thenCv.height = PX;
+const thc = thenCv.getContext('2d');
+function buildThen() {
+  const was = S.landThen(w), season = clockNow().season;
+  thc.clearRect(0, 0, PX, PX);
+  thenEdges = [];
+  if (!was) return;
+  const old = (i) => was.s.charCodeAt(i) - 48, same = (x, y) => x < 0 || y < 0 || x >= N || y >= N || old(y * N + x) === w.tiles[y * N + x];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x, t = old(i), X = x * TILE, Y = y * TILE;
+    if (t !== w.tiles[i]) [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([a, b], d) => { if (same(x + a, y + b)) thenEdges.push([x, y, d]); });
+    if (t === S.T.WATER) continue;
+    const tp = tilePal(season, 0, x, y);
+    if (t === S.T.SAND) {
+      px(thc, X, Y, tp.sand[0], 8, 8);
+      for (let k = 0; k < 4; k++) { const hh = S.hash(x * 4 + k, y, 11); px(thc, X + ((hh * 8) | 0), Y + ((hh * 64) | 0) % 8, tp.sand[1]); }
+      continue;
+    }
+    px(thc, X, Y, tp.grass[0], 8, 8);
+    for (let k = 0; k < 5; k++) { const hh = S.hash(x * 5 + k, y, 17); px(thc, X + ((hh * 8) | 0), Y + ((hh * 64) | 0) % 8, k < 3 ? tp.grass[1] : tp.grass[2]); }
+    if (t === S.T.FOREST) drawTree(thc, X, Y, w.tiles[i] === S.T.FOREST ? w.wood[i] / 12 : 1, tp, S.hash(x, y, 3));
+    else if (t === S.T.FIELD) { px(thc, X, Y, '#5a3d24', 8, 8); for (let r = 0; r < 4; r++) px(thc, X, Y + r * 2 + 1, '#6e4b2c', 8, 1); }
+    else if (t === S.T.ROAD) px(thc, X + 1, Y + 1, '#6f5a3e', 6, 6);
+    else if (t === S.T.BUILD) { px(thc, X + 1, Y + 2, '#7a2f24', 6, 3); px(thc, X + 2, Y + 5, '#b8a884', 4, 2); }
+  }
+}
+function drawThen() {
+  ctx.drawImage(thenCv, view.ox, view.oy, PX * view.s, PX * view.s);
+  const s = TILE * view.s, at = (v) => Math.round(v) + 0.5;
+  ctx.strokeStyle = 'rgba(240,240,240,0.85)'; ctx.lineWidth = dpr;
+  ctx.beginPath();
+  for (const [x, y, d] of thenEdges) {
+    const X = view.ox + x * s, Y = view.oy + y * s;
+    if (d === 0) { ctx.moveTo(at(X + s), at(Y)); ctx.lineTo(at(X + s), at(Y + s)); }
+    else if (d === 1) { ctx.moveTo(at(X), at(Y + s)); ctx.lineTo(at(X + s), at(Y + s)); }
+    else if (d === 2) { ctx.moveTo(at(X), at(Y)); ctx.lineTo(at(X), at(Y + s)); }
+    else { ctx.moveTo(at(X), at(Y)); ctx.lineTo(at(X + s), at(Y)); }
+  }
+  ctx.stroke();
+}
+function thenCaption() {
+  const was = S.landThen(w);
+  if (!was) return 'No map of the island has been kept yet.';
+  const yrs = clockNow().year - was.y, o = S.landSince(w, was), n = S.scrubOf(w).length, ac = (k) => `${k} ${k === 1 ? 'acre' : 'acres'}`;
+  const bits = [o.wood && `woods back over ${ac(o.wood)}`, o.felled && `${ac(o.felled)} of trees felled`, o.plough && `${o.plough} new ${o.plough === 1 ? 'field' : 'fields'}`,
+    o.wild && `${o.wild} gone back to brambles`, o.sand && `dunes over ${ac(o.sand)}`, o.turf && `marram over ${ac(o.turf)}`].filter(Boolean);
+  return `<b>${esc(w.name)} in year ${was.y}</b>${yrs ? `, ${yrs} ${yrs === 1 ? 'year' : 'years'} ago` : ', this spring'} · white lines ring the land that has changed since` +
+    `<br><span class="m">${bits.length ? bits.join(' · ') : 'nothing has changed yet'}${n ? ` · ${n} ${n === 1 ? 'patch' : 'patches'} of scrub going back to woods today` : ''}</span>`;
+}
+function showThen(on) {
+  if (!w) return;
+  thenOn = on; $('thenbtn').classList.toggle('on', on); $('then').hidden = !on;
+  if (on) { buildThen(); $('then').innerHTML = thenCaption(); }
+}
+// rough ground going back to the woods: low bramble, then gorse and thorn bushes (yellow in spring), then a thicket
+// with a pale birch stem coming up through it
+let scrubAt = new Map();
+function drawScrub(X, Y, x, y, st, pal, season) {
+  const snow = pal.snow, dark = snow ? '#5d6a5c' : season === 2 ? '#4f4a24' : season === 3 ? '#353a28' : '#2c5226', mid = snow ? '#7d8a7a' : season === 2 ? '#6a5a2a' : season === 3 ? '#454a32' : '#386a2e';
+  const h = S.hash(x, y, 113);
+  if (st === 1) { // bramble: low arching tufts
+    for (let k = 0; k < 3; k++) { const hh = S.hash(x * 3 + k, y, 114); px(tc, X + ((hh * 6) | 0), Y + 2 + ((hh * 50) | 0) % 5, k & 1 ? mid : dark, 2, 1); }
+    if (season === 2 && !snow) px(tc, X + 1 + ((h * 6) | 0), Y + 3 + ((h * 30) | 0) % 4, '#3a1630'); // blackberries
+    return;
+  }
+  const bush = (bx, by) => {
+    px(tc, bx, by + 1, dark, 3, 2); px(tc, bx + 1, by, mid, 1, 1);
+    if (snow) px(tc, bx, by, '#e4e8ec', 2, 1);
+    else if (season <= 1 && S.hash(bx, by, 115) < (season === 0 ? 0.8 : 0.4)) px(tc, bx + (S.hash(by, bx, 116) < 0.5 ? 0 : 2), by + 1, '#e8c83a'); // gorse in flower
+  };
+  bush(X + ((h * 3) | 0), Y + 1 + ((h * 20) | 0) % 2);
+  bush(X + 4 + ((h * 7) | 0) % 2, Y + 4);
+  if (st === 3) {
+    bush(X + ((h * 11) | 0) % 2, Y + 5);
+    const sx = X + 4 + ((h * 13) | 0) % 2; // a young birch through the thorn
+    px(tc, sx, Y + 1, '#d8d4c8', 1, 4); px(tc, sx - 1, Y, season === 2 ? '#d0a43a' : season === 3 ? '#5a5248' : '#6aa64a', 3, 1);
+  }
+}
 // burnt ground: black with grey ash and charred stumps for a season, then dark patches in the new grass,
 // then a scatter of fireweed. Trees that were saved stand over singed black earth for half a year.
 let ashAt = new Map();
@@ -1028,6 +1114,12 @@ function blazeAt(mx, my) {
   const age = (w.t - a[1]) / S.TICKS_PER_DAY;
   if (a[2] === 2 ? age > 180 : age > 720) return null;
   return { a, age };
+}
+function scrubTip(mx, my) {
+  const x = Math.floor(mx), y = Math.floor(my);
+  if (x < 0 || y < 0 || x >= N || y >= N || w.tiles[y * N + x] !== S.T.GRASS) return null;
+  const st = scrubAt.get(y * N + x);
+  return st ? { st, n: scrubAt.size } : null;
 }
 // the burying ground: a low dry-stone wall with a gap toward the hearth, graves in rows inside.
 // A new grave is bare earth under a wooden stake, with flowers for the first weeks; within a year
@@ -2103,6 +2195,7 @@ function frame() {
   const frac = Math.max(0, Math.min(1, tf - (w.t - 1)));
   if (w.t !== lastTerrTick) {
     drawTerrain(); lastTerrTick = w.t; computeView(); noteDiaries(); updatePanels(); if (w.t >= target) live();
+    if (thenOn) { buildThen(); $('then').innerHTML = thenCaption(); }
     const dd = Math.floor(w.t / S.HOURS_PER_DAY);
     if (!$('hist').hidden && dd !== stripDay && !stripHover) { stripDay = dd; drawHardYears(); } // this year's column grows a day at a time
   }
@@ -2526,6 +2619,7 @@ function frame() {
   drawSquall(frac, now);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(scene, view.ox, view.oy, PX * view.s, PX * view.s);
+  if (thenOn) drawThen();
   if (dark > 0.12 && skyOpen) drawMoon(Math.max(0, nightDay), Math.min(1, (dark - 0.12) * 3));
   if (fpos) { // thin white corner brackets around whoever is followed; dashed round the house while they sleep
     const sx = view.ox + fpos.x * view.s, sy = view.oy + fpos.y * view.s;
@@ -2711,6 +2805,10 @@ function frame() {
       tip.innerHTML = best.lit ? `<b>Wildfire</b><br>${s.blazeAlight} ${s.blazeAlight === 1 ? 'tile' : 'tiles'} alight · ${s.blazeFighting ? `${s.blazeFighting} beating at the flames` : 'nobody near it'}<br><span class="m">lit ${when(C.at)} · ${C.t} burnt so far</span>`
         : best.a[2] === 2 ? `<b>Scorched trees</b><br><span class="m">saved from the fire ${when(best.a[1])}</span>`
         : `<b>Burnt ground</b><br>${best.age < 90 ? 'black ash' : best.age < 360 ? 'new grass through the ash' : 'fireweed and young grass'}<br><span class="m">${best.a[2] ? 'woods' : 'grass'} burnt ${when(best.a[1])}</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if ((best = scrubTip(mx, my))) {
+      tip.innerHTML = `<b>${['Bramble', 'Gorse and thorn', 'Thicket'][best.st - 1]}</b><br>${['rough ground nobody walks or mows', 'the brambles have thickened into bushes', 'birch coming up through the thorn: young wood within a year or so'][best.st - 1]}` +
+        `<br><span class="m">a path trodden over it, a scythe or a plough would keep it open · ${best.n} ${best.n === 1 ? 'patch' : 'patches'} on ${esc(w.name)}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = hedgeAt(mx, my))) {
       const a = (w.t - best.hg) / S.HEDGE_GROW, s = S.summary(w);
@@ -3806,6 +3904,10 @@ function yearText(h, now) {
       n(h.hunted, 'beast hunted', 'beasts hunted'), n(h.pens, 'night wolves came to the pen', 'nights wolves came to the pen'), bad(n(h.goatsLost, 'goat lost to wolves', 'goats lost to wolves')),
       n(h.lame, 'goat lame', 'goats lame') + of(h.lame, n(h.rotDied, 'died', 'died')), n(h.pared, 'hoof pared', 'hooves pared'), n(h.sealsTaken, 'seal taken', 'seals taken'), n(h.dogs, 'dog', 'dogs'),
     ]],
+    ['land', [
+      h.woods != null && `${h.woods} acres of woods, ${h.open} of open grass, ${h.sand} of sand`, n(h.scrub, 'patch of scrub', 'patches of scrub') + of(h.scrub, n(h.newWood, 'grew into young wood', 'grew into young wood')),
+      n(h.dunes, 'strip of turf buried by the dunes', 'strips of turf buried by the dunes'), n(h.marram, 'patch of sand bound by marram', 'patches of sand bound by marram'), bad(n(h.wilded, 'field gone back to brambles', 'fields gone back to brambles')),
+    ]],
     ['sea', [
       g(h.deep, 'fish from the dugout') + of(h.deep, h.far && `${h.far.toLocaleString()} off the far ground`), n(h.farRest, 'rest of the far ground', 'rests of the far ground'),
       g(h.cockles, 'cockles dug by the children'), g(h.sealFish, 'fish eaten by the seals'),
@@ -4375,7 +4477,7 @@ async function checkUpdate() {
   updatePending = true;
   maybeReload();
 }
-function busy() { return follow != null || !$('hist').hidden || !$('kin').hidden || !$('sky').hidden || !$('away').hidden || Date.now() - lastInput < 90000; }
+function busy() { return follow != null || thenOn || !$('hist').hidden || !$('kin').hidden || !$('sky').hidden || !$('away').hidden || Date.now() - lastInput < 90000; }
 function maybeReload() {
   if (!updatePending) return;
   if (document.hidden || !busy()) { saveSeen(); location.reload(); return; }
@@ -4432,7 +4534,7 @@ async function boot() {
   });
   cv.addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.max(0.35, Math.min(4, zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); computeView(); }, { passive: false });
   cv.addEventListener('dblclick', () => { zoom = 1; pan = { x: 0, y: 0 }; if (follow != null) stopFollow(); cam = null; returning = false; computeView(); });
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('kin').hidden) return showFamilies(false); if (e.key === 'Escape' && !$('hist').hidden) return showHistory(false); if (e.key === 'Escape' && follow != null) stopFollow(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && thenOn) return showThen(false); if (e.key === 'Escape' && !$('kin').hidden) return showFamilies(false); if (e.key === 'Escape' && !$('hist').hidden) return showHistory(false); if (e.key === 'Escape' && follow != null) stopFollow(); });
   $('who').addEventListener('click', (e) => {
     const a = e.target.closest('[data-id],[data-close],[data-tree]');
     if (!a) return;
@@ -4445,6 +4547,7 @@ async function boot() {
     showFamilies(false); startFollow(+a.dataset.kid);
   });
   $('kinbtn').onclick = () => showFamilies($('kin').hidden);
+  $('thenbtn').onclick = () => showThen(!thenOn);
   $('kinback').onclick = () => showFamilies(false);
   cv.addEventListener('mouseleave', () => { mouse = null; $('tip').hidden = true; });
   $('histbtn').onclick = () => showHistory($('hist').hidden);
