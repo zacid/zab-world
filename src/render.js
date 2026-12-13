@@ -16,7 +16,30 @@ const BARE = { grass: ['#56593f', '#62654a', '#4a4d36'], tree: ['#24443a', '#2f5
 // tiles go white one by one as the snow deepens and come back the same way in a thaw
 function snowCover() { return w.lie ? Math.min(1, w.lie.d / S.LIE_FULL) : clockNow().season === 3 ? 1 : 0; }
 function scenePal(season, cover) { return cover >= 0.5 ? PAL[3] : season === 3 ? BARE : PAL[season]; }
-function tilePal(season, cover, x, y) { return cover > 0 && S.hash(x, y, 97) < cover ? PAL[3] : season === 3 ? BARE : PAL[season]; }
+// Patchy snow lies in drifts, not tile by tile: a smooth noise field a few tiles across decides where it settles first
+// and melts last. Snow keeps longest in the woods and in the lee of buildings, and goes first on trodden paths and by
+// the hearth. Render only; the sim just keeps how deep the snow lies.
+const SNOW_CELL = 5;
+function snowNoise(x, y) {
+  const fx = x / SNOW_CELL, fy = y / SNOW_CELL, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+  const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), H = (a, b) => S.hash(a, b, 131);
+  const a = H(x0, y0) + (H(x0 + 1, y0) - H(x0, y0)) * sx, b = H(x0, y0 + 1) + (H(x0 + 1, y0 + 1) - H(x0, y0 + 1)) * sx;
+  const v = a + (b - a) * sy, d = S.hash(x, y, 132); // a little tile-to-tile roughness on top
+  return v * 0.85 + d * 0.15;
+}
+function snowRank(x, y) {
+  if (x < 0 || y < 0 || x >= N || y >= N) return 1;
+  const i = y * N + x, t = w.tiles[i];
+  let v = snowNoise(x, y);
+  v = (v - 0.5) * 1.8 + 0.5; // spread the middle out so the share of white tiles follows the cover
+  if (t === S.T.FOREST) v -= 0.15; // in under the trees it lies longest
+  if (w.wear && w.wear[i] >= S.WEAR_SEEN) v += w.wear[i] >= S.PATH_AT ? 0.35 : 0.15; // trodden to slush first
+  for (const [a, b] of [[0, -1], [1, 0], [-1, 0]]) { const xx = x + a, yy = y + b; if (xx >= 0 && yy >= 0 && xx < N && yy < N && w.tiles[yy * N + xx] === S.T.BUILD) { v -= 0.2; break; } } // drifted against a wall
+  if (w.fire && Math.abs(x - w.fire.x) <= 2 && Math.abs(y - w.fire.y) <= 2) v += 0.4; // the hearth melts it round about
+  return Math.min(0.999, Math.max(0, v));
+}
+function snowAt(cover, x, y) { return cover >= 1 || (cover > 0 && snowRank(x, y) < cover); }
+function tilePal(season, cover, x, y) { return snowAt(cover, x, y) ? PAL[3] : season === 3 ? BARE : PAL[season]; }
 const ROLE = { harvest: '#f2cd4c', plant: '#f2cd4c', clear: '#f2cd4c', chop: '#e07b45', build: '#5fb4f0', forage: '#c08ae8', fish: '#5fd0c8', paddle: '#5fd0c8', dig: '#5fb4f0', hunt: '#d0574a', haul: '#d0574a', seal: '#d0574a', fest: '#e889b8', race: '#f0f0a0', mourn: '#7f86a8', idle: '#d9d9d9', gather: '#d9d9d9', tend: '#8fcf7e', herb: '#8fcf7e', herd: '#e3d6b0', horn: '#e9dcc0', tale: '#c9a77a', rogue: '#e08a2c', muck: '#f2cd4c', cheese: '#e3d6b0', shore: '#5fd0c8', honey: '#f2b52c', clay: '#c08a5a', shape: '#c08a5a', fire: '#c08a5a', blaze: '#ff8a3c', stone: '#b9b4aa', weave: '#c9bfa8', brew: '#d9a650', learn: '#c9a77a', vigil: '#b9b4aa' };
 const FX = { food: '#f2cd4c', wood: '#e07b45', build: '#5fb4f0', fish: '#5fd0c8', meat: '#e8796b', muted: '#9aa', sick: '#b7c98a', herb: '#8fcf7e', pot: '#d08a5a' };
 // the kiln: a dome of turf and clay, the stoking mouth at the front; jars drying beside it
@@ -565,6 +588,22 @@ function drawTide() {
     }
   }
 }
+// a bare tile beside snowy ground: the drift's edge creeps a pixel or three in, ragged, so patches read as one
+function snowFringe(x, y, X, Y, cover) {
+  const col = PAL[3].grass[0], hi = PAL[3].grass[1];
+  const sides = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  for (let s = 0; s < 4; s++) {
+    const [a, b] = sides[s], xx = x + a, yy = y + b;
+    if (xx < 0 || yy < 0 || xx >= N || yy >= N || w.tiles[yy * N + xx] === S.T.WATER || !snowAt(cover, xx, yy)) continue;
+    for (let k = 0; k < 8; k++) {
+      const d = (S.hash(x * 8 + k, y * 4 + s, 133) * 3.2) | 0; // how far in at this pixel
+      for (let j = 0; j < d; j++) {
+        const px0 = s === 1 ? X + 7 - j : s === 3 ? X + j : X + k, py0 = s === 0 ? Y + j : s === 2 ? Y + 7 - j : Y + k;
+        px(tc, px0, py0, j === d - 1 ? hi : col);
+      }
+    }
+  }
+}
 function drawTerrain() {
   const c = clockNow(), cover = snowCover();
   const pal = scenePal(c.season, cover);
@@ -603,6 +642,7 @@ function drawTerrain() {
     // grass base for everything else
     px(tc, X, Y, tp.grass[0], 8, 8);
     for (let k = 0; k < 5; k++) { const hh = S.hash(x * 5 + k, y, 17); px(tc, X + ((hh * 8) | 0), Y + ((hh * 64) | 0) % 8, k < 3 ? tp.grass[1] : tp.grass[2]); }
+    if (!tp.snow && cover > 0) snowFringe(x, y, X, Y, cover);
     const ash = ashAt.get(i);
     if (ash) drawAsh(X, Y, x, y, ash, tp);
     const scr = t === S.T.GRASS && scrubAt.get(i);

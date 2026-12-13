@@ -8,3 +8,5 @@ scripts/.*.mjs
 
 
 LAST_RUN.md
+scripts/_*.js
+scripts/.*.js
