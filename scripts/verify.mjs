@@ -8,9 +8,9 @@ const fails = [];
 if (w.v !== S.SIM_VERSION) fails.push(`migrate left version ${w.v}, expected ${S.SIM_VERSION}`);
 for (const id of ids) if (!w.people.some((p) => p.id === id)) { fails.push(`migration lost villager ${id}`); break; }
 const start = S.summary(w);
-const t0 = Date.now();
+const t0 = process.cpuUsage(); // CPU time, so a CPU cap or low priority on the runner does not count as slowness
 S.advanceTo(w, w.t + 15 * S.TICKS_PER_YEAR);
-const ms = Date.now() - t0;
+const cu = process.cpuUsage(t0), ms = (cu.user + cu.system) / 1000;
 const end = S.summary(w);
 if (!Number.isFinite(w.food) || !Number.isFinite(w.timber)) fails.push('stores became non-finite');
 if (w.people.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) fails.push('villager position became non-finite');
