@@ -200,6 +200,7 @@ function doingNow(p) {
     const m = p.task.o != null && w.snow && w.snow.men.find((o) => o.id === p.task.o);
     return m ? (m.s >= 2 ? "rolling a snowman's head" : 'rolling a snowman') : 'throwing snowballs';
   }
+  if (p.task && p.task.k === 'climb' && p.task.rk) return p.x === p.px && p.y === p.py ? (p.id + Math.floor(w.t / 2)) % 2 ? 'high in the rookery, reaching along a thin branch for a nest' : 'up the rookery trees, the rooks shouting all round' : 'off to the rookery after the rooks\' eggs';
   if (p.task && p.task.k === 'climb') return p.x === p.px && p.y === p.py ? (p.id + Math.floor(w.t / 2)) % 3 ? 'up a tree at the edge of the woods' : 'sitting astride a high branch, looking out over the island' : 'running off to climb the trees';
   if (p.task && p.task.k === 'slide') return p.x === p.px && p.y === p.py ? (p.id + Math.floor(w.t / 2)) % 3 ? 'sliding on the shore ice' : 'sitting on the ice, laughing, after a fall' : 'running down to the ice on the shore';
   if (p.task && p.task.k === 'wade') return p.x === p.px && p.y === p.py ? (p.id + Math.floor(w.t / 2)) % 3 ? 'paddling in the shallows' : 'feeling for cockles with their toes' : 'running down to the shallows';
@@ -2651,6 +2652,7 @@ function frame() {
   if (track && fpos) moveCam(fpos);
   else if (returning) moveCam(null);
   drawRats(hf, now);
+  drawRookery(hf, now);
   const rooks = drawRooks(frac, now);
   drawBees(hf, now);
   drawVatFroth(now);
@@ -2842,6 +2844,11 @@ function frame() {
     } else if (rooks.some((o) => Math.hypot(o.x + 0.2 - mx, o.y + 0.1 - my) < 0.45)) {
       const s = S.summary(w), f = w.fields.find((o) => o.id === w.crow.cur.f), seed = f && f.stage === 'planted';
       tip.innerHTML = `<b>Rooks</b><br>${s.crowFlock} walking the rows · ${seed ? 'digging out the seed' : 'stripping the ripe ears'}${f && f.lost ? ` · ${Math.round(f.lost * 100)}% of this field gone` : ''}${s.scarers ? ` · ${s.scarers} ${s.scarers === 1 ? 'child' : 'children'} coming with clappers` : ''}<br><span class="m">${s.crowYear.toLocaleString()} grain eaten this year · ${s.crowStripped} ${s.crowStripped === 1 ? 'field' : 'fields'} picked bare${s.scaring ? ` · driven off ${s.scared}x since ${esc(w.crow.nm || 'the eldest')} made the first clapper` : ' · nobody has an answer for them yet'}</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if (rookeryAt(mx, my)) {
+      const R = S.summary(w).rookery;
+      tip.innerHTML = `<b>Rookery</b><br>${R.nests} ${R.nests === 1 ? 'nest' : 'nests'} in the tall trees, where the flock of ${w.crow.b} lives${R.up ? ` · <span class="fest">${R.up} ${R.up === 1 ? 'child' : 'children'} up the trees</span>` : ''}` +
+        `<br><span class="m">${R.robbing ? `${R.season ? `${R.robbedYear} of ${R.reach} nests in reach robbed this spring · ` : ''}${R.robbed} robbed since ${esc(R.by || 'a child')} first went up ${when(R.at)} · ${R.food} food in eggs and young birds` : 'nobody has thought to go up after the eggs yet'}${R.moved ? ` · moved ${R.moved}x when its trees came down` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = seals.find((o) => Math.hypot(o.x + 0.25 - mx, o.y + 0.15 - my) < 0.5))) {
       const s = S.summary(w), W = w.seal;
@@ -3690,6 +3697,54 @@ function drawRooks(frac, now) {
   return out;
 }
 
+// the rookery: untidy stick nests in the crowns of the tall trees where the flock lives (one for every two
+// birds), rooks sitting by them or flapping up and settling again by day in spring and summer, and at dusk the
+// whole flock wheeling over the stand before it goes to roost. Returns the nest tiles, for the hover.
+const NEST = '#22190f', NEST_HI = '#5a4630';
+function drawRookery(hf, now) {
+  const C = w.crow;
+  if (!C || C.rk == null || C.rk < 0) return [];
+  const rx = C.rk % N, ry = (C.rk - rx) / N, trees = [];
+  for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+    const i = (ry + j) * N + rx + k;
+    if (w.tiles[i] === S.T.FOREST && w.wood[i] >= 6) trees.push([rx + k, ry + j]);
+  }
+  if (!trees.length) return [];
+  const n = Math.min(14, Math.max(2, C.b >> 1)), spots = [];
+  for (let i = 0; i < n; i++) {
+    const [tx, ty] = trees[Math.floor(S.hash(i, rx, 211) * trees.length)];
+    const X = tx * TILE + 1 + Math.floor(S.hash(i, ty, 213) * 4), Y = ty * TILE + 1 + Math.floor(S.hash(i, tx, 217) * 3);
+    px(sc, X, Y + 1, NEST, 3, 1); px(sc, X + 1, Y, NEST); px(sc, X + (i % 2 ? 2 : 0), Y, NEST_HI); // a ragged cup of sticks
+    spots.push([X, Y]);
+  }
+  const c = S.clock(w.t), wx = wxNow();
+  if (wx === 'storm' || wx === 'fog') return trees;
+  const away = C.cur || hf < 5.5 || hf >= 21; // out on the fields, or asleep in the nests
+  if (!away && hf < 18) { // a few sitting by the nests (more while they sit on eggs), one now and then flapping up and down
+    const sit = Math.min(spots.length, c.season === 0 ? Math.ceil(spots.length * 0.7) : c.season === 1 ? 3 : 2);
+    for (let i = 0; i < sit; i++) {
+      const [X, Y] = spots[i], hop = Math.floor(now / (1800 + S.hash(i, 9, 219) * 2600) + i) % 7 === 0;
+      if (hop) { const fl = Math.floor(now / 110 + i) % 2; px(sc, X - 1, Y - 3 - fl, ROOK); px(sc, X, Y - 3, ROOK, 2, 1); px(sc, X + 2, Y - 3 - fl, ROOK); }
+      else { px(sc, X + 1, Y - 1, ROOK, 2, 1); px(sc, X + (i % 2 ? 3 : 0), Y - 2, ROOK); px(sc, X + (i % 2 ? 4 : -1), Y - 2, ROOK_BILL); }
+    }
+  }
+  if (!C.cur && hf >= 18 && hf < 21) { // the evening wheel over the rookery before they settle
+    const k = (hf - 18) / 3, m = Math.min(18, Math.ceil(C.b / 2)), cx = rx * TILE + 4, cy = ry * TILE - 6 - (1 - k) * 10;
+    for (let i = 0; i < m; i++) {
+      const a = now / (900 + S.hash(i, 1, 223) * 500) + S.hash(i, 2, 223) * 6.28, r = (6 + S.hash(i, 3, 223) * 14) * (1 - k * 0.6);
+      const X = Math.round(cx + Math.cos(a) * r), Y = Math.round(cy + Math.sin(a) * r * 0.45), fl = Math.floor(now / 120 + i) % 2;
+      px(sc, X - 1, Y - fl, ROOK); px(sc, X, Y, ROOK, 2, 1); px(sc, X + 2, Y - fl, ROOK);
+    }
+  }
+  return trees;
+}
+function rookeryAt(mx, my) {
+  const C = w.crow;
+  if (!C || C.rk < 0) return false;
+  const rx = C.rk % N, ry = (C.rk - rx) / N;
+  return Math.abs(mx - (rx + 0.5)) < 1.4 && Math.abs(my - (ry + 0.5)) < 1.4;
+}
+
 const RAT = ['.bbh', 't...'];
 const RCOL = { b: '#6f6862', h: '#57514c', t: '#a08a84' };
 function drawRats(hf, now) {
@@ -3848,7 +3903,7 @@ function updatePanels() {
     ...(s.rogue ? [['rogue', 'Rogueing', `${s.rogueing ? `<span class="fest">${s.rogueing} pulling rusted grain</span> · ` : ''}<span class="m">${s.rogueEver.toLocaleString()} ${s.rogueEver === 1 ? 'field' : 'fields'} pulled clean · ${s.rogueStopped} ${s.rogueStopped === 1 ? 'outbreak' : 'outbreaks'} stopped before the harvest${w.rogue.nm ? ` · taught by ${esc(w.rogue.nm)}` : ''}</span>`]] : []),
     ...(s.spurKnown ? [['spur', 'Spurs', `${s.spurPicking ? `<span class="fest">${s.spurPicking} picking spurs by the granary</span> · ` : ''}${s.spurHeap ? `${s.spurHeap.toLocaleString()} <span class="m">grain on the heap · </span>` : ''}<span class="m">${s.spurPicked.toLocaleString()} picked over${s.spurPickedYear ? ` (${s.spurPickedYear.toLocaleString()} this year)` : ''} · ${s.spurBurnt.toLocaleString()} burnt with the spurs · ${s.spurMissed.toLocaleString()} missed${s.spurBy ? ` · blamed by ${esc(s.spurBy)}` : ''}</span>`]] : []),
     ...(s.smudge ? [['smudge', 'Smudge', `${s.smudgeFires ? `<span class="fest">${s.smudgeFires} ${s.smudgeFires === 1 ? 'fire' : 'fires'} smouldering in the fields</span> · ` : ''}<span class="m">${s.smudgeNights} ${s.smudgeNights === 1 ? 'night' : 'nights'} lit · ${s.smudgeSaved.toLocaleString()} ${s.smudgeSaved === 1 ? 'field' : 'fields'} saved${s.smudgeYear ? ` (${s.smudgeYear} this year)` : ''}${s.frostLore ? ` · ${s.frostSpared} ${s.frostSpared === 1 ? 'night' : 'nights'} spared on the reader's word${s.frostWrong ? `, ${s.frostWrong} misread` : ''}` : ''}</span>${s.coldBreaks ? ' · <span class="fest">the cold breaks tonight: no fires</span>' : ''}`]] : []),
-    ...(s.crows ? [['rook', 'Rooks', `${s.crowDown ? `<span class="bad">${s.crowFlock} down on the grain</span>${s.scarers ? ` · <span class="fest">${s.scarers} ${s.scarers === 1 ? 'child' : 'children'} with clappers</span>` : ''} · ` : `${s.crowFlock} `}<span class="m">${s.crowDown ? '' : 'in the flock · '}${s.crowYear.toLocaleString()} grain eaten this year · ${s.crowStripped} ${s.crowStripped === 1 ? 'field' : 'fields'} picked bare${s.scaring ? ` · driven off ${s.scaredYear}x this year` : ''}${s.scarecrows ? ` · ${s.scarecrows} ${s.scarecrows === 1 ? 'scarecrow' : 'scarecrows'} turned them ${s.scareYear}x${s.scareFound ? ` · ${s.scareFound} found out` : ''}` : ''}</span>${s.scareMaking ? ` · <span class="fest">a scarecrow going up</span>` : ''}`]] : []),
+    ...(s.crows ? [['rook', 'Rooks', `${s.crowDown ? `<span class="bad">${s.crowFlock} down on the grain</span>${s.scarers ? ` · <span class="fest">${s.scarers} ${s.scarers === 1 ? 'child' : 'children'} with clappers</span>` : ''} · ` : `${s.crowFlock} `}<span class="m">${s.crowDown ? '' : 'in the flock · '}${s.crowYear.toLocaleString()} grain eaten this year · ${s.crowStripped} ${s.crowStripped === 1 ? 'field' : 'fields'} picked bare${s.scaring ? ` · driven off ${s.scaredYear}x this year` : ''}${s.scarecrows ? ` · ${s.scarecrows} ${s.scarecrows === 1 ? 'scarecrow' : 'scarecrows'} turned them ${s.scareYear}x${s.scareFound ? ` · ${s.scareFound} found out` : ''}` : ''}${s.rookery && s.rookery.robbing ? ` · ${s.rookery.season || s.rookery.robbedYear ? `${s.rookery.robbedYear} nests robbed this spring` : `${s.rookery.nests} nests in the rookery`}` : ''}</span>${s.scareMaking ? ` · <span class="fest">a scarecrow going up</span>` : ''}${s.rookery && s.rookery.up ? ` · <span class="fest">${s.rookery.up} up the rookery after eggs</span>` : ''}`]] : []),
     ...(w.spring && (s.springFailed || s.well) ? [['spring', s.wellRings ? 'Well' : 'Spring', (({ now, story }) => `${now ? now + ' · ' : ''}<span class="m">${story}</span>`)(waterNow(s))]] : []),
     ['gran', 'Granaries',`${s.granaries} <span class="m">(${s.safe.toLocaleString()} kept dry${s.heapGranaries ? `, ${s.heapGranaries} raised for the open heap` : ''})</span>`],
     ['wild', 'Wilds', `${s.wolves} wolves · ${s.boars} boars · ${s.deer} deer` + (s.hurt ? ` <span class="bad">(${s.hurt} bitten)</span>` : s.afraid ? ' <span class="m">(in by dusk)</span>' : '')],
@@ -3987,7 +4042,7 @@ function yearText(h, now) {
       n(h.mucked, 'field mucked', 'fields mucked') + of(h.mucked, g(h.muckGrain, 'more grain')), n(h.weed, 'basket of storm weed carried up', 'baskets of storm weed carried up'),
       n(h.rested, 'field rested under clover', 'fields rested under clover'), g(h.ashGrain, 'more grain off the ash'),
       n(h.raids, 'boar raid', 'boar raids') + of(h.raids, n(h.gapRaids, 'through gappy hedges', 'through gappy hedges')), n(h.gappy, 'hedge gone gappy', 'hedges gone gappy'), n(h.hedgesNew, 'hedge planted', 'hedges planted'), n(h.laid, 'old hedge laid', 'old hedges laid'),
-      g(h.rooks, 'grain to rooks') + of(h.rooks, n(h.scared, 'flock driven off', 'flocks driven off')), h.rats >= 50 && `${h.rats.toLocaleString()} grain eaten by rats`,
+      g(h.rooks, 'grain to rooks') + of(h.rooks, n(h.scared, 'flock driven off', 'flocks driven off')), n(h.robbed, 'rook nest robbed', 'rook nests robbed'), h.rats >= 50 && `${h.rats.toLocaleString()} grain eaten by rats`,
     ]],
     ['beasts', [
       bad(n(h.wolves, 'wolf attack', 'wolf attacks')), bad(n(h.lone, 'attack by the lone wolf', 'attacks by the lone wolf')), n(h.bear, 'night the bear came in', 'nights the bear came in'),

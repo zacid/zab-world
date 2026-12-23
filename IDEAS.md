@@ -1374,3 +1374,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The salt pan and the spring could freeze too; the goats' trough already does in the hard-winters text but not in the sim.
   - A child who went through could turn timid near water (p.tm), or the rescuer earn a byname after two saves.
   - Ice that holds across the bar to the far isle in a very hard winter, so someone could walk over (or raiders could).
+- The rookery is done (SIM_VERSION 134; w.crow.rk tile, rl/rnm learned, rn/ry/rg robbed and food, rm moves; rookSite/rookDay/robToday/
+  rookTask/robDone/robLearn in sim.js; climb tasks carry rk 0|1; drawRookery/rookeryAt in render.js; summary `rookery`; yearly `robbed`;
+  probe scripts/_rookprobe.mjs [years]). Live probe: 1-8 nests a year, flock 25-37. Answers it invites:
+  - Woodcutters could spare the rookery trees (an old saying that the village's luck leaves with the rooks), or fell them on purpose to
+    drive the flock off for a few years, at the cost of a sulky elder and a run of bad omens in the chronicle.
+  - Rooks follow the plough: in a spring with few seed fields they eat wireworms and leatherjackets, so a field they walked over yields a
+    little more (a reason not to drive them off entirely).
+  - A "Climber" byname for the child who robs the most nests; a broken-armed child's sibling taking over.
+  - A second rookery forming once the flock has been at its cap for years, so the late game has two flocks.

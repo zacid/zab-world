@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 133;
+export const SIM_VERSION = 134;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -1030,7 +1030,7 @@ export const GL_OUT = ['e', 'r', 't', 'a', 'x', 'g', 's', 'd', 'b'];
 // One year's line in the History: written at New Year for the year just gone, and asked for by the History panel
 // (read-only) for the year still running, so its strips can show a column that fills in as the days pass.
 export function yearRow(w, y) {
-  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ice && w.ice.yr === y && w.ice.y ? { iced: w.ice.y, slid: w.ice.ys } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.terra ? terraRow(w) : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
+  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}), ...(w.crow.ry ? { robbed: w.crow.ry } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ice && w.ice.yr === y && w.ice.y ? { iced: w.ice.y, slid: w.ice.ys } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.terra ? terraRow(w) : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
 }
 function gl(w, k, n) {
   const L = w.stats.gl;
@@ -2563,12 +2563,18 @@ function crowYear(w) {
   else C.b = Math.max(C.b, Math.min(CROW_MAX, CROW_START + (w.fields.length >> 1), C.b + CROW_BREED));
   if (C.y >= 100) log(w, `Rooks ate ${Math.round(C.y).toLocaleString()} grain in the fields last year.`, 'bad');
   if (C.b < was) log(w, `So many times driven off the grain, some of the rooks have gone to build in other woods. The flock is down to ${C.b}.`, 'good');
+  if (C.ry) {
+    const thin = Math.min(C.b - CROW_START, Math.floor(C.ry * ROB_THIN));
+    if (thin > 0) { C.b -= thin; log(w, `The children took ${C.ry} nests from the rookery last spring. ${thin} fewer rooks come down on the fields this year; the flock is ${C.b}.`, 'good'); }
+    C.ry = 0;
+  }
   if (C.m && C.my >= 20) log(w, `The scarecrows turned the rooks away ${C.my} times last year.`, 'good');
   C.y = 0; C.ys = 0; if (C.m) C.my = 0;
 }
 function crowHour(w, c) {
   const C = w.crow, h = c.hour, wx = w.wx ? w.wx.k : 'clear';
-  const out = c.season > 1 || h < CROW_FROM || h >= CROW_TO || wx === 'storm' || wx === 'snow' || wx === 'fog';
+  if (C && h === 5) rookDay(w);
+  const out =c.season > 1 || h < CROW_FROM || h >= CROW_TO || wx === 'storm' || wx === 'snow' || wx === 'fog';
   if (C && C.cur) {
     const f = w.fields.find((o) => o.id === C.cur.f);
     if (out || !f || !crowField(f)) { crowUp(w, C, h >= CROW_TO - 1 ? 2 : 1); return; }
@@ -2592,7 +2598,8 @@ function crowHour(w, c) {
   K.n++;
 }
 function crowCome(w, f) {
-  w.crow = { b: CROW_START, n: 0, e: 0, g: 0, y: 0, st: 0, ys: 0, s: 0, wait: 0, cur: null, up: null, sc: null, nm: null, k: null, ...SCARE_FRESH() };
+  w.crow = { b: CROW_START, n: 0, e: 0, g: 0, y: 0, st: 0, ys: 0, s: 0, wait: 0, cur: null, up: null, sc: null, nm: null, k: null, ...SCARE_FRESH(), ...ROOK_FRESH() };
+  w.crow.rk = rookSite(w);
   if (!w.techs.includes('crows')) w.techs.push('crows');
   const who = elder(w);
   milestone(w, `A ragged black cloud comes up out of the woods at first light, wheels once over the houses, calling, and drops onto ${f.stage === 'ripe' ? 'the ripe grain' : 'a field sown only days ago'}. ` +
@@ -2663,6 +2670,92 @@ function crowScare(w, C, f, c) {
   }
 }
 export const crowsDown = (w) => !!(w.crow && w.crow.cur);
+
+// ---------- the rookery ----------
+// The flock nests together in one stand of tall trees: the densest old wood ROOK_NEAR-ROOK_FAR tiles from the hearth.
+// If the stand is felled or burnt, the rooks move to the next best one. In spring (ROB_FROM-ROB_TO) the children
+// climb up for the eggs, and later for the young birds before they fly (rook pie). The first time it is a bold
+// child (ROB_AGE+) out climbing who thinks of it; after that the bold and the plain of that age go up the rookery
+// on half their climbing days. The nests are high on thin branches, so a fall is ROB_FALL times likelier than in
+// the trees at the wood's edge. Only ROB_REACH of the nests can be got at; each one robbed means ROB_THIN fewer
+// rooks the next spring, so a village with many children keeps its flock down.
+// w.crow gains { rk rookery tile index (-1 none), rl learned tick | null, rnm who thought of it, rn nests robbed
+// ever, ry this spring, rg food from them ever, rm times the rookery moved }.
+const ROOK_NEAR = 8, ROOK_FAR = 24; // tiles from the hearth
+const ROOK_TALL = 8;          // wood a tree needs to carry nests
+const ROB_FROM = 15, ROB_TO = 60; // days of spring the nests have eggs or young in them
+const ROB_AGE = 9;            // the youngest who goes up the rookery
+const ROB_REACH = 0.4;        // share of the nests (one for every two rooks) the children can reach
+const ROB_THIN = 0.5;         // rooks fewer next spring for each nest robbed
+const ROB_FALL = 2;           // a fall in the rookery is this much likelier than at the wood's edge
+const ROB_EGGS = 2, ROB_YOUNG = 3, ROB_YOUNG_FROM = 40; // food from a nest: eggs, or the young after this day
+const ROB_LEARN = 16;         // rooks in the flock before it is worth the climb
+const ROOK_FRESH = () => ({ rk: -1, rl: null, rnm: null, rn: 0, ry: 0, rg: 0, rm: 0 });
+const rookTree = (w, i) => w.tiles[i] === T.FOREST && w.wood[i] >= ROOK_TALL;
+// the densest stand of tall trees in reach, nearest the hearth on a tie
+function rookSite(w) {
+  const fx = w.fire.x, fy = w.fire.y;
+  let best = -1, bs = -1, bd = 1e9;
+  for (let y = Math.max(2, fy - ROOK_FAR); y <= Math.min(MAP - 3, fy + ROOK_FAR); y++) for (let x = Math.max(2, fx - ROOK_FAR); x <= Math.min(MAP - 3, fx + ROOK_FAR); x++) {
+    const dd = d2(x, y, fx, fy);
+    if (dd < ROOK_NEAR * ROOK_NEAR || dd > ROOK_FAR * ROOK_FAR || !rookTree(w, idx(x, y))) continue;
+    let s = 0;
+    for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) if (rookTree(w, idx(x + k, y + j))) s++;
+    if (s > bs || (s === bs && dd < bd)) { bs = s; bd = dd; best = idx(x, y); }
+  }
+  return bs >= 6 ? best : -1;
+}
+// once a day: are the nest trees still standing?
+function rookDay(w) {
+  const C = w.crow;
+  if (!C || (C.rk >= 0 && rookTree(w, C.rk))) return;
+  const was = C.rk, at = rookSite(w);
+  C.rk = at;
+  if (was < 0 || at < 0) return;
+  C.rm++;
+  const dir = `${sideOf(w, at % MAP, (at - at % MAP) / MAP)} of the village`;
+  log(w, `The rookery trees are down. All evening the rooks wheel over the stumps, shouting, and in the morning they are carrying sticks to the tall trees ${dir}.`, 'info');
+}
+const robNests = (C) => Math.floor((C.b >> 1) * ROB_REACH);
+const robOn = (c) => c.season === 0 && c.dos >= ROB_FROM && c.dos < ROB_TO;
+function robToday(w, p, c, a) {
+  const C = w.crow;
+  if (!C || C.rl == null || C.rk < 0 || a < ROB_AGE || p.tm === 't' || !robOn(c) || C.ry >= robNests(C)) return false;
+  return (p.id + c.day) % 2 === 0;
+}
+// the open ground at the foot of the rookery
+function rookTask(w, p) {
+  const C = w.crow, x = C.rk % MAP, y = (C.rk - x) / MAP;
+  for (let k = 0; k < 8; k++) {
+    const dx = ROOK_FOOT[k][0], dy = ROOK_FOOT[k][1], g = tile(w, x - dx, y - dy);
+    if (g !== T.GRASS && g !== T.SAND && g !== T.ROAD && g !== T.FOREST) continue;
+    if (!lineOfLand(w, p.x, p.y, x - dx + 0.5, y - dy + 0.5)) continue;
+    return { k: 'climb', x: x - dx, y: y - dy, dx, dy, h: 2 + ri(w, 2), rk: 1 };
+  }
+  return null;
+}
+const ROOK_FOOT = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+function robDone(w, p, c, pop) {
+  const C = w.crow;
+  if (!C || C.rl == null || !robOn(c) || C.ry >= robNests(C)) return;
+  const f = c.dos >= ROB_YOUNG_FROM ? ROB_YOUNG : ROB_EGGS;
+  C.ry++; C.rn++; C.rg += f;
+  w.food += f; gl(w, 'w', f);
+  pop(c.dos >= ROB_YOUNG_FROM ? 'young rooks' : 'rook eggs', 'good');
+  if (C.rn === 2) log(w, `${p.name} comes down out of the rookery with ${c.dos >= ROB_YOUNG_FROM ? 'three half-fledged rooks in a bag, for the pot' : `${poss(p)} cap full of speckled green eggs`}, and the rooks follow ${p.sex === 'f' ? 'her' : 'him'} all the way to the houses, shouting.`, 'good');
+}
+// a bold child out climbing in the nesting weeks looks up at the rookery
+function robLearn(w, p, c) {
+  const C = w.crow;
+  if (!C || C.rl != null || C.rk < 0 || C.b < ROB_LEARN || !robOn(c) || p.tm !== 'b' || ageY(w, p) < ROB_AGE + 1) return;
+  const old = elder(w);
+  C.rl = w.t; C.rnm = p.name;
+  C.ry++; C.rn++; C.rg += ROB_EGGS; w.food += ROB_EGGS; gl(w, 'w', ROB_EGGS);
+  const dir = `${sideOf(w, C.rk % MAP, (C.rk - C.rk % MAP) / MAP)} of the village`;
+  milestone(w, `${p.name} comes home out of the woods scratched to the elbows, with ${poss(p)} shirt held out in front like a bowl: it is full of speckled green eggs from the rookery in the tall trees ${dir}, where the whole flock nests. ` +
+    `${old ? old.name : 'The eldest'} turns one over in ${old ? poss(old) : 'their'} fingers and laughs. "Every egg up there is a rook that will not be at the seed next spring." ` +
+    `From now on, in the nesting weeks, the older children go up the rookery for the eggs, and later for the young birds before they can fly.`);
+}
 
 // ---------- scarecrows ----------
 // Once the children have run out after the rooks SCARE_LEARN times, the eldest stands a cross of poles in a field
@@ -12357,7 +12450,7 @@ function idleTask(w, p, c, h, a) {
   else if (a < 14 && a >= WADE_AGE && w.wade && wadeOk(w, c, h) && (p.id + c.day) % 3 < (w.wx.k === 'heat' ? 2 : 1)) p.task = wadeTask(w, p) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
   else if (a < 14 && a >= TURN_AGE && w.hay && w.hay.w.length && (p.id + c.day) % 3 < 2 && (tt = turnTask(w, p, c))) reserve(w, p, tt);
   else if (((a >= PICK_AGE && a < 14) || (a >= 65 && !p.hurt)) && w.ergot && w.ergot.p >= 1 && (tt = spurTask(w, p, c))) reserve(w, p, tt);
-  else if (a < 14) p.task = (a >= APP_AGE && learnTask(w, p)) || (climbOk(w, c, h) && climbToday(w, p, c, a) && climbTask(w, p)) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
+  else if (a < 14) p.task = (a >= APP_AGE && learnTask(w, p)) || (climbOk(w, c, h) && climbToday(w, p, c, a) && ((robToday(w, p, c, a) && rookTask(w, p)) || climbTask(w, p))) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
   else if (a >= 65 && !p.hurt && mktOn(w, c)) p.task = wander(w, p, w.fire.x, w.fire.y, 2, 3); // the old come out to watch the market
   else p.task = wander(w, p, homeOf(w, p).x, homeOf(w, p).y, 2, 4);
 }
@@ -12594,7 +12687,7 @@ function finishMore(w, p, t, c, pop) {
   } else if (t.k === 'slide') {
     iceDone(w, p, c);
   } else if (t.k === 'climb') {
-    climbDone(w, p, c, pop);
+    climbDone(w, p, c, pop, t);
   } else if (t.k === 'whale') {
     whaleCut(w, p, pop);
   } else if (t.k === 'seal') {
@@ -13341,13 +13434,27 @@ function climbTask(w, p) {
   if (!spots.length) return null;
   const i = ri(w, spots.length >> 2) << 2, x = spots[i], y = spots[i + 1];
   if (!lineOfLand(w, p.x, p.y, x + 0.5, y + 0.5)) return null;
-  return { k: 'climb', x, y, dx: spots[i + 2], dy: spots[i + 3], h: 2 + ri(w, 2) };
+  return { k: 'climb', x, y, dx: spots[i + 2], dy: spots[i + 3], h: 2 + ri(w, 2), rk: 0 };
 }
-function climbDone(w, p, c, pop) {
+function climbDone(w, p, c, pop, t) {
   const C = w.climb || (w.climb = climbShape());
   if (C.y !== c.year) { C.y = c.year; C.yf = 0; C.yb = 0; C.yd = 0; C.sh = []; }
   C.n++;
-  if (rnd(w) >= CLIMB_FALL * (p.tm === 'b' ? CLIMB_FALL_BOLD : 1)) return;
+  const rook = !!(t && t.rk);
+  if (rnd(w) >= CLIMB_FALL * (p.tm === 'b' ? CLIMB_FALL_BOLD : 1) * (rook ? ROB_FALL : 1)) { if (rook) robDone(w, p, c, pop); else robLearn(w, p, c); return; }
+  if (rook) {
+    // the rookery trees are the tallest on the island, and the nests sit out on the thin top branches
+    C.f++; C.yf++; C.sh.push(p.id); C.ln = p.name; C.lt = w.t;
+    const r = rnd(w), them = p.sex === 'f' ? 'her' : 'him';
+    if (r < CLIMB_DEAD) { C.d++; C.yd++; C.lk = 2; die(w, p, 'fell from the top of the rookery trees after the rooks\' eggs'); return; }
+    const broke = r < CLIMB_DEAD + CLIMB_BREAK;
+    C.lk = broke ? 1 : 0; if (broke) C.b++, C.yb++;
+    p.hurt = Math.max(p.hurt || 0, w.t + (broke ? CLIMB_BROKEN : CLIMB_HURT) * TICKS_PER_DAY);
+    pop('fell', 'bad');
+    log(w, `${p.name} reaches out along a thin branch for a rook's nest, and it bends and drops ${them} through the tree. ${broke ? `An arm is broken, and the rooks wheel and shout over the place where ${pron(p)} lies.` : `Nothing is broken, but the eggs are, all down ${poss(p)} shirt.`} No more climbing this year.`, 'bad');
+    if (broke && p.tm === 'b' && rnd(w) < CLIMB_SHAKE) temperShift(w, p, 't', 'l', `${p.name} was always the first up to the rookery. Since the fall ${pron(p)} will not go past the lowest branch, and stands at the foot calling the others down.`);
+    return;
+  }
   C.f++; C.yf++; C.sh.push(p.id); C.ln = p.name; C.lt = w.t;
   const r = rnd(w), His = Cap(poss(p)), his = poss(p), them = p.sex === 'f' ? 'her' : 'him';
   const ma = w.people.find((o) => !o.dead && (o.id === p.mother || o.id === p.father) && !o.asleep);
@@ -14638,6 +14745,13 @@ const MIGRATIONS = {
   132: (w) => {
     if (!w.ice) w.ice = iceShape();
   },
+  // v133 -> v134: the rookery (w.crow.rk..rm). The flock already nests somewhere: find its stand of tall trees now.
+  133: (w) => {
+    if (!w.crow) return;
+    const F = ROOK_FRESH();
+    for (const k in F) if (w.crow[k] === undefined) w.crow[k] = F[k];
+    if (w.crow.rk < 0) w.crow.rk = rookSite(w);
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -14852,6 +14966,9 @@ export function summary(w) {
     wellCaves: w.well ? w.well.c : 0, wellHit: w.well ? w.well.hit : 0, wellBy: w.well ? w.well.nm : null,
     wellDigging: w.well ? w.people.filter((p) => p.task && p.task.k === 'well').length : 0,
     crows: !!w.crow, crowFlock: w.crow ? w.crow.b : 0, crowDown: crowsDown(w), crowLandings: w.crow ? w.crow.n : 0,
+    rookery: w.crow && w.crow.rk >= 0 ? { x: w.crow.rk % MAP, y: (w.crow.rk - w.crow.rk % MAP) / MAP, nests: w.crow.b >> 1, robbing: w.crow.rl != null, robbedYear: w.crow.ry || 0,
+      robbed: w.crow.rn || 0, food: Math.round(w.crow.rg || 0), moved: w.crow.rm || 0, by: w.crow.rnm, at: w.crow.rl, reach: robNests(w.crow), season: robOn(clock(w.t)),
+      up: w.people.filter((p) => p.task && p.task.k === 'climb' && p.task.rk && p.x === p.px && p.y === p.py).length } : null,
     crowYear: w.crow ? Math.round(w.crow.y) : 0, crowEver: w.crow ? Math.round(w.crow.g) : 0, crowStripped: w.crow ? w.crow.st : 0,
     scaring: !!(w.crow && w.crow.sc), scared: w.crow ? w.crow.s : 0, scaredYear: w.crow ? w.crow.ys : 0,
     scarers: w.crow && w.crow.cur ? w.people.filter((p) => !p.dead && p.task && p.task.k === 'scare').length : 0,
