@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 135;
+export const SIM_VERSION = 136;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -850,7 +850,7 @@ const personShape = (o) => ({
 });
 const fieldShape = (o) => ({
   id: o.id, x: o.x, y: o.y, stage: o.stage, growth: o.growth, rg: o.rg, rl: o.rl, ru: o.ru, fr: o.fr, burnt: o.burnt,
-  lost: o.lost, root: o.root, flat: o.flat, mk: o.mk, fence: o.fence, hg: o.hg, gp: o.gp, ly: o.ly, sa: o.sa, sw: o.sw, sl: o.sl, wk: o.wk, rs: o.rs, lg: o.lg, eg: o.eg, sn: o.sn, wl: o.wl,
+  lost: o.lost, root: o.root, flat: o.flat, mk: o.mk, fence: o.fence, hg: o.hg, gp: o.gp, ly: o.ly, sa: o.sa, sw: o.sw, sl: o.sl, wk: o.wk, rs: o.rs, lg: o.lg, eg: o.eg, sn: o.sn, wl: o.wl, dt: o.dt,
 });
 // the day's weather: one shape too, since nearly every hourly function reads w.wx.k and a spell that gains a key
 // (a fence blown down, a frost, a rainbow) would otherwise throw them all out of their compiled code
@@ -1031,7 +1031,7 @@ export const GL_OUT = ['e', 'r', 't', 'a', 'x', 'g', 's', 'd', 'b'];
 // One year's line in the History: written at New Year for the year just gone, and asked for by the History panel
 // (read-only) for the year still running, so its strips can show a column that fills in as the days pass.
 export function yearRow(w, y) {
-  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wet && (w.wet.k || w.wet.g) ? { drowned: w.wet.yd, soaked: w.wet.yy } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}), ...(w.crow.ry ? { robbed: w.crow.ry } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ice && w.ice.yr === y && w.ice.y ? { iced: w.ice.y, slid: w.ice.ys } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.terra ? terraRow(w) : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
+  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, wolves: w.stats.yw || 0, raids: w.stats.yr || 0, hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wet && (w.wet.k || w.wet.g) ? { drowned: w.wet.yd, soaked: w.wet.yy } : {}), ...(w.wet && w.wet.dat >= 0 ? { ditched: w.wet.dy, ditchHeld: w.wet.hy } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}), ...(w.crow.ry ? { robbed: w.crow.ry } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ice && w.ice.yr === y && w.ice.y ? { iced: w.ice.y, slid: w.ice.ys } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.terra ? terraRow(w) : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
 }
 function gl(w, k, n) {
   const L = w.stats.gl;
@@ -1856,7 +1856,7 @@ export function soakOf(w) {
 // Rain soaks the ground day by day and dry weather draws it out again (w.wet.r). Once it is soaked through, water stands
 // on the flattest, lowest fields first (soakOf), and the wetter it gets the more fields go under. Under water the grain
 // does not grow; young shoots that stand in it for days drown and have to be sown again (only in spring), and taller
-// grain yellows at the root and fills thin (f.lost). Fallow ground under water cannot be sown. Nobody can drain it yet.
+// grain yellows at the root and fills thin (f.lost). Fallow ground under water cannot be sown. Ditches (below) drain the worst of it.
 // w.wet { r soak 0..WET_MAX, on fields under water now, pk most at once this spell, pd drowned / py yellowed this spell,
 // t0 tick the water came, n spells that drowned grain, k fields drowned ever, g yellowed ever, yd / yy this year, nm, at };
 // f.wl days the water has stood on a field (undefined when dry).
@@ -1873,12 +1873,83 @@ const WET_ROT = 0.04;        // yield a day a taller crop loses once it has stoo
 const WET_LOSS = 0.5;        // at most
 const WET_GREAT = 20;        // a drowning this big (or a sixteenth of the fields) goes in the chronicle, once a year at most
 const WET_SHARE = 0.12;      // water never stands on more than this share of the fields at once
-const wetShape = () => ({ r: 0, on: 0, pk: 0, pd: 0, py: 0, t0: 0, n: 0, k: 0, g: 0, yd: 0, yy: 0, cy: -1, nm: null, at: -1 });
+const wetShape = () => ({ r: 0, on: 0, pk: 0, pd: 0, py: 0, t0: 0, n: 0, k: 0, g: 0, yd: 0, yy: 0, cy: -1, nm: null, at: -1, ...DITCH_FRESH() });
+// ---------- ditches ----------
+// Once enough young grain has drowned, the eldest sees that water only stands where it has nowhere to run, and has a
+// ditch cut along the low edge of the worst fields. Farmers dig them in autumn and winter, one field at a time; a dug
+// field takes water only when the ground is far wetter (DITCH_DROP off its soakOf). A ditch silts up: after DITCH_SILT
+// it does half as much and is due to be cleaned out, and after DITCH_GONE it is as if it were never cut.
+// f.dt tick the field's ditch was last cut or cleaned; w.wet gains dat tick learned (-1 not yet), dn who thought of it,
+// dg ditches cut ever, dc cleaned out ever, dy cut or cleaned this year, dh field-days kept dry ever, hy this year, dk seen to work.
+const DITCH_FRESH = () => ({ dat: -1, dn: null, dg: 0, dc: 0, dy: 0, dh: 0, hy: 0, dk: 0 });
+const DITCH_LEARN = 8;       // fields of young grain drowned ever before anyone thinks of a ditch
+const DITCH_SOAK = WET_TOP - WET_MAX * WET_STEP + WET_AT * WET_STEP; // the least soak that ever takes water: only these are ditched
+const DITCH_DROP = 30;     // how much drier a fresh ditch makes a field (half once silted)
+const DITCH_WORK = 8;        // hours to cut one field's ditch (a cleaning-out is half)
+export const DITCH_SILT = 5 * 360 * 24; // ticks a ditch runs clear
+export const DITCH_GONE = 10 * 360 * 24; // ticks until a ditch left alone has silted up altogether
+export const ditchDrop = (w, f) => (f.dt == null ? 0 : w.t - f.dt < DITCH_SILT ? DITCH_DROP : w.t - f.dt < DITCH_GONE ? DITCH_DROP >> 1 : 0);
+// which side of the field the ditch runs along: toward the lowest of its four neighbours (0 east, 1 west, 2 south, 3 north)
+export function ditchSide(w, f) {
+  seaReach(w);
+  const H = cacheOf(w).ht;
+  let best = 2, lo = 1e9;
+  const D = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (let k = 0; k < 4; k++) {
+    const x = f.x + D[k][0], y = f.y + D[k][1];
+    if (!inMap(x, y)) continue;
+    const h = H[idx(x, y)];
+    if (h < lo) { lo = h; best = k; }
+  }
+  return best;
+}
+function learnDitch(w, c, len) {
+  const W = w.wet, who = elder(w);
+  W.dat = w.t; W.dn = who ? who.name : null;
+  const P = who ? pron(who) : 'they';
+  milestone(w, `The water has stood on the low fields again for ${len}, and ${W.k} fields of young grain have drowned on ${w.name} since it first came. ` +
+    `${who ? who.name : 'The eldest'} goes out the morning after it goes down and walks the edge of the worst field with a spade, watching where the last puddles drain. ` +
+    `${who ? `Where the field falls away a little, ${P} cuts a trench a spade deep and a spade wide` : 'A trench is cut a spade deep and a spade wide where the field falls away'}, and the brown water that was left in the furrows starts to trickle into it and away. ` +
+    `From now on, when the ground is bare, ${w.name} cuts a ditch along the low side of every field the water stands on, and cleans the old ones out when they silt up.`);
+}
+// the low fields that want a ditch cut, or an old one cleaned out; found once an hour, since a field gains a ditch only by this work
+function ditchList(w) {
+  const cc = cacheOf(w);
+  if (cc.dchT === w.t) return cc.dch;
+  const S = soakOf(w), L = [];
+  cc.dchT = w.t; cc.dch = L;
+  if (cc.dchR !== w.t) { // once the harvest is in (one look a day would do, but this is cheap enough once an hour)
+    cc.dchR = w.t; cc.dchRipe = w.fields.some((f) => f.stage === 'ripe');
+  }
+  if (cc.dchRipe) return L;
+  for (const f of w.fields) if (f.sa == null && S[idx(f.x, f.y)] >= DITCH_SOAK && (f.dt == null || w.t - f.dt >= DITCH_SILT)) L.push(f);
+  return L;
+}
+function ditchTask(w, p, c) {
+  const W = w.wet;
+  if (!W || W.dat < 0 || c.season < 2) return null; // the ground is bare from the harvest to the spring sowing
+  const wx = w.wx ? w.wx.k : 'clear';
+  if (wx === 'snow' || wx === 'storm' || wx === 'cold' || wx === 'fog') return null; // frozen or flooded or lost
+  const L = ditchList(w);
+  if (!L.length) return null;
+  const f = nearest(L, p, (o) => w.res['xd' + o.id] == null && (o.dt == null || w.t - o.dt >= DITCH_SILT));
+  return f ? { k: 'ditch', key: 'xd' + f.id, x: f.x, y: f.y, h: f.dt == null ? DITCH_WORK : DITCH_WORK >> 1 } : null;
+}
+function ditchDone(w, p, t, pop) {
+  const W = w.wet, f = W && w.fields.find((o) => 'xd' + o.id === t.key);
+  if (!f || (f.dt != null && w.t - f.dt < DITCH_SILT)) return;
+  const again = f.dt != null;
+  f.dt = w.t; W.dy++;
+  if (again) W.dc++; else W.dg++;
+  pop(again ? 'ditch cleaned' : 'ditch cut', 'food');
+  if (!again && W.dg === 1) log(w, `${p.name} climbs out of a trench along the low side of a field, mud to the knees, and leans on the spade. The first ditch on ${w.name} is cut, and a thin brown trickle is already running along the bottom of it.`, 'good');
+  else if (again && W.dc === 1) log(w, `In five years the first ditches have half filled with silt and dead grass, and the water barely moves in them. ${p.name} digs one out to a spade deep again and throws the black muck up onto the field.`, 'info');
+}
 const wetLevel = (r) => (r >= WET_AT ? WET_TOP - Math.min(WET_MAX, r) * WET_STEP + WET_AT * WET_STEP : 32767);
 export const wetNow = (w) => (w.wet ? w.wet.on : 0);
 function wetDay(w, c, wx) {
   const W = w.wet;
-  if (c.doy === 0) W.yd = W.yy = 0;
+  if (c.doy === 0) W.yd = W.yy = W.dy = W.hy = 0;
   let g = WET_RAIN[wx] || 0;
   if (g > 0 && spellOf(w) === 'wet') g++;   // in the wet years the ground never dries out between the rains
   else if (g < 0 && c.season === 1) g--;    // and the summer sun draws it out quicker
@@ -1887,14 +1958,19 @@ function wetDay(w, c, wx) {
   const lv = frozen ? 32767 : wetLevel(W.r), hold = frozen ? 32767 : wetLevel(W.r + WET_HOLD), S = soakOf(w);
   // the fields low enough to take water today; if that is more than WET_SHARE of them, only the lowest do
   const wet = [];
+  let held = 0;
   for (const f of w.fields) {
-    const s = S[idx(f.x, f.y)];
-    if (f.sa == null && s >= (f.wl != null ? hold : lv)) wet.push(f);
-    else if (f.wl != null) f.wl = undefined;
+    const s0 = S[idx(f.x, f.y)], s = f.dt != null ? s0 - ditchDrop(w, f) : s0, at = f.wl != null ? hold : lv;
+    if (f.sa == null && s >= at) wet.push(f);
+    else {
+      if (f.wl != null) f.wl = undefined;
+      if (f.sa == null && s0 >= at) held++; // under water but for the ditch
+    }
   }
   const cap = Math.max(2, Math.floor(w.fields.length * WET_SHARE));
   if (wet.length > cap) {
-    wet.sort((a, b) => S[idx(b.x, b.y)] - S[idx(a.x, a.y)] || a.id - b.id);
+    const eff = (f) => S[idx(f.x, f.y)] - (f.dt != null ? ditchDrop(w, f) : 0);
+    wet.sort((a, b) => eff(b) - eff(a) || a.id - b.id);
     for (let i = cap; i < wet.length; i++) wet[i].wl = undefined;
     wet.length = cap;
   }
@@ -1911,6 +1987,13 @@ function wetDay(w, c, wx) {
   }
   const was = W.on;
   W.on = on;
+  if (held && W.dat >= 0) {
+    W.dh += held; W.hy += held;
+    if (!W.dk && held >= 2) { // the first time the ditches are seen to work
+      W.dk = 1;
+      log(w, `The rain has soaked ${w.name} through, and on the flat ground where the water always stood the ditches are running brown and full. It goes off along the cuts and away downhill, and ${plural(held, 'low field stays', 'low fields stay')} dry.`, 'good');
+    }
+  }
   if (on && !was) {
     W.t0 = w.t; W.pk = on; W.pd = W.py = 0;
     if (!frozen && on >= 2) {
@@ -1922,7 +2005,7 @@ function wetDay(w, c, wx) {
 }
 function wetEnds(w, c) {
   const W = w.wet, days = Math.max(1, Math.round((w.t - W.t0) / TICKS_PER_DAY)), len = spellLen(days).toLowerCase();
-  const spring = c.season === 0, pd = W.pd, py = W.py;
+  const spring = c.season === 0, pd = W.pd, py = W.py, knew = w.techs.includes('wet');
   const yel = py ? `, and on ${plural(py, 'more', 'more')} the grain stood in it so long that it has come up yellow and thin` : '';
   const again = !pd ? '' : spring ? ` ${pd === 1 ? 'It is' : 'They are'} dug over and sown again.` : ' It is too late in the year to sow again.';
   if (pd >= 3 && !w.techs.includes('wet')) {
@@ -1939,6 +2022,7 @@ function wetEnds(w, c) {
     else log(w, text, 'bad');
   } else if (py) log(w, `After ${len} the water goes down off the low fields. The grain on ${plural(py, 'field', 'fields')} stood in it too long and has come up yellow and thin.`, 'bad');
   else if (c.season < 3 && days >= 3 && W.pk >= 2) log(w, `The water goes down off the low fields after ${len}. The grain stood it.`, 'info');
+  if (knew && W.dat < 0 && (pd || py) && W.k >= DITCH_LEARN) learnDitch(w, c, len);
   W.pd = W.py = 0;
 }
 function surgeDay(w, c, wx) {
@@ -9463,10 +9547,10 @@ export const JOBS = {
   herd: { who: 'herder', many: 'herders', w: 1, into: 'to the goats', need: (w) => !!w.goats, mark: (p) => `The goats come to ${p.name}'s whistle now, and ${pron(p)} can tell a sick one across the pen.` },
 };
 const JOB_KEYS = Object.keys(JOBS);
-export const JOB_OF = { harvest: 'farm', plant: 'farm', clear: 'farm', muck: 'farm', wrack: 'farm', hedge: 'farm', lay: 'farm', crowman: 'farm', rogue: 'farm',
+export const JOB_OF = { harvest: 'farm', plant: 'farm', clear: 'farm', muck: 'farm', wrack: 'farm', hedge: 'farm', lay: 'farm', ditch: 'farm', crowman: 'farm', rogue: 'farm',
   chop: 'wood', dig: 'wood', split: 'wood', logs: 'wood', shed: 'build', build: 'build', thatch: 'build', fence: 'build', street: 'build', hall: 'build', jetty: 'build', well: 'build', pit: 'build',
   fish: 'fish', paddle: 'fish', seal: 'fish', hunt: 'hunt', haul: 'hunt', pare: 'herd', cheese: 'herd', thorn: 'herd' };
-const JOB_QUICK = new Set(['harvest', 'plant', 'clear', 'muck', 'hedge', 'lay','chop', 'split', 'shed', 'dig', 'build', 'thatch', 'fence', 'street', 'hall', 'jetty', 'cheese', 'pare', 'thorn']);
+const JOB_QUICK = new Set(['harvest', 'plant', 'clear', 'muck', 'hedge', 'lay', 'ditch', 'chop', 'split', 'shed', 'dig', 'build', 'thatch', 'fence', 'street', 'hall', 'jetty', 'cheese', 'pare', 'thorn']);
 // skill from each piece of the trade's work, at full pace: the fisher casts all day, the hunter goes out a few times a season
 const JOB_GAIN = { fish: 0.03, farm: 0.5, wood: 0.4, build: 0.5, hunt: 1.2, herd: 0.6 };
 const JOB_WOOD = 1.5;        // the woodcutters keep the pile this far over what the village asks for
@@ -9570,7 +9654,7 @@ function jobTask(w, p, c) {
       const s = findFieldSite(w);
       if (s) { const key = 'c' + idx(s.x, s.y); if (w.res[key] == null) return { k: 'clear', key, x: s.x, y: s.y, h: tile(w, s.x, s.y) === T.FOREST ? 9 : 6 }; }
     }
-    return muckTask(w, p) || wrackTask(w, p, c) || layTask(w, p, c) || hedgeTask(w, p, c) || scareTask(w, c);
+    return muckTask(w, p) || wrackTask(w, p, c) || layTask(w, p, c) || hedgeTask(w, p, c) || ditchTask(w, p, c) || scareTask(w, c);
   }
   if (k === 'wood') {
     if (w.wy && w.wy.lg >= SPLIT_LOGS * 2) { const sk = splitTask(w, p); if (sk) return sk; } // logs piling up: to the block first
@@ -11689,6 +11773,9 @@ function pickTask(w, p, c) {
   // hawthorn slips along the fields by the woods, in autumn and winter
   const qk = layTask(w, p, c) || hedgeTask(w, p, c);
   if (qk) return qk;
+  // a ditch along the low side of a field the rain stands on, while the ground is bare
+  const xdk = w.wet && w.wet.dat >= 0 ? ditchTask(w, p, c) : null;
+  if (xdk) return xdk;
   // the summer milk in the pails: curdled, pressed and set out on the rack
   const zk = jobFirst(w, p, 'herd') ? cheeseTask(w) : null;
   if (zk) return zk;
@@ -12750,6 +12837,8 @@ function finishMore(w, p, t, c, pop) {
     waterDone(w, p, t, pop);
   } else if (t.k === 'lay') {
     layDone(w, p, t, pop);
+  } else if (t.k === 'ditch') {
+    ditchDone(w, p, t, pop);
   } else if (t.k === 'hedge') {
     const f = w.fields.find((o) => 'q' + o.id === t.key);
     if (!f || f.hg != null || !w.hedge) return;
@@ -14878,6 +14967,13 @@ const MIGRATIONS = {
     const k = w.wx ? w.wx.k : 'clear';
     if (k === 'rain' || k === 'storm') w.wet.r = Math.min(WET_MAX, 2 * (w.wx.n || 1) + (spellOf(w) === 'wet' ? 4 : 0));
   },
+  // v135 -> v136: ditches (w.wet dat/dn/dg/dc/dy/dh/hy/dk, f.dt). Nobody has thought of one yet; the next drowning
+  // after enough grain has been lost brings it.
+  135: (w) => {
+    if (!w.wet) return;
+    const F = DITCH_FRESH();
+    for (const k in F) if (w.wet[k] === undefined) w.wet[k] = F[k];
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -15009,6 +15105,10 @@ export function summary(w) {
     frosts: w.frost ? w.frost.n : 0, frostKilled: w.frost ? w.frost.k : 0, frostYear: w.frost ? w.frost.y : 0,
     frostBlack: w.fields.filter((f) => f.fr != null).length,
     wetNow: w.wet ? w.wet.on : 0, wetSoak: w.wet ? w.wet.r : 0, wetDrowned: w.wet ? w.wet.k : 0, wetYellowed: w.wet ? w.wet.g : 0,
+    ditching: !!(w.wet && w.wet.dat >= 0), ditches: w.fields.filter((f) => f.dt != null && w.t - f.dt < DITCH_GONE).length,
+    ditchesSilted: w.fields.filter((f) => f.dt != null && w.t - f.dt >= DITCH_SILT && w.t - f.dt < DITCH_GONE).length,
+    ditchesDue: w.wet && w.wet.dat >= 0 ? w.fields.filter((f) => f.sa == null && soakOf(w)[idx(f.x, f.y)] >= DITCH_SOAK && (f.dt == null || w.t - f.dt >= DITCH_SILT)).length : 0,
+    ditchHeld: w.wet ? w.wet.dh || 0 : 0, ditchingNow: w.people.filter((p) => p.task && p.task.k === 'ditch').length,
     surges: w.surge ? w.surge.n : 0, saltNow: w.surge && w.surge.s ? w.fields.filter((f) => f.sa != null).length : 0,
     saltEver: w.surge ? w.surge.k : 0, saltYear: w.surge ? w.surge.y : 0, surgeWood: w.surge ? w.surge.g : 0,
     surgeBoats: w.surge ? w.surge.b : 0, surgeNow: surgeWet(w),

@@ -403,9 +403,10 @@ function work(k, id, X, Y, now) {
     px(sc, X + 3, Y + 1 + (f >> 1), '#f1c9a5'); px(sc, X + 4, Y + 2 - (f >> 1), '#f1c9a5');
     px(sc, X + 4, Y + 3, '#cfc3a0', 1, 3 - (f % 3)); // the rope
     px(sc, X + 3, Y + 6 - (f % 3), '#8a6a44', 3, 2); px(sc, X + 4, Y + 6 - (f % 3), '#6b4a2e'); // the basket, clay heaped in it
-  } else if (k === 'build' || k === 'fence' || k === 'hedge' || k === 'lay' || k === 'dig' || k === 'crowman' || k === 'pit' || k === 'well') { // a mallet (spade, for digging) rising and falling
-    const f = ph(200) % 3, spade = k === 'dig' || k === 'pit' || k === 'well';
-    if (k !== 'build' && k !== 'pit' && k !== 'well') px(sc, X + 4, Y, k === 'hedge' ? '#5f9a3e' : WOOD, 1, 4); // the stake or the slip being set
+  } else if (k === 'build' || k === 'fence' || k === 'hedge' || k === 'lay' || k === 'dig' || k === 'crowman' || k === 'pit' || k === 'well' || k === 'ditch') { // a mallet (spade, for digging) rising and falling
+    const f = ph(200) % 3, spade = k === 'dig' || k === 'pit' || k === 'well' || k === 'ditch';
+    if (k === 'ditch') px(sc, X + 1, Y + 7, '#24180f', 6, 1); // the trench at their feet
+    else if (k !== 'build' && k !== 'pit' && k !== 'well') px(sc, X + 4, Y, k === 'hedge' ? '#5f9a3e' : WOOD, 1, 4); // the stake or the slip being set
     if (k === 'lay') { px(sc, X + 5, Y + 1, '#6e625a'); px(sc, X + 6, Y + 2, '#6e625a'); px(sc, X + 7, Y + 3, '#5f9a3e'); } // a bent stem laid along the line
     if (k === 'crowman') { px(sc, X + 2, Y + 1, '#7a5a36', 5, 1); px(sc, X + 4, Y - 1, '#d9c79a', 1, 1); } // the cross going up, its straw head on top
     if (f === 0) { px(sc, X + 3, Y - 2, WOOD, 1, 2); px(sc, X + 2, Y - 3, spade ? IRON : WOOD, 3, 1); }
@@ -775,6 +776,7 @@ function drawTerrain() {
       }
       if (sown && deep) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) if (S.hash(f.x * 4 + k, f.y * 4 + r, 103) < 0.4) px(tc, X + k * 2, Y + r * 2, '#b8b04a');
     }
+    if (f.dt != null && f.sa == null) drawDitch(f, X, Y, fp.snow);
     if (f.rg != null && f.ru != null && (f.stage === 'planted' || f.stage === 'ripe')) { // rogued: gaps in the rows where the spotted plants came out, a heap of them smouldering at the edge
       for (let k = 0; k < 5; k++) { const hh = S.hash(f.x * 8 + k, f.y * 8 + k, 61); px(tc, X + ((hh * 4) | 0) * 2, Y + ((((hh * 64) | 0) % 4) * 2), '#5a3d24', 1, 2); }
       const fresh = w.t - f.rg < 24;
@@ -2102,6 +2104,33 @@ function wetAt(mx, my) { // a field with rain standing on it, under the pointer
   const x = Math.floor(mx), y = Math.floor(my);
   return w.fields.find((f) => f.wl != null && f.sa == null && f.x === x && f.y === y) || null;
 }
+function ditchAt(mx, my) { // a ditched field, the pointer near its ditch edge
+  if (!w.wet || !(w.wet.dat >= 0)) return null;
+  const x = Math.floor(mx), y = Math.floor(my), f = w.fields.find((o) => o.dt != null && o.sa == null && o.x === x && o.y === y && w.t - o.dt < S.DITCH_GONE);
+  if (!f) return null;
+  const fx = mx - x, fy = my - y, sd = S.ditchSide(w, f); // the outer quarter of the field on the ditch side
+  return (sd === 0 ? fx > 0.75 : sd === 1 ? fx < 0.25 : sd === 2 ? fy > 0.75 : fy < 0.25) ? f : null;
+}
+// a ditch along the low side of a field: a dark cut with a raised spoil bank inside it, brown water in it once the ground
+// is sodden; a silted one is shallower and broken up with grass
+function drawDitch(f, X, Y, snow) {
+  const age = w.t - f.dt;
+  if (age >= S.DITCH_GONE) return;
+  const silt = age >= S.DITCH_SILT, sd = S.ditchSide(w, f), full = w.wet && w.wet.r >= 10;
+  const cut = snow ? '#5a544c' : silt ? '#4a3c28' : '#24180f', water = silt ? '#5b6a5a' : '#4b6878', bank = snow ? '#cfc8be' : '#7a5a3a';
+  for (let k = 0; k < 8; k++) {
+    if (silt && S.hash(f.x * 8 + k, f.y * 8 + sd, 113) < 0.35) continue; // grassed over in places
+    const col = full && !snow && S.hash(f.x * 8 + k, f.y * 8, 117) < 0.8 ? water : cut;
+    if (sd === 0) { px(tc, X + 7, Y + k, col); if (!silt) px(tc, X + 6, Y + k, bank); }
+    else if (sd === 1) { px(tc, X, Y + k, col); if (!silt) px(tc, X + 1, Y + k, bank); }
+    else if (sd === 2) { px(tc, X + k, Y + 7, col); if (!silt) px(tc, X + k, Y + 6, bank); }
+    else { px(tc, X + k, Y, col); if (!silt) px(tc, X + k, Y + 1, bank); }
+  }
+  if (full && !snow && !silt && S.hash(f.x, f.y, 119) < 0.5) { // a glint of sky on the running water
+    const k = 2 + ((S.hash(f.x, f.y, 121) * 4) | 0);
+    if (sd < 2) px(tc, sd === 0 ? X + 7 : X, Y + k, '#a9bcc6'); else px(tc, X + k, sd === 2 ? Y + 7 : Y, '#a9bcc6');
+  }
+}
 function frostAt(mx, my) { // a frost-killed field under the pointer
   if (!w.frost) return null;
   const x = Math.floor(mx), y = Math.floor(my);
@@ -2935,6 +2964,10 @@ function frame() {
     } else if ((best = saltAt(mx, my))) {
       const s = S.summary(w), wet = w.t - best.sw < 30;
       tip.innerHTML = `<b>${wet ? 'Flooded field' : 'Salted ground'}</b><br>${wet ? 'sea water lying in the furrows after a storm tide' : 'grey earth crusted white where the sea came over'} · nothing will be sown here until the rain washes it out<br><span class="m">about ${best.sa} wet ${best.sa === 1 ? 'day' : 'days'} to go · ${s.saltNow} ${s.saltNow === 1 ? 'field' : 'fields'} like it · drowned ${when(best.sw)}</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if ((best = ditchAt(mx, my))) {
+      const s = S.summary(w), age = w.t - best.dt, silt = age >= S.DITCH_SILT, yrs = Math.floor(age / (S.TICKS_PER_DAY * 360));
+      tip.innerHTML = `<b>Drainage ditch</b><br>cut along the low side of the field so the rain runs off instead of standing in the furrows · ${silt ? '<span class="bad">silting up: it drains half as well and wants cleaning out</span>' : s.wetSoak >= 10 ? '<span class="fest">running brown and full</span>' : 'dry at the bottom for now'}<br><span class="m">dug ${yrs < 1 ? 'this year' : `${yrs} ${yrs === 1 ? 'year' : 'years'} ago`} · ${s.ditches} ${s.ditches === 1 ? 'field' : 'fields'} ditched${s.ditchesSilted ? `, ${s.ditchesSilted} silting` : ''}${s.ditchHeld ? ` · ${s.ditchHeld.toLocaleString()} field-days kept dry` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = wetAt(mx, my))) {
       const s = S.summary(w), sown = best.stage === 'planted' || best.stage === 'ripe', young = best.stage === 'planted' && best.growth < 0.3;
@@ -3918,7 +3951,7 @@ function updatePanels() {
       ` <span class="m">· ${houses} along the street${n < len ? ` (${n}/${len} laid)` : ''} · ${hall ? `hall${nw ? `, ${nw} ${nw === 1 ? 'wake' : 'wakes'}` : ''}` : hp ? `hall ${work}%` : 'hall plot staked'}</span>${building ? ` <span class="fest">${building} at work on the ${n < len ? 'street' : 'hall'}</span>` : ''}${inHall ? ` <span class="fest">${inHall} in the hall</span>` : ''}${bed && !inHall ? ` <span class="fest">${bed} frail asleep in the hall</span>` : ''}${wake ? ` <span class="bad">wake for ${esc(wake.nm.join(' and '))}: ${wake.n} in the hall</span>` : ''}`)(s.street) : ''}`],
     ['field', 'Fields', s.fencing ? `${s.fields} <span class="m">(${s.fenced} fenced${s.hedging ? ` · ${s.hedges} hedged, ${s.hedgesGrown} grown${s.hedgesGappy ? `, ${s.hedgesGappy} gappy` : ''}${s.hedgesLaid ? `, ${s.hedgesLaid} laid` : ''}` : ''})</span>${s.layingNow ? ` <span class="fest">${s.layingNow} laying old hedges</span>` : ''}${s.hedgeGapYear ? ` <span class="bad">${s.hedgeGapYear} ${s.hedgeGapYear === 1 ? 'field' : 'fields'} rooted through old hedges this year</span>` : ''}${laidRow(s)}` : s.fields + laidRow(s)],
     ...(s.muck ? [['muck', 'Muck', `${s.mucking ? `<span class="fest">${s.mucking} forking muck</span> · ` : ''}${s.wracking ? `<span class="fest">${s.wracking} carrying storm weed</span> · ` : ''}${s.leaGrazing ? '<span class="fest">goats on the clover</span> · ' : ''}${s.mucked} <span class="m">${s.mucked === 1 ? 'field' : 'fields'} mucked${s.weeded ? ` (${s.weeded} with weed)` : ''} · heap for ${s.muckHeap} more${s.wrackOn ? `, weed on the strand for ${s.wrackOn}` : ''} · soil ${s.soil}%${s.soilTired ? `, ${s.soilTired} tired` : ''}${s.lea ? ` · ${s.leaNow ? `${s.leaNow} resting under clover, ` : ''}${s.leaEver} rested in all (+${s.leaBack} soil${s.leaDung ? `, ${s.leaDung} of it goat dung` : ''})${s.leaGrazed ? `, ${s.leaGrazedYear ? `${s.leaGrazedYear.toLocaleString()} goat-days on the clover this year` : 'grazed by the goats'}${s.leaMilk ? ` for ${s.leaMilk.toLocaleString()} more milk in all` : ''}` : ''}` : ''} · ${s.muckGrainYear.toLocaleString()} more grain this year, ${s.muckGrain.toLocaleString()} in all</span>`]] : []),
-    ...(s.wetDrowned || s.wetYellowed ? [['wet', 'Standing water', `${s.wetNow ? `<span class="bad">${s.wetNow} low ${s.wetNow === 1 ? 'field' : 'fields'} under water</span> · ` : ''}<span class="m">${s.wetDrowned.toLocaleString()} fields of young grain drowned · ${s.wetYellowed.toLocaleString()} yellowed${s.wetNow ? '' : ` · ground ${s.wetSoak >= 10 ? 'sodden' : s.wetSoak >= 4 ? 'damp' : 'dry'}`}</span>`]] : []),
+    ...(s.wetDrowned || s.wetYellowed ? [['wet', 'Standing water', `${s.wetNow ? `<span class="bad">${s.wetNow} low ${s.wetNow === 1 ? 'field' : 'fields'} under water</span> · ` : ''}${s.ditchingNow ? `<span class="fest">${s.ditchingNow} cutting ditches</span> · ` : ''}<span class="m">${s.wetDrowned.toLocaleString()} fields of young grain drowned · ${s.wetYellowed.toLocaleString()} yellowed${s.ditching ? ` · ${s.ditches} ditched${s.ditchesSilted ? `, ${s.ditchesSilted} silting` : ''}${s.ditchesDue ? `, ${s.ditchesDue} to dig` : ''}` : ''}${s.wetNow ? '' : ` · ground ${s.wetSoak >= 10 ? 'sodden' : s.wetSoak >= 4 ? 'damp' : 'dry'}`}</span>`]] : []),
     ...(s.frosts ? [['frost', 'Frost', `${s.frostBlack ? `<span class="bad">${s.frostBlack} ${s.frostBlack === 1 ? 'field' : 'fields'} frost-black</span> · ` : ''}<span class="m">${s.frosts} late ${s.frosts === 1 ? 'frost' : 'frosts'} · ${s.frostKilled.toLocaleString()} fields killed · last ${when(w.frost.last)}</span>`]] : []),
     ...(s.surges ? [['tide', 'Storm tides', `${s.surgeNow ? '<span class="bad">the sea is over the low ground</span> · ' : ''}${s.saltNow ? `<span class="bad">${s.saltNow} ${s.saltNow === 1 ? 'field' : 'fields'} salted</span> · ` : ''}<span class="m">${s.surges} ${s.surges === 1 ? 'tide' : 'tides'} over the low ground · ${s.saltEver.toLocaleString()} fields drowned${s.surgeBoats ? ` · ${s.surgeBoats} ${s.surgeBoats === 1 ? 'dugout' : 'dugouts'} lost` : ''} · ${s.surgeWood.toLocaleString()} driftwood · last ${when(w.surge.last)}</span>`]] : []),
     ...(s.rusts ? [['rust', 'Rust', `${s.rusted ? `<span class="bad">${s.rusted} ${s.rusted === 1 ? 'field' : 'fields'} rusted</span> · ` : ''}<span class="m">${s.rusts} ${s.rusts === 1 ? 'outbreak' : 'outbreaks'} · ${s.rustEver.toLocaleString()} fields spotted · ~${s.rustGrain.toLocaleString()} grain lost · last ${when(w.rust.last)}</span>`]] : []),

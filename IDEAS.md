@@ -1394,4 +1394,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Stop breaking new ground on the flat wet land once it has drowned twice (findFieldSite could read soakOf), or put it down to hay meadow.
   - Wet ground and the goats: foot rot and liver fluke on the sodden pasture in the wet years; ducks or geese off the far isle on the standing water.
   - Frogs and midges in a wet summer (show only), or a fever that follows a long wet spell near the houses.
+- Ditches are done (SIM_VERSION 136; w.wet dat/dn/dg/dc/dy/dh/hy/dk, f.dt; DITCH_* and ditchList/ditchTask/ditchDone/learnDitch in sim.js;
+  ditchDrop/ditchSide/DITCH_SILT/DITCH_GONE exported; drawDitch/ditchAt in render.js; yearly `ditched`, `ditchHeld`; probe scripts/_ditchprobe.mjs [years]).
+  Only fields with soakOf >= 105 (the least soak that can ever flood) are ditched, so ~15-25 fields on Hais. Drownings fall to ~a quarter. Answers it invites:
+  - The silt thrown up when a ditch is cleaned could count as muck for that field (a small soil bonus every five years).
+  - New ground: findFieldSite could skip flat wet land, or the village could break it knowing it will have to ditch it.
+  - A child or a drunk reveller falling into a full ditch at night; a goat stuck in one; frogs in the ditches in spring (show only).
+  - Ditches only drain a field's own water; a main drain to the shore (a long work, several crews) could lower the whole flat.
+  - A "Ditcher" byname for someone who cuts many; skill (p.sk.farm) could make the cut faster.
+  - Ditched fields could dry out worse in the dry years (lower yield in a drought), a reason to dam them in summer.
 

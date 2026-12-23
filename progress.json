@@ -743,5 +743,10 @@
   "at": "2026-12-23T22:05:46.888Z",
   "title": "Let rain stand on low fields and drown young grain",
   "body": "- Challenge, SIM_VERSION 135 (w.wet, f.wl; soakOf/wetDay/wetEnds, WET_* in sim.js; new tech `wet`). Rain soaks the ground day by day, clear and hot days dry it; once soaked through, water stands on the flattest, lowest fields first (from the genesis heights)\n- Under water nothing grows or is sown; young shoots drown after 4 days and are resown in spring, taller grain yellows and fills thin. At most 12% of fields go under at once\n- Ties to the spells of years: rain soaks harder in the wet years (Hais is in them now), summer sun dries faster. Live probe: 70-110 water days in wet years, 0-50 otherwise, 0-30 fields drowned a year\n- Map draws brown water in the furrows with the grain poking through; tooltip, a Standing water row, History lines and the Hard-years fields strip\n- Nobody can drain it yet: ditches or ridged fields are the obvious answer for a later visit"
+ },
+ {
+  "at": "2026-12-23T22:40:11.916Z",
+  "title": "Cut drainage ditches on the low fields the rain drowns",
+  "body": "- Refine, SIM_VERSION 136 (w.wet gains dat/dn/dg/dc/dy/dh/hy/dk, f.dt; DITCH_* and ditchList/ditchTask/ditchDone/learnDitch in sim.js; ditchDrop/ditchSide exported). No new tech\n- Standing water had no answer. Once 8 fields of young grain have drowned, the eldest cuts the first trench; from then on farmers ditch every field with soak >= 105 in autumn and winter (8 h each). A ditch lowers the field's soak by 30, so only the very worst ground still floods in the wettest spells\n- Ditches silt: after 5 years they drain half as well and are cleaned out (4 h); left 10 years they are gone\n- Live probe (15 years): learned in the Y41 spring of the wet years, 16 fields ditched that autumn; drowned fields 38 -> 11 and yellowed 53 -> 31 against no ditches\n- On screen: a dark cut with a spoil bank on the field's low side, brown with water when the ground is sodden, broken and grassy when silted; a hover tip, the Standing water row, a spade sprite, yearly `ditched` and `ditchHeld`"
  }
 ]
