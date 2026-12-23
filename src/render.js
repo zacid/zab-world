@@ -764,6 +764,17 @@ function drawTerrain() {
         else px(tc, xx, yy, k < 6 ? '#e4e2da' : '#3b4a2a', k < 6 ? 1 : 2, 1);
       }
     }
+    if (f.wl != null && f.sa == null) { // rain standing on low, flat ground: a sheet of brown water in the furrows, the sky in it,
+      // the grain poking through in rows (yellow at the tips once it has stood too long)
+      const deep = f.wl >= S.WET_DROWN, sown = f.stage === 'planted' || f.stage === 'ripe';
+      for (let r = 0; r < 4; r++) px(tc, X, Y + r * 2 + 1, deep ? '#38454b' : '#3f4f56', 8, 1);
+      if (!sown) px(tc, X, Y, deep ? '#38454b' : '#3f4f56', 8, 8);
+      for (let k = 0; k < 4; k++) {
+        const hh = S.hash(f.x * 5 + k, f.y * 5 + k, 101);
+        px(tc, X + ((hh * 7) | 0), Y + ((((hh * 64) | 0) % 4) * 2) + 1, k < 2 ? '#7d96a3' : '#a9bcc6', k < 2 ? 2 : 1, 1);
+      }
+      if (sown && deep) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) if (S.hash(f.x * 4 + k, f.y * 4 + r, 103) < 0.4) px(tc, X + k * 2, Y + r * 2, '#b8b04a');
+    }
     if (f.rg != null && f.ru != null && (f.stage === 'planted' || f.stage === 'ripe')) { // rogued: gaps in the rows where the spotted plants came out, a heap of them smouldering at the edge
       for (let k = 0; k < 5; k++) { const hh = S.hash(f.x * 8 + k, f.y * 8 + k, 61); px(tc, X + ((hh * 4) | 0) * 2, Y + ((((hh * 64) | 0) % 4) * 2), '#5a3d24', 1, 2); }
       const fresh = w.t - f.rg < 24;
@@ -2086,6 +2097,11 @@ function saltAt(mx, my) { // a field the sea came over, under the pointer
   const x = Math.floor(mx), y = Math.floor(my);
   return w.fields.find((f) => f.sa != null && f.x === x && f.y === y) || null;
 }
+function wetAt(mx, my) { // a field with rain standing on it, under the pointer
+  if (!w.wet || !w.wet.on) return null;
+  const x = Math.floor(mx), y = Math.floor(my);
+  return w.fields.find((f) => f.wl != null && f.sa == null && f.x === x && f.y === y) || null;
+}
 function frostAt(mx, my) { // a frost-killed field under the pointer
   if (!w.frost) return null;
   const x = Math.floor(mx), y = Math.floor(my);
@@ -2919,6 +2935,11 @@ function frame() {
     } else if ((best = saltAt(mx, my))) {
       const s = S.summary(w), wet = w.t - best.sw < 30;
       tip.innerHTML = `<b>${wet ? 'Flooded field' : 'Salted ground'}</b><br>${wet ? 'sea water lying in the furrows after a storm tide' : 'grey earth crusted white where the sea came over'} · nothing will be sown here until the rain washes it out<br><span class="m">about ${best.sa} wet ${best.sa === 1 ? 'day' : 'days'} to go · ${s.saltNow} ${s.saltNow === 1 ? 'field' : 'fields'} like it · drowned ${when(best.sw)}</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if ((best = wetAt(mx, my))) {
+      const s = S.summary(w), sown = best.stage === 'planted' || best.stage === 'ripe', young = best.stage === 'planted' && best.growth < 0.3;
+      const harm = !sown ? 'nobody can sow it until the water goes down' : young ? (best.wl >= S.WET_DROWN ? '<span class="bad">the young shoots are drowning</span>' : 'the young shoots drown if it stands much longer') : best.wl >= S.WET_DROWN ? '<span class="bad">the grain is yellowing at the root</span>' : 'the grain is tall enough to stand it a few days';
+      tip.innerHTML = `<b>Standing water</b><br>rain with nowhere to run, lying on low, flat ground · nothing grows while it stands · ${harm}<br><span class="m">${best.wl} ${best.wl === 1 ? 'day' : 'days'} under water · ${s.wetNow} ${s.wetNow === 1 ? 'field' : 'fields'} like it${s.wetDrowned ? ` · ${s.wetDrowned.toLocaleString()} fields of young grain drowned so far` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = frostAt(mx, my))) {
       const s = S.summary(w), cold = w.wx && w.wx.k === 'cold';
@@ -3838,7 +3859,7 @@ function glow(c, x, y, r, col) {
 const RES_CORE = ['pop', 'food', 'wood', 'house', 'field'];
 const RES_GROUPS = [
   ['Stores & crafts', ['gran', 'spring', 'pot', 'ale', 'loom', 'swap', 'mkt', 'cheese', 'bee', 'copse', 'path', 'herb']],
-  ['Fields', ['muck', 'frost', 'tide', 'rust', 'rogue', 'spur', 'smudge', 'rook', 'rat']],
+  ['Fields', ['muck', 'frost', 'wet', 'tide', 'rust', 'rogue', 'spur', 'smudge', 'rook', 'rat']],
   ['Beasts', ['wild', 'lone', 'bear', 'hunt', 'goat', 'dog']],
   ['Sea & sky', ['canoe', 'squall', 'seal', 'whale', 'wreck', 'wade', 'isle', 'jetty', 'raid', 'watch', 'moon', 'lore', 'fogl', 'bow', 'horn', 'blaze']],
   ['Folk', ['trade', 'by', 'race', 'climb', 'tale', 'stones', 'grave']],
@@ -3897,6 +3918,7 @@ function updatePanels() {
       ` <span class="m">· ${houses} along the street${n < len ? ` (${n}/${len} laid)` : ''} · ${hall ? `hall${nw ? `, ${nw} ${nw === 1 ? 'wake' : 'wakes'}` : ''}` : hp ? `hall ${work}%` : 'hall plot staked'}</span>${building ? ` <span class="fest">${building} at work on the ${n < len ? 'street' : 'hall'}</span>` : ''}${inHall ? ` <span class="fest">${inHall} in the hall</span>` : ''}${bed && !inHall ? ` <span class="fest">${bed} frail asleep in the hall</span>` : ''}${wake ? ` <span class="bad">wake for ${esc(wake.nm.join(' and '))}: ${wake.n} in the hall</span>` : ''}`)(s.street) : ''}`],
     ['field', 'Fields', s.fencing ? `${s.fields} <span class="m">(${s.fenced} fenced${s.hedging ? ` · ${s.hedges} hedged, ${s.hedgesGrown} grown${s.hedgesGappy ? `, ${s.hedgesGappy} gappy` : ''}${s.hedgesLaid ? `, ${s.hedgesLaid} laid` : ''}` : ''})</span>${s.layingNow ? ` <span class="fest">${s.layingNow} laying old hedges</span>` : ''}${s.hedgeGapYear ? ` <span class="bad">${s.hedgeGapYear} ${s.hedgeGapYear === 1 ? 'field' : 'fields'} rooted through old hedges this year</span>` : ''}${laidRow(s)}` : s.fields + laidRow(s)],
     ...(s.muck ? [['muck', 'Muck', `${s.mucking ? `<span class="fest">${s.mucking} forking muck</span> · ` : ''}${s.wracking ? `<span class="fest">${s.wracking} carrying storm weed</span> · ` : ''}${s.leaGrazing ? '<span class="fest">goats on the clover</span> · ' : ''}${s.mucked} <span class="m">${s.mucked === 1 ? 'field' : 'fields'} mucked${s.weeded ? ` (${s.weeded} with weed)` : ''} · heap for ${s.muckHeap} more${s.wrackOn ? `, weed on the strand for ${s.wrackOn}` : ''} · soil ${s.soil}%${s.soilTired ? `, ${s.soilTired} tired` : ''}${s.lea ? ` · ${s.leaNow ? `${s.leaNow} resting under clover, ` : ''}${s.leaEver} rested in all (+${s.leaBack} soil${s.leaDung ? `, ${s.leaDung} of it goat dung` : ''})${s.leaGrazed ? `, ${s.leaGrazedYear ? `${s.leaGrazedYear.toLocaleString()} goat-days on the clover this year` : 'grazed by the goats'}${s.leaMilk ? ` for ${s.leaMilk.toLocaleString()} more milk in all` : ''}` : ''}` : ''} · ${s.muckGrainYear.toLocaleString()} more grain this year, ${s.muckGrain.toLocaleString()} in all</span>`]] : []),
+    ...(s.wetDrowned || s.wetYellowed ? [['wet', 'Standing water', `${s.wetNow ? `<span class="bad">${s.wetNow} low ${s.wetNow === 1 ? 'field' : 'fields'} under water</span> · ` : ''}<span class="m">${s.wetDrowned.toLocaleString()} fields of young grain drowned · ${s.wetYellowed.toLocaleString()} yellowed${s.wetNow ? '' : ` · ground ${s.wetSoak >= 10 ? 'sodden' : s.wetSoak >= 4 ? 'damp' : 'dry'}`}</span>`]] : []),
     ...(s.frosts ? [['frost', 'Frost', `${s.frostBlack ? `<span class="bad">${s.frostBlack} ${s.frostBlack === 1 ? 'field' : 'fields'} frost-black</span> · ` : ''}<span class="m">${s.frosts} late ${s.frosts === 1 ? 'frost' : 'frosts'} · ${s.frostKilled.toLocaleString()} fields killed · last ${when(w.frost.last)}</span>`]] : []),
     ...(s.surges ? [['tide', 'Storm tides', `${s.surgeNow ? '<span class="bad">the sea is over the low ground</span> · ' : ''}${s.saltNow ? `<span class="bad">${s.saltNow} ${s.saltNow === 1 ? 'field' : 'fields'} salted</span> · ` : ''}<span class="m">${s.surges} ${s.surges === 1 ? 'tide' : 'tides'} over the low ground · ${s.saltEver.toLocaleString()} fields drowned${s.surgeBoats ? ` · ${s.surgeBoats} ${s.surgeBoats === 1 ? 'dugout' : 'dugouts'} lost` : ''} · ${s.surgeWood.toLocaleString()} driftwood · last ${when(w.surge.last)}</span>`]] : []),
     ...(s.rusts ? [['rust', 'Rust', `${s.rusted ? `<span class="bad">${s.rusted} ${s.rusted === 1 ? 'field' : 'fields'} rusted</span> · ` : ''}<span class="m">${s.rusts} ${s.rusts === 1 ? 'outbreak' : 'outbreaks'} · ${s.rustEver.toLocaleString()} fields spotted · ~${s.rustGrain.toLocaleString()} grain lost · last ${when(w.rust.last)}</span>`]] : []),
@@ -4038,6 +4060,7 @@ function yearText(h, now) {
       `${(h.harvest || 0).toLocaleString()} grain harvested${now && !h.harvest ? ' (not in yet)' : ''}`, n(h.flattened, 'field flattened', 'fields flattened') + of(h.flattened, g(h.laidGrain, 'grain cut where it lay')),
       bad(n(h.laidRot, 'laid field rotted in the wet', 'laid fields rotted in the wet')),
       n(h.frosted, 'field killed by late frost', 'fields killed by late frost') + of(h.frosted, n(h.smudged, 'saved by smudge fires', 'saved by smudge fires')),
+      bad(n(h.drowned, 'field of young grain drowned in standing water', 'fields of young grain drowned in standing water')), n(h.soaked, 'field yellowed in standing water', 'fields yellowed in standing water'),
       n(h.rusted, 'field spotted with rust', 'fields spotted with rust') + of(h.rusted, n(h.rogued, 'pulled clean', 'pulled clean')),
       n(h.mucked, 'field mucked', 'fields mucked') + of(h.mucked, g(h.muckGrain, 'more grain')), n(h.weed, 'basket of storm weed carried up', 'baskets of storm weed carried up'),
       n(h.rested, 'field rested under clover', 'fields rested under clover'), g(h.ashGrain, 'more grain off the ash'),
@@ -4146,7 +4169,7 @@ const HARD = [
   ['fog', (h) => h.fog || 0, (h) => [h.fog && pl(h.fog, 'fog day', 'fog days'), h.lost && pl(h.lost, 'search in the fog', 'searches in the fog')]],
   ['sickness', (h) => (h.sick || 0) + (h.coughs || 0) + (h.fire || 0), (h) => [h.sick && `${h.sick} fell sick with fever`, h.fire && `${h.fire} down with the cold fire${h.fireDied ? `, ${h.fireDied} died of it` : ''}`, h.coughs && pl(h.coughs, 'child whooping', 'children whooping'), h.coughDied && pl(h.coughDied, 'baby lost to the cough', 'babies lost to the cough'), (h.coughHoney || h.coughThyme) && `the coughing small ones dosed (${[h.coughHoney && `${h.coughHoney} honey`, h.coughThyme && pl(h.coughThyme, 'herb bundle', 'herb bundles')].filter(Boolean).join(', ')})`]],
   ['beasts', (h) => (h.wolves || 0) + (h.raids || 0) + (h.pens || 0) + (h.lone || 0) + (h.goatsLost || 0) + (h.bear || 0), (h) => [h.wolves && pl(h.wolves, 'wolf attack', 'wolf attacks'), h.lone && pl(h.lone, 'lone wolf attack', 'lone wolf attacks'), h.bear && pl(h.bear, 'night the bear came in', 'nights the bear came in'), h.raids && pl(h.raids, 'boar raid', 'boar raids'), h.pens && pl(h.pens, 'wolf night at the pen', 'wolf nights at the pen'), h.goatsLost && pl(h.goatsLost, 'goat lost', 'goats lost')]],
-  ['fields', (h) => (h.flattened || 0) + (h.frosted || 0) + (h.rusted || 0) + (h.salted || 0) + (h.burnt ? 1 : 0), (h) => [h.frosted && pl(h.frosted, 'field killed by frost', 'fields killed by frost'), h.salted && pl(h.salted, 'field drowned by the sea', 'fields drowned by the sea'), h.rusted && pl(h.rusted, 'field rusted', 'fields rusted'), h.burnt && pl(h.burnt, 'acre burnt', 'acres burnt')]],
+  ['fields', (h) => (h.flattened || 0) + (h.frosted || 0) + (h.drowned || 0) + (h.rusted || 0) + (h.salted || 0) + (h.burnt ? 1 : 0), (h) => [h.frosted && pl(h.frosted, 'field killed by frost', 'fields killed by frost'), h.drowned && pl(h.drowned, 'field drowned in standing water', 'fields drowned in standing water'), h.salted && pl(h.salted, 'field drowned by the sea', 'fields drowned by the sea'), h.rusted && pl(h.rusted, 'field rusted', 'fields rusted'), h.burnt && pl(h.burnt, 'acre burnt', 'acres burnt')]],
   ['grain', (h) => (h.rats || 0) + (h.stolen || 0) + (h.rooks || 0), (h) => [h.rats && `${h.rats} grain to rats`, h.stolen && `${h.stolen} grain stolen`, h.rooks && `${h.rooks} grain to rooks`]],
   ['feuds', (h) => (h.spats || 0) + (h.fights || 0) * 2, (h) => [h.spats && pl(h.spats, 'spat between feuding houses', 'spats between feuding houses'), h.fights && pl(h.fights, 'fight', 'fights')]],
   ['deaths', (h) => h.deaths || 0, (h) => [h.deaths && pl(h.deaths, 'death', 'deaths'), h.infants && pl(h.infants, 'of them a baby under two', 'of them babies under two'), h.old && pl(h.old, 'of old age', 'of old age'), h.childbed && pl(h.childbed, 'mother lost in childbed', 'mothers lost in childbed'), h.mishaps && pl(h.mishaps, 'grown one taken by sickness or a mishap', 'grown ones taken by sickness or a mishap'),h.mwSeen && pl(h.mwSeen, 'morning the midwife looked in on a newborn', 'mornings the midwife looked in on a newborn')]],

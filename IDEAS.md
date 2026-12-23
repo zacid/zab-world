@@ -1383,3 +1383,15 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     little more (a reason not to drive them off entirely).
   - A "Climber" byname for the child who robs the most nests; a broken-armed child's sibling taking over.
   - A second rookery forming once the flock has been at its cap for years, so the late game has two flocks.
+- Standing water is done, as a problem only (SIM_VERSION 135; w.wet {r soak, on, pk, pd, py, t0, n, k, g, yd, yy, cy, nm, at}, f.wl days under water;
+  soakOf (cached per tile: hollow depth + below-neighbours + flatness from the genesis heights, kept with seaReach) / wetDay / wetEnds, WET_* in sim.js;
+  wetNow and WET_DROWN exported; yearly drowned/soaked; render.js water in the furrows, wetAt tooltip, Standing water row; probe scripts/_wetprobe.mjs
+  [years] [seed|live]). Live probe: 70-110 water days in the wet years, 0-50 otherwise; late game the 12% cap binds (~50-80 fields drowned in a wet spring
+  at 700 fields). Nobody has an answer yet. Answers it invites:
+  - Drainage ditches: dug along the low edge of the worst fields in winter (a craft, a byname "the Ditcher"); a ditched field takes water only at a
+    much higher soak. Ditches could be drawn as dark lines and need clearing every few years or they silt up.
+  - Ridge and furrow: ploughing the low fields into high ridges so the crown stays dry even when the furrows stand in water (half the loss).
+  - Stop breaking new ground on the flat wet land once it has drowned twice (findFieldSite could read soakOf), or put it down to hay meadow.
+  - Wet ground and the goats: foot rot and liver fluke on the sodden pasture in the wet years; ducks or geese off the far isle on the standing water.
+  - Frogs and midges in a wet summer (show only), or a fever that follows a long wet spell near the houses.
+
