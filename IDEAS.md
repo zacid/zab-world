@@ -1403,4 +1403,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Ditches only drain a field's own water; a main drain to the shore (a long work, several crews) could lower the whole flat.
   - A "Ditcher" byname for someone who cuts many; skill (p.sk.farm) could make the cut faster.
   - Ditched fields could dry out worse in the dry years (lower yield in a drought), a reason to dam them in summer.
+- Rooks behind the sowers are done (SIM_VERSION 137; w.crow pl {f,x,y,t,h}, pn/py/pg, pk/pnm learned; f.gb bits 1 grubby turf, 2 walked; GRUB_*/PLOUGH_*
+  and ploughFollow/grubCut/grubMul/ploughHour in sim.js; robNests halves once pk is set; summary crowPlough/grubbedYear/grubSaved/grubKnown/grubby;
+  yearly `grubbed`; probe scripts/_grubprobe.mjs [years] [seed|live]). Grubby turf unwalked -10%, walked old ground +3%. Live: seen ~Y44. Answers it invites:
+  - Scarecrows stood in a field at the sowing could keep the rooks off the grubs too: a reason to pull them up in early spring.
+  - Starlings or gulls following the plough near the shore; a gull flock that walks the beach-side fields instead.
+  - A wet spring that keeps the flock in the trees through the sowing leaves the new ground grubby: a thin year on new fields only.
+  - The children could gather the grubs themselves for the hens or the pigs (swill), if the rooks are gone.
+  - Woodcutters sparing the rookery trees once the village knows what the rooks are worth.
 
