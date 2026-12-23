@@ -201,6 +201,7 @@ function doingNow(p) {
     return m ? (m.s >= 2 ? "rolling a snowman's head" : 'rolling a snowman') : 'throwing snowballs';
   }
   if (p.task && p.task.k === 'climb') return p.x === p.px && p.y === p.py ? (p.id + Math.floor(w.t / 2)) % 3 ? 'up a tree at the edge of the woods' : 'sitting astride a high branch, looking out over the island' : 'running off to climb the trees';
+  if (p.task && p.task.k === 'slide') return p.x === p.px && p.y === p.py ? (p.id + Math.floor(w.t / 2)) % 3 ? 'sliding on the shore ice' : 'sitting on the ice, laughing, after a fall' : 'running down to the ice on the shore';
   if (p.task && p.task.k === 'wade') return p.x === p.px && p.y === p.py ? (p.id + Math.floor(w.t / 2)) % 3 ? 'paddling in the shallows' : 'feeling for cockles with their toes' : 'running down to the shallows';
   if (p.task && p.task.k === 'stone') {
     const C = w.stones && w.stones.cur, still = p.x === p.px && p.y === p.py;
@@ -588,6 +589,34 @@ function drawTide() {
     }
   }
 }
+// shore ice: grey-white along the rocks, out one to three tiles; cracked, and dark in patches once the cold breaks
+let iceRing = null, iceRingOf = null; // water tiles by steps out from the land (1..ICE_WIDE), worked out once a map
+function iceRings() {
+  if (iceRingOf === w.tiles) return iceRing;
+  const R = new Uint8Array(N * N), W = S.T.WATER;
+  for (let ring = 1; ring <= S.ICE_WIDE; ring++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x;
+    if (w.tiles[i] !== W || R[i]) continue;
+    const near = (xx, yy) => xx >= 0 && yy >= 0 && xx < N && yy < N && (ring === 1 ? w.tiles[yy * N + xx] !== W : R[yy * N + xx] === ring - 1);
+    if (near(x + 1, y) || near(x - 1, y) || near(x, y + 1) || near(x, y - 1)) R[i] = ring;
+  }
+  iceRing = R; iceRingOf = w.tiles;
+  return R;
+}
+function drawIce() {
+  const I = w.ice;
+  if (!I || !I.on) return;
+  const R = iceRings(), thin = wxNow() === 'clear' || wxNow() === 'fog';
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const r = R[y * N + x];
+    if (!r || r > I.wd) continue;
+    const X = x * TILE, Y = y * TILE, h = S.hash(x, y, 141);
+    px(tc, X, Y, r === 1 ? 'rgba(178,198,212,0.85)' : r === 2 ? 'rgba(150,172,190,0.6)' : 'rgba(120,144,166,0.4)', 8, 8);
+    if (h < 0.6) px(tc, X + ((h * 90) | 0) % 6, Y + ((h * 300) | 0) % 7, 'rgba(235,244,250,0.7)', 2, 1); // a glint
+    if (h > 0.55) { const a = (h * 50) | 0; px(tc, X + (a % 5), Y + 1 + (a % 4), 'rgba(60,80,100,0.6)', 3, 1); px(tc, X + (a % 5) + 3, Y + 2 + (a % 4), 'rgba(60,80,100,0.6)', 1, 2); } // a crack
+    if (thin && r === I.wd && h > 0.35) px(tc, X + 1 + ((h * 70) | 0) % 4, Y + 1 + ((h * 130) | 0) % 4, 'rgba(20,40,60,0.75)', 3, 3); // dark, rotten patches at the outer edge
+  }
+}
 // a bare tile beside snowy ground: the drift's edge creeps a pixel or three in, ragged, so patches read as one
 function snowFringe(x, y, X, Y, cover) {
   const col = PAL[3].grass[0], hi = PAL[3].grass[1];
@@ -748,6 +777,7 @@ function drawTerrain() {
     }
   }
   drawTide();
+  drawIce();
   drawYard(pal);
   drawPen(pal);
   drawKiln(pal);
@@ -2105,7 +2135,7 @@ function ambience(c, hf, now, layer) {
     // in fog the sea lies flat: a faint, slow lap at the sand
     const fog = wx === 'fog';
     const reach = storm ? 4 : wx === 'rain' ? 3 : fog ? 1 : 2, period = storm ? 1500 : fog ? 4200 : 2600;
-    for (const s of surf) {
+    for (const s of w.ice && w.ice.on ? [] : surf) { // no waves break on the shore while it is iced
       const ph = ((now / period + s.h) % 1), k = ph < 0.6 ? ph / 0.6 : (1 - ph) / 0.4; // in fast, out slow
       const d = reach - Math.round(k * reach), a = (0.25 + 0.45 * k) * (1 - dark * 0.6) * (fog ? 0.5 : 1);
       sc.fillStyle = `rgba(220,235,245,${a.toFixed(3)})`;
@@ -2462,6 +2492,21 @@ function frame() {
         const dir = (p.id & 1) ? 1 : -1;
         px(sc, WX + 1 + dir * 2, WY + 1, '#f1c9a5');
         px(sc, WX + 1 + dir * (g + 2), WY - g + 1, 'rgba(220,238,255,0.8)'); px(sc, WX + 1 + dir * (g + 3), WY - g + 2, 'rgba(220,238,255,0.55)');
+      }
+      shown.push({ p, x, y });
+      continue;
+    }
+    if (age < 14 && p.task && p.task.k === 'slide' && !moving && w.ice && w.ice.on) { // out on the shore ice: a run, then a long slide with the arms out, back and forth
+      const g = (now / 1600 + p.id * 0.37) % 1, run = g < 0.5 ? g * 2 : 2 - g * 2; // there and back
+      const side = (p.id & 1) ? 1 : -1, along = Math.round((run - 0.5) * 8) * side;
+      const SX = sub((x + p.task.dx * 0.8) * TILE) - 1 + (p.task.dx ? 0 : along), SY = sub((y + p.task.dy * 0.8) * TILE) - 3 + (p.task.dy ? 0 : along);
+      const fallen = Math.floor(now / 1600 + p.id * 0.37) % 7 === 3 && g > 0.45 && g < 0.6; // now and then a bump onto the backside
+      if (fallen) { px(sc, SX, SY + 3, col, 3, 1); px(sc, SX + 3, SY + 3, '#f1c9a5'); px(sc, SX - 1, SY + 3, '#555'); }
+      else {
+        px(sc, SX + 1, SY + 1, '#f1c9a5'); px(sc, SX, SY + 2, col, 3, 1);
+        px(sc, SX - 1, SY + 2, '#f1c9a5'); px(sc, SX + 3, SY + 2, '#f1c9a5'); // arms out for balance
+        px(sc, SX, SY + 3, '#555'); px(sc, SX + 2, SY + 3, '#555');
+        if (run > 0.15 && run < 0.85) px(sc, SX + 1 - side * 2, SY + 4, 'rgba(235,244,250,0.6)', 2, 1); // a scrape in the frost
       }
       shown.push({ p, x, y });
       continue;
@@ -3772,7 +3817,7 @@ function updatePanels() {
   const named = w.people.filter((p) => p.dd && p.dd.by).sort((a, b) => a.born - b.born);
   $('title').textContent = w.name;
   const lie = s.snowLie >= 9 ? 'snow lying deep' : s.snowLie >= S.LIE_FULL ? 'snow on the ground' : s.snowLie ? (s.weather === 'snow' ? 'the snow settling' : 'patchy snow') : '';
-  const sky = s.weather + (s.weather !== 'clear' && s.weatherDays > 1 ? ` (day ${s.weatherDays})` : '') + (lie ? `, ${lie}` : '');
+  const sky = s.weather + (s.weather !== 'clear' && s.weatherDays > 1 ? ` (day ${s.weatherDays})` : '') + (lie ? `, ${lie}` : '') + (s.iceNow ? `, the shore iced${s.iceDays > 1 ? ` (day ${s.iceDays})` : ''}` : '');
   const lc = S.clock(Math.max(0, w.t - 1)); // the hour now under way (the island is worked out one hour ahead)
   $('when').innerHTML = `Year ${lc.year} · ${S.SEASONS[lc.season]}, day ${lc.dos} · ${String(lc.hour).padStart(2, '0')}:00 · <span class="wx ${wxNow()}">${sky}</span>` + (s.spell ? ` · <span class="${s.spell.k === 'kind' ? 'fest' : s.spell.known ? 'bad' : 'm'}">${s.spell.known ? `${s.spell.name}, ${SPELL_ORD[s.spell.yr] || `year ${s.spell.yr}`}` : `${s.spell.short} setting in?`}</span>` : '') + (s.hour >= 18 || s.hour < 6 ? ` · <span class="m">${S.moonName(Math.max(0, s.hour < 6 ? c.day - 1 : c.day))}</span>` : '') + (s.rainbow ? ` · <span class="fest">a rainbow${s.rainbowChasers ? `, ${s.rainbowChasers === 1 ? 'a child runs' : `${s.rainbowChasers} children run`} to find its end` : ''}</span>` : '') + (s.stormCalled ? ` · <span class="bad">${esc(s.skyReader)} reads the sky: a storm by morning</span>` : '') + (s.festival ? ' · <span class="fest">midsummer fire</span>' : '') + (s.racing ? ` · <span class="fest">${s.racing} running the race</span>` : s.raceWin ? ` · <span class="fest">${esc(s.raceWin)} wears the oak wreath</span>` : '') + (s.blaze ? ' · <span class="bad">wildfire</span>' : '') + (s.raiders && s.raiders !== 'gone' ? ` · <span class="bad">${s.raiders === 'in' ? 'a dugout creeps in from the dark' : s.raiders === 'ashore' ? 'raiders at the granary' : s.raiders === 'flee' ? 'raiders driven off' : 'the raiders row away'}</span>` : '') + (S.taleNow(w, c) ? ` · <span class="fest">the longest night${s.teller ? `: ${esc(s.teller)} tells a tale` : ''}</span>` : '');
   $('res').innerHTML = resPanel([
@@ -3848,7 +3893,7 @@ function updatePanels() {
     ...(s.raids ? [['raid', 'Raiders', `${s.raids} <span class="m">${s.raids === 1 ? 'night' : 'nights'} · ${s.raidGrain.toLocaleString()} grain carried off · ${s.raidsDriven} driven off${s.gifts ? ` · ${s.gifts} ${s.gifts === 1 ? 'gift' : 'gifts'} of grain sent home (${s.giftGrain.toLocaleString()})` : ''}</span>${s.gifted ? ' · <span class="herb">at peace this year</span>' : ''}`]] : []),
     ...(s.watch ? [['watch', 'Watch', `${s.watcher ? `<span class="fest">${esc(s.watcher)} by the beach fire</span> · ` : ''}<span class="m">${s.watchNights} ${s.watchNights === 1 ? 'night' : 'nights'} kept · ${s.watchTurned} ${s.watchTurned === 1 ? 'boat' : 'boats'} turned back${s.moonLore ? ` · ${s.moonRested} bright ${s.moonRested === 1 ? 'night' : 'nights'} slept` : ''}</span>`]] : []),
     ...(s.moonLore ? [['moon', 'Moon', `<span class="m">${S.moonName(c.day)} · ${S.moonDark(c.day) ? 'dark enough for a boat to creep in' : 'too bright to row in unseen'} · counted since ${esc(w.moon.nm)} saw it ${when(w.moon.at)}</span>`]] : []),
-    ...(s.wading ? [['wade', 'Shallows', `${s.waders ? `<span class="fest">${s.waders} ${s.waders === 1 ? 'child' : 'children'} paddling</span> · ` : ''}<span class="m">${s.cocklesYear.toLocaleString()} cockles this year · ${s.cockles.toLocaleString()} in all${s.wadeScares ? ` · ${s.wadeScares} pulled out of the sea` : ''}</span>`]] : []),
+    ...(s.wading ? [['wade', 'Shallows', `${s.iceNow ? `<span class="bad">iced ${s.iceNow === 1 ? 'along the rocks' : `${s.iceNow} tiles out`}, no fishing off the beach</span>${s.sliders ? ` <span class="fest">${s.sliders} sliding</span>` : ''} · ` : ''}${s.waders ? `<span class="fest">${s.waders} ${s.waders === 1 ? 'child' : 'children'} paddling</span> · ` : ''}<span class="m">${s.cocklesYear.toLocaleString()} cockles this year · ${s.cockles.toLocaleString()} in all${s.wadeScares ? ` · ${s.wadeScares} pulled out of the sea` : ''}${s.iceThrough ? ` · ${s.iceThrough} through the ice` : ''}</span>`]] : []),
     ...(s.whales ? [['whale', 'Whales', `${s.whaleLeft != null ? `<span class="fest">a whale on the beach · ${s.whaleCutting} cutting</span> · ` : ''}<span class="m">${s.whales} stranded · ${s.whaleMeat.toLocaleString()} meat cut${w.whale.last ? ` · last ${when(w.whale.last)}` : ''}</span>`]] : []),
     ...(s.wrecks ? [['wreck', 'Wrecks', `${s.wreckNow === 'lie' ? '<span class="bad">someone lying in the surf by a wreck</span> · ' : s.wreckNow === 'carry' ? `<span class="fest">carrying ${esc(s.wreckWho)} up from the beach</span> · ` : ''}<span class="m">${s.wrecks} washed up · ${s.wreckSaved} carried in alive${s.wreckDrowned ? ` · ${s.wreckDrowned} dead` : ''}${w.wreck.last ? ` · last ${when(w.wreck.last)}` : ''}</span>`]] : []),
     ...(s.blazeFires ? [['blaze', 'Fire', `${s.blaze ? `<span class="bad">the woods are burning · ${s.blazeAlight} alight · ${s.blazeFighting} beating</span> · ` : ''}<span class="m">${s.blazeFires} ${s.blazeFires === 1 ? 'fire' : 'fires'} · ${s.blazeBurnt.toLocaleString()} acres burnt${!s.blaze && w.blaze.last >= 0 ? ` · last ${when(w.blaze.last)}` : ''}${s.ashBroken ? ` · ${s.ashFields} ${s.ashFields === 1 ? 'field' : 'fields'} rich with ash${s.ashGrain ? `, ${s.ashGrain.toLocaleString()} more grain${s.ashGrainYear ? ` (${s.ashGrainYear.toLocaleString()} this year)` : ''}` : ''}` : ''}</span>`]] : []),
@@ -3932,7 +3977,7 @@ function yearText(h, now) {
     ['weather', [
       n(h.storms, 'storm day', 'storm days'), n(h.fog, 'fog day', 'fog days'), n(h.dry, 'day the spring ran dry', 'days the spring ran dry') + of(h.dry, n(h.thirst, 'thirsty', 'thirsty')),
       n(h.squalls, 'squall at sea', 'squalls at sea'), n(h.tides, 'storm tide', 'storm tides') + of(h.tides, n(h.salted, 'field salted', 'fields salted')),
-      n(h.held, 'roof held by the storm stones', 'roofs held by the storm stones'), n(h.hallNights, 'bitter night the frail slept in the hall', 'bitter nights the frail slept in the hall'), n(h.burnt, 'acre burnt by wildfire', 'acres burnt by wildfire'), n(h.bows, 'rainbow', 'rainbows'),
+      n(h.held, 'roof held by the storm stones', 'roofs held by the storm stones'), n(h.hallNights, 'bitter night the frail slept in the hall', 'bitter nights the frail slept in the hall'), n(h.iced, 'day the shore was iced', 'days the shore was iced'),n(h.burnt, 'acre burnt by wildfire', 'acres burnt by wildfire'), n(h.bows, 'rainbow', 'rainbows'),
     ]],
     ['fields', [
       `${(h.harvest || 0).toLocaleString()} grain harvested${now && !h.harvest ? ' (not in yet)' : ''}`, n(h.flattened, 'field flattened', 'fields flattened') + of(h.flattened, g(h.laidGrain, 'grain cut where it lay')),

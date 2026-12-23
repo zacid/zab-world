@@ -1365,3 +1365,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The far-isle wish only comes true at midsummer with guests; a wisher could also row over in the dugout on a calm day and come back.
   - Rivals now only compare deed scores; the midsummer race between two rivals' children, or a spear-throw, would make it a visible contest.
   - The hall or the hearth could show the eldest's seat on the map (a carved stool) and who sits in it.
+- Shore ice is done (SIM_VERSION 133; w.ice {on, d, wd, n, y, ys, yr, g, f, s, sy, sn}; ICE_* and iceDay/iceTask/iceDone in sim.js; ICE_WIDE/iceOn
+  exported; summary iceNow/iceDays/iceFreezes/iceThrough/sliders; render.js iceRings/drawIce, 'slide' sprite, header and Shallows row; yearly `iced`,
+  `slid`; `scripts/_iceprobe.mjs [years] [seed|live]`). Freezes after 4 winter cold days in a row, ~1.4 times a winter, 0-50 days a year (most in
+  hard winters); a child goes through about once in 8 years and is always pulled out. Answers it invites:
+  - Fishing through a hole in the ice (a Develop: a bone hook on a line, a few fish a day where shore fishing now stops).
+  - Seals hauling out on the ice edge in hard winters, easier to club but further out; or a bear walking in over the frozen bar.
+  - The salt pan and the spring could freeze too; the goats' trough already does in the hard-winters text but not in the sim.
+  - A child who went through could turn timid near water (p.tm), or the rescuer earn a byname after two saves.
+  - Ice that holds across the bar to the far isle in a very hard winter, so someone could walk over (or raiders could).
