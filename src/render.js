@@ -40,7 +40,7 @@ function snowRank(x, y) {
 }
 function snowAt(cover, x, y) { return cover >= 1 || (cover > 0 && snowRank(x, y) < cover); }
 function tilePal(season, cover, x, y) { return snowAt(cover, x, y) ? PAL[3] : season === 3 ? BARE : PAL[season]; }
-const ROLE = { harvest: '#f2cd4c', plant: '#f2cd4c', clear: '#f2cd4c', chop: '#e07b45', build: '#5fb4f0', forage: '#c08ae8', fish: '#5fd0c8', paddle: '#5fd0c8', dig: '#5fb4f0', hunt: '#d0574a', haul: '#d0574a', seal: '#d0574a', fest: '#e889b8', race: '#f0f0a0', mourn: '#7f86a8', idle: '#d9d9d9', gather: '#d9d9d9', tend: '#8fcf7e', herb: '#8fcf7e', herd: '#e3d6b0', horn: '#e9dcc0', tale: '#c9a77a', rogue: '#e08a2c', muck: '#f2cd4c', cheese: '#e3d6b0', shore: '#5fd0c8', honey: '#f2b52c', clay: '#c08a5a', shape: '#c08a5a', fire: '#c08a5a', blaze: '#ff8a3c', stone: '#b9b4aa', weave: '#c9bfa8', brew: '#d9a650', learn: '#c9a77a', vigil: '#b9b4aa' };
+const ROLE = { harvest: '#f2cd4c', plant: '#f2cd4c', clear: '#f2cd4c', chop: '#e07b45', build: '#5fb4f0', forage: '#c08ae8', fish: '#5fd0c8', icefish: '#5fd0c8', paddle: '#5fd0c8', dig: '#5fb4f0', hunt: '#d0574a', haul: '#d0574a', seal: '#d0574a', fest: '#e889b8', race: '#f0f0a0', mourn: '#7f86a8', idle: '#d9d9d9', gather: '#d9d9d9', tend: '#8fcf7e', herb: '#8fcf7e', herd: '#e3d6b0', horn: '#e9dcc0', tale: '#c9a77a', rogue: '#e08a2c', muck: '#f2cd4c', cheese: '#e3d6b0', shore: '#5fd0c8', honey: '#f2b52c', clay: '#c08a5a', shape: '#c08a5a', fire: '#c08a5a', blaze: '#ff8a3c', stone: '#b9b4aa', weave: '#c9bfa8', brew: '#d9a650', learn: '#c9a77a', vigil: '#b9b4aa' };
 const FX = { food: '#f2cd4c', wood: '#e07b45', build: '#5fb4f0', fish: '#5fd0c8', meat: '#e8796b', muted: '#9aa', sick: '#b7c98a', herb: '#8fcf7e', pot: '#d08a5a' };
 // the kiln: a dome of turf and clay, the stoking mouth at the front; jars drying beside it
 const KILN = ['..kkkk..', '.kKKKKk.', 'kKKKKKKk', 'kKKKKKKk', 'kKKmmKKk', 'kKmmmmKk', 'kkmmmmkk', '........'];
@@ -203,6 +203,7 @@ function doingNow(p) {
   if (p.task && p.task.k === 'climb' && p.task.rk) return p.x === p.px && p.y === p.py ? (p.id + Math.floor(w.t / 2)) % 2 ? 'high in the rookery, reaching along a thin branch for a nest' : 'up the rookery trees, the rooks shouting all round' : 'off to the rookery after the rooks\' eggs';
   if (p.task && p.task.k === 'climb') return p.x === p.px && p.y === p.py ? (p.id + Math.floor(w.t / 2)) % 3 ? 'up a tree at the edge of the woods' : 'sitting astride a high branch, looking out over the island' : 'running off to climb the trees';
   if (p.task && p.task.k === 'slide') return p.x === p.px && p.y === p.py ? (p.id + Math.floor(w.t / 2)) % 3 ? 'sliding on the shore ice' : 'sitting on the ice, laughing, after a fall' : 'running down to the ice on the shore';
+  if (p.task && p.task.k === 'icefish') return p.x === p.px && p.y === p.py ? (p.id + Math.floor(w.t / 2)) % 3 ? 'fishing through a hole in the shore ice' : 'chipping the night\'s skin of ice off the fishing hole' : 'walking out onto the ice with a pick and a line';
   if (p.task && p.task.k === 'wade') return p.x === p.px && p.y === p.py ? (p.id + Math.floor(w.t / 2)) % 3 ? 'paddling in the shallows' : 'feeling for cockles with their toes' : 'running down to the shallows';
   if (p.task && p.task.k === 'stone') {
     const C = w.stones && w.stones.cur, still = p.x === p.px && p.y === p.py;
@@ -2557,6 +2558,19 @@ function frame() {
       shown.push({ p, x, y });
       continue;
     }
+    if (age >= 14 && p.task && p.task.k === 'icefish' && !moving && w.ice && w.ice.on) { // hunched on a hide out on the shore ice over a black hole, jigging a line; now and then a fish flips onto the ice
+      const out = Math.min(w.ice.wd, 2) * 0.75;
+      const HX = sub((x + p.task.dx * out) * TILE) - 1, HY = sub((y + p.task.dy * out) * TILE) - 2;
+      const g = Math.floor(now / 450 + p.id * 3) % 12, jig = g % 2;
+      px(sc, HX + 4, HY + 3, '#0e1a26', 2, 2); px(sc, HX + 4, HY + 3, 'rgba(120,150,175,0.8)', 2, 1); // the hole, rimmed with chipped ice
+      px(sc, HX - 1, HY + 3, '#6e5a44', 4, 1); // the hide sat on
+      px(sc, HX + 1, HY, '#f1c9a5'); px(sc, HX, HY + 1, ROLE.fish, 3, 2); // hunched over
+      px(sc, HX + 3, HY + 1 + jig, '#8a5a32'); px(sc, HX + 4, HY + 2 + jig, 'rgba(255,255,255,0.6)', 1, 2 - jig); // the stick and the line jigging
+      if (g === 11) { px(sc, HX + 6, HY + 2, '#c8d8e0', 2, 1); px(sc, HX + 8, HY + 1, '#c8d8e0'); } // a fish flapping on the ice
+      if (Math.floor(now / 2600 + p.id * 0.7) % 3 === 0) px(sc, HX, HY - 1, 'rgba(230,236,240,0.5)'); // breath in the cold
+      shown.push({ p, x, y });
+      continue;
+    }
     if (age < 14) {
       px(sc, X + 1, Y + 1, '#f1c9a5'); px(sc, X, Y + 2, col, 3, 1); px(sc, X + step, Y + 3, '#555', 1, 1); px(sc, X + 2 - step, Y + 3, '#555', 1, 1);
       if (p.task && p.task.k === 'scare') { // the clapper swung over the head, both arms up; a white tick when it claps
@@ -4007,7 +4021,7 @@ function updatePanels() {
     ...(s.raids ? [['raid', 'Raiders', `${s.raids} <span class="m">${s.raids === 1 ? 'night' : 'nights'} · ${s.raidGrain.toLocaleString()} grain carried off · ${s.raidsDriven} driven off${s.gifts ? ` · ${s.gifts} ${s.gifts === 1 ? 'gift' : 'gifts'} of grain sent home (${s.giftGrain.toLocaleString()})` : ''}</span>${s.gifted ? ' · <span class="herb">at peace this year</span>' : ''}`]] : []),
     ...(s.watch ? [['watch', 'Watch', `${s.watcher ? `<span class="fest">${esc(s.watcher)} by the beach fire</span> · ` : ''}<span class="m">${s.watchNights} ${s.watchNights === 1 ? 'night' : 'nights'} kept · ${s.watchTurned} ${s.watchTurned === 1 ? 'boat' : 'boats'} turned back${s.moonLore ? ` · ${s.moonRested} bright ${s.moonRested === 1 ? 'night' : 'nights'} slept` : ''}</span>`]] : []),
     ...(s.moonLore ? [['moon', 'Moon', `<span class="m">${S.moonName(c.day)} · ${S.moonDark(c.day) ? 'dark enough for a boat to creep in' : 'too bright to row in unseen'} · counted since ${esc(w.moon.nm)} saw it ${when(w.moon.at)}</span>`]] : []),
-    ...(s.wading ? [['wade', 'Shallows', `${s.iceNow ? `<span class="bad">iced ${s.iceNow === 1 ? 'along the rocks' : `${s.iceNow} tiles out`}, no fishing off the beach</span>${s.sliders ? ` <span class="fest">${s.sliders} sliding</span>` : ''} · ` : ''}${s.waders ? `<span class="fest">${s.waders} ${s.waders === 1 ? 'child' : 'children'} paddling</span> · ` : ''}<span class="m">${s.cocklesYear.toLocaleString()} cockles this year · ${s.cockles.toLocaleString()} in all${s.wadeScares ? ` · ${s.wadeScares} pulled out of the sea` : ''}${s.iceThrough ? ` · ${s.iceThrough} through the ice` : ''}</span>`]] : []),
+    ...(s.wading ? [['wade', 'Shallows', `${s.iceNow ? `<span class="bad">iced ${s.iceNow === 1 ? 'along the rocks' : `${s.iceNow} tiles out`}, ${s.iceFishKnown ? (s.iceFishers ? `</span> <span class="fest">${s.iceFishers} fishing through the ice` : ', fishing through holes') : 'no fishing off the beach'}</span>${s.sliders ? ` <span class="fest">${s.sliders} sliding</span>` : ''} · ` : ''}${s.waders ? `<span class="fest">${s.waders} ${s.waders === 1 ? 'child' : 'children'} paddling</span> · ` : ''}<span class="m">${s.cocklesYear.toLocaleString()} cockles this year · ${s.cockles.toLocaleString()} in all${s.wadeScares ? ` · ${s.wadeScares} pulled out of the sea` : ''}${s.iceThrough ? ` · ${s.iceThrough} through the ice` : ''}${s.iceFishAll ? ` · ${s.iceFishYear ? `${s.iceFishYear.toLocaleString()} fish through the ice this winter, ` : 'fish through the ice: '}${s.iceFishAll.toLocaleString()} in all` : ''}</span>`]] : []),
     ...(s.whales ? [['whale', 'Whales', `${s.whaleLeft != null ? `<span class="fest">a whale on the beach · ${s.whaleCutting} cutting</span> · ` : ''}<span class="m">${s.whales} stranded · ${s.whaleMeat.toLocaleString()} meat cut${w.whale.last ? ` · last ${when(w.whale.last)}` : ''}</span>`]] : []),
     ...(s.wrecks ? [['wreck', 'Wrecks', `${s.wreckNow === 'lie' ? '<span class="bad">someone lying in the surf by a wreck</span> · ' : s.wreckNow === 'carry' ? `<span class="fest">carrying ${esc(s.wreckWho)} up from the beach</span> · ` : ''}<span class="m">${s.wrecks} washed up · ${s.wreckSaved} carried in alive${s.wreckDrowned ? ` · ${s.wreckDrowned} dead` : ''}${w.wreck.last ? ` · last ${when(w.wreck.last)}` : ''}</span>`]] : []),
     ...(s.blazeFires ? [['blaze', 'Fire', `${s.blaze ? `<span class="bad">the woods are burning · ${s.blazeAlight} alight · ${s.blazeFighting} beating</span> · ` : ''}<span class="m">${s.blazeFires} ${s.blazeFires === 1 ? 'fire' : 'fires'} · ${s.blazeBurnt.toLocaleString()} acres burnt${!s.blaze && w.blaze.last >= 0 ? ` · last ${when(w.blaze.last)}` : ''}${s.ashBroken ? ` · ${s.ashFields} ${s.ashFields === 1 ? 'field' : 'fields'} rich with ash${s.ashGrain ? `, ${s.ashGrain.toLocaleString()} more grain${s.ashGrainYear ? ` (${s.ashGrainYear.toLocaleString()} this year)` : ''}` : ''}` : ''}</span>`]] : []),
@@ -4091,7 +4105,7 @@ function yearText(h, now) {
     ['weather', [
       n(h.storms, 'storm day', 'storm days'), n(h.fog, 'fog day', 'fog days'), n(h.dry, 'day the spring ran dry', 'days the spring ran dry') + of(h.dry, n(h.thirst, 'thirsty', 'thirsty')),
       n(h.squalls, 'squall at sea', 'squalls at sea'), n(h.tides, 'storm tide', 'storm tides') + of(h.tides, n(h.salted, 'field salted', 'fields salted')),
-      n(h.held, 'roof held by the storm stones', 'roofs held by the storm stones'), n(h.hallNights, 'bitter night the frail slept in the hall', 'bitter nights the frail slept in the hall'), n(h.iced, 'day the shore was iced', 'days the shore was iced'),n(h.burnt, 'acre burnt by wildfire', 'acres burnt by wildfire'), n(h.bows, 'rainbow', 'rainbows'),
+      n(h.held, 'roof held by the storm stones', 'roofs held by the storm stones'), n(h.hallNights, 'bitter night the frail slept in the hall', 'bitter nights the frail slept in the hall'), n(h.iced, 'day the shore was iced', 'days the shore was iced'), n(h.iceFish, 'fish caught through the ice', 'fish caught through the ice'),n(h.burnt, 'acre burnt by wildfire', 'acres burnt by wildfire'), n(h.bows, 'rainbow', 'rainbows'),
     ]],
     ['fields', [
       `${(h.harvest || 0).toLocaleString()} grain harvested${now && !h.harvest ? ' (not in yet)' : ''}`, n(h.flattened, 'field flattened', 'fields flattened') + of(h.flattened, g(h.laidGrain, 'grain cut where it lay')),

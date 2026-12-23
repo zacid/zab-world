@@ -1411,4 +1411,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A wet spring that keeps the flock in the trees through the sowing leaves the new ground grubby: a thin year on new fields only.
   - The children could gather the grubs themselves for the hens or the pigs (swill), if the rooks are gone.
   - Woodcutters sparing the rookery trees once the village knows what the rooks are worth.
+- Fishing through the ice is done (SIM_VERSION 138; w.ice fl/fnm/fh/fg/fy/fk/fsy; ICEFISH_* and learnIceFish/iceFishTask/iceFishDone in sim.js,
+  iceFishing exported; task 'icefish' keys ih<tile>; yearly `iceFish`; probe scripts/_icefishprobe.mjs [years] [seed|live]). Learned at the
+  second freeze; ~15-55 fish a winter on the live probe, tiny next to grain. Answers it invites:
+  - A fisher who sits the holes every winter could earn a byname ("Ice-eye"), or the children could be sent to keep the holes chipped open.
+  - Seals hauling out on the ice edge in hard winters, or a seal coming up through a fishing hole to breathe (a scare, or a skin).
+  - Smoked or salted winter catch in jars, now that the island has salt and a catch in the hungriest months.
+  - Wolves walking out on the ice at dusk to a lone fisher; the horn or a dog would matter there.
+  - The person who went through could turn timid near water (p.tm), like the sliding children.
 

@@ -753,5 +753,10 @@
   "at": "2026-12-23T23:11:49.976Z",
   "title": "Let rooks follow the sowers and eat grubs in new ground",
   "body": "- Refine, SIM_VERSION 137 (w.crow gains pl/pn/py/pg/pk/pnm, f.gb; GRUB_*/PLOUGH_* and ploughFollow/grubCut/grubMul/ploughHour in sim.js). No new tech. Links the rook flock, sowing, resting fields and the rookery\n- New fields and rested fields dug under are full of grubs. When a field is sown in fair daylight the flock may come down behind the sower (likelier the bigger it is) and walk the furrows for grubs, not seed, following on field to field\n- At harvest, grubby ground the rooks did not walk loses 10% of its crop; walked ground loses none, and walked old ground gives 3% more. Once the rooks have saved 1,500 grain the eldest sees it, and the children only rob half the nests from then on\n- On screen: the flock walking behind the sowers, a fest line in the Rooks row, a field hover line (grubby turf or walked at the sowing), a rook hover, yearly `grubbed`\n- Watch: live probe has the eldest see it around Y44; rooks then save ~500-1,000 grain a year against ~800-1,300 they eat, and the flock should stay nearer 35-40"
+ },
+ {
+  "at": "2026-12-23T23:54:08.102Z",
+  "title": "Let fishers cut holes and fish through the shore ice",
+  "body": "- Develop, SIM_VERSION 138 (w.ice gains fl/fnm/fh/fg/fy/fk/fsy; ICEFISH_* and learnIceFish/iceFishTask/iceFishDone in sim.js; new tech `icefish`; task 'icefish' keys ih<tile>)\n- Learned a few days into the second freeze: while the shallows are iced, fish() sends idle adults and fishers to up to 4 holes below the village; 1-3 fish a sitting (+skill)\n- Ice that has begun to rot can give way under a fisher (3% a sitting, once a winter, laid up 4 days); after the first time nobody fishes on rotting ice\n- Shown on the map (a hunched fisher on a hide by a black hole, line jigging), on the Shallows row and in History (`iceFish`)\n- Live probe: learned in the Y42 winter, ~15-55 fish a winter; small food, mostly something to watch in the cold months"
  }
 ]
