@@ -1465,3 +1465,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - More boars near the sty in a mast year: more chances for a wild boar to get at the sows (PIG_BOAR_*), more boar-blooded litters.
   - Wolves following the boar litters: a fat spring for the pack, more cubs the year after a mast.
   - A boar sprite with striped piglets trotting behind it at the forest edge in the spring after a mast.
+- Salt and axes out of the granary are done (SIM_VERSION 144; w.land dl/dnm/dm/dg/dgy, DEAR_* and dearLearn in sim.js; summary land.dearKnown/
+  dearYear/dearAll; yearly `dearSold`; probes scripts/_dearprobe.mjs, scripts/_headcmp.mjs [years] compares HEAD on the live world). Careful:
+  w.land.dy is the jetty's direction. Note: ~30k grain at midsummer is only about one year's eating on Hais (it ends the wet Y41 near 9k), so
+  the 450-a-head keep is about right; do not loosen it for bulk grain. Answers it invites:
+  - A hungry far isle (thin year, lean barns) gets nothing from Hais in the wet years. Selling or lending grain to it against next year's
+    harvest ("grain back in a good year") would give the far-isle mood something to remember and let a later visit add debts that go unpaid.
+  - The salt pan could be worked harder when the boats bring none (a second pan, or boiling seawater over a fire at the cost of firewood).
+  - Hides and amber pile up only from spare grain; a bride with no amber could be a small story when the keep blocks it.

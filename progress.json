@@ -783,5 +783,10 @@
   "at": "2026-12-24T02:57:05.282Z",
   "title": "Let a mast year in the oaks breed big wild boar litters",
   "body": "- Refine, SIM_VERSION 143 (w.fauna ms/my/mn/mk; MAST_LITTER/MAST_PIGLETS/MAST_OVER/MAST_RAID, mastRoll/mastLitter in sim.js). No new tech.\n- The acorn crop is now rolled in the woods each autumn and the sty reads it. After a mast autumn the wild sows farrow 2-3 piglets, past the usual cap, and boar raids that summer are 1.5x as likely; after a poor one fewer sows farrow and the herd thins faster in winter.\n- History shows `boarLitter`. Live probe: about one mast litter every 6-7 years; raids go from 0-2 to 5-7 that summer until the hunters bring the herd back down.\n- Fix: \"The last of the spurred grain has been picked over\" was told up to 4 times a spring; it is now told once a year (w.ergot pe)."
+ },
+ {
+  "at": "2026-12-24T06:41:45.155Z",
+  "title": "Pay for salt and axe heads out of the granary",
+  "body": "- Refine, SIM_VERSION 144 (w.land gains dl/dnm/dm/dg/dgy; DEAR_* and dearLearn in sim.js). No new tech. Links the trade keep, salt, spoilage and the woodcutters\n- The keep (450 a head, x1.4 in the wet years) blocked every trade not paid off the open heap, so boats went home with salt and axe stone at ~7-16 grain each while the salt ran out and stores spoiled at double rate\n- After 2 boats go home empty while salt is under 2 baskets or the last good axe is worn, the trader sees it: from then on salt and axe heads (up to the usual keep) may be paid out of the granary, down to 250 a head, at most 400 grain a year. Hides and amber still need grain to spare\n- Live probe (8 years): Lomi sees it this summer (Y40); days without salt 397 -> 7, ~190 grain out of the granary in all. Shown in the Jetty row and in History (`dearSold`)"
  }
 ]
