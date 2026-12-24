@@ -3047,7 +3047,7 @@ function frame() {
       const R = beast.k === 'bear' && w.bear && w.bear.cur;
       tip.innerHTML = R ? `<b>${esc(R.nm)}</b><br><span class="m">bear · ${beast.pit ? '<span class="fest">down in the bear pit among the stakes; the spears come at first light</span>' : beast.vp ? 'coming out of the trees, past the covered pit' : beast.raid && beast.eat ? `<span class="bad">${beast.raid === 'hive' ? 'tearing the comb out of a bee log' : 'pulling the cheese off the rack'}</span>` : beast.raid ? 'coming out of the trees for the village' : 'going back to the trees'}${R.r ? ` · ${R.r} ${R.r === 1 ? 'night' : 'nights'} in the village this year` : ''}</span>`
         : L ? `<b>${esc(L.nm)}</b><br><span class="m">lone wolf · ${what}${L.g || L.b ? ` · ${[L.g && `${L.g} ${L.g === 1 ? 'goat' : 'goats'} taken`, L.b && `${L.b} bitten`].filter(Boolean).join(' · ')}` : ''}</span>`
-        : `<b>${beast.k === 'wolf' ? 'Grey wolf' : beast.k === 'deer' ? 'Red deer' : 'Wild boar'}</b><br><span class="m">${what}</span>`;
+        : `<b>${beast.k === 'wolf' ? 'Grey wolf' : beast.k === 'deer' ? 'Red deer' : S.mastYoungIds(w).includes(beast.id) ? 'Young boar' : 'Wild boar'}</b><br><span class="m">${what}${beast.k === 'boar' && S.mastYoungIds(w).includes(beast.id) ? ' · striped, from the mast litter' : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (best) {
       const p = best.p, a = Math.floor(S.ageY(w, p));
@@ -3788,6 +3788,11 @@ const BOAR = ['.BBB..', 'bbbbbs', 'bbbbbt', '.d..d.'];
 const BOAR_RUN = ['.BBB..', 'bbbbbs', 'bbbbbt', 'd....d'];
 const BOAR_ROOT = ['.BBB..', 'bbbbb.', 'bbbbbs', '.d..dt'];
 const BCOL = { b: '#4d3527', B: '#2e2018', s: '#7a5444', t: '#efe6d2', d: '#2a1d15' };
+// the young of a mast litter: a pixel shorter and narrower, pale stripes along the back, no tusks yet
+const SQUEAKER = ['.SBS.', 'bbbbs', '.d.d.'];
+const SQUEAKER_RUN = ['.SBS.', 'bbbbs', 'd...d'];
+const SQUEAKER_ROOT = ['.SBS.', 'bbbb.', '.d.ds'];
+const SQCOL = { ...BCOL, b: '#5a3e2c', S: '#a08060' };
 // deer stand taller: 6x5, head up and ears pricked, or head down in the grass
 const DEER = ['....e.', '....hn', 'tbbbb.', '.bbbb.', '.l..l.'];
 const DEER_RUN = ['....e.', '....hn', 'tbbbb.', '.bbbb.', 'l....l'];
@@ -3803,9 +3808,10 @@ const BEAR_PIT_UP = ['......', '......', '..ee..', '.bbbb.', 'pbnnbp', '.p..p.']
 const BEARCOL = { b: '#5e4129', h: '#46301d', e: '#3a2818', n: '#1a120c', d: '#2a1d13', p: '#3a2818' };
 const facing = new Map();
 function drawBeasts(frac, now) {
-  const out = [];
+  const out = [], yb = S.mastYoungIds(w);
   for (const b of w.beasts || []) {
     if (!b.out) continue;
+    const sq = b.k === 'boar' && yb.length > 0 && yb.includes(b.id);
     const x = b.px + (b.x - b.px) * fw(b, frac), y = b.py + (b.y - b.py) * fw(b, frac);
     const dx = b.x - b.px, moving = (dx !== 0 || b.y !== b.py) && fw(b, frac) < 1;
     let face = facing.get(b.id) || 1;
@@ -3818,9 +3824,10 @@ function drawBeasts(frac, now) {
     else if (b.k === 'lone') rows = moving ? (stepF ? LONE_RUN : LONE) : LONE_SIT;
     else if (b.k === 'deer') rows = moving ? (stepF ? DEER_RUN : DEER) : Math.floor(now / 900 + b.id * 1.7) % 4 ? DEER_GRAZE : DEER;
     else if (b.k === 'bear') rows = b.pit ? (Math.floor(now / 700) % 3 ? BEAR_PIT : BEAR_PIT_UP) : !moving && b.raid && b.eat ? BEAR_UP : moving && stepF ? BEAR_RUN : BEAR;
+    else if (sq) rows = !moving && b.f != null ? (Math.floor(now / 300 + b.id) % 2 ? SQUEAKER_ROOT : SQUEAKER) : moving && stepF ? SQUEAKER_RUN : SQUEAKER;
     else rows = !moving && b.f != null ? (Math.floor(now / 380 + b.id) % 2 ? BOAR_ROOT : BOAR) : moving && stepF ? BOAR_RUN : BOAR;
-    const map = b.k === 'wolf' ? WCOL : b.k === 'lone' ? LCOL : b.k === 'deer' ? DCOL : b.k === 'bear' ? BEARCOL : BCOL;
-    const Yr = b.k === 'lone' ? Y - 1 : b.k === 'bear' ? Y - rows.length + 4 : Y, wd = rows[0].length; // the lone wolf stands a pixel taller, the bear reared up three
+    const map = b.k === 'wolf' ? WCOL : b.k === 'lone' ? LCOL : b.k === 'deer' ? DCOL : b.k === 'bear' ? BEARCOL : sq ? SQCOL : BCOL;
+    const Yr = b.k === 'lone' ? Y - 1 : b.k === 'bear' ? Y - rows.length + 4 : sq ? Y + 1 : Y, wd = rows[0].length; // the lone wolf stands a pixel taller, the bear reared up three, the young boar a pixel lower
     for (let r = 0; r < rows.length; r++) for (let k = 0; k < wd; k++) {
       const ch = rows[r][k];
       if (ch !== '.' && map[ch]) px(sc, face > 0 ? X + k : X + wd - 1 - k, Yr + r, map[ch]);
@@ -4161,7 +4168,7 @@ function updatePanels() {
     ...(s.crows ? [['rook', 'Rooks', `${s.crowDown ? `<span class="bad">${s.crowFlock} down on the grain</span>${s.scarers ? ` · <span class="fest">${s.scarers} ${s.scarers === 1 ? 'child' : 'children'} with clappers</span>` : ''} · ` : s.crowPlough ? `<span class="fest">${s.crowFlock} behind the sowers, after the grubs</span> · ` : `${s.crowFlock} `}<span class="m">${s.crowDown || s.crowPlough ? '' : 'in the flock · '}${s.crowYear.toLocaleString()} grain eaten this year · ${s.grubbedYear ? `${s.grubbedYear} ${s.grubbedYear === 1 ? 'field' : 'fields'} walked for grubs · ` : ''}${s.crowStripped} ${s.crowStripped === 1 ? 'field' : 'fields'} picked bare${s.scaring ? ` · driven off ${s.scaredYear}x this year` : ''}${s.scarecrows ? ` · ${s.scarecrows} ${s.scarecrows === 1 ? 'scarecrow' : 'scarecrows'} turned them ${s.scareYear}x${s.scareFound ? ` · ${s.scareFound} found out` : ''}` : ''}${s.rookery && s.rookery.robbing ? ` · ${s.rookery.season || s.rookery.robbedYear ? `${s.rookery.robbedYear} nests robbed this spring` : `${s.rookery.nests} nests in the rookery`}` : ''}</span>${s.scareMaking ? ` · <span class="fest">a scarecrow going up</span>` : ''}${s.rookery && s.rookery.up ? ` · <span class="fest">${s.rookery.up} up the rookery after eggs</span>` : ''}`]] : []),
     ...(w.spring && (s.springFailed || s.well) ? [['spring', s.wellRings ? 'Well' : 'Spring', (({ now, story }) => `${now ? now + ' · ' : ''}<span class="m">${story}</span>`)(waterNow(s))]] : []),
     ['gran', 'Granaries',`${s.granaries} <span class="m">(${s.safe.toLocaleString()} kept dry${s.heapGranaries ? `, ${s.heapGranaries} raised for the open heap` : ''})</span>`],
-    ['wild', 'Wilds', `${s.wolves} wolves · ${s.boars} boars · ${s.deer} deer` + (s.hurt ? ` <span class="bad">(${s.hurt} bitten)</span>` : s.afraid ? ' <span class="m">(in by dusk)</span>' : '')],
+    ['wild', 'Wilds', `${s.wolves} wolves · ${s.boars} boars${s.boarsYoung ? ` <span class="${s.mastHunting ? 'fest' : 'bad'}">(${s.boarsYoung} young from the mast${s.mastHunting ? ', the spears at the wallow' : ''})</span>` : ''} · ${s.deer} deer` +(s.hurt ? ` <span class="bad">(${s.hurt} bitten)</span>` : s.afraid ? ' <span class="m">(in by dusk)</span>' : '')],
     ...(s.lone ? [['lone', 'Lone wolf', `<span class="bad">${esc(s.lone)}</span> <span class="m">· out by day${s.loneGoats ? ` · ${s.loneGoats} ${s.loneGoats === 1 ? 'goat' : 'goats'} taken` : ''}${s.loneBit ? ` · ${s.loneBit} bitten` : ''} · hunted ${s.loneHunts}x</span>`]]
       : s.loneLast ? [['lone', 'Lone wolf', `<span class="m">${esc(s.loneLast.nm)} ${s.loneLast.how === 'killed' ? `killed by ${esc(s.loneLast.by)}` : 'moved on'}</span>`]] : []),
     ...(s.bearVisits ? [['bear', 'Bear', `${s.bear ? `<span class="bad">${esc(s.bear)} ${s.bearRaid === 'hive' ? 'is at the bee logs' : s.bearRaid === 'rack' ? 'is at the cheese rack' : 'lies up in the woods'}</span> · ` : ''}<span class="m">${s.bearVisits} ${s.bearVisits === 1 ? 'summer' : 'summers'} · ${s.bearNights} ${s.bearNights === 1 ? 'night' : 'nights'} in the village${s.bearYear ? ` (${s.bearYear} this year)` : ''} · ${s.bearComb.toLocaleString()} comb · ${s.bearCheese.toLocaleString()} cheese${s.bearSplit ? ` · ${s.bearSplit} ${s.bearSplit === 1 ? 'log' : 'logs'} split` : ''} · driven off ${s.bearDriven}x${s.bearSwipes ? ` · ${s.bearSwipes} hurt` : ''}${!s.bear && w.bear.last ? ` · ${esc(w.bear.last.nm)} ${w.bear.last.how === 'pit' ? `taken in the pit in year ${w.bear.last.y}` : `went back over the bar in year ${w.bear.last.y}`}` : ''}</span>` +
@@ -4297,7 +4304,7 @@ function yearText(h, now) {
       n(h.rusted, 'field spotted with rust', 'fields spotted with rust') + of(h.rusted, n(h.rogued, 'pulled clean', 'pulled clean')),
       n(h.mucked, 'field mucked', 'fields mucked') + of(h.mucked, g(h.muckGrain, 'more grain')), n(h.weed, 'basket of storm weed carried up', 'baskets of storm weed carried up'),
       n(h.rested, 'field rested under clover', 'fields rested under clover'), g(h.ashGrain, 'more grain off the ash'),
-      n(h.boarLitter, 'piglet farrowed in the woods after the mast', 'piglets farrowed in the woods after the mast'), n(h.raids, 'boar raid', 'boar raids') + of(h.raids, n(h.gapRaids, 'through gappy hedges', 'through gappy hedges')), n(h.gappy, 'hedge gone gappy', 'hedges gone gappy'), n(h.hedgesNew, 'hedge planted', 'hedges planted'), n(h.laid, 'old hedge laid', 'old hedges laid'),
+      n(h.boarLitter, 'piglet farrowed in the woods after the mast', 'piglets farrowed in the woods after the mast'), n(h.youngBoars, 'young boar speared in the spring', 'young boars speared in the spring'),n(h.raids, 'boar raid', 'boar raids') + of(h.raids, n(h.gapRaids, 'through gappy hedges', 'through gappy hedges')), n(h.gappy, 'hedge gone gappy', 'hedges gone gappy'), n(h.hedgesNew, 'hedge planted', 'hedges planted'), n(h.laid, 'old hedge laid', 'old hedges laid'),
       g(h.rooks, 'grain to rooks') + of(h.rooks, n(h.scared, 'flock driven off', 'flocks driven off')), n(h.robbed, 'rook nest robbed', 'rook nests robbed'), h.rats >= 50 && `${h.rats.toLocaleString()} grain eaten by rats`,
     ]],
     ['beasts', [

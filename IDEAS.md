@@ -1540,3 +1540,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A dry spring leaves the buckets half full; a long drought with a roof fire is the worst case, and the trough or well could matter more.
   - Children carrying water at night could fall or be scalded; a child who carries at many fires could earn a byname later.
   - The soaked thatch could take longer to dry and rot sooner (a roof that needs mending earlier), a small cost to the answer.
+- Spring hunts for the young of the mast are done (SIM_VERSION 152; w.fauna yb ids of the last mast litter, cleared at the next doy 45, ml/mnm learned,
+  mh/mq taken; MAST_LEARN_RAIDS/MAST_YOUNG_GAP/ODDS/HARM, mastYoung/mastHunt/mastHuntLearn in sim.js; mastYoungIds exported; SQUEAKER sprite in
+  render.js; yearly youngBoars; probe scripts/_mastHunt.mjs [years] [seed|live]). MAST_RAID now needs live young. Answers it invites:
+  - The young boars could be seen by day at the forest edge in spring (they are only drawn on night raids now), trotting behind the sows.
+  - A young boar caught alive instead of speared could go into the sty (more boar-blooded pigs), or be kept as a pet by the children.
+  - Wolves following the boar litters: a fat spring for the pack, more cubs the year after a mast.
+  - Spring hunts take the hunters off the sowing; a hard spring with a mast litter could leave fields unsown.
