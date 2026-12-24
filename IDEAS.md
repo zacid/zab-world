@@ -1427,4 +1427,15 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Culling the wild blood is still open: with break-outs answered, the elders might keep back tame gilts and let the line go tame again.
   - Pannage under the oaks in autumn: ringed pigs can still pick up acorns, so a swineherd child could take them into the woods.
   - A pig that tears its ring out twice could be marked for the killing day first (a small story on the follow card).
+- The ague is done, as a problem with a partial answer (SIM_VERSION 140; p.ag tick it ends, w.ague {k,n,d,all,lost,y,yd,h,who} | null;
+  AGUE_* and agueDay/agueFalls/agueEnds in sim.js, agueFit/agueSeason/AGUE_BREEDS exported; fit days keep people home via `kept` in act;
+  healerTend counts fit days; drawMidges and the ague figure in render.js; summary ague/agueFit/agues/agueAll/agueLost; yearly `ague`/`agueDied`;
+  probe scripts/_agueprobe.mjs [years] [reach] [breed]). Stale water (wl >= 5) within 3 tiles of a house, doy 45-225. Live: ~19 cases in the
+  wet Y40, 0-11 a year after. The first outbreak's end blames "the bad air off the standing water". Answers it invites:
+  - Once the ague has come twice, the healer or the eldest could see that it is the houses by the water: ditch the fields nearest the houses
+    first (ditchList ordering), or stop raising new houses within reach of flat wet ground (house siting reads soakOf).
+  - Smoke against midges: a smouldering doorway fire of damp straw at dusk in an ague summer (reuses the smudge look; costs firewood).
+  - Relapses: an old ague that comes back in a later summer without new bites, so some islanders carry it for years (a byname, "the Shaker").
+  - Ducks or frogs on the standing water eating the larvae; a heron on the flooded fields (show only).
+  - Farmers who work the wet fields could be bitten too, not only those who sleep near them.
 

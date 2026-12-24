@@ -1754,6 +1754,22 @@ function drawBees(hf, now) {
     }
   }
 }
+// midges: on warm evenings and at first light a cloud of specks dances over water that has stood long enough to go stale
+function drawMidges(hf, now) {
+  if (!w.wet || !w.wet.on) return;
+  const c = clockNow(), wx = wxNow();
+  if (!S.agueSeason(c) || !((hf >= 17.5 && hf < 22) || (hf >= 4.5 && hf < 8)) || wx === 'rain' || wx === 'storm' || wx === 'cold' || wx === 'snow') return;
+  for (const f of w.fields) {
+    if (f.wl == null || f.wl < S.AGUE_BREEDS || f.sa != null) continue;
+    const X = f.x * TILE + 4, Y = f.y * TILE + 2;
+    for (let i = 0; i < 9; i++) {
+      const s1 = S.hash(f.id, i, 71), s2 = S.hash(f.id, i, 72);
+      const a = now / (420 + s1 * 380) + s2 * 6.28, r = 1 + s1 * 2.5;
+      const mx = X + Math.cos(a) * r + Math.sin(now / 70 + i * 2) * 0.6, my = Y + Math.sin(a * 1.7) * r * 0.5 - (i % 3) - Math.sin(now / 900 + s2 * 5);
+      px(sc, Math.round(mx), Math.round(my), i % 3 ? 'rgba(20,24,22,0.85)' : 'rgba(150,160,150,0.55)');
+    }
+  }
+}
 // snowmen on the green: three stacked balls with pebble eyes, a carrot-brown stick nose and twig arms;
 // one named after a hunter holds a spear, after the wolf-slayer wears a cloak of bracken. In spring
 // they lean, lose their heads and shrink into a dark wet patch.
@@ -2461,6 +2477,13 @@ function frame() {
       shown.push({ p, x, y });
       continue;
     }
+    if (p.ag != null && !moving && S.agueFit(w, p, c)) { // an ague fit: huddled in the doorway under a blanket, shaking hard, grey-blue in the face
+      const sh = Math.floor(now / 110 + p.id) & 1;
+      px(sc, X + sh, Y + 1, '#7d6a52', 3, 3); px(sc, X + 1 + sh, Y + 1, '#9a8466', 1, 2);
+      px(sc, X + 1 + sh, Y, '#a9b8bf');
+      shown.push({ p, x, y });
+      continue;
+    }
     if (!moving && !p.task && w.cough && S.coughKept(w, p)) { // on the doorstep: a whooping child doubled over in a fit, or a parent sat beside one
       const y0 = Y + (age < 14 ? 2 : 1), fit = p.cg ? Math.floor(now / 420 + p.id * 1.7) % 11 : -1;
       const bend = fit >= 0 && fit < 5 ? fit % 2 : 0; // a run of hacking coughs, then the whoop
@@ -2717,6 +2740,7 @@ function frame() {
   drawRookery(hf, now);
   const rooks = drawRooks(frac, now);
   drawBees(hf, now);
+  drawMidges(hf, now);
   drawVatFroth(now);
   const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now), jetty ? [jetty] : [], pan ? [pan] : [], market, hall ? [hall] : []);
   const beasts = drawBeasts(frac, now);
@@ -2990,7 +3014,8 @@ function frame() {
     } else if ((best = wetAt(mx, my))) {
       const s = S.summary(w), sown = best.stage === 'planted' || best.stage === 'ripe', young = best.stage === 'planted' && best.growth < 0.3;
       const harm = !sown ? 'nobody can sow it until the water goes down' : young ? (best.wl >= S.WET_DROWN ? '<span class="bad">the young shoots are drowning</span>' : 'the young shoots drown if it stands much longer') : best.wl >= S.WET_DROWN ? '<span class="bad">the grain is yellowing at the root</span>' : 'the grain is tall enough to stand it a few days';
-      tip.innerHTML = `<b>Standing water</b><br>rain with nowhere to run, lying on low, flat ground · nothing grows while it stands · ${harm}<br><span class="m">${best.wl} ${best.wl === 1 ? 'day' : 'days'} under water · ${s.wetNow} ${s.wetNow === 1 ? 'field' : 'fields'} like it${s.wetDrowned ? ` · ${s.wetDrowned.toLocaleString()} fields of young grain drowned so far` : ''}</span>`;
+      const stale = best.wl >= S.AGUE_BREEDS && S.agueSeason(S.clock(w.t)) ? '<br><span class="bad">gone stale: midges rise off it at dusk, and the houses near it can take the ague</span>' : '';
+      tip.innerHTML = `<b>Standing water</b><br>rain with nowhere to run, lying on low, flat ground · nothing grows while it stands · ${harm}${stale}<br><span class="m">${best.wl} ${best.wl === 1 ? 'day' : 'days'} under water · ${s.wetNow} ${s.wetNow === 1 ? 'field' : 'fields'} like it${s.wetDrowned ? ` · ${s.wetDrowned.toLocaleString()} fields of young grain drowned so far` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = frostAt(mx, my))) {
       const s = S.summary(w), cold = w.wx && w.wx.k === 'cold';
@@ -3951,7 +3976,7 @@ function updatePanels() {
   const lc = S.clock(Math.max(0, w.t - 1)); // the hour now under way (the island is worked out one hour ahead)
   $('when').innerHTML = `Year ${lc.year} · ${S.SEASONS[lc.season]}, day ${lc.dos} · ${String(lc.hour).padStart(2, '0')}:00 · <span class="wx ${wxNow()}">${sky}</span>` + (s.spell ? ` · <span class="${s.spell.k === 'kind' ? 'fest' : s.spell.known ? 'bad' : 'm'}">${s.spell.known ? `${s.spell.name}, ${SPELL_ORD[s.spell.yr] || `year ${s.spell.yr}`}` : `${s.spell.short} setting in?`}</span>` : '') + (s.hour >= 18 || s.hour < 6 ? ` · <span class="m">${S.moonName(Math.max(0, s.hour < 6 ? c.day - 1 : c.day))}</span>` : '') + (s.rainbow ? ` · <span class="fest">a rainbow${s.rainbowChasers ? `, ${s.rainbowChasers === 1 ? 'a child runs' : `${s.rainbowChasers} children run`} to find its end` : ''}</span>` : '') + (s.stormCalled ? ` · <span class="bad">${esc(s.skyReader)} reads the sky: a storm by morning</span>` : '') + (s.festival ? ' · <span class="fest">midsummer fire</span>' : '') + (s.racing ? ` · <span class="fest">${s.racing} running the race</span>` : s.raceWin ? ` · <span class="fest">${esc(s.raceWin)} wears the oak wreath</span>` : '') + (s.blaze ? ' · <span class="bad">wildfire</span>' : '') + (s.raiders && s.raiders !== 'gone' ? ` · <span class="bad">${s.raiders === 'in' ? 'a dugout creeps in from the dark' : s.raiders === 'ashore' ? 'raiders at the granary' : s.raiders === 'flee' ? 'raiders driven off' : 'the raiders row away'}</span>` : '') + (S.taleNow(w, c) ? ` · <span class="fest">the longest night${s.teller ? `: ${esc(s.teller)} tells a tale` : ''}</span>` : '');
   $('res').innerHTML = resPanel([
-    ['pop', 'People', `${s.pop} <span class="m">(${s.children} young${s.incomers ? `, ${s.incomers} came over` : ''}${s.eldest && !s.choosing ? `; eldest ${esc(s.eldest)}${s.eldestChosen ? `, chosen in year ${s.eldestChosen}` : ''}` : ''}${s.wishes ? `; ${s.wishes} with a wish` : ''})</span>` + (s.choosing ? ` <span class="fest">choosing the eldest: ${esc(s.choosing.join(', '))} stand</span>` : '') + (s.badBlood && s.badBlood.length && !s.quarrel ? ` <span class="m">bad blood: ${esc(s.badBlood.join('; '))}</span>` : '') + (s.incBoat === 'in' ? ' <span class="fest">a household from the far isle coming over</span>' : '') + (s.sick ? ` <span class="bad">${s.sick} sick</span>` : '') + (s.lodged ? ` <span class="m">(${s.lodged} little ${s.lodged === 1 ? 'one' : 'ones'} carried out of fever houses)</span>` : '') + (s.burning ? ` <span class="bad">${s.burning} with the cold fire</span>` : '') + (s.coughing ? ` <span class="bad">${s.coughing} whooping${s.nursing ? `, ${s.nursing} sitting up with them` : ''}${s.coughEased ? `, ${s.coughEased} dosed with thyme` : ''}</span>` : '') + (s.lost ? ` <span class="bad">${esc(s.lost)} lost in the fog</span>` : '') + (s.quarrel ? ` <span class="bad">feud: ${esc(s.quarrel)}${s.quarrelHot && s.quarrelHot.length ? ` (${esc(s.quarrelHot.join(' and '))} quick to anger)` : ''}${s.bruised ? `, ${s.bruised} laid up after a fight` : ''}${s.lovers ? `; ${esc(s.lovers)} caught meeting across it` : ''}</span>` : '') + (s.loversOut ? ' <span class="fest">two out after dark</span>' : '')],
+    ['pop', 'People', `${s.pop} <span class="m">(${s.children} young${s.incomers ? `, ${s.incomers} came over` : ''}${s.eldest && !s.choosing ? `; eldest ${esc(s.eldest)}${s.eldestChosen ? `, chosen in year ${s.eldestChosen}` : ''}` : ''}${s.wishes ? `; ${s.wishes} with a wish` : ''})</span>` + (s.choosing ? ` <span class="fest">choosing the eldest: ${esc(s.choosing.join(', '))} stand</span>` : '') + (s.badBlood && s.badBlood.length && !s.quarrel ? ` <span class="m">bad blood: ${esc(s.badBlood.join('; '))}</span>` : '') + (s.incBoat === 'in' ? ' <span class="fest">a household from the far isle coming over</span>' : '') + (s.sick ? ` <span class="bad">${s.sick} sick</span>` : '') + (s.lodged ? ` <span class="m">(${s.lodged} little ${s.lodged === 1 ? 'one' : 'ones'} carried out of fever houses)</span>` : '') + (s.burning ? ` <span class="bad">${s.burning} with the cold fire</span>` : '') + (s.ague ? ` <span class="bad">${s.ague} with the ague${s.agueFit ? `, ${s.agueFit} shaking today` : ''}</span>` : '') + (s.coughing ? ` <span class="bad">${s.coughing} whooping${s.nursing ? `, ${s.nursing} sitting up with them` : ''}${s.coughEased ? `, ${s.coughEased} dosed with thyme` : ''}</span>` : '') + (s.lost ? ` <span class="bad">${esc(s.lost)} lost in the fog</span>` : '') + (s.quarrel ? ` <span class="bad">feud: ${esc(s.quarrel)}${s.quarrelHot && s.quarrelHot.length ? ` (${esc(s.quarrelHot.join(' and '))} quick to anger)` : ''}${s.bruised ? `, ${s.bruised} laid up after a fight` : ''}${s.lovers ? `; ${esc(s.lovers)} caught meeting across it` : ''}</span>` : '') + (s.loversOut ? ' <span class="fest">two out after dark</span>' : '')],
     ['food', 'Grain', (s.food > s.safe ? `${s.food.toLocaleString()} <span class="m">(${(s.food - s.safe).toLocaleString()} rotting)</span>` : s.food.toLocaleString()) + (() => { // how long the stores last, and whether that is enough to raise another child on
       if (!s.pop) return '';
       const days = Math.floor(s.food / s.pop), left = S.harvestIn(c.doy), waiting = w.people.filter((p) => S.birthWait(w, p)).length;
@@ -4103,7 +4128,7 @@ function yearText(h, now) {
     ]],
     ['sickness', [
       h.sick && `${h.sick} fell sick with fever`, n(h.lodged, 'small child carried out of a fever house', 'small children carried out of fever houses') + of(h.lodged, n(h.lodgedWell, 'came home well', 'came home well')), h.coughs && `${h.coughs} coughing${of(h.coughs, bad(n(h.coughDied, 'died', 'died')))}`,
-      h.fire && `${h.fire} with the cold fire${of(h.fire, bad(n(h.fireDied, 'died', 'died')))}`, g(h.picked, 'grain picked clean of spurs'),
+      h.fire && `${h.fire} with the cold fire${of(h.fire, bad(n(h.fireDied, 'died', 'died')))}`, h.ague && `${h.ague} shaking with the ague${of(h.ague, bad(n(h.agueDied, 'died', 'died')))}`, g(h.picked, 'grain picked clean of spurs'),
     ]],
     ['weather', [
       n(h.storms, 'storm day', 'storm days'), n(h.fog, 'fog day', 'fog days'), n(h.dry, 'day the spring ran dry', 'days the spring ran dry') + of(h.dry, n(h.thirst, 'thirsty', 'thirsty')),
@@ -4221,7 +4246,7 @@ const pl = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 const HARD = [
   ['storms', (h) => (h.storms || 0) + (h.squalls || 0) + (h.tides || 0) * 5, (h) => [h.storms && pl(h.storms, 'storm day', 'storm days'), h.flattened && pl(h.flattened, 'field flattened', 'fields flattened'), h.squalls && pl(h.squalls, 'squall at sea', 'squalls at sea'), h.tides && pl(h.tides, 'storm tide over the low ground', 'storm tides over the low ground')]],
   ['fog', (h) => h.fog || 0, (h) => [h.fog && pl(h.fog, 'fog day', 'fog days'), h.lost && pl(h.lost, 'search in the fog', 'searches in the fog')]],
-  ['sickness', (h) => (h.sick || 0) + (h.coughs || 0) + (h.fire || 0), (h) => [h.sick && `${h.sick} fell sick with fever`, h.fire && `${h.fire} down with the cold fire${h.fireDied ? `, ${h.fireDied} died of it` : ''}`, h.coughs && pl(h.coughs, 'child whooping', 'children whooping'), h.coughDied && pl(h.coughDied, 'baby lost to the cough', 'babies lost to the cough'), (h.coughHoney || h.coughThyme) && `the coughing small ones dosed (${[h.coughHoney && `${h.coughHoney} honey`, h.coughThyme && pl(h.coughThyme, 'herb bundle', 'herb bundles')].filter(Boolean).join(', ')})`]],
+  ['sickness', (h) => (h.sick || 0) + (h.coughs || 0) + (h.fire || 0) + (h.ague || 0), (h) => [h.sick && `${h.sick} fell sick with fever`, h.ague && `${h.ague} shaking with the ague${h.agueDied ? `, ${h.agueDied} died of it` : ''}`, h.fire && `${h.fire} down with the cold fire${h.fireDied ? `, ${h.fireDied} died of it` : ''}`, h.coughs && pl(h.coughs, 'child whooping', 'children whooping'), h.coughDied && pl(h.coughDied, 'baby lost to the cough', 'babies lost to the cough'), (h.coughHoney || h.coughThyme) && `the coughing small ones dosed (${[h.coughHoney && `${h.coughHoney} honey`, h.coughThyme && pl(h.coughThyme, 'herb bundle', 'herb bundles')].filter(Boolean).join(', ')})`]],
   ['beasts', (h) => (h.wolves || 0) + (h.raids || 0) + (h.pens || 0) + (h.lone || 0) + (h.goatsLost || 0) + (h.bear || 0), (h) => [h.wolves && pl(h.wolves, 'wolf attack', 'wolf attacks'), h.lone && pl(h.lone, 'lone wolf attack', 'lone wolf attacks'), h.bear && pl(h.bear, 'night the bear came in', 'nights the bear came in'), h.raids && pl(h.raids, 'boar raid', 'boar raids'), h.pens && pl(h.pens, 'wolf night at the pen', 'wolf nights at the pen'), h.goatsLost && pl(h.goatsLost, 'goat lost', 'goats lost')]],
   ['fields', (h) => (h.flattened || 0) + (h.frosted || 0) + (h.drowned || 0) + (h.rusted || 0) + (h.salted || 0) + (h.burnt ? 1 : 0), (h) => [h.frosted && pl(h.frosted, 'field killed by frost', 'fields killed by frost'), h.drowned && pl(h.drowned, 'field drowned in standing water', 'fields drowned in standing water'), h.salted && pl(h.salted, 'field drowned by the sea', 'fields drowned by the sea'), h.rusted && pl(h.rusted, 'field rusted', 'fields rusted'), h.burnt && pl(h.burnt, 'acre burnt', 'acres burnt')]],
   ['grain', (h) => (h.rats || 0) + (h.stolen || 0) + (h.rooks || 0), (h) => [h.rats && `${h.rats} grain to rats`, h.stolen && `${h.stolen} grain stolen`, h.rooks && `${h.rooks} grain to rooks`]],

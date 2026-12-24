@@ -763,5 +763,10 @@
   "at": "2026-12-24T00:32:34.408Z",
   "title": "Ring the snouts of boar-blooded pigs to stop break-outs",
   "body": "- Refine, SIM_VERSION 139 (w.pigs gains rl/rnm/ru/rn/yrn/rh/yrh; RING_* and ringLearn/ringRound/ringer in sim.js). No new tech\n- After 8 wild break-outs the herder (or the eldest) rings every boar-blooded pig with a twist of withy. A ringed pig breaks out at a fifth of the old rate, and when it does it has torn its ring out. Rings wear through and new litters are born bare, so the sty is checked weekly\n- Cost: a ringed pig roots 35% less of its own food. Live 10-year probe: break-outs 122 -> 15, pork 9.5k -> 8.2k\n- Visible: a pale ring pixel on ringed snouts, \"all ringed\" in the Goats row, ring counts in the sty tooltip, yearly `ringed`/`ringHeld`\n- Watch: Hais has 45 wild break-outs already, so the next one in spring should bring the chronicle entry"
+ },
+ {
+  "at": "2026-12-24T01:15:49.879Z",
+  "title": "Let stale standing water breed midges and the ague",
+  "body": "- Refine, SIM_VERSION 140 (p.ag, w.ague; AGUE_* and agueDay/agueFalls/agueEnds/agueFit in sim.js). No new tech. Links standing water, the houses near it, the healer and the ditches\n- Water that has stood 5+ days on a field from late spring to early autumn breeds midges. People whose house is within 3 tiles of such a field can catch the ague (it does not spread person to person): ill 12-23 days, a shaking fit every third day that keeps them in the doorway, up and working between fits. Rarely fatal, and only for the very young and the old\n- The healer brings willow bark on fit days: halves the risk and takes 2 days off. Ditches keep it away by draining the water before it goes stale\n- On screen: midge clouds over stale water at dusk and dawn, shaking figures huddled under blankets, a line in the standing-water tooltip, \"n with the ague, n shaking today\" in the People row, `ague`/`agueDied` in History\n- Watch: Hais is in the wet years with water on the low fields now, so the first ague should come this spring or summer (live probe: ~19 cases in Y40, 0-11 a year after, no deaths)"
  }
 ]
