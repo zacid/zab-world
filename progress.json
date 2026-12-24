@@ -838,5 +838,10 @@
   "at": "2026-12-24T22:02:06.656Z",
   "title": "Let minded children pick up the minder's trade",
   "body": "- Refine, SIM_VERSION 153 (w.mind gains tg {child id: [minder id, name, trade, days, skill]} and tn; DOOR_DAYS/DOOR_PULL/DOOR_SK_MAX/DOOR_TALE, doorDay/doorOf in sim.js). No new tech\n- Each day at a minder's door counts toward the minder's trade. A child kept 200+ days mostly by one old islander leans that way at 14: after a parent's trade, before a housemate's. They start in it with up to 12 skill, depending on how skilled the minder was\n- The first child to do this writes a chronicle entry. Later ones get a log line. The villager card shows \"hears the farmer's work at Emys's door (N days)\"\n- Test seeds: the first door trade comes in Y50-Y69. On the live world the oldest qualifying children reach 14 around Y52, so expect the first entry in about 11 days. Summary gains doorKids/doorTaught"
+ },
+ {
+  "at": "2026-12-24T22:35:30.965Z",
+  "title": "Let a minder keep the little ones of the house next door",
+  "body": "- Refine, SIM_VERSION 154 (w.mind sh/ys/snm/sat; MIND_SHARE/MIND_MAX/MIND_NEAR, mindShareTold in sim.js; mindingAll exported). No new tech\n- A house with small ones and no old one of its own or its kin now sends them to a minder's door within 3 tiles: at most 2 houses and 5 little ones per minder. They get the minded child's lower risk and count towards the minder's trade at the door\n- First time it happens the chronicle tells it; the follow card says \"minding X by the door, and 2 from next door\"; History records `mindShared`\n- Live probe (12 years): a third to a half of all minded house-days are now a neighbour's children; watch more children taking the door trade at 14 from ~Y50"
  }
 ]

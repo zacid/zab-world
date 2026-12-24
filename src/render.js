@@ -148,10 +148,11 @@ function doingNow(p) {
   if (p.hurt && p.cw && w.t - p.cw < S.TICKS_PER_DAY * 20) return 'warming through by the fire after the wreck';
   if (!p.task && w.cough && w.cough.nu.includes(p.id)) return 'sitting up with a coughing child';
   if (p.task && p.task.k === 'mind') { // an old one at a door, keeping the small ones of that house
-    const hid = S.mindingOf(w, p), kids = hid == null ? [] : w.people.filter((q) => q.home === hid && S.ageY(w, q) < 5);
+    const hs = S.mindingAll(w, p), kidsOf = (hid) => w.people.filter((q) => q.home === hid && S.ageY(w, q) >= 1 && S.ageY(w, q) < 5);
+    const kids = hs.length ? kidsOf(hs[0]) : [], more = hs.slice(1).reduce((n, hid) => n + kidsOf(hid).length, 0);
     const own = kids.some((q) => [q.mother, q.father].some((id) => { const pa = w.people.find((o) => o.id === id); return pa && (pa.mother === p.id || pa.father === p.id); }));
     const nm = kids.length === 1 ? kids[0].name : kids.length === 2 ? `${kids[0].name} and ${kids[1].name}` : kids.length ? `${kids[0].name} and ${kids.length - 1} other little ones` : 'the little ones';
-    return `minding ${nm} by the door${own ? ', the grandchildren' : ''}`;
+    return `minding ${nm} by the door${own ? ', the grandchildren' : ''}${more ? `, and ${more === 1 ? 'one' : more} from next door` : ''}`;
   }
   if (p.task && p.task.k === 'mourn') {
     const g = w.yard && p.mourn && w.graves.find((o) => o.s === p.mourn[1]);

@@ -1552,3 +1552,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A minder with no trade (an old craft master, the old healer) could pass on the craft or the herbs instead: the next potter or herb-woman chosen from the door.
   - The minder's fears and tales (p.tm, the fog, the wolves) could pass to the children the same way, not only the trade.
   - A child who takes the door trade could be named after the minder in the chronicle ("Lobrika, who was Hamor's at the door") when they earn a byname.
+- Shared minding is done (SIM_VERSION 154; w.mind sh/ys/snm/sat, MIND_SHARE 2 houses, MIND_MAX 5 little ones, MIND_NEAR 3 tiles; extra
+  [minder, house] entries in w.mind.on after the own and kin ones, so minderOf still finds the minder's own door first; mindingAll exported;
+  yearly `mindShared`). Only minders who already keep a house share; an old one with no little ones of their own or kin never minds. Answers it invites:
+  - An old widow(er) with no grandchildren could take in a neighbour's little ones alone (a fourth pass in mindDay), and be fed for it.
+  - A crowded door (5 little ones) could make the minder nod off sooner: the slip-off to the pool idea fits here.
+  - Children kept at one door together could become friends (a link that matters later for matches or quarrels).
+  - Mothers freed by a minder still gain nothing in the sim; going back to the work sooner after a birth would make minding pay.
