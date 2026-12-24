@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 154;
+export const SIM_VERSION = 155;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -12175,7 +12175,16 @@ const HF_SOAK = 0.14;        // each bucket on a roof takes this off the chance 
 const HF_SOAK_MAX = 0.85;    // a soaked roof can still catch in a gale
 const HF_WETTERS = 3;        // to a roof
 const HF_WET_AGE = 10;       // children this old carry water too
-const HF_FRESH = () => ({ n: 0, rb: 0, sv: 0, yr: -1, y: 0, yb: 0, sk: null, sb: null, cur: null, wl: null, wnm: null, ws: 0, wn: 0 });
+// Once a second roof has fallen in, with the soaking known, a long ash pole with a hawthorn crook at the tip is hung under
+// the hall eaves. Two hands at a burning roof that has burned an hour can drag the thatch off it into the street, where it
+// burns out on the ground. The rafters stand: the roof is stripped, not fallen, and throws no more sparks; it needs only
+// new thatch (HF_HOOK_LEFT built), and a stripped granary keeps its grain.
+// w.hf hl tick learned | null, hnm who made the hook, hn roofs hooked ever; cur hk [house names hooked], b.burnt 2 = stripped
+const HF_HOOK = 0.5;         // chance an hour that two or more hands at a roof drag its thatch down before it falls in
+const HF_HOOK_HANDS = 2;     // one on the pole and one to haul; a hand alone manages half as often
+const HF_HOOK_LEFT = 0.9;    // what a stripped roof still stands at, against 0.75 for one that fell in
+const HF_HOOK_FRESH = () => ({ hl: null, hnm: null, hn: 0 });
+const HF_FRESH = () => ({ n: 0, rb: 0, sv: 0, yr: -1, y: 0, yb: 0, sk: null, sb: null, cur: null, wl: null, wnm: null, ws: 0, wn: 0, ...HF_HOOK_FRESH() });
 const hfSoaked = (C, id) => { for (const q of C.wt) if (q[0] === id) return q[1]; return 0; };
 export const hfOn = (w) => !!(w.hf && w.hf.cur);
 function hfDay(w, c) {
@@ -12202,7 +12211,7 @@ function hfLight(w, c) {
   H.n++;
   if (H.yr !== c.year) { H.yr = c.year; H.y = 0; H.yb = 0; }
   H.y++;
-  H.cur = { at: w.t, h: 0, wd, b: [[b.id, 0, 0, 0]], r: 0, s: 0, g: 0, hands: [], seen: 1, nm: [], gn: 0, wt: [], wk: [], wc: 0 };
+  H.cur = { at: w.t, h: 0, wd, b: [[b.id, 0, 0, 0]], r: 0, s: 0, g: 0, hands: [], seen: 1, nm: [], gn: 0, wt: [], wk: [], wc: 0, hk: [] };
   b.tie = undefined;
   const who = in_.find((p) => ageY(w, p) >= 14) || in_[0], night = c.hour >= 22 || c.hour < 6, wind = WIND_NAME[wd];
   const how = night ? `${who ? who.name : 'Somebody'} wakes in the dark to a red light through the smoke hole and the crackle of straw overhead`
@@ -12222,6 +12231,19 @@ function hfFall(w, b) {
     w.food = Math.round((w.food - lost) * 100) / 100; gl(w, 'b', lost); C.g += lost;
     C.gn++;
   } else C.nm.push(hfFolk(w, b.id).nm);
+}
+// the hook drags the burning thatch off into the street: the rafters stand bare, the fire on that roof is over
+function hfHooked(w, b) {
+  const H = w.hf, C = H.cur, first = H.hn === 0;
+  b.progress = HF_HOOK_LEFT; b.dmg = 1; b.burnt = 2; b.tie = undefined;
+  H.hn++;
+  if (!C.hk) C.hk = [];
+  const nm = b.kind === 'granary' ? 'a granary' : hfFolk(w, b.id).nm;
+  C.hk.push(nm);
+  if (first) {
+    const by = C.hands.map((id) => aliveId(w, id)).filter(Boolean).slice(-2).map((p) => p.name);
+    milestone(w, `${by.length === 2 ? `${by[0]} and ${by[1]} get` : by.length ? `${by[0]} gets` : 'Two of them get'} the crook of the hook into the burning thatch of ${nm} and haul, and the whole blazing mat of it comes away and slides down off the rafters into the street in a burst of sparks. It is stamped and beaten out where it lies. The rafters stand bare and black against the sky, but they stand: the first roof on ${w.name} saved by the hook.`);
+  }
 }
 function hfHour(w, c) {
   const H = w.hf, C = H.cur, wx = w.wx ? w.wx.k : 'clear', byId = bldById(w);
@@ -12255,8 +12277,11 @@ function hfHour(w, c) {
     // put out by the hands at it last hour
     let out = false;
     for (let k = 0; k < e[2] && !out; k++) if (rnd(w) < HF_BEAT) out = true;
+    const at = e[2];
     e[2] = 0;
     if (out) { if (!e[3]) { C.s++; H.sv++; } continue; }
+    // or, once they have the hook, two of them drag the burning thatch off before it falls in
+    if (H.hl != null && !e[3] && e[1] >= 1 && at && rnd(w) < HF_HOOK * Math.min(at, HF_HOOK_HANDS) / HF_HOOK_HANDS) { hfHooked(w, b); continue; }
     e[1]++;
     if (!e[3] && e[1] >= HF_FALL) { e[3] = 1; hfFall(w, b); }
     if (e[1] < HF_HOURS) keep.push(e);
@@ -12272,6 +12297,8 @@ function hfOver(w, how) {
     : how === 'beaten' ? `The fire on the roofs is out after ${plural(hrs, 'hour', 'hours')}.` : `The fire on the roofs burns itself out after ${plural(hrs, 'hour', 'hours')}.`;
   const bits = [];
   if (C.r) bits.push(`The ${C.r === 1 ? 'roof' : 'roofs'} of ${andJoin(C.nm.concat(C.gn ? [C.gn === 1 ? 'a granary' : `${C.gn} granaries`] : []).join('; '))} fell in${C.g ? `, and ${C.g} grain with ${C.gn === 1 ? 'the granary' : 'them'}` : ''}`);
+  const hk = C.hk || [];
+  if (hk.length) bits.push(`${bits.length ? 't' : 'T'}he thatch of ${andJoin(hk.join('; '))} was dragged off with the hook before it fell in, and the bare rafters stand`);
   if (C.s) bits.push(`${plural(C.s, 'roof was', 'roofs were')} saved, scorched`);
   let text = head + (bits.length ? ' ' + bits.join('; ') + '.' : '');
   const names = C.hands.map((id) => aliveId(w, id)).filter(Boolean);
@@ -12279,8 +12306,8 @@ function hfOver(w, how) {
     const top = names.slice(0, 3).map((p) => p.name), more = names.length - top.length;
     text += ` ${andJoin((more ? top.concat([`${more} more`]) : top).join('; '))} threw water and beat at the thatch until it was out.`;
   }
-  const fam = C.nm.length;
-  if (fam) text += ` Until the builders thatch ${C.r === 1 ? 'it' : 'them'} again, the burnt-out ${fam === 1 ? 'family sleeps' : 'families sleep'} by the hearth.`;
+  const fam = C.nm.concat(hk).filter((s) => s !== 'a granary' && s !== 'an empty house').length, down = C.r + hk.length;
+  if (fam) text += ` Until the builders thatch ${down === 1 ? 'it' : 'them'} again, the burnt-out ${fam === 1 ? 'family sleeps' : 'families sleep'} by the hearth.`;
   const soaked = C.wt.length, carriers = C.wk.map((id) => aliveId(w, id)).filter(Boolean);
   if (soaked) {
     H.ws += soaked;
@@ -12289,6 +12316,21 @@ function hfOver(w, how) {
   }
   if (first || C.r >= 2) milestone(w, text); else log(w, text, C.r ? 'bad' : 'info');
   if (H.wl == null && C.r >= 1 && !(w.people.length < 6)) hfWetLearn(w, C);
+  else if (H.hl == null && H.wl != null && H.wl < C.at && C.r >= 1 && w.people.length >= 6) hfHookLearn(w, C);
+}
+// a second roof lost, for all the soaking: a builder (or the eldest who fought it) makes a hook to pull the thatch down
+function hfHookLearn(w, C) {
+  const H = w.hf, old = (a, b) => a.born - b.born || a.id - b.id;
+  const grown = w.people.filter((q) => !q.dead && ageY(w, q) >= 16 && ageY(w, q) < 70);
+  const p = grown.filter((q) => jobOf(w, q) === 'build').sort(old)[0] || C.hands.map((id) => aliveId(w, id)).filter(Boolean).sort(old)[0] || grown.sort(old)[0];
+  if (!p) return;
+  H.hl = w.t; H.hnm = p.name;
+  const lost = C.nm[0] || (C.gn ? 'the granary' : 'the roof');
+  const hang = hallBuilt(w) ? 'under the eaves of the hall' : 'on two pegs by the hearth';
+  milestone(w, `${p.name} pokes through the black heap of fallen thatch in ${lost}. "The water does not get up into thatch that thick," ${pron(p)} says. "The straw has to come down." ` +
+    `${Cap(pron(p))} cuts the longest straight ash pole in the woods, lashes a forked hawthorn crook to the tip with wet rawhide, and hangs it ${hang}. ` +
+    `From now on, when a roof has been alight an hour and will not go out, two of the hands get the crook into the thatch and drag the whole burning mat of it down into the street, ` +
+    `to be stamped out on the ground. The rafters are left bare, but they stand, and a bare roof throws no sparks. ${w.name} has a fire hook.`);
 }
 // after the first roof is lost, the eldest of those who fought it sees what would have saved it
 function hfWetLearn(w, C) {
@@ -13808,7 +13850,7 @@ function buildDone(w, p, t, pop) {
       b.hands = undefined;
     }
     if (b.progress >= 1 && b.dmg) {
-      log(w, b.kind === 'granary' ? 'The granary roof is thatched again.' : b.burnt ? 'A burnt roof is thatched again.' : 'A storm-torn roof is mended.', 'good');
+      log(w, b.kind === 'granary' ? 'The granary roof is thatched again.' : b.burnt === 2 ? 'The rafters the hook left bare are thatched again.' : b.burnt ? 'A burnt roof is thatched again.' : 'A storm-torn roof is mended.', 'good');
       b.dmg = b.burnt = undefined;
     } else if (b.progress >= 1 && b.kind === 'granary') {
       const n = w.buildings.filter((o) => o.kind === 'granary' && o.progress >= 1).length;
@@ -16230,6 +16272,10 @@ const MIGRATIONS = {
   153: (w) => {
     if (w.mind && w.mind.sh === undefined) Object.assign(w.mind, MIND_SHARED());
   },
+  154: (w) => { // the fire hook: nobody has made one yet; a fire alight now gains its list of hooked roofs
+    if (w.hf && w.hf.hl === undefined) Object.assign(w.hf, HF_HOOK_FRESH());
+    if (w.hf && w.hf.cur && !w.hf.cur.hk) w.hf.cur.hk = [];
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -16280,6 +16326,7 @@ export function summary(w) {
     roofFire: w.hf ? { fires: w.hf.n, burnt: w.hf.rb, saved: w.hf.sv, now: w.hf.cur ? w.hf.cur.b.length : 0,
       fighting: w.hf.cur ? w.people.filter((p) => p.task && p.task.k === 'hfire' && p.x === p.px && p.y === p.py).length : 0,
       soakKnown: w.hf.wl != null, soakBy: w.hf.wnm || null, soakedSaved: w.hf.ws || 0, buckets: Math.round(w.hf.wn || 0),
+      hookKnown: w.hf.hl != null, hookBy: w.hf.hnm || null, hooked: w.hf.hn || 0, stripped: w.buildings.filter((b) => b.burnt === 2).length,
       soaking: w.hf.cur ? w.people.filter((p) => p.task && p.task.k === 'hwet' && p.x === p.px && p.y === p.py).length : 0,
       soakedNow: w.hf.cur ? w.hf.cur.wt.map((q) => q[0]) : [] } : null,
     leeKept: leeKept(w),

@@ -843,5 +843,10 @@
   "at": "2026-12-24T22:35:30.965Z",
   "title": "Let a minder keep the little ones of the house next door",
   "body": "- Refine, SIM_VERSION 154 (w.mind sh/ys/snm/sat; MIND_SHARE/MIND_MAX/MIND_NEAR, mindShareTold in sim.js; mindingAll exported). No new tech\n- A house with small ones and no old one of its own or its kin now sends them to a minder's door within 3 tiles: at most 2 houses and 5 little ones per minder. They get the minded child's lower risk and count towards the minder's trade at the door\n- First time it happens the chronicle tells it; the follow card says \"minding X by the door, and 2 from next door\"; History records `mindShared`\n- Live probe (12 years): a third to a half of all minded house-days are now a neighbour's children; watch more children taking the door trade at 14 from ~Y50"
+ },
+ {
+  "at": "2026-12-24T23:28:26.109Z",
+  "title": "Drag burning thatch off with a fire hook before it falls in",
+  "body": "- Refine, SIM_VERSION 155 (w.hf hl/hnm/hn, cur.hk; HF_HOOK/HF_HOOK_HANDS/HF_HOOK_LEFT, hfHooked/hfHookLearn in sim.js; b.burnt 2 = stripped). No new tech\n- Learned when a second roof falls in after the soaking is known. Hands at a roof that has burned an hour then have a 50% chance an hour (25% alone) to pull the thatch down: the roof stays at 90% built instead of 75% and throws no more sparks, and a granary keeps its grain\n- The stripped house shows a black mat of thatch at its foot and the hook leaning on the eaves; its tooltip says so; summary roofFire gains hookKnown/hookBy/hooked/stripped\n- Seed 20261114: 13 roofs hooked in the 60 years after it was learned. Most roofs still lost are on fires nobody reaches in the first 2-3 hours\n- Live Hais has had no roof fire yet, so the hook comes after its second lost roof"
  }
 ]

@@ -1559,3 +1559,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A crowded door (5 little ones) could make the minder nod off sooner: the slip-off to the pool idea fits here.
   - Children kept at one door together could become friends (a link that matters later for matches or quarrels).
   - Mothers freed by a minder still gain nothing in the sim; going back to the work sooner after a birth would make minding pay.
+
+- The fire hook is done (SIM_VERSION 155; w.hf hl/hnm/hn, cur.hk [names]; HF_HOOK 0.5 an hour with 2+ hands, half alone, from the second hour;
+  HF_HOOK_LEFT 0.9; b.burnt 2 stripped roof, drawn as a black mat at the foot with the pole on the eaves; probes scripts/_hook.mjs, scripts/_hook2.mjs
+  [years] [seed] print hands per roof per hour). Learned at the second lost roof once soaking is known. Hourly traces show the real gap: most
+  fires have 0 hands for the first 2-3 hours (asleep, walking), so the first roof still falls before anyone gets there. Answers it invites:
+  - A fire watch on bitter, still winter nights (hearths banked high): whoever sits up raises the shout at once, so hands arrive in hour 1.
+  - Neighbours of the burning house wake first and run straight to it; a dog barking at the smoke could wake a house.
+  - A child who carries the hook to the fire could earn a byname; the hook could break (ash pole snaps) and need remaking.
+  - A stripped roof rethatched in a rush with damp straw could catch sooner next time.
