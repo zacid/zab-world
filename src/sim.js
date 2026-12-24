@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 144;
+export const SIM_VERSION = 145;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -405,6 +405,8 @@ const MUCK_WORK = 3;         // hours to fork a field over
 // (w.muck.wr). Idle hands carry it up in baskets to the tired bare fields nearest that beach, so the shore
 // fields that the pen's heap never reaches get something back too. Weed left on the sand rots or washes away.
 const WRACK_DAY = 1.5;       // baskets of weed cast up per day of storm
+const WRACK_ONSHORE = 1.6;   // x when the gale blows in onto the strand below the fields
+const WRACK_OFFSHORE = 0.4;  // x when it blows off the land
 export const WRACK_CAP = 12;        // most the strand holds at once
 const WRACK_ROT = 0.03;      // share that rots or washes back each day
 const WRACK_HANDS = 2;       // carriers out at once, plus one per 40 islanders
@@ -871,8 +873,8 @@ const fieldShape = (o) => ({
 });
 // the day's weather: one shape too, since nearly every hourly function reads w.wx.k and a spell that gains a key
 // (a fence blown down, a frost, a rainbow) would otherwise throw them all out of their compiled code
-const wxShape = (o) => ({ k: o.k, n: o.n, f: o.f, r: o.r, d: o.d, nx: o.nx, g: o.g, held: o.held, th: o.th, fs: o.fs, fk: o.fk, fn: o.fn, bow: o.bow, b: o.b, x: o.x, gl: o.gl });
-const newWx = (k) => wxShape({ k, n: 1, f: 0, r: 0, d: 0 });
+const wxShape = (o) => ({ k: o.k, n: o.n, f: o.f, r: o.r, d: o.d, nx: o.nx, g: o.g, held: o.held, th: o.th, fs: o.fs, fk: o.fk, fn: o.fn, bow: o.bow, b: o.b, x: o.x, gl: o.gl, wd: o.wd ?? 0 });
+const newWx = (k, wd = 0) => wxShape({ k, n: 1, f: 0, r: 0, d: 0, wd });
 // wolves, boars and deer: run (a deer bolting) and pen (a wolf at the goat pen) come and go
 // goats: lm (gone lame), pf (in the sick fold) and im (sound again, for a while) come with foot rot
 const goatShape = (o) => ({ id: o.id, x: o.x, y: o.y, px: o.px, py: o.py, b: o.b, tx: o.tx, ty: o.ty, h: o.h, out: o.out, lm: o.lm, pf: o.pf, im: o.im });
@@ -1436,6 +1438,22 @@ const COUNT = ['', 'A day', 'Two days', 'Three days', 'Four days', 'Five days', 
 const spellLen = (n) => COUNT[n] || (n === 14 ? 'Two weeks' : `${n} days`);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+// The wind of the day: w.wx.wd 0..3 is the way it blows toward (DIRS4: east, south, west, north), so WIND_NAME[wd]
+// is where it comes from. Rolled when the weather turns, and on a day the weather holds it may still swing round.
+// Gales and rain come in off the sea from the west and south-west, hard frost from the north and east, heat from
+// the south and east. Wildfires run with it and sparks from the woodyard go down it; on screen smoke, rain, snow
+// and fog lean the same way.
+const WIND_FROM = { // weights in wd order: from the west, north, east, south
+  clear: [3, 2, 2, 2], rain: [4, 1, 1, 3], storm: [5, 2, 0, 3], fog: [2, 1, 1, 2], cold: [1, 4, 3, 0], snow: [1, 4, 3, 0], heat: [1, 0, 3, 3],
+};
+const WIND_VEER = 0.2; // chance a day the weather holds brings a new wind (it may come round to the same one)
+function windRoll(w, k) {
+  const q = WIND_FROM[k] || WIND_FROM.clear;
+  let r = ri(w, q[0] + q[1] + q[2] + q[3]);
+  for (let d = 0; d < 4; d++) { if (r < q[d]) return d; r -= q[d]; }
+  return 0;
+}
+export const windOf = (w) => (w.wx ? WIND_NAME[w.wx.wd] : 'west');
 function rollWx(w, season, k) {
   const sp = spellOf(w), odds = WX_SPELL[sp][season];
   if (odds.some(([q]) => q === k) && rnd(w) < WEATHER[k].stay) return k;
@@ -1447,14 +1465,14 @@ function weather(w, c) {
   const s = w.wx;
   const next = s.nx || rollWx(w, c.season, s.k); // with sky lore, today was already rolled yesterday
   if (w.lore) loreMorning(w, c, s.k, next);
-  if (next === s.k) s.n++;
+  if (next === s.k) { s.n++; if (rnd(w) < WIND_VEER) s.wd = windRoll(w, next); }
   else {
     endSpell(w, s);
     if (s.k === 'storm') { whaleStorm(w, c, s.n); wreckStorm(w, c, s.n); wrackStorm(w, c, s.n); }
     if (s.fk || s.fs) frostTold(w, s);
     if (s.k === 'cold' && w.smudge && w.smudge.on.length) frostWasted(w); // the fires burnt all night and the snap broke under them
     if (s.k === 'fog' && w.lore && w.lore.fl == null && s.n >= FOG_LEARN && w.goats && ((w.fauna && w.fauna.fa) || (w.lost && w.lost.n) || s.gl)) learnFog(w, s);
-    w.wx = newWx(next);
+    w.wx = newWx(next, windRoll(w, next));
     if ((s.k === 'rain' || s.k === 'storm') && s.n >= BOW_RAIN && (next === 'clear' || next === 'heat') && c.season < 3) bowComes(w, c, s);
     if (next === 'storm' && w.lore) { /* told in loreMorning */ }
     else if (next === 'storm') log(w, 'Black clouds roll in off the sea. Everyone runs for shelter.', 'bad');
@@ -6451,7 +6469,10 @@ function wrackStorm(w, c, n) {
   }
   const R = M.wr;
   R.x = s.x; R.y = s.y; R.c++;
-  R.a = Math.min(WRACK_CAP, Math.round((R.a + WRACK_DAY * n) * 100) / 100);
+  // a gale blowing in onto that beach heaps the weed up; one blowing off the land leaves little on the sand
+  const [ax, ay] = DIRS4[w.wx ? w.wx.wd : 0], on = (w.fire.x - s.x) * ax + (w.fire.y - s.y) * ay;
+  const k = on > 0 ? WRACK_ONSHORE : on < 0 ? WRACK_OFFSHORE : 1;
+  R.a = Math.min(WRACK_CAP, Math.round((R.a + WRACK_DAY * n * k) * 100) / 100);
 }
 function wrackDay(w) {
   const R = w.muck.wr;
@@ -11902,14 +11923,18 @@ function yardFireHour(w, c) {
   }
   // sparks on the wind
   if (rnd(w) < YARD_LEAP * (BLAZE_WX[wx] ?? 1)) {
-    const ring = [];
+    const ring = [], down = [], [ax, ay] = DIRS4[w.wx ? w.wx.wd : 0];
     for (let dx = -1; dx <= WY_W; dx++) for (const dy of [-1, 0, 1]) {
       const x = Y.x + dx, y = Y.y + dy;
       if (!inMap(x, y) || (dy === 0 && dx >= 0 && dx < WY_W)) continue;
       const i = idx(x, y), tt = w.tiles[i];
-      if (tt === T.FOREST || tt === T.GRASS) ring.push(i);
+      if (tt !== T.FOREST && tt !== T.GRASS) continue;
+      ring.push(i);
+      // the sparks go down the wind: the side of the yard it blows toward (the far end for an east or west wind)
+      if (ax ? (ax > 0 ? dx === WY_W : dx === -1) : dy === ay) down.push(i);
     }
-    if (ring.length) yardLeap(w, ring[ri(w, ring.length)]);
+    const pick = down.length ? down : ring;
+    if (pick.length) yardLeap(w, pick[ri(w, pick.length)]);
   }
   // put out: by the rain, by the beaters at the yard last hour, or there is nothing left to burn
   const n = F.gd || 0;
@@ -14526,6 +14551,7 @@ function ashCut(w, p, f, more, sl) {
 }
 const DIRS4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const WIND_NAME = ['west', 'north', 'east', 'south']; // the wind blows from here (it drives the fire the other way)
+const WIND_TO = ['east', 'south', 'west', 'north'];
 function sideOf(w, x, y) {
   const dx = x - w.fire.x, dy = y - w.fire.y, ns = dy < 0 ? 'north' : 'south', ew = dx < 0 ? 'west' : 'east';
   return Math.abs(dy) * 2 < Math.abs(dx) ? ew : Math.abs(dx) * 2 < Math.abs(dy) ? ns : `${ns}-${ew}`;
@@ -14566,7 +14592,7 @@ function ashDay(w, a) {
 }
 function blazeStart(w, at, bolt, n, yard) {
   if (!w.blaze) w.blaze = { n: 0, burnt: 0, y: 0, last: -1, ash: [], cur: null, ...ASH_FRESH() };
-  const B = w.blaze, x = at % MAP, y = (at - x) / MAP, wd = ri(w, 4);
+  const B = w.blaze, x = at % MAP, y = (at - x) / MAP, wd = w.wx ? w.wx.wd : ri(w, 4); // it runs with the wind of the day
   B.n++; B.last = w.t;
   B.cur = { at: w.t, x, y, wd, b: [[at, blazeHours(w, at)]], t: 0, s: 0, f: 0, r: 0, g: 0, hands: [], first: B.n === 1 ? 1 : 0 };
   const where = sideOf(w, x, y), wind = WIND_NAME[wd], far = d2(x, y, w.fire.x, w.fire.y) > BLAZE_REACH, who = elder(w);
@@ -14588,6 +14614,10 @@ function blazeHours(w, i) {
 // the hour's burning: each tile alight can set its neighbours going, then burns down a little
 function blazeHour(w, c) {
   const B = w.blaze, C = B.cur, wx = w.wx ? w.wx.k : 'clear';
+  if (w.wx && C.wd !== w.wx.wd) { // a new day's wind has come round, and the fire turns with it
+    C.wd = w.wx.wd;
+    if (C.b.length) log(w, `The wind swings round into the ${WIND_NAME[C.wd]}, and the fire turns with it and runs ${WIND_TO[C.wd]}.`, 'bad');
+  }
   const busy = new Set();
   for (const e of C.b) busy.add(e[0]);
   for (let k = B.ash.length - 1; k >= 0 && B.ash[k][1] >= C.at; k--) busy.add(B.ash[k][0]);
@@ -15519,6 +15549,13 @@ const MIGRATIONS = {
     const L = w.land;
     if (L) for (const [k, v] of Object.entries(DEAR_FRESH())) if (L[k] === undefined) L[k] = v;
   },
+  // v144 -> v145: the wind of the day (w.wx.wd, the way it blows toward). A fire already burning keeps its wind;
+  // otherwise today's wind is rolled for today's weather.
+  144: (w) => {
+    if (!w.wx) return;
+    const C = w.blaze && w.blaze.cur;
+    w.wx.wd = C ? C.wd : windRoll(w, w.wx.k);
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -15558,7 +15595,7 @@ export function summary(w) {
     granaries: w.buildings.filter((b) => b.progress >= 1 && b.kind === 'granary').length, safe: storeCap(w),
     heapGranaries: w.heap ? w.heap.n : 0, heapBy: w.heap ? w.heap.nm : null, heapAt: w.heap ? w.heap.m : null,
     births: w.stats.births, deaths: w.stats.deaths, peak: w.stats.peak,
-    weather: w.wx ? WEATHER[w.wx.k].name : 'clear', weatherDays: w.wx ? w.wx.n : 1, spell: spellNow(w), spellsPast: w.clim ? w.clim.past.length : 0, snowLie: w.lie ? w.lie.d : 0,
+    weather: w.wx ? WEATHER[w.wx.k].name : 'clear', weatherDays: w.wx ? w.wx.n : 1, wind: windOf(w), spell: spellNow(w), spellsPast: w.clim ? w.clim.past.length : 0, snowLie: w.lie ? w.lie.d : 0,
     iceNow: w.ice && w.ice.on ? w.ice.wd : 0, iceDays: w.ice && w.ice.on ? w.ice.d : 0, iceFreezes: w.ice ? w.ice.n : 0, iceThrough: w.ice ? w.ice.s : 0,
     sliders: w.ice && w.ice.on ? w.people.filter((p) => p.task && p.task.k === 'slide' && p.x === p.px && p.y === p.py).length : 0,
     iceFishers: w.ice && w.ice.on && w.ice.fl >= 0 ? w.people.filter((p) => p.task && p.task.k === 'icefish' && p.x === p.px && p.y === p.py).length : 0, iceFishKnown: !!(w.ice && w.ice.fl >= 0), iceFishYear: w.ice ? w.ice.fy || 0 : 0, iceFishAll: w.ice ? w.ice.fg || 0 : 0,

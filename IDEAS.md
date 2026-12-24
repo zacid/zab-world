@@ -1473,3 +1473,15 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     harvest ("grain back in a good year") would give the far-isle mood something to remember and let a later visit add debts that go unpaid.
   - The salt pan could be worked harder when the boats bring none (a second pan, or boiling seawater over a fire at the cost of firewood).
   - Hides and amber pile up only from spare grain; a bride with no amber could be a small story when the keep blocks it.
+- The wind is done (SIM_VERSION 145; w.wx.wd 0..3 = DIRS4 direction it blows toward, WIND_NAME[wd] where it comes from; WIND_FROM weights
+  per weather kind, WIND_VEER, windRoll/windOf in sim.js; windV/wrap in render.js; probe scripts/_windprobe.mjs [years] [seed]). Used by the
+  wildfire (start and turning), woodyard sparks, storm weed (WRACK_ONSHORE/OFFSHORE), and on screen by smoke, rain, snow and fog. Answers it invites:
+  - Sky lore could read the wind: a wind backing south-west at dusk is already in the frost-signs text; the reader could call rain or a
+    frost from it, or a still evening before fog.
+  - The dugout: an offshore wind makes the paddle home slow and squalls likelier to carry a swimmer out; an onshore one is safe.
+  - Storm tides: a gale blowing onto the low shore at a spring tide is what really drives the sea in (surgeDay could read wd).
+  - Fog comes in on a light sea wind: fog days could only start with a wind off the sea toward the village.
+  - Roofs: storm damage could fall on the houses on the windward edge of the village first; a hedge or the hall as a windbreak.
+  - The log line for a fire turning is rare; a compass or wind vane drawn by the hearth would show the wind at a glance.
+  - The jetty spam: in the wet years "Hais has no grain, jars or ale to spare" is logged at every boat (4 in one summer on the live world);
+    tell it once a season.

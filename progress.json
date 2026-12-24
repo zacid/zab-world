@@ -788,5 +788,10 @@
   "at": "2026-12-24T06:41:45.155Z",
   "title": "Pay for salt and axe heads out of the granary",
   "body": "- Refine, SIM_VERSION 144 (w.land gains dl/dnm/dm/dg/dgy; DEAR_* and dearLearn in sim.js). No new tech. Links the trade keep, salt, spoilage and the woodcutters\n- The keep (450 a head, x1.4 in the wet years) blocked every trade not paid off the open heap, so boats went home with salt and axe stone at ~7-16 grain each while the salt ran out and stores spoiled at double rate\n- After 2 boats go home empty while salt is under 2 baskets or the last good axe is worn, the trader sees it: from then on salt and axe heads (up to the usual keep) may be paid out of the granary, down to 250 a head, at most 400 grain a year. Hides and amber still need grain to spare\n- Live probe (8 years): Lomi sees it this summer (Y40); days without salt 397 -> 7, ~190 grain out of the granary in all. Shown in the Jetty row and in History (`dearSold`)"
+ },
+ {
+  "at": "2026-12-24T07:13:53.407Z",
+  "title": "Give each day a wind that fires, smoke and rain follow",
+  "body": "- Refine, SIM_VERSION 145 (w.wx.wd; WIND_FROM/WIND_VEER, windRoll in sim.js, windOf exported, summary `wind`). No new tech\n- The wind is rolled when the weather turns and may swing round on a day it holds: gales and rain mostly from the west and south, frost and snow from the north and east, heat from the south and east\n- Wildfires start on the day's wind and turn when it swings (a log line says so); sparks from a burning woodyard land on its downwind side; storm weed heaps up x1.6 when the gale blows onto the strand below the fields, x0.4 when it blows off the land\n- On screen, chimney smoke, smudge smoke, rain, snow and fog banks all lean the same way, and the header reads e.g. \"rain (day 2), wind from the west\"\n- Watch: fire sizes (test seeds 48-362 acres, as before) and whether the weed baskets in History change"
  }
 ]

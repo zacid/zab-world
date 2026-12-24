@@ -1023,6 +1023,10 @@ function loomAt(mx, my) {
   return X >= r.x - 1 && X < r.x + 7 && Y >= r.y && Y < r.y + TILE ? r : null;
 }
 const wxNow = () => (w.wx ? w.wx.k : 'clear');
+// the wind of the day as a unit step on the map: the way smoke, rain, snow and fog are carried (w.wx.wd, as in the sim)
+const WIND_V = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+const windV = () => WIND_V[(w && w.wx && w.wx.wd) || 0];
+const wrap = (v, m) => ((v % m) + m) % m;
 // sky lore: two ropes thrown over the thatch before a storm, a stone hanging from each end below the eaves
 function roped(X, Y) {
   for (const rx of [2, 5]) {
@@ -2229,14 +2233,15 @@ function ambience(c, hf, now, layer) {
   if (lit > 0) {
     const homes = new Set();
     for (const p of w.people) if (p.home != null) homes.add(p.home);
-    const wind = storm ? 1.6 : wx === 'rain' ? 0.6 : 0.3, rise = storm ? 6 : 14;
+    const wind = storm ? 1.6 : wx === 'rain' ? 0.6 : wx === 'fog' ? 0.1 : 0.3, rise = storm ? 6 : 14, [vx, vy] = windV();
     const col = dark > 0.3 ? '170,170,180' : '205,205,210';
     for (const b of w.buildings) {
       if (b.kind === 'granary' || b.progress < 1 || b.dmg || !homes.has(b.id)) continue;
       const n = lit >= 0.8 ? 5 : 3, X0 = b.x * TILE + 5, Y0 = b.y * TILE + 1;
       for (let i = 0; i < n; i++) {
         const t = (now / 3400 + i / n + S.hash(b.id, 3, 61)) % 1;
-        const y = Y0 - t * rise, x = X0 + t * t * rise * wind + Math.sin(now / 900 + b.id + i * 2) * t * 1.5;
+        // it leans down the wind of the day (WIND: a south-going wind lays it toward the bottom of the map)
+        const y = Y0 - t * rise + t * t * rise * wind * vy * 0.8, x = X0 + t * t * rise * wind * vx + Math.sin(now / 900 + b.id + i * 2) * t * 1.5;
         const r = t < 0.35 ? 1 : 2;
         sc.fillStyle = `rgba(${col},${((1 - t) * 0.45 * lit).toFixed(3)})`;
         sc.fillRect(Math.round(x), Math.round(y), r, r);
@@ -2805,9 +2810,10 @@ function frame() {
     sc.globalCompositeOperation = 'source-over';
   }
   // the smoke from the smudge fires lies low and drifts slowly across the young grain, pale in the moonlight
+  const [wvx, wvy] = windV();
   for (const o of smudges) for (let k = 0; k < 7; k++) {
     const ph = ((now / 5200 + k / 7 + o.id * 0.13) % 1);
-    const sx = o.x + 1 + ph * 15 + Math.sin(ph * 5 + k + o.id) * 1.5, sy = o.y - ph * 3 + (k % 3) - 1;
+    const sx = o.x + 1 + ph * 15 * wvx + Math.sin(ph * 5 + k + o.id) * 1.5, sy = o.y - ph * 3 + ph * 10 * wvy + (k % 3) - 1;
     sc.fillStyle = `rgba(200,204,210,${((1 - ph) * 0.32).toFixed(3)})`;
     sc.fillRect(Math.round(sx), Math.round(sy), ph > 0.3 ? 3 : 2, ph > 0.5 ? 2 : 1);
   }
@@ -3565,23 +3571,25 @@ function drawMoon(day, a) {
 // rain, snow and lightning over the scene, at native pixel size so they stay crisp
 const drops = Array.from({ length: 900 }, (_, i) => ({ x: S.hash(i, 1, 31), y: S.hash(i, 2, 31), s: S.hash(i, 3, 31) }));
 function skyFx(wx, now, dark = 0) {
-  if (wx === 'fog') { // banks of sea fog drift slowly in from the west and thin out between
+  const [vx, vy] = windV();
+  if (wx === 'fog') { // banks of sea fog drift slowly down the wind and thin out between
     const col = dark > 0.3 ? '120,128,140' : '214,220,224', a = 0.2 * (1 - dark * 0.55);
     for (let i = 0; i < 26; i++) {
-      const d = drops[i], r = 18 + d.s * 26, span = PX + r * 2;
-      const x = ((d.x * span + now * (0.0016 + d.s * 0.0018)) % span) - r;
-      const y = d.y * PX + Math.sin(now / 9000 + i) * 4;
+      const d = drops[i], r = 18 + d.s * 26, span = PX + r * 2, go = now * (0.0016 + d.s * 0.0018);
+      const x = wrap(d.x * span + go * vx, span) - r;
+      const y = wrap(d.y * span + go * vy, span) - r + Math.sin(now / 9000 + i) * 4;
       const k = 0.55 + 0.45 * Math.sin(now / 7000 + d.s * 9); // each bank thickens and thins
       glow(sc, x, y, r, `rgba(${col},${(a * k).toFixed(3)})`);
     }
     return;
   }
   if (wx === 'rain' || wx === 'storm') {
-    const n = wx === 'storm' ? 900 : 380, slant = wx === 'storm' ? 2 : 1;
+    // the rain slants down the wind: sideways for an east or west wind, a steeper, faster fall for a north or south one
+    const n = wx === 'storm' ? 900 : 380, slant = (wx === 'storm' ? 2 : 1) * vx, fast = 1 + 0.3 * vy * (wx === 'storm' ? 2 : 1);
     sc.fillStyle = wx === 'storm' ? 'rgba(190,210,235,0.55)' : 'rgba(160,190,225,0.45)';
     for (let i = 0; i < n; i++) {
-      const d = drops[i], v = 0.22 + d.s * 0.12;
-      const y = (d.y * PX + now * v) % PX, x = (d.x * PX + (y * slant) / 4) % PX;
+      const d = drops[i], v = (0.22 + d.s * 0.12) * fast;
+      const y = (d.y * PX + now * v) % PX, x = wrap(d.x * PX + (y * slant) / 4, PX);
       sc.fillRect(x | 0, y | 0, 1, 2); sc.fillRect((x + slant / 2) | 0, (y + 2) | 0, 1, 2);
     }
     if (wx === 'storm') { // lightning: a white flash, then a fainter echo
@@ -3591,7 +3599,7 @@ function skyFx(wx, now, dark = 0) {
   } else if (wx === 'snow') {
     for (let i = 0; i < 420; i++) {
       const d = drops[i], v = 0.012 + d.s * 0.014;
-      const y = (d.y * PX + now * v) % PX, x = (d.x * PX + Math.sin(now / 1100 + d.s * 6.28) * 3 + PX) % PX;
+      const y = (d.y * PX + now * v * (1 + 0.4 * vy)) % PX, x = wrap(d.x * PX + now * v * 0.8 * vx + Math.sin(now / 1100 + d.s * 6.28) * 3, PX);
       sc.fillStyle = d.s > 0.8 ? '#ffffff' : 'rgba(235,242,250,0.8)';
       sc.fillRect(x | 0, y | 0, d.s > 0.8 ? 2 : 1, d.s > 0.8 ? 2 : 1);
     }
@@ -3991,7 +3999,7 @@ function updatePanels() {
   const named = w.people.filter((p) => p.dd && p.dd.by).sort((a, b) => a.born - b.born);
   $('title').textContent = w.name;
   const lie = s.snowLie >= 9 ? 'snow lying deep' : s.snowLie >= S.LIE_FULL ? 'snow on the ground' : s.snowLie ? (s.weather === 'snow' ? 'the snow settling' : 'patchy snow') : '';
-  const sky = s.weather + (s.weather !== 'clear' && s.weatherDays > 1 ? ` (day ${s.weatherDays})` : '') + (lie ? `, ${lie}` : '') + (s.iceNow ? `, the shore iced${s.iceDays > 1 ? ` (day ${s.iceDays})` : ''}` : '');
+  const sky = s.weather + (s.weather !== 'clear' && s.weatherDays > 1 ? ` (day ${s.weatherDays})` : '') + (s.wind ? `, ${s.weather === 'storm' ? 'a gale' : s.weather === 'sea fog' ? 'a breath of air' : 'wind'} from the ${s.wind}` : '') + (lie ? `, ${lie}` : '') + (s.iceNow ? `, the shore iced${s.iceDays > 1 ? ` (day ${s.iceDays})` : ''}` : '');
   const lc = S.clock(Math.max(0, w.t - 1)); // the hour now under way (the island is worked out one hour ahead)
   $('when').innerHTML = `Year ${lc.year} · ${S.SEASONS[lc.season]}, day ${lc.dos} · ${String(lc.hour).padStart(2, '0')}:00 · <span class="wx ${wxNow()}">${sky}</span>` + (s.spell ? ` · <span class="${s.spell.k === 'kind' ? 'fest' : s.spell.known ? 'bad' : 'm'}">${s.spell.known ? `${s.spell.name}, ${SPELL_ORD[s.spell.yr] || `year ${s.spell.yr}`}` : `${s.spell.short} setting in?`}</span>` : '') + (s.hour >= 18 || s.hour < 6 ? ` · <span class="m">${S.moonName(Math.max(0, s.hour < 6 ? c.day - 1 : c.day))}</span>` : '') + (s.rainbow ? ` · <span class="fest">a rainbow${s.rainbowChasers ? `, ${s.rainbowChasers === 1 ? 'a child runs' : `${s.rainbowChasers} children run`} to find its end` : ''}</span>` : '') + (s.stormCalled ? ` · <span class="bad">${esc(s.skyReader)} reads the sky: a storm by morning</span>` : '') + (s.festival ? ' · <span class="fest">midsummer fire</span>' : '') + (s.racing ? ` · <span class="fest">${s.racing} running the race</span>` : s.raceWin ? ` · <span class="fest">${esc(s.raceWin)} wears the oak wreath</span>` : '') + (s.blaze ? ' · <span class="bad">wildfire</span>' : '') + (s.raiders && s.raiders !== 'gone' ? ` · <span class="bad">${s.raiders === 'in' ? 'a dugout creeps in from the dark' : s.raiders === 'ashore' ? 'raiders at the granary' : s.raiders === 'flee' ? 'raiders driven off' : 'the raiders row away'}</span>` : '') + (S.taleNow(w, c) ? ` · <span class="fest">the longest night${s.teller ? `: ${esc(s.teller)} tells a tale` : ''}</span>` : '');
   $('res').innerHTML = resPanel([
