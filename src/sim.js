@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 150;
+export const SIM_VERSION = 151;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -12096,7 +12096,16 @@ const HF_BEAT = 0.15;       // chance an hour each hand at a roof puts it out
 const HF_HANDS = 5;         // to a roof; more only get in the way
 const HF_WET = 0.1;         // each hand at the fire takes this off the leap, wetting the roofs around
 const HF_SCALD = 0.003;
-const HF_FRESH = () => ({ n: 0, rb: 0, sv: 0, yr: -1, y: 0, yb: 0, sk: null, sb: null, cur: null });
+// Once a roof has fallen in, the village learns to soak the roofs downwind: the hands left over and the older children
+// carry water from the spring (or the well under it) and throw it up on the thatch the sparks are blowing toward.
+// w.hf wl tick learned | null, wnm who said so, ws roofs soaked that never caught, wn buckets ever;
+// cur wt [[house id, buckets]], wk [wetter ids], wc soaked roofs that caught all the same
+const HF_SOAK = 0.14;        // each bucket on a roof takes this off the chance a spark catches there
+const HF_SOAK_MAX = 0.85;    // a soaked roof can still catch in a gale
+const HF_WETTERS = 3;        // to a roof
+const HF_WET_AGE = 10;       // children this old carry water too
+const HF_FRESH = () => ({ n: 0, rb: 0, sv: 0, yr: -1, y: 0, yb: 0, sk: null, sb: null, cur: null, wl: null, wnm: null, ws: 0, wn: 0 });
+const hfSoaked = (C, id) => { for (const q of C.wt) if (q[0] === id) return q[1]; return 0; };
 export const hfOn = (w) => !!(w.hf && w.hf.cur);
 function hfDay(w, c) {
   const H = w.hf;
@@ -12122,7 +12131,7 @@ function hfLight(w, c) {
   H.n++;
   if (H.yr !== c.year) { H.yr = c.year; H.y = 0; H.yb = 0; }
   H.y++;
-  H.cur = { at: w.t, h: 0, wd, b: [[b.id, 0, 0, 0]], r: 0, s: 0, g: 0, hands: [], seen: 1, nm: [], gn: 0 };
+  H.cur = { at: w.t, h: 0, wd, b: [[b.id, 0, 0, 0]], r: 0, s: 0, g: 0, hands: [], seen: 1, nm: [], gn: 0, wt: [], wk: [], wc: 0 };
   b.tie = undefined;
   const who = in_.find((p) => ageY(w, p) >= 14) || in_[0], night = c.hour >= 22 || c.hour < 6, wind = WIND_NAME[wd];
   const how = night ? `${who ? who.name : 'Somebody'} wakes in the dark to a red light through the smoke hole and the crackle of straw overhead`
@@ -12164,10 +12173,12 @@ function hfHour(w, c) {
       if (Math.abs(dx) > HF_REACH || Math.abs(dy) > HF_REACH) continue;
       if (C.b.some((q) => q[0] === o.id) || lit.some((q) => q[0] === o.id)) continue;
       const dot = dx * vx + dy * vy, near = Math.abs(dx) <= 1 && Math.abs(dy) <= 1 ? 1.5 : 1;
-      const odds = HF_LEAP * HF_WIND[dot > 0 ? 0 : dot < 0 ? 2 : 1] * near * wet * wf * (thatchFresh(w, o) ? 0.7 : 1.3) * (e[3] ? 0.5 : 1);
+      const soak = hfSoaked(C, o.id), sf = 1 - Math.min(HF_SOAK_MAX, HF_SOAK * soak);
+      const odds = HF_LEAP * HF_WIND[dot > 0 ? 0 : dot < 0 ? 2 : 1] * near * wet * wf * sf * (thatchFresh(w, o) ? 0.7 : 1.3) * (e[3] ? 0.5 : 1);
       if (rnd(w) < odds) {
         lit.push([o.id, 0, 0, 0]); o.tie = undefined;
-        log(w, `Burning straw blows ${WIND_TO[C.wd]} off the roof and onto ${o.kind === 'granary' ? 'a granary' : hfFolk(w, o.id).nm}, and that is alight too.`, 'bad');
+        if (soak) { C.wc++; C.wt = C.wt.filter((q) => q[0] !== o.id); }
+        log(w, `Burning straw blows ${WIND_TO[C.wd]} off the roof and onto ${o.kind === 'granary' ? 'a granary' : hfFolk(w, o.id).nm}, and ${soak ? 'for all the water on it, ' : ''}that is alight too.`, 'bad');
       }
     }
     // put out by the hands at it last hour
@@ -12199,7 +12210,76 @@ function hfOver(w, how) {
   }
   const fam = C.nm.length;
   if (fam) text += ` Until the builders thatch ${C.r === 1 ? 'it' : 'them'} again, the burnt-out ${fam === 1 ? 'family sleeps' : 'families sleep'} by the hearth.`;
+  const soaked = C.wt.length, carriers = C.wk.map((id) => aliveId(w, id)).filter(Boolean);
+  if (soaked) {
+    H.ws += soaked;
+    const kids = carriers.filter((p) => ageY(w, p) < 14).length;
+    text += ` ${carriers.length ? Cap(plural(carriers.length, 'pair of hands', 'pairs of hands')) + (kids ? `, ${kids} of them children,` : '') : 'The others'} carried water up from the ${w.well && w.well.d ? 'well' : 'spring'} and soaked ${plural(soaked, 'roof', 'roofs')} downwind${C.wc ? `; ${plural(C.wc, 'soaked roof', 'soaked roofs')} caught all the same` : `, and the sparks died on ${soaked === 1 ? 'it' : 'them'}`}.`;
+  }
   if (first || C.r >= 2) milestone(w, text); else log(w, text, C.r ? 'bad' : 'info');
+  if (H.wl == null && C.r >= 1 && !(w.people.length < 6)) hfWetLearn(w, C);
+}
+// after the first roof is lost, the eldest of those who fought it sees what would have saved it
+function hfWetLearn(w, C) {
+  const H = w.hf, hands = C.hands.map((id) => aliveId(w, id)).filter(Boolean).sort((a, b) => a.born - b.born || a.id - b.id);
+  const p = hands[0] || w.people.filter((q) => ageY(w, q) >= 16).sort((a, b) => a.born - b.born || a.id - b.id)[0];
+  if (!p) return;
+  H.wl = w.t; H.wnm = p.name;
+  const src = w.well && w.well.d ? 'the well' : 'the spring';
+  milestone(w, `Next morning ${p.name} stands in the ash and looks along the street the way the wind blew. "We all ran to the burning roof," ${pron(p)} says, "and nobody watched the next one." ` +
+    `From now on, when a roof catches, the hands that cannot get at it and every child of ten or more run water up from ${src} and throw it on the thatch downwind, before the sparks get there.`);
+}
+// a spare hand or an older child carries water to the roof the sparks are blowing toward, and throws it up on the thatch
+function hfWet(w, p) {
+  const C = w.hf.cur, cc = cacheOf(w), byId = bldById(w);
+  if (!cc.hfWt || cc.hfWt.t !== w.t || cc.hfWt.c !== C) {
+    const [vx, vy] = DIRS4[C.wd], at = [];
+    for (const e of C.b) {
+      const b = byId.get(e[0]);
+      if (!b) continue;
+      for (const o of w.buildings) {
+        if (o === b || o.progress < 1 || o.dmg) continue;
+        const dx = o.x - b.x, dy = o.y - b.y;
+        if (Math.abs(dx) > HF_REACH || Math.abs(dy) > HF_REACH || C.b.some((q) => q[0] === o.id)) continue;
+        const dot = dx * vx + dy * vy;
+        if (dot < 0) continue; // upwind roofs are safe enough
+        const i = at.findIndex((q) => q[0] === o.id), s = dot > 0 ? 0 : 1;
+        if (i < 0) at.push([o.id, s]); else if (s < at[i][1]) at[i][1] = s;
+      }
+    }
+    cc.hfWt = { t: w.t, c: C, at, n: new Map() };
+  }
+  const G = cc.hfWt;
+  if (!G.at.length) return false;
+  let tg = p.task && p.task.k === 'hwet' ? G.at.find((q) => q[0] === p.task.o) : null;
+  if (tg && (G.n.get(tg[0]) || 0) >= HF_WETTERS) tg = null;
+  if (!tg) {
+    let bs = 1e9;
+    for (const q of G.at) {
+      const k = G.n.get(q[0]) || 0, o = byId.get(q[0]);
+      if (k >= HF_WETTERS || !o) continue;
+      const s = k * 40 + q[1] * 60 + hfSoaked(C, q[0]) * 8 + d2(o.x + 0.5, o.y + 0.5, p.x, p.y);
+      if (s < bs && s < 40 * HF_WETTERS + 900) { bs = s; tg = q; }
+    }
+    if (!tg) return false;
+  }
+  const k = G.n.get(tg[0]) || 0;
+  G.n.set(tg[0], k + 1);
+  const o = byId.get(tg[0]);
+  if (!p.task || p.task.k !== 'hwet' || p.task.o !== tg[0]) {
+    release(w, p);
+    const [ox, oy] = DIRS4[(p.id + k + 2) % 4];
+    p.task = { k: 'hwet', o: tg[0], x: o.x + ox, y: o.y + oy, h: 99 };
+  }
+  p.asleep = false;
+  if (!walk(w, p, p.task.x + 0.5, p.task.y + 0.5)) return true;
+  // a bucket an hour; half that when the spring has failed and the water comes from farther off
+  const got = (springDry(w) ? 0.5 : 1) * (ageY(w, p) < 14 ? 0.6 : 1);
+  const i = C.wt.findIndex((q) => q[0] === tg[0]);
+  if (i < 0) C.wt.push([tg[0], got]); else C.wt[i][1] = Math.round((C.wt[i][1] + got) * 10) / 10;
+  w.hf.wn = Math.round((w.hf.wn + got) * 10) / 10;
+  if (!C.wk.includes(p.id)) C.wk.push(p.id);
+  return true;
 }
 // someone able runs to the burning roof with the fewest hands at it, and throws water or beats at the eaves
 function hfFight(w, p) {
@@ -13230,7 +13310,7 @@ function moveToward(p, tx, ty, sp = SPEED) {
 }
 
 // night, gathering and alarm tasks dropped (without a reservation) when the day's work resumes
-const DAY_DROP = new Set(['shore', 'gather', 'home', 'fest', 'race', 'tale', 'wake', 'mourn', 'search', 'lost', 'horn', 'watch', 'smudge', 'blaze', 'yfire', 'hfire', 'stone', 'vigil', 'wreck']);
+const DAY_DROP = new Set(['shore', 'gather', 'home', 'fest', 'race', 'tale', 'wake', 'mourn', 'search', 'lost', 'horn', 'watch', 'smudge', 'blaze', 'yfire', 'hfire', 'hwet', 'stone', 'vigil', 'wreck']);
 function act(w, p, c, fx) {
   const a = ageY(w, p), h = c.hour;
   if (p.task && p.task.sea) { paddle(w, p, p.task, c, fx); return; } // out past the surf, nothing on land can call them
@@ -13253,6 +13333,8 @@ function act(w, p, c, fx) {
   if (w.wy && w.wy.fi && w.wy.fi.seen && a >= 14 && a < 65 && !p.sick && !p.hurt && yardFight(w, p)) return;
   // a roof is alight on the street: the same, a few hands to each roof
   if (w.hf && w.hf.cur && a >= 14 && a < 65 && !p.sick && !p.hurt && hfFight(w, p)) return;
+  // and once they have learned it, the hands left over and the older children soak the roofs downwind
+  if (w.hf && w.hf.cur && w.hf.wl != null && a >= HF_WET_AGE && a < 65 && !p.sick && !p.hurt && hfWet(w, p)) return;
   // wildfire: everyone able goes out with green branches, dawn to late evening
   if (w.blaze && w.blaze.cur && w.t - w.blaze.cur.at >= BLAZE_SEEN && a >= 14 && a < 65 && !p.sick && !p.hurt && h >= 5 && h < 23 && blazeFight(w, p, c)) return; // even in a storm
   if (w.wreck && w.wreck.cur && wreckAct(w, p)) return; // down on the beach for a castaway, or carrying one up, by night if need be
@@ -15971,6 +16053,16 @@ const MIGRATIONS = {
   149: (w) => { // a spark off the hearth can get into the thatch, and the wind carries it along the street
     if (w.hf === undefined) w.hf = HF_FRESH();
   },
+  150: (w) => { // after a roof is lost, the roofs downwind are soaked with water at the next fire
+    if (w.hf) {
+      if (w.hf.wl === undefined) Object.assign(w.hf, { wl: null, wnm: null, ws: 0, wn: 0 });
+      if (w.hf.cur && w.hf.cur.wt === undefined) Object.assign(w.hf.cur, { wt: [], wk: [], wc: 0 });
+      if (w.hf.wl == null && w.hf.rb > 0) { // a roof already burnt: the lesson is learned at once
+        const p = w.people.filter((q) => ageY(w, q) >= 16).sort((a, b) => a.born - b.born || a.id - b.id)[0];
+        if (p) { w.hf.wl = w.t; w.hf.wnm = p.name; }
+      }
+    }
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -16019,7 +16111,10 @@ export function summary(w) {
     trackWarnNow: !!(w.trk && w.trk.wl != null && w.t - w.trk.wl < TRK_FEAR && w.fauna && w.fauna.fear > w.t),
     roofsDown: w.buildings.filter((b) => b.dmg && isHouse(b)).length,
     roofFire: w.hf ? { fires: w.hf.n, burnt: w.hf.rb, saved: w.hf.sv, now: w.hf.cur ? w.hf.cur.b.length : 0,
-      fighting: w.hf.cur ? w.people.filter((p) => p.task && p.task.k === 'hfire' && p.x === p.px && p.y === p.py).length : 0 } : null,
+      fighting: w.hf.cur ? w.people.filter((p) => p.task && p.task.k === 'hfire' && p.x === p.px && p.y === p.py).length : 0,
+      soakKnown: w.hf.wl != null, soakBy: w.hf.wnm || null, soakedSaved: w.hf.ws || 0, buckets: Math.round(w.hf.wn || 0),
+      soaking: w.hf.cur ? w.people.filter((p) => p.task && p.task.k === 'hwet' && p.x === p.px && p.y === p.py).length : 0,
+      soakedNow: w.hf.cur ? w.hf.cur.wt.map((q) => q[0]) : [] } : null,
     leeKept: leeKept(w),
     minders: w.mind ? w.mind.on.length : 0, mindedAll: w.mind ? w.mind.n : 0, mindFirst: w.mind ? w.mind.nm : null,
     wolves: (w.beasts || []).filter((b) => b.k === 'wolf').length, boars: (w.beasts || []).filter((b) => b.k === 'boar').length,

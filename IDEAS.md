@@ -1531,3 +1531,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A fire watch on bitter, still winter nights when the hearths are banked high, like the sky reader's storm calls.
   - Wetting the thatch: the children carry water up from the well and throw it on the downwind roofs (ties in the well and the yard trough).
   - The burnt-out family is taken in by kin instead of sleeping by the hearth (the fostering code already moves children).
+- Soaking the downwind roofs is done (SIM_VERSION 151; w.hf wl/wnm/ws/wn, cur wt [[id, buckets]]/wk/wc; HF_SOAK/HF_SOAK_MAX/HF_WETTERS/
+  HF_WET_AGE and hfWet/hfWetLearn/hfSoaked in sim.js; task 'hwet'; soaked thatch and the jar sprite in render.js; summary roofFire.soak*;
+  probes scripts/_soakprobe.mjs [years] [seed], scripts/_soakhead.mjs [years] [seed] compares HEAD). Learned at the first lost roof. On seed
+  20261114 leaps per fire went 1.07 -> 0.91 and roofs lost 59 -> 38 per century. The roof that catches first still nearly always falls in
+  (HF_BEAT 0.15 an hour against HF_FALL 3), so fire hooks or ladders are still the obvious next answer. Answers it invites:
+  - Leaps in the first hour come before anyone can carry water; a jar of water kept by every door (pottery) would soak the neighbours at once.
+  - A dry spring leaves the buckets half full; a long drought with a roof fire is the worst case, and the trough or well could matter more.
+  - Children carrying water at night could fall or be scalded; a child who carries at many fires could earn a byname later.
+  - The soaked thatch could take longer to dry and rot sooner (a roof that needs mending earlier), a small cost to the answer.
