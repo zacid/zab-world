@@ -1485,3 +1485,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The log line for a fire turning is rare; a compass or wind vane drawn by the hearth would show the wind at a glance.
   - The jetty spam: in the wet years "Hais has no grain, jars or ale to spare" is logged at every boat (4 in one summer on the live world);
     tell it once a season.
+- The sail is done (SIM_VERSION 146; w.canoe sl/snm/sa/sn/sy/sx/syx/sr, task gh/rg; SAIL_*, OFF_ROW/OFF_SWIM, sailDay/sailLanded/windSea in
+  sim.js, drawSail in render.js; yearly `sailed`/`sailFish`; probes scripts/_sailprobe.mjs [years] on the live world, scripts/_sailseed.mjs
+  [seed] [years]). New worlds must get SAIL_FRESH in learnCanoe (an undefined sl skips the discovery). The deep water and far ground are
+  usually fished thin, so the sail adds speed more than fish. Answers it invites:
+  - A third ground only a sail can reach on a wind off the land, or a crossing to the far isle in the island's own boat.
+  - Trading under sail: the far isle's boats come oftener on a fair wind and stay away on a foul one (barter days could read windSea).
+  - A bigger planked boat (from the wreck) that carries two, or goods and settlers.
+  - Sky lore for the boat: the eldest calls the wind for the morning, and the timid go out only when it blows onto the beach.

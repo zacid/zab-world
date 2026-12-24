@@ -168,7 +168,7 @@ function doingNow(p) {
   if (p.task && p.task.k === 'shore') return p.x === p.px && p.y === p.py ? (w.squall && w.squall.cur && w.squall.cur.sw ? `watching ${w.squall.cur.nm} swim for the beach` : `watching the squall for ${w.squall && w.squall.cur ? w.squall.cur.nm : 'the dugout'}`) : 'running down to the landing';
   if (p.task && p.task.sea && p.task.sw) return 'in the water, swimming for the landing';
   if (p.task && p.task.sea && w.squall && w.squall.cur && w.squall.cur.id === p.id) return 'fighting the paddle home through a squall';
-  if (p.task && p.task.k === 'paddle') return !p.task.sea ? 'going down to the dugout' : p.x === p.px && p.y === p.py ? (p.task.far ? 'fishing the far ground, out where only the bold go' : 'fishing the deep water from the dugout') : p.task.h > 3 ? (p.task.far ? 'paddling out to the far ground' : 'paddling out past the surf') : 'paddling home with the catch';
+  if (p.task && p.task.k === 'paddle') return !p.task.sea ? 'going down to the dugout' : p.x === p.px && p.y === p.py ? (p.task.far ? 'fishing the far ground, out where only the bold go' : 'fishing the deep water from the dugout') : p.task.h > 3 ? (p.task.far ? (w.canoe && w.canoe.sa ? 'sailing out to the far ground' : 'paddling out to the far ground') : (w.canoe && w.canoe.sa ? 'sailing out past the surf' : 'paddling out past the surf')) : (w.canoe && w.canoe.sa ? 'running home under sail with the catch' : 'paddling home with the catch');
   if (p.task && p.task.k === 'dig') return 'burning and scraping out the dugout';
   if (p.task && p.task.k === 'seal') return p.x === p.px && p.y === p.py ? 'creeping up on the seals with a club' : 'going down to the seals with a club';
   if (p.task && p.task.k === 'yfire') return p.x === p.px && p.y === p.py ? (p.id % 2 ? 'throwing water on the burning woodpile' : 'beating at the burning woodpile with a green branch') : 'running to the woodyard fire';
@@ -2532,6 +2532,7 @@ function frame() {
       const BX = sub(x * TILE) - 4, BY = sub(y * TILE) - 1 + (w.squall && w.squall.cur && w.squall.cur.id === p.id ? Math.floor(now / 230) % 2 : 0); // pitching in a squall
       if (moving) px(sc, BX + (p.x < p.px ? 9 : -2), BY + 1, 'rgba(200,220,240,0.35)', 2, 1); // the wake
       sprite(sc, DUGOUT, BX, BY, OWN_DCOLS);
+      if (w.canoe && w.canoe.sa) drawSail(BX + 2, BY, moving && !(w.squall && w.squall.cur && w.squall.cur.id === p.id), now);
       if (floatIn()) { px(sc, BX + 1, BY, FLOAT_COL, 2, 1); px(sc, BX + 1, BY, FLOAT_HI); }
       px(sc, BX + 4, BY - 2, '#f1c9a5'); px(sc, BX + 4, BY - 1, ROLE.fish);
       if (moving) { if (Math.floor(now / 300 + p.id) % 2) px(sc, BX + 5, BY + 1 + (Math.floor(now / 600 + p.id) % 2 ? -2 : 2), '#b49a6a', 1, 2); }
@@ -3188,6 +3189,20 @@ const OWN_DCOLS = { b: '#6e4a2c', B: '#a8784a' };
 const LOG = ['.ccccccc.', 'cCCCCCCCc', '.ccccccc.'], LOGCOL = { c: '#5e4026', C: '#7a5636' };
 const FLOAT_COL = '#9a948a', FLOAT_HI = '#c4beb2'; // a sealskin blown full
 const floatIn = () => !!(w.seal && w.seal.fl != null);
+// the sail: a hazel mast in the bow of the dugout (X, Y its foot on the gunwale). Set and moving, a goat-hair cloth
+// bellies out the way the wind blows, flapping now and then; otherwise it is furled in a roll at the top of the mast.
+const MAST = '#9a7a4e', SAILC = '#b8ab94', SAILD = '#8c8170';
+function drawSail(X, Y, set, now) {
+  px(sc, X, Y - 6, MAST, 1, 6);
+  if (!set) { px(sc, X - 1, Y - 6, SAILC, 3, 1); return; }
+  const [vx, vy] = windV(), fl = Math.floor(now / 340) % 4 === 0 ? 1 : 0;
+  if (vx) { // blowing across the screen: the cloth swings out downwind of the mast
+    const sx = vx > 0 ? X + 1 : X - 3;
+    px(sc, sx, Y - 6, SAILC, 3, 4 - fl); px(sc, vx > 0 ? sx + 2 : sx, Y - 5, SAILD, 1, 2); // the belly in shadow
+  } else { // blowing up or down the screen: the cloth square on, the belly as a darker middle
+    px(sc, X - 1, Y - 6, SAILC, 3, 4 - fl); px(sc, X, Y - (vy > 0 ? 4 : 5), SAILD, 1, 2);
+  }
+}
 function drawCanoe(now) {
   const K = w.canoe;
   if (!K || (K.at != null && K.ok)) return null;
@@ -3195,6 +3210,7 @@ function drawCanoe(now) {
   const X = K.bx * TILE - 1, Y = K.by * TILE + 3;
   if (K.ok) {
     sprite(sc, DUGOUT, X, Y, OWN_DCOLS); px(sc, X + 9, Y + 1, '#b49a6a', 2, 1); // a paddle left lying beside it
+    if (K.sa) drawSail(X + 2, Y, false, now);
     if (floatIn()) { px(sc, X + 2, Y, FLOAT_COL, 3, 1); px(sc, X + 2, Y, FLOAT_HI); } // the sealskin float tied in the bottom
   }
   else {
@@ -4068,7 +4084,7 @@ function updatePanels() {
     })()]] : []),
     ...(s.cheese ? [['cheese', 'Cheese', `${s.cheeseFed ? '<span class="fest">shared out by the fire</span> · ' : s.cheeseMaking ? '<span class="fest">curd in the press</span> · ' : ''}${s.cheeseRack} <span class="m">${s.cheeseRack === 1 ? 'round' : 'rounds'} on the rack · ${s.cheeseYear} pressed this year · eaten on ${s.cheeseDays} bitter ${s.cheeseDays === 1 ? 'day' : 'days'}</span>`]] : []),
     ...(s.dogsCame ? [['dog', 'Dogs', s.dogs ? `${s.dogs} <span class="m">· ${w.dogs.d.filter((d) => w.t - d.b >= S.TICKS_PER_YEAR).map((d) => { const o = w.people.find((q) => q.id === d.own); return esc(d.nm) + (o ? ' with ' + esc(o.name) : ''); }).join(' · ') || 'all pups'}${s.dogsTurned ? ` · ${s.dogsTurned} ${s.dogsTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}${s.dogsFound ? ` · ${s.dogsFound} lost found` : ''}${s.dogsRats ? ` · ${s.dogsRats} rats` : ''}</span>` : '<span class="m">none left</span>']] : []),
-    ...(s.canoe ? [['canoe', 'Dugout', `${s.canoeOut ? `<span class="fest">${esc(s.canoeOut)} out on the ${s.canoeFar ? 'far ground' : 'deep water'}</span> · ` : s.canoeOk ? '<span class="m">on the beach</span> · ' : `<span class="bad">${s.canoeDug != null ? `being hollowed, ${s.canoeDug}%` : 'none, waiting for timber'}</span> · `}<span class="m">${s.canoeYear.toLocaleString()} fish this year${s.farYear ? ` (${s.farYear.toLocaleString()} from the far ground)` : ''} · ${s.canoeTrips} ${s.canoeTrips === 1 ? 'trip' : 'trips'}${s.farTrips ? `, ${s.farTrips} by the bold to the far ground` : ''}${s.farLeft != null ? ` · far ground ${s.farRest != null ? `<span class="fest">left to rest, ${s.farLeft} fish</span>` : s.farLeft < 12 ? 'fished down' : s.farLeft < 49 ? 'thin' : s.farLeft < 98 ? 'fair' : 'thick'}` : ''}${s.canoeLost ? ` · ${s.canoeLost} ${s.canoeLost === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
+    ...(s.canoe ? [['canoe', 'Dugout', `${s.canoeOut ? `<span class="fest">${esc(s.canoeOut)} out on the ${s.canoeFar ? 'far ground' : 'deep water'}${s.sailUp ? ` under sail, wind ${s.windSea}` : ''}</span> · ` : s.canoeOk ? `<span class="m">on the beach${s.sailKnown ? (s.sailUp ? ', sail furled' : ', no sail') : ''}</span> · ` : `<span class="bad">${s.canoeDug != null ? `being hollowed, ${s.canoeDug}%` : 'none, waiting for timber'}</span> · `}<span class="m">${s.canoeYear.toLocaleString()} fish this year${s.farYear ? ` (${s.farYear.toLocaleString()} from the far ground)` : ''} · ${s.canoeTrips} ${s.canoeTrips === 1 ? 'trip' : 'trips'}${s.farTrips ? `, ${s.farTrips} by the bold to the far ground` : ''}${s.farLeft != null ? ` · far ground ${s.farRest != null ? `<span class="fest">left to rest, ${s.farLeft} fish</span>` : s.farLeft < 12 ? 'fished down' : s.farLeft < 49 ? 'thin' : s.farLeft < 98 ? 'fair' : 'thick'}` : ''}${s.sailYear ? ` · ${s.sailYear} under sail this year, +${s.sailFishYear} fish` : ''}${s.canoeLost ? ` · ${s.canoeLost} ${s.canoeLost === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
     ...(s.squalls ? [['squall', 'Squalls', `${s.squall ? `<span class="bad">${esc(s.squall)} ${s.squallSwim ? 'is in the water' : 'is caught out in a squall'} · ${s.squallWatch} on the beach</span> · ` : ''}<span class="m">${s.squalls} ${s.squalls === 1 ? 'squall' : 'squalls'} · ${s.squallIn} came in through it · ${s.squallSwam} swam ashore${s.squallDrowned ? ` · ${s.squallDrowned} drowned` : ''}${s.squallBoats ? ` · ${s.squallBoats} ${s.squallBoats === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
     ...(s.sealsCame ? [['seal', 'Seals', `${s.sealer ? `<span class="fest">${esc(s.sealer)} creeping up on them with a club</span> · ` : ''}${s.seals}${s.sealPups ? ` <span class="m">(${s.sealPups} white ${s.sealPups === 1 ? 'pup' : 'pups'})</span>` : ''} <span class="m">· ${s.sealFishYear.toLocaleString()} deep-water fish eaten this year · ${s.sealing ? `${s.sealsTaken} taken${s.sealBites ? ` · ${s.sealBites} ${s.sealBites === 1 ? 'bite' : 'bites'}` : ''} · ${s.sealFloat ? `a sealskin float in the dugout${s.floatSaves ? ` (${s.floatSaves} kept afloat)` : ''}` : 'no float in the dugout'}` : 'nobody has gone after them yet'}</span>`]] : []),
     ...(s.horn ? [['horn', 'Horn', `<span class="m">${esc(s.horn)} blows it at the hearth${s.hornFound ? ` · ${s.hornFound} lost ${s.hornFound === 1 ? 'one' : 'ones'} walked home to it` : ''}</span>`]] : []),
