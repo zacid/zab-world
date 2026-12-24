@@ -1457,3 +1457,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Still open from the ague: ditch the fields nearest the houses first, and stop building houses within reach of flat wet ground.
 - Log check (scripts/_dupes.mjs [years] counts repeated log lines on the live world): ~250 lines a year, mostly weather; fog, storm calls and
   hard frost lead. Nothing else is spammy now that the spurred-grain line waits for the last spurred field.
+  (It still repeated in the live Y40 as new spurred sheaves came in after the heap emptied; v143 tells it once a year, w.ergot pe.)
+- Mast litters for the wild boars are done (SIM_VERSION 143; w.fauna ms/my/mn/mk; mastRoll/mastLitter, MAST_LITTER/MAST_PIGLETS/MAST_OVER/MAST_RAID
+  in sim.js; yearly `boarLitter`; probe scripts/_mastboar.mjs [years]). The hunters keep the herd at HUNT_KEEP, so a mast litter is gone within
+  a year or two; the raids the summer after are the visible part. Answers it invites:
+  - Hunters who read the acorns: after a mast autumn they go out for the young boars in spring, before the grain is up.
+  - More boars near the sty in a mast year: more chances for a wild boar to get at the sows (PIG_BOAR_*), more boar-blooded litters.
+  - Wolves following the boar litters: a fat spring for the pack, more cubs the year after a mast.
+  - A boar sprite with striped piglets trotting behind it at the forest edge in the spring after a mast.

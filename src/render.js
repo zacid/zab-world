@@ -4162,7 +4162,7 @@ function yearText(h, now) {
       n(h.rusted, 'field spotted with rust', 'fields spotted with rust') + of(h.rusted, n(h.rogued, 'pulled clean', 'pulled clean')),
       n(h.mucked, 'field mucked', 'fields mucked') + of(h.mucked, g(h.muckGrain, 'more grain')), n(h.weed, 'basket of storm weed carried up', 'baskets of storm weed carried up'),
       n(h.rested, 'field rested under clover', 'fields rested under clover'), g(h.ashGrain, 'more grain off the ash'),
-      n(h.raids, 'boar raid', 'boar raids') + of(h.raids, n(h.gapRaids, 'through gappy hedges', 'through gappy hedges')), n(h.gappy, 'hedge gone gappy', 'hedges gone gappy'), n(h.hedgesNew, 'hedge planted', 'hedges planted'), n(h.laid, 'old hedge laid', 'old hedges laid'),
+      n(h.boarLitter, 'piglet farrowed in the woods after the mast', 'piglets farrowed in the woods after the mast'), n(h.raids, 'boar raid', 'boar raids') + of(h.raids, n(h.gapRaids, 'through gappy hedges', 'through gappy hedges')), n(h.gappy, 'hedge gone gappy', 'hedges gone gappy'), n(h.hedgesNew, 'hedge planted', 'hedges planted'), n(h.laid, 'old hedge laid', 'old hedges laid'),
       g(h.rooks, 'grain to rooks') + of(h.rooks, n(h.scared, 'flock driven off', 'flocks driven off')), n(h.robbed, 'rook nest robbed', 'rook nests robbed'), h.rats >= 50 && `${h.rats.toLocaleString()} grain eaten by rats`,
     ]],
     ['beasts', [

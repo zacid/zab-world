@@ -778,5 +778,10 @@
   "at": "2026-12-24T02:28:04.577Z",
   "title": "Smoke the midges out of doorways near stale water",
   "body": "- Refine, SIM_VERSION 142 (w.ague gains sm/snm/sn/sy/st/sty/on; AGUE_SMOKE/AGUE_STRAW/AGUE_SHORT and agueSmokeLearn in sim.js, agueSmoking exported). No new tech\n- When the ague comes back a second time, the healer sees the midges keep off smoke; from then on every house with stale water in reach burns damp straw in its doorway on midge evenings (0.3 firewood each), and only 35% of bites get through\n- Shows on the map as a smouldering pot on the doorstep with low smoke at dusk, in the Sickness row and the year's History line\n- Fix: \"the last of the spurred grain has been picked over\" no longer repeats each time the heap empties mid-harvest\n- Live probe: learned in Y40 (two bouts that summer); ~17 bites kept off in 15 years, ~25 firewood a year"
+ },
+ {
+  "at": "2026-12-24T02:57:05.282Z",
+  "title": "Let a mast year in the oaks breed big wild boar litters",
+  "body": "- Refine, SIM_VERSION 143 (w.fauna ms/my/mn/mk; MAST_LITTER/MAST_PIGLETS/MAST_OVER/MAST_RAID, mastRoll/mastLitter in sim.js). No new tech.\n- The acorn crop is now rolled in the woods each autumn and the sty reads it. After a mast autumn the wild sows farrow 2-3 piglets, past the usual cap, and boar raids that summer are 1.5x as likely; after a poor one fewer sows farrow and the herd thins faster in winter.\n- History shows `boarLitter`. Live probe: about one mast litter every 6-7 years; raids go from 0-2 to 5-7 that summer until the hunters bring the herd back down.\n- Fix: \"The last of the spurred grain has been picked over\" was told up to 4 times a spring; it is now told once a year (w.ergot pe)."
  }
 ]
