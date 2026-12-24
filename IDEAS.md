@@ -1438,4 +1438,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Relapses: an old ague that comes back in a later summer without new bites, so some islanders carry it for years (a byname, "the Shaker").
   - Ducks or frogs on the standing water eating the larvae; a heron on the flooded fields (show only).
   - Farmers who work the wet fields could be bitten too, not only those who sleep near them.
+- Pannage is done (SIM_VERSION 141; w.pigs pl/pnm/ph/pt/ms/pdy/pd/ypd/pg/px/ypx; MAST_* and mastSite/mastHerd/mastDay/mastLearn/mastTask/
+  mastDone in sim.js, mastOut exported; task 'oaks' given in idleTask to the swineherd; summary pigPanKnown/pigPanOut/pigMast/pigPanDays/
+  pigPanLost/pigPanHerd; yearly `pannage`, `mast`, `pigWoods`; probe scripts/_panprobe.mjs [years]). The stand uses rookTree (wood >= 8),
+  so it can be the rookery stand. Live: learned Y40, 28-64 days out a year, +5-15 fatness at the killing day. Answers it invites:
+  - Woodcutters sparing the pannage stand (and the rookery) once the village knows what the oaks give; felling it moves the pigs farther out.
+  - A mast year could feed the wild boars too: more piglets in the woods next spring, more raids on the fields the summer after.
+  - Gathering acorns into sacks in a mast year for the pigs in winter, or for people in a famine (leached acorn meal).
+  - A dog sent out with the swineherd could turn the wolves, as the herd dog does for the goats.
+  - The swineherd could earn a byname after many autumns, or a child could get lost in the woods following a stray pig.
 
