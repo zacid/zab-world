@@ -813,5 +813,10 @@
   "at": "2026-12-24T16:32:57.369Z",
   "title": "Show the wind on a vane by the hearth and on torn roofs",
   "body": "- Refine, render only apart from one value: a storm-torn roof now keeps the gale's direction (b.dmg 2..5 instead of 1; fire damage and older roofs stay 1). No new tech, no shape change\n- A hazel pole by the hearth flies a streamer (hide, or goat-hair cloth once there is a loom) down the wind of the day: long and snapping in a gale, drooping in a breeze, hanging straight in fog\n- Hover the vane: wind strength and where it comes from, which way smoke and sparks go, roofs down and the gale that took them, roofs kept in the lee\n- A roof torn by a storm leaves wisps of thatch strewn 1-3 tiles downwind of the walls, and its tooltip names the gale (\"roof torn off by a west gale\")\n- Watch: the next storm that takes a roof on Hais should leave the straw on its lee side, matching the vane that day"
+ },
+ {
+  "at": "2026-12-24T17:06:52.681Z",
+  "title": "Let the old mind the little ones by the house door",
+  "body": "- Refine, SIM_VERSION 149 (w.mind {on [[minder, house]], n, y, nm, at}; MIND_AGE 58, mindDay/mindWork/mindTask in sim.js; mindingOf/mindedBy exported; yearly `minded`). No new tech.\n- Each morning every house with children aged 1-4 gets one minder: its own eldest past 58, else a grandparent from another house, if they hold no post (healer, potter, herder...). Minders under 65 skip their trade for it, but not at harvest.\n- The minder sits on a stool by the door (new sprite, follow card \"minding X and Y by the door\"), the small ones play round them, and a minded child under 6 meets half the everyday risk.\n- Live world: Emys starts it in Y40; usually 1-3 minders a day, more as the founders' children pass 58. Watch the yearly `minded` count and the deaths under 6."
  }
 ]

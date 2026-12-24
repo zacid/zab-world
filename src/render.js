@@ -40,7 +40,7 @@ function snowRank(x, y) {
 }
 function snowAt(cover, x, y) { return cover >= 1 || (cover > 0 && snowRank(x, y) < cover); }
 function tilePal(season, cover, x, y) { return snowAt(cover, x, y) ? PAL[3] : season === 3 ? BARE : PAL[season]; }
-const ROLE = { harvest: '#f2cd4c', plant: '#f2cd4c', clear: '#f2cd4c', chop: '#e07b45', build: '#5fb4f0', forage: '#c08ae8', fish: '#5fd0c8', icefish: '#5fd0c8', paddle: '#5fd0c8', dig: '#5fb4f0', hunt: '#d0574a', haul: '#d0574a', seal: '#d0574a', fest: '#e889b8', race: '#f0f0a0', mourn: '#7f86a8', idle: '#d9d9d9', gather: '#d9d9d9', tend: '#8fcf7e', herb: '#8fcf7e', herd: '#e3d6b0', horn: '#e9dcc0', tale: '#c9a77a', rogue: '#e08a2c', muck: '#f2cd4c', cheese: '#e3d6b0', shore: '#5fd0c8', honey: '#f2b52c', clay: '#c08a5a', shape: '#c08a5a', fire: '#c08a5a', blaze: '#ff8a3c', stone: '#b9b4aa', weave: '#c9bfa8', brew: '#d9a650', learn: '#c9a77a', vigil: '#b9b4aa' };
+const ROLE = { harvest: '#f2cd4c', plant: '#f2cd4c', clear: '#f2cd4c', chop: '#e07b45', build: '#5fb4f0', forage: '#c08ae8', fish: '#5fd0c8', icefish: '#5fd0c8', paddle: '#5fd0c8', dig: '#5fb4f0', hunt: '#d0574a', haul: '#d0574a', seal: '#d0574a', fest: '#e889b8', race: '#f0f0a0', mourn: '#7f86a8', idle: '#d9d9d9', gather: '#d9d9d9', tend: '#8fcf7e', herb: '#8fcf7e', herd: '#e3d6b0', horn: '#e9dcc0', tale: '#c9a77a', rogue: '#e08a2c', muck: '#f2cd4c', cheese: '#e3d6b0', shore: '#5fd0c8', honey: '#f2b52c', clay: '#c08a5a', shape: '#c08a5a', fire: '#c08a5a', blaze: '#ff8a3c', stone: '#b9b4aa', weave: '#c9bfa8', brew: '#d9a650', learn: '#c9a77a', vigil: '#b9b4aa', mind: '#d9c9a8' };
 const FX = { food: '#f2cd4c', wood: '#e07b45', build: '#5fb4f0', fish: '#5fd0c8', meat: '#e8796b', muted: '#9aa', sick: '#b7c98a', herb: '#8fcf7e', pot: '#d08a5a' };
 // the kiln: a dome of turf and clay, the stoking mouth at the front; jars drying beside it
 const KILN = ['..kkkk..', '.kKKKKk.', 'kKKKKKKk', 'kKKKKKKk', 'kKKmmKKk', 'kKmmmmKk', 'kkmmmmkk', '........'];
@@ -120,6 +120,7 @@ function moveCam(target) {
   applyView();
 }
 // what they are at, and whether it is their own trade's work or a hand lent to another's
+const MIND_STOOL = '#6e4c2e'; // the minder's stool by the door
 function doing(p) {
   const text = doingNow(p), t = p.task, k = t && S.JOB_OF[t.k];
   if (!k || !p.tr || p.asleep || p.sick || t.eve) return text;
@@ -146,6 +147,12 @@ function doingNow(p) {
   if (w.heal && w.heal.mw && a < 1 && S.newborn(w, p)) return `a newborn, ${Math.floor((w.t - p.born) / S.TICKS_PER_DAY)} days old${p.mw != null && p.mw >= S.clock(w.t).day ? `; ${w.heal.nm} has looked in today` : ''}`;
   if (p.hurt && p.cw && w.t - p.cw < S.TICKS_PER_DAY * 20) return 'warming through by the fire after the wreck';
   if (!p.task && w.cough && w.cough.nu.includes(p.id)) return 'sitting up with a coughing child';
+  if (p.task && p.task.k === 'mind') { // an old one at a door, keeping the small ones of that house
+    const hid = S.mindingOf(w, p), kids = hid == null ? [] : w.people.filter((q) => q.home === hid && S.ageY(w, q) < 5);
+    const own = kids.some((q) => [q.mother, q.father].some((id) => { const pa = w.people.find((o) => o.id === id); return pa && (pa.mother === p.id || pa.father === p.id); }));
+    const nm = kids.length === 1 ? kids[0].name : kids.length === 2 ? `${kids[0].name} and ${kids[1].name}` : kids.length ? `${kids[0].name} and ${kids.length - 1} other little ones` : 'the little ones';
+    return `minding ${nm} by the door${own ? ', the grandchildren' : ''}`;
+  }
   if (p.task && p.task.k === 'mourn') {
     const g = w.yard && p.mourn && w.graves.find((o) => o.s === p.mourn[1]);
     return g ? `mourning at ${g.n}'s grave` : 'mourning at a graveside';
@@ -2592,6 +2599,13 @@ function frame() {
     if (p.task && p.task.k === 'tale' && !moving && !telling) { // sat on the ground facing the fire, knees drawn up
       const y0 = Y + (age < 14 ? 2 : 1);
       px(sc, X + 1, y0, '#f1c9a5'); px(sc, X, y0 + 1, col, 3, 1); px(sc, X, y0 + 2, '#5a4a3a', 3, 1);
+      shown.push({ p, x, y });
+      continue;
+    }
+    if (p.task && p.task.k === 'mind' && !moving) { // sat on a stool by the door, hands busy with a bit of work; now and then a look round for the little ones
+      const look = Math.floor(now / 1900 + p.id * 3) % 4 === 0 ? (p.id & 1 ? -1 : 1) : 0, hand = Math.floor(now / 700 + p.id) % 2;
+      px(sc, X + 1 + look, Y + 1, '#f1c9a5'); px(sc, X, Y + 2, col, 3, 1); px(sc, X + (hand ? 0 : 2), Y + 2, '#f1c9a5');
+      px(sc, X - 1, Y + 3, MIND_STOOL, 5, 1); px(sc, X - 1, Y + 4, MIND_STOOL); px(sc, X + 3, Y + 4, MIND_STOOL);
       shown.push({ p, x, y });
       continue;
     }

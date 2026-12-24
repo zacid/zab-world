@@ -1512,3 +1512,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Sky lore could read the vane: a wind backing round to the south-west at dusk is the sign the reader already names for frost and rain.
   - The vane itself could blow down in a big gale (lying in the ring until someone stands it up), or be dyed once there are dyes.
   - Straw from torn roofs could be raked up for the muck heap or the pigs' bedding instead of only lying there until the roof is mended.
+- Minding is done (SIM_VERSION 149; w.mind {on [[minder id, house id]], n, y, nm, at}; MIND_* and mindPost/mindDay/mindWork/mindTask in sim.js,
+  mindingOf/mindedBy exported; task 'mind' (no key); yearly `minded`; stool sprite and card text in render.js; probe scripts/_mindprobe.mjs
+  [years] [seed|live]). One minder per house a day; on the live world it is 1-3 a day because few islanders are past 58 yet. Answers it invites:
+  - A minder could keep the little ones of two neighbouring houses at once (one door, more children) once the old are few and the young many.
+  - Teaching at the door: a minded child of 5-6 picks up a first skill from the minder's old trade (p.sk starts above zero).
+  - A minder who nods off on a warm afternoon: the one day a child slips off to the pool (a search, or a near miss in the chronicle).
+  - Stories at the door in the day, not only on the longest night: the minder's tales could seed the children's later bynames or fears (p.tm).
+  - Mothers freed by a minder could go back to the work sooner after a birth; now nothing keeps a mother home, so there is no gain to show yet.
