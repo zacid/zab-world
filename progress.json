@@ -833,5 +833,10 @@
   "at": "2026-12-24T21:28:05.759Z",
   "title": "Spear the young boars in the spring after a mast year",
   "body": "- Refine, SIM_VERSION 152 (w.fauna yb/ml/mnm/mh/mq; MAST_LEARN_RAIDS/MAST_YOUNG_*, mastYoung/mastHunt/mastHunter/mastHuntLearn in sim.js, mastYoungIds exported; yearly `youngBoars`). No new tech. Links the mast, the hunt and the boar raids\n- The young of a mast litter are now tracked, and the extra raids of a mast summer (x1.5) last only while some of them are alive\n- After the first mast summer with 2+ raids, the best hunter says they went too late. From then on, in a spring after a mast, the hunters go to the wallow every 3 days (not 6), go for the young first, and take them more easily (odds x1.4, gorings x0.5)\n- On screen: the young boars are drawn smaller with pale stripes on night raids, the tooltip says \"Young boar\", the Wilds row counts them and shows when the spears are out\n- Live probe (20 years): first mast litter Y42, learned that autumn; the later mast springs (Y43, Y45, Y52) took all 7 young, with 0-2 raids those summers instead of 5-7"
+ },
+ {
+  "at": "2026-12-24T22:02:06.656Z",
+  "title": "Let minded children pick up the minder's trade",
+  "body": "- Refine, SIM_VERSION 153 (w.mind gains tg {child id: [minder id, name, trade, days, skill]} and tn; DOOR_DAYS/DOOR_PULL/DOOR_SK_MAX/DOOR_TALE, doorDay/doorOf in sim.js). No new tech\n- Each day at a minder's door counts toward the minder's trade. A child kept 200+ days mostly by one old islander leans that way at 14: after a parent's trade, before a housemate's. They start in it with up to 12 skill, depending on how skilled the minder was\n- The first child to do this writes a chronicle entry. Later ones get a log line. The villager card shows \"hears the farmer's work at Emys's door (N days)\"\n- Test seeds: the first door trade comes in Y50-Y69. On the live world the oldest qualifying children reach 14 around Y52, so expect the first entry in about 11 days. Summary gains doorKids/doorTaught"
  }
 ]

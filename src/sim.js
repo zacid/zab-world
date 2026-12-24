@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 152;
+export const SIM_VERSION = 153;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -10149,13 +10149,13 @@ function takeTrade(w, p, first) {
   const { have, want } = jobCounts(w), a = ageY(w, p);
   const par = [p.sex === 'f' ? p.mother : p.father, p.sex === 'f' ? p.father : p.mother].map((id) => (id != null ? aliveId(w, id) : null)).filter((q) => q && jobOf(w, q));
   const mates = p.home != null ? w.people.filter((q) => q !== p && q.home === p.home && !par.includes(q) && jobOf(w, q) && ageY(w, q) >= 18) : [];
-  const dd = p.dd || {};
+  const dd = p.dd || {}, dr = first ? null : doorOf(w, p);
   let best = null, bs = -1e9, why = 'short', by = null;
   for (const k of JOB_KEYS) {
     if (!want[k]) continue;
     let s = want[k] - have[k] + rnd(w) * 0.9, wy = 'short', wb = null;
     const pq = par.find((q) => q.tr === k), mq = mates.find((q) => q.tr === k);
-    if (pq) { s += 1.2; wy = 'kin'; wb = pq; } else if (mq) { s += 0.6; wy = 'mate'; wb = mq; }
+    if (pq) { s += 1.2; wy = 'kin'; wb = pq; } else if (dr && dr.k === k) { s += DOOR_PULL; wy = 'door'; } else if (mq) { s += 0.6; wy = 'mate'; wb = mq; }
     if (first) { // already grown: the work they are known for
       if ((k === 'fish' && dd.f >= 300) || (k === 'farm' && dd.g >= 3000) || (k === 'build' && dd.h >= 3) || (k === 'hunt' && (dd.w || 0) + (dd.b || 0) + (dd.d || 0) >= 2)) { s += 1.5; wy = 'known'; }
     }
@@ -10163,12 +10163,24 @@ function takeTrade(w, p, first) {
   }
   if (!best) return null;
   p.tr = best; p.ty = clock(w.t).year;
-  const sk = first ? Math.min(55, Math.max(JOB_START, (a - 14) * 2.5) + (why === 'known' ? 10 : 0)) : why === 'kin' ? JOB_KIN : JOB_START;
+  const sk = first ? Math.min(55, Math.max(JOB_START, (a - 14) * 2.5) + (why === 'known' ? 10 : 0)) : why === 'kin' ? JOB_KIN
+    : why === 'door' ? Math.max(JOB_START, Math.min(DOOR_SK_MAX, Math.round(dr.sk / 8))) : JOB_START;
   (p.sk || (p.sk = {}))[best] = Math.max(skillOf(p, best), Math.round(sk * 100) / 100);
   if (by) (p.skb || (p.skb = {}))[best] = by.name;
+  else if (why === 'door') (p.skb || (p.skb = {}))[best] = dr.nm;
+  if (w.mind && w.mind.tg && w.mind.tg[p.id]) delete w.mind.tg[p.id];
   w.jobs.n++;
   if (first) return best;
   const J = JOBS[best], par1 = by && (by.id === p.mother || by.id === p.father) ? (by.sex === 'f' ? 'mother' : 'father') : null;
+  if (why === 'door') {
+    const M = w.mind, gone = !aliveId(w, dr.id), yrs = Math.max(2, Math.round(dr.d / (DAYS_PER_SEASON * 4) + 0.4));
+    M.tn = (M.tn || 0) + 1;
+    if (M.tn === 1) milestone(w, `${p.name} is grown, and goes ${J.into}. Neither of ${poss(p)} parents works it. But for ${yrs} years, when ${pron(p)} was small, ${pron(p)} sat out the days at ${dr.nm}'s door while ${dr.nm} talked, ` +
+      `about ${DOOR_TALE[best]}, over and over, and ${p.name} has not forgotten a word of it. ${gone ? `${dr.nm} is in the burying ground now, and the ${J.many} say ${p.name} has ${dr.nm}'s way with it.` : `${dr.nm} comes out to watch on the first day, and nods.`} ` +
+      `From now on the little ones of ${w.name} take something from the door they were kept at.`);
+    else log(w, `${p.name} goes ${J.into}, the way old ${dr.nm} told it at the door when ${pron(p)} was small: ${DOOR_TALE[best]}. From now on ${pron(p)} is a ${J.who}.`, 'info');
+    return best;
+  }
   const text = why === 'kin' ? `${p.name} follows ${poss(p)} ${par1} ${J.into}. From now on ${pron(p)} is a ${J.who}, like ${by.name}.`
     : why === 'mate' ? `${p.name} goes ${J.into} with ${by.name}, who shares ${poss(p)} roof, and takes up the ${J.who}'s work.`
     : p.fi || p.cw ? `${p.name}, who came over the sea, is given a trade: ${w.name} is short of ${J.many}, and ${pron(p)} goes ${J.into}.`
@@ -13594,11 +13606,48 @@ function mindDay(w, c) {
   if (!w.mind) {
     const e = aliveId(w, on[0][0]), kids = little.get(on[0][1]), k = kids[0], his = poss(e), he = pron(e);
     const gran = k.mother != null && w.people.some((q) => q.id === k.mother && (q.mother === e.id || q.father === e.id)) || k.father != null && w.people.some((q) => q.id === k.father && (q.mother === e.id || q.father === e.id));
-    w.mind = { on, n: 0, y: 0, nm: e.name, at: w.t };
+    w.mind = { on, n: 0, y: 0, nm: e.name, at: w.t, tg: {}, tn: 0 };
     milestone(w, `${e.name} is ${Math.floor(ageY(w, e))} now, and ${his} back will not bend to the rows all day. While the others go out to the work, ${he} stays by the door with ${k.name}${kids.length > 1 ? ` and the other little ${kids.length > 2 ? 'ones' : 'one'}` : ''}, ${gran ? `${his} ${k.sex === 'f' ? 'granddaughter' : 'grandson'}` : `${kids.length > 1 ? 'the small ones' : k.sex === 'f' ? 'the girl' : 'the boy'} of the house`}, and keeps ${kids.length > 1 ? 'them' : k.sex === 'f' ? 'her' : 'him'} out of the pool and away from the fire. From then on the old of ${w.name} mind the little ones, and the mothers and fathers can go out to the fields.`);
   }
   w.mind.on = on;
   w.mind.n += on.length; w.mind.y += on.length;
+  doorDay(w, c, on, little);
+}
+// ---------- the trade learned at the door ----------
+// A minder talks while the little ones play: of the rows, the axe, the boats. Each day at a minder's door counts towards
+// the minder's own trade; a child kept mostly by one old islander for DOOR_DAYS days or more leans that way at 14, after
+// a parent's trade and before a housemate's, and starts in it with what the minder knew (up to DOOR_SK_MAX).
+// w.mind.tg { child id: [minder id, minder name, trade, days, minder skill] }, tn children who took the trade so far.
+export const DOOR_DAYS = 200;   // a little over two years of most days at one door
+const DOOR_PULL = 0.9;          // the pull towards it when the trade is picked (a parent's is 1.2, a housemate's 0.6)
+const DOOR_SK_MAX = 12;         // the most a child carries from the door into the trade
+export const DOOR_TALE = {
+  farm: 'what the soil says when you close your fist on it in spring',
+  wood: 'which way a tree means to fall before the axe is in it',
+  build: 'how a roof is pegged so the wind cannot get under it',
+  fish: 'where the fish lie in the cold and where they rise at dusk',
+  hunt: 'how a boar is followed through the bracken without it smelling you',
+  herd: 'how a sick goat holds its head before anyone else can tell',
+};
+function doorDay(w, c, on, little) {
+  const M = w.mind, tg = M.tg;
+  for (const m of on) {
+    const e = aliveId(w, m[0]), k = e && e.tr;
+    if (!k || !JOBS[k]) continue;
+    const sk = Math.round(skillOf(e, k));
+    for (const q of little.get(m[1])) {
+      const g = tg[q.id];
+      if (!g) tg[q.id] = [e.id, e.name, k, 1, sk];
+      else if (g[0] === e.id) { g[3]++; g[4] = sk; }
+      else if (--g[3] <= 0) tg[q.id] = [e.id, e.name, k, 1, sk]; // another old one has them now, most days
+    }
+  }
+  if (c.doy === 1) for (const id of Object.keys(tg)) { const q = aliveId(w, +id); if (!q || q.tr) delete tg[id]; } // the dead and the grown
+}
+// the trade a child heard most of at a minder's door, once it counts: { nm, k, d, sk } or null
+export function doorOf(w, p, min = DOOR_DAYS) {
+  const g = w.mind && w.mind.tg && w.mind.tg[p.id];
+  return g && g[3] >= min ? { id: g[0], nm: g[1], k: g[2], d: g[3], sk: g[4] } : null;
 }
 const minderOf = (w, p) => { const M = w.mind; if (!M) return null; for (const m of M.on) if (m[0] === p.id) return m; return null; };
 const mindedHouse = (w, hid) => { const M = w.mind; if (!M || hid == null) return null; for (const m of M.on) if (m[1] === hid) return m; return null; };
@@ -16128,6 +16177,10 @@ const MIGRATIONS = {
     const F = w.fauna;
     if (F) for (const [k, v] of Object.entries(MAST_WOODS())) if (F[k] === undefined) F[k] = v;
   },
+  // v152 -> v153: the little ones pick up the minder's trade at the door (w.mind tg, tn). Counting starts today.
+  152: (w) => {
+    if (w.mind && w.mind.tg === undefined) { w.mind.tg = {}; w.mind.tn = 0; }
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -16182,6 +16235,7 @@ export function summary(w) {
       soakedNow: w.hf.cur ? w.hf.cur.wt.map((q) => q[0]) : [] } : null,
     leeKept: leeKept(w),
     minders: w.mind ? w.mind.on.length : 0, mindedAll: w.mind ? w.mind.n : 0, mindFirst: w.mind ? w.mind.nm : null,
+    doorKids: w.mind && w.mind.tg ? Object.keys(w.mind.tg).length : 0, doorTaught: w.mind && w.mind.tg ? w.mind.tn : 0,
     wolves: (w.beasts || []).filter((b) => b.k === 'wolf').length, boars: (w.beasts || []).filter((b) => b.k === 'boar').length,
     boarsYoung: w.fauna ? mastYoung(w, w.fauna) : 0, mastHuntKnown: !!(w.fauna && w.fauna.ml), mastHunting: !!(w.fauna && mastHunt(w, w.fauna, clock(w.t))), youngBoarsTaken: w.fauna ? w.fauna.mh || 0 : 0,
     afraid: !!(w.fauna && w.fauna.fear > w.t), hurt: w.people.filter((p) => p.hurt).length,

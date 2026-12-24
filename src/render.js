@@ -348,6 +348,11 @@ function drawWho() {
     const sk = Math.floor(tr.sk), by = p.skb && p.skb[tr.k];
     kin.push(['trade', `${tr.who}, ${S.skillWord(sk)} <span class="m">(${sk}) · since year ${p.ty}${by ? ` · went into it with ${esc(by)}` : ''}${a >= 65 ? ' · too old for the work now' : ''}</span>`]);
   }
+  const dr = !p.tr && a < 14 && S.doorOf(w, p, 30);
+  if (dr && S.JOBS[dr.k]) { // a little one picking up the minder's trade at the door
+    const yet = dr.d >= S.DOOR_DAYS;
+    kin.push(['door', `${yet ? 'has heard' : 'hears'} the ${S.JOBS[dr.k].who}'s work at ${esc(dr.nm)}'s door <span class="m">(${dr.d} days${yet ? ' · will lean that way at 14' : ''})</span>`]);
+  }
   for (const k of Object.keys(S.JOBS)) { const sk = Math.floor(S.skillOf(p, k)); if (k !== p.tr && sk >= 15) kin.push(['knows', `the ${S.JOBS[k].who}'s work, ${S.skillWord(sk)} <span class="m">(${sk})</span>`]); }
   const ht = p.home != null && S.houseTrade(w, w.buildings.find((b) => b.id === p.home));
   if (ht) kin.push(['lives in', `the ${ht.now ? '' : 'old '}${ht.n >= 2 ? ht.T.house + "'" : ht.T.who + "'s"} house`]);

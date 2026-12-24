@@ -1547,3 +1547,8 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A young boar caught alive instead of speared could go into the sty (more boar-blooded pigs), or be kept as a pet by the children.
   - Wolves following the boar litters: a fat spring for the pack, more cubs the year after a mast.
   - Spring hunts take the hunters off the sowing; a hard spring with a mast litter could leave fields unsown.
+- The trade learned at the door is done (SIM_VERSION 153; w.mind tg/tn; DOOR_* and doorDay/doorOf in sim.js; card row 'door' in render.js).
+  A child kept 200+ days by one minder leans to the minder's trade at 14 (pull 0.9, between kin 1.2 and housemate 0.6). Answers it invites:
+  - A minder with no trade (an old craft master, the old healer) could pass on the craft or the herbs instead: the next potter or herb-woman chosen from the door.
+  - The minder's fears and tales (p.tm, the fog, the wolves) could pass to the children the same way, not only the trade.
+  - A child who takes the door trade could be named after the minder in the chronicle ("Lobrika, who was Hamor's at the door") when they earn a byname.
