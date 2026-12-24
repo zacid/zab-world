@@ -1448,3 +1448,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A dog sent out with the swineherd could turn the wolves, as the herd dog does for the goats.
   - The swineherd could earn a byname after many autumns, or a child could get lost in the woods following a stray pig.
 
+- Doorway smudges are done (SIM_VERSION 142; w.ague sm/snm/sn/sy/st/sty/on; agueSmokeLearn in sim.js, AGUE_SMOKE/AGUE_STRAW/AGUE_SHORT; agueSmoking
+  exported; door pots in frame() in render.js; summary agueSmoke/agueSmokeKnown/agueTurned; yearly agueSmoke/agueTurned; probe scripts/_doorsmoke.mjs
+  [years] [seed]). The ague is mild on Hais (~1 case a year after Y41), so the smoke saves little; it matters more if the wet years come back. Answers it invites:
+  - A house that smokes its door every evening could catch the thatch in a dry, windy spell (ties to the yard fire and the wildfire).
+  - Smoke that drives the midges onto the next house along: unsmoked houses just outside reach could take more bites.
+  - Bog myrtle or tansy from the healer burnt with the straw (a stronger smoke, a herb the healer must gather).
+  - Still open from the ague: ditch the fields nearest the houses first, and stop building houses within reach of flat wet ground.
+- Log check (scripts/_dupes.mjs [years] counts repeated log lines on the live world): ~250 lines a year, mostly weather; fog, storm calls and
+  hard frost lead. Nothing else is spammy now that the spurred-grain line waits for the last spurred field.
