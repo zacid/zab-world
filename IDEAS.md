@@ -1419,4 +1419,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Smoked or salted winter catch in jars, now that the island has salt and a catch in the hungriest months.
   - Wolves walking out on the ice at dusk to a lone fisher; the horn or a dog would matter there.
   - The person who went through could turn timid near water (p.tm), like the sliding children.
+- Ringed snouts are done (SIM_VERSION 139; w.pigs rl/rnm/ru/rn/yrn/rh/yrh; RING_* and ringLearn/ringRound/ringer in sim.js; summary pigRingKnown/
+  pigRinged/pigRingHeld*; yearly `ringed`, `ringHeld`; ringC in drawPigs; probes scripts/_ringprobe.mjs [years], scripts/_ringbase.mjs [years]
+  compares HEAD vs working copy on the live world). Break-outs fall ~8x, pork ~14%. Answers it invites:
+  - Ringed pigs cannot clear ground: pigs turned onto a resting field or new clearing to root it over (unringed tame ones only) would make
+    the choice of which pigs to ring matter.
+  - Culling the wild blood is still open: with break-outs answered, the elders might keep back tame gilts and let the line go tame again.
+  - Pannage under the oaks in autumn: ringed pigs can still pick up acorns, so a swineherd child could take them into the woods.
+  - A pig that tears its ring out twice could be marked for the killing day first (a small story on the follow card).
 

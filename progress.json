@@ -758,5 +758,10 @@
   "at": "2026-12-23T23:54:08.102Z",
   "title": "Let fishers cut holes and fish through the shore ice",
   "body": "- Develop, SIM_VERSION 138 (w.ice gains fl/fnm/fh/fg/fy/fk/fsy; ICEFISH_* and learnIceFish/iceFishTask/iceFishDone in sim.js; new tech `icefish`; task 'icefish' keys ih<tile>)\n- Learned a few days into the second freeze: while the shallows are iced, fish() sends idle adults and fishers to up to 4 holes below the village; 1-3 fish a sitting (+skill)\n- Ice that has begun to rot can give way under a fisher (3% a sitting, once a winter, laid up 4 days); after the first time nobody fishes on rotting ice\n- Shown on the map (a hunched fisher on a hide by a black hole, line jigging), on the Shallows row and in History (`iceFish`)\n- Live probe: learned in the Y42 winter, ~15-55 fish a winter; small food, mostly something to watch in the cold months"
+ },
+ {
+  "at": "2026-12-24T00:32:34.408Z",
+  "title": "Ring the snouts of boar-blooded pigs to stop break-outs",
+  "body": "- Refine, SIM_VERSION 139 (w.pigs gains rl/rnm/ru/rn/yrn/rh/yrh; RING_* and ringLearn/ringRound/ringer in sim.js). No new tech\n- After 8 wild break-outs the herder (or the eldest) rings every boar-blooded pig with a twist of withy. A ringed pig breaks out at a fifth of the old rate, and when it does it has torn its ring out. Rings wear through and new litters are born bare, so the sty is checked weekly\n- Cost: a ringed pig roots 35% less of its own food. Live 10-year probe: break-outs 122 -> 15, pork 9.5k -> 8.2k\n- Visible: a pale ring pixel on ringed snouts, \"all ringed\" in the Goats row, ring counts in the sty tooltip, yearly `ringed`/`ringHeld`\n- Watch: Hais has 45 wild break-outs already, so the next one in spring should bring the chronicle entry"
  }
 ]
