@@ -1520,3 +1520,14 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A minder who nods off on a warm afternoon: the one day a child slips off to the pool (a search, or a near miss in the chronicle).
   - Stories at the door in the day, not only on the longest night: the minder's tales could seed the children's later bynames or fears (p.tm).
   - Mothers freed by a minder could go back to the work sooner after a birth; now nothing keeps a mother home, so there is no gain to show yet.
+- Roof fires are done, as a problem only (SIM_VERSION 150; w.hf {n, rb, sv, yr/y/yb, sk, sb, cur {at, h, wd, b [[id, hours, hands, fallen]], r, s, g,
+  hands, seen, nm, gn}}; HF_* and hfDay/hfLight/hfHour/hfFall/hfOver/hfFight in sim.js, hfOn() exported; task 'hfire'; drawRoofFire() in render.js;
+  yearly `roofFires`/`roofsBurnt`; probe scripts/_hf.mjs [years]). Live probe: 8 fires in 20 years, 5 roofs lost and 5 saved; test seeds 4-9 a
+  century, the worst taking 4-5 roofs and a granary on a dry winter wind. Granaries catch too (400 grain each). Nobody has an answer yet. Answers it invites:
+  - Fire hooks: a long pole with a hook kept by the hearth to drag burning thatch off before it falls in (fewer roofs lost, HF_FALL up).
+  - A firebreak in the street: after a fire that takes 3+ roofs, new houses go up three tiles apart (HF_REACH stops at 2), or a granary is
+    never built beside a house again.
+  - Clay daub over the smoke hole, or a wicker spark-catcher above the hearth (HF_SPARK down) once the potter's clay is known.
+  - A fire watch on bitter, still winter nights when the hearths are banked high, like the sky reader's storm calls.
+  - Wetting the thatch: the children carry water up from the well and throw it on the downwind roofs (ties in the well and the yard trough).
+  - The burnt-out family is taken in by kin instead of sleeping by the hearth (the fostering code already moves children).

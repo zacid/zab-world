@@ -818,5 +818,10 @@
   "at": "2026-12-24T17:06:52.681Z",
   "title": "Let the old mind the little ones by the house door",
   "body": "- Refine, SIM_VERSION 149 (w.mind {on [[minder, house]], n, y, nm, at}; MIND_AGE 58, mindDay/mindWork/mindTask in sim.js; mindingOf/mindedBy exported; yearly `minded`). No new tech.\n- Each morning every house with children aged 1-4 gets one minder: its own eldest past 58, else a grandparent from another house, if they hold no post (healer, potter, herder...). Minders under 65 skip their trade for it, but not at harvest.\n- The minder sits on a stool by the door (new sprite, follow card \"minding X and Y by the door\"), the small ones play round them, and a minded child under 6 meets half the everyday risk.\n- Live world: Emys starts it in Y40; usually 1-3 minders a day, more as the founders' children pass 58. Watch the yearly `minded` count and the deaths under 6."
+ },
+ {
+  "at": "2026-12-24T17:45:51.719Z",
+  "title": "Let hearth sparks set roofs alight and spread downwind",
+  "body": "- Challenge, SIM_VERSION 150 (w.hf; HF_* and hfDay/hfLight/hfHour/hfFall/hfOver/hfFight in sim.js, task 'hfire'). No new tech\n- On a dry evening a spark off a banked hearth can get into a roof: most often in a frost (fires built high) or a heat spell, never in the wet; old thatch catches sooner than new\n- A burning roof throws sparks onto roofs and granaries two tiles off, 2.2x as often downwind; adults run with water, up to 5 to a roof, and each hand wets the roofs around. Put out within 3 hours the roof is saved, or it falls in and the family sleeps by the hearth until it is thatched again. A burnt granary loses up to 400 grain\n- On screen: flames on the ridge, smoke and burning straw going downwind, water throwers and branch beaters; the Houses row shows the fire and roofs lost/saved, History shows `roofFires`/`roofsBurnt`\n- Watch: live probe gave 8 fires in 20 years (5 roofs lost, 5 saved); no answer yet (fire hooks, firebreaks, spark-catchers are in IDEAS)"
  }
 ]
