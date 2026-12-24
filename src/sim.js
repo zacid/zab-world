@@ -1782,7 +1782,7 @@ function storm(w) {
       if (b.tie && rnd(w) < LORE_HOLD) { s.held = (s.held || 0) + 1; w.lore.s++; w.lore.y++; }
       else if (thatchFresh(w, b) && rnd(w) < THATCH_HOLD) { s.th = (s.th || 0) + 1; } // new thatch, pegged tight: the wind cannot get under it
       else if (sh && rnd(w) < Math.min(LEE_MAX, sh * LEE_EACH)) leeHeld(w, s, b); // trees or houses to windward break the gust
-      else { b.progress = 0.75; b.dmg = 1; b.tie = undefined; s.r++; if (s.rw == null) s.rw = s.wd; }
+      else { b.progress = 0.75; b.dmg = 2 + (s.wd || 0); b.tie = undefined; s.r++; if (s.rw == null) s.rw = s.wd; } // dmg 2..5: torn by the wind blowing toward DIRS4[dmg - 2] (1: fire or an older storm)
     }
   }
 }

@@ -1507,3 +1507,8 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A shelter belt: leave (or plant) a strip of trees on the side the gales come from most; the fellers skip those tiles.
   - Hedges and the hall as windbreaks for the houses next to them; new houses sited in the lee of old ones.
   - Draw a torn roof with its thatch blown the way the wind went, so the windward edge reads on screen after a storm.
+- The wind vane is done (render.js drawVane/vaneRect/vaneAt, WIND_FROM; b.dmg 2..5 keeps the gale that tore a roof, 1 for fire or older damage).
+  Answers it invites:
+  - Sky lore could read the vane: a wind backing round to the south-west at dusk is the sign the reader already names for frost and rain.
+  - The vane itself could blow down in a big gale (lying in the ring until someone stands it up), or be dyed once there are dyes.
+  - Straw from torn roofs could be raked up for the muck heap or the pigs' bedding instead of only lying there until the roof is mended.

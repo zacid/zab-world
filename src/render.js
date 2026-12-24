@@ -900,6 +900,14 @@ function drawTerrain() {
       sprite(tc, HOUSE, b.x * TILE, b.y * TILE, HCOL);
       for (const [hx, hy] of [[3, 1], [4, 1], [2, 2], [4, 2], [5, 2], [3, 3]]) px(tc, b.x * TILE + hx, b.y * TILE + hy, '#2a1c14');
       px(tc, b.x * TILE + 1, b.y * TILE + 3, '#9a6a3c', 6, 1);
+      if (b.dmg >= 2 && !b.burnt) { // the thatch went with the gale: wisps strewn downwind of the walls, thinning out
+        const [vx, vy] = WIND_V[b.dmg - 2], X = b.x * TILE + 3, Y = b.y * TILE + 4;
+        const straw = pal.snow ? '#cbbd94' : '#c9a85a';
+        for (let k = 0; k < 6; k++) {
+          const d = 6 + k * 2 + (k > 3 ? k : 0), j = Math.round((S.hash(b.id, k, 83) - 0.5) * (3 + k));
+          px(tc, X + vx * d + (vy ? j : 0), Y + vy * d + (vx ? j : 0), k < 3 ? straw : '#a88c4c', vx ? 2 : 1, vy ? 2 : 1);
+        }
+      }
       continue;
     }
     if (b.progress >= 1) sprite(tc, HOUSE, b.x * TILE, b.y * TILE, HCOL);
@@ -1032,6 +1040,32 @@ const wxNow = () => (w.wx ? w.wx.k : 'clear');
 // the wind of the day as a unit step on the map: the way smoke, rain, snow and fog are carried (w.wx.wd, as in the sim)
 const WIND_V = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const windV = () => WIND_V[(w && w.wx && w.wx.wd) || 0];
+const WIND_FROM = ['west', 'north', 'east', 'south']; // where the wind of WIND_V[wd] comes from (WIND_NAME in the sim)
+// the wind vane: a hazel pole by the hearth with a streamer on top (undyed goat hair once there is a loom, a strip of
+// hide before) that streams down the wind of the day: long and snapping in a gale, lifting in a breeze, hanging in fog.
+// A north or south wind is seen end-on from above, so the streamer looks shorter and lies along the pole.
+const VANE_POLE = '#6e4a2a';
+function vaneRect() { return w.fire ? { x: w.fire.x * TILE + 8, y: w.fire.y * TILE - 11 } : null; }
+function drawVane(wx, dark, now) {
+  const r = vaneRect();
+  if (!r) return;
+  const { x, y } = r, [vx, vy] = windV(), a = (1 - dark * 0.55).toFixed(3);
+  sc.fillStyle = VANE_POLE; sc.fillRect(x, y, 1, 14);
+  sc.fillStyle = w.loom ? `rgba(216,208,188,${a})` : `rgba(164,130,90,${a})`;
+  if (wx === 'fog') { sc.fillRect(x + 1, y + 1, 1, 3); return; } // no wind to lift it: it hangs straight down
+  const len = wx === 'storm' ? 7 : wx === 'rain' || wx === 'snow' ? 5 : 4, sp = wx === 'storm' ? 90 : 260;
+  for (let k = 1; k <= len; k++) {
+    const flap = ((Math.floor(now / sp) + k) & 1) && k > 1 ? 1 : 0, sag = wx === 'storm' ? 0 : (k * k) / 12; // a breeze lets the tail droop
+    if (vx) sc.fillRect(x + vx * k, Math.round(y + 1 + flap + sag), 1, k < len ? 2 : 1);
+    else sc.fillRect(x + 1 + flap, Math.round(y + 1 + vy * k * 0.5 + (vy < 0 ? 1 : 0) + sag * 0.5), k < len ? 2 : 1, 1);
+  }
+}
+function vaneAt(mx, my) {
+  const r = vaneRect();
+  if (!r) return false;
+  const X = mx * TILE, Y = my * TILE;
+  return X >= r.x - 3 && X < r.x + 5 && Y >= r.y - 2 && Y < r.y + 7;
+}
 const wrap = (v, m) => ((v % m) + m) % m;
 // sky lore: two ropes thrown over the thatch before a storm, a stone hanging from each end below the eaves
 function roped(X, Y) {
@@ -2254,6 +2288,7 @@ function ambience(c, hf, now, layer) {
       }
     }
   }
+  drawVane(wx, dark, now);
   // gulls: a few wheel over the shallows by day, drawn to whoever is fishing; gone at night and in storms
   const carcass = w.whale && w.whale.cur, base = c.season === 3 ? 2 : 4; // a whale on the sand brings a crowd of them
   const want = dark > 0.3 || storm || wx === 'fog' || !surf.length ? 0 : base + (carcass ? 7 : 0);
@@ -3056,6 +3091,14 @@ function frame() {
       const s = S.summary(w);
       tip.innerHTML = `<b>Sick fold</b><br>hurdles and dry straw for goats with pared hooves · ${s.folded ? `<span class="bad">${s.folded} lame inside</span>` : 'empty'}${s.paringNow ? ` · ${s.paringNow} paring a hoof` : ''}<br><span class="m">${s.pared} ${s.pared === 1 ? 'hoof' : 'hooves'} pared since ${esc(w.pare.nm || 'the herder')} put it up ${when(w.pare.at)} · ${s.rotHeld} ${s.rotHeld === 1 ? 'outbreak' : 'outbreaks'} stopped at 3 goats or fewer</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if (vaneAt(mx, my)) {
+      const wx = wxNow(), wd = (w.wx && w.wx.wd) || 0, torn = w.buildings.filter((b) => b.dmg >= 2 && !b.burnt);
+      const how = wx === 'storm' ? '<span class="bad">a gale</span>' : wx === 'fog' ? 'hardly a breath of air' : wx === 'rain' || wx === 'snow' ? 'a fresh wind' : 'a breeze';
+      const sides = [...new Set(torn.map((b) => WIND_FROM[b.dmg - 2]))];
+      tip.innerHTML = `<b>Wind vane</b><br>${how} from the ${WIND_FROM[wd]}${wx === 'fog' ? '' : ` · smoke and sparks go ${WIND_FROM[(wd + 2) % 4]}`}` +
+        `${torn.length ? `<br><span class="bad">${torn.length} ${torn.length === 1 ? 'roof' : 'roofs'} down, the thatch strewn downwind of a ${sides.join(' and ')} gale</span>` : ''}` +
+        `<br><span class="m">a strip of ${w.loom ? 'goat-hair cloth' : 'hide'} on a hazel pole by the hearth${w.lee && w.lee.n ? ` · ${w.lee.n} ${w.lee.n === 1 ? 'roof' : 'roofs'} kept in the lee in storms` : ''}</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (vatAt(mx, my)) {
       const s = S.summary(w);
       tip.innerHTML = `<b>Ale vat</b><br>${s.brewingNow ? '<span class="fest">' + esc(s.brewer) + ' is mashing a brew</span>' : s.aleVat ? 'a brew frothing under the cloth' : s.aleJugs >= s.aleCap - 20 ? 'scrubbed out, the jugs are full' : 'scrubbed out, waiting for spare grain'} · ${s.aleJugs} ${s.aleJugs === 1 ? 'jug' : 'jugs'} in store<br><span class="m">${s.brews} brews (${s.aleGrain.toLocaleString()} grain) since ${esc(w.ale.by)} sprouted the first ${when(w.ale.at)} · ${s.harvestHomes} harvest ${s.harvestHomes === 1 ? 'home' : 'homes'} kept${s.aleWater ? ` · ${s.aleWater} cups drunk for want of water` : ''}${s.aleSour ? ` · ${s.aleSour} jugs gone sour` : ''}${s.brewerAlive ? ` · ${esc(s.brewer)}${craftBit(s, 'ale')}` : ''}</span>`;
@@ -3164,7 +3207,7 @@ function frame() {
         b.gp >= 1 ? `${Math.floor(b.gp)} grain put by` : null, b.gq ? `${b.gq} ${b.gq === 1 ? 'cheese' : 'cheeses'} put by` : null].filter(Boolean) : [];
       const thatcher = w.people.find((p) => p.task && p.task.k === 'thatch' && p.task.key === 'rt' + b.id && p.x === p.px && p.y === p.py);
       const roof = b.dmg ? '' : thatcher ? ` · <span class="fest">${esc(thatcher.name)} ${b.tp ? 'pegging new thatch on' : 'stripping the old thatch off'} the roof</span>` : b.th != null ? ` · ${S.thatchFresh(w, b) ? 'new thatch' : 'thatched'} in year ${b.th}` : '';
-      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : 'nobody lives here now'}${b.dmg ? ' · <span class="bad">roof down</span>' : ''}${roof}` +
+      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : 'nobody lives here now'}${b.dmg ? ` · <span class="bad">${b.dmg >= 2 && !b.burnt ? `roof torn off by a ${WIND_FROM[b.dmg - 2]} gale` : 'roof down'}</span>` : ''}${roof}` +
         (has.length && in_.length ? `<br><span class="m">${has.join(' · ')}</span>` : '') +
         (ht ? `<br><span class="m">${cr ? `${esc(cr.nm)} is the ${ht.T.who}, ${cr.word}${cr.ap ? ` · ${esc(cr.ap)} learning beside them` : ''} · ` : ''}${ht.n >= 2 ? `${ht.n} ${ht.T.who}s in the family line${ht.now ? '' : ', who worked from here once'}` : ht.now ? `the trade came to this house with ${cr ? esc(cr.nm) : 'the last master'}` : ''}</span>` : '');
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
