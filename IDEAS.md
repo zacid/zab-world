@@ -1502,3 +1502,8 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The windward fields drown again and again late game (19-73 fields a tide on seed 20261114 after Y65). A sea bank along that shore,
     built a stretch each winter, would be the answer; the side to build on is the one the gales come from most.
   - Driftwood and storm weed could also land on the windward beaches only (wrack already reads the wind for its strand).
+- Shelter from the wind is done (SIM_VERSION 148; w.lee n/y/nm/at, storm spell le/rw; LEE_REACH/EACH/MAX/PICK, leeOf/leeHeld in sim.js;
+  yearly `lee`; probe scripts/_leeprobe.mjs [years] [seed]). Storms now go for the roofs with nothing upwind. Answers it invites:
+  - A shelter belt: leave (or plant) a strip of trees on the side the gales come from most; the fellers skip those tiles.
+  - Hedges and the hall as windbreaks for the houses next to them; new houses sited in the lee of old ones.
+  - Draw a torn roof with its thatch blown the way the wind went, so the windward edge reads on screen after a storm.

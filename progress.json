@@ -803,5 +803,10 @@
   "at": "2026-12-24T12:33:08.878Z",
   "title": "Let storm tides pile up on the shore the gale blows onto",
   "body": "- Refine, SIM_VERSION 147 (w.surge gains wd, ls; SURGE_TILT and tideLevel in sim.js, exported). No new tech. Links the daily wind to the storm tides\n- The tide now stands up to 70 higher on the windward shore and as much lower in the lee, per tile, measured from the hearth. Fields, the drawn flood and the wrack line all follow it\n- The dugout, cockle bed and salt pan are hit by the breakers: the dugout's chance runs from 0 in the lee to 1 square on to the gale (was a flat 0.5). On Hais the landing faces north-west, so south gales spare it: live 30-year probe, 1 dugout lost in 7 tides (was 4 in 8 so far), 5 rode it out\n- The chronicle names the gale (\"driven by a south gale ... on the south side\") and says when the dugout lay safe in the lee; the Storm tides row shows the last tide's wind and boats spared\n- Watch: south gales now bring the sea onto the southern fields from ~Y60 on the live world; over 100 years on seed 20261114 drowned fields are about as before (228 vs 258)"
+ },
+ {
+  "at": "2026-12-24T13:07:52.646Z",
+  "title": "Let storm winds tear the most exposed roofs first",
+  "body": "- Refine, SIM_VERSION 148 (w.lee, spell keys le/rw; LEE_* and leeOf/leeHeld in sim.js; summary leeKept; yearly `lee`). No new tech.\n- A storm tries 3 roofs and hits the one with the least wood or buildings upwind of it (a band 3 tiles deep, 3 wide, along the day's wind).\n- A hit roof with shelter upwind holds 15% per sheltering tile, up to 60%. Lost roofs are now told by side: \"1 roof torn away on the north side\".\n- The first roof kept in the lee gets a chronicle entry. Watch the storm lines in the log; on the live world about 1 roof in 5 hit is kept."
  }
 ]
