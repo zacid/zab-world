@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 146;
+export const SIM_VERSION = 147;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -1829,6 +1829,18 @@ const SURGE_BOAT = 0.5;    // chance the dugout, drawn up on the landing, is tak
 const SALT_WASH = 45;        // wet days (rain, storm, snow) to wash a drowned field clean, plus up to SALT_MORE
 const SALT_MORE = 25;
 const SURGE_WRACK = 4;       // driftwood picked off the tide line per drowned field
+// The gale piles the sea up on the shore it blows onto and draws it back off the lee shore: the level at a place is
+// lv + SURGE_TILT * (how squarely the wind blows from the sea at it, -1 lee .. +1 windward, measured from the hearth).
+// w.surge.wd is the wind of the last tide (DIRS4 index it blew toward), -1 for tides from before the wind was kept.
+const SURGE_TILT = 70;
+export function tideLevel(lv, wd, fx, fy, x, y) {
+  if (!(wd >= 0)) return lv;
+  const dx = fx - x, dy = fy - y, d = Math.sqrt(dx * dx + dy * dy);
+  if (d < 1) return lv;
+  const v = DIRS4[wd];
+  return lv + Math.round(SURGE_TILT * (dx * v[0] + dy * v[1]) / d);
+}
+const tideAt = (w, lv, wd, x, y) => tideLevel(lv, wd, w.fire.x, w.fire.y, x, y);
 export const springTide = (day) => { const a = moonAge(day); return a <= 1 || a >= MOON_DAYS - 1 || (a >= 14 && a <= 16); };
 // For every tile, the lowest sea (in thousandths of the land height genesis drew the island from) at which the water
 // can run to it from the shore without climbing anything higher. Sand lies below 200. The ground and the sea never
@@ -2187,11 +2199,12 @@ function surgeDay(w, c, wx) {
   if (w.surge && w.t - w.surge.last < SURGE_GAP * TICKS_PER_DAY) return; // one tide to a spring tide
   if (rnd(w) >= SURGE_P) return;
   const lv = SURGE_LEVEL + ri(w, SURGE_VAR) + (w.wx.n >= 3 ? SURGE_LONG : 0), R = seaReach(w), near = [];
-  for (const f of w.fields) if (f.sa == null && R[idx(f.x, f.y)] <= lv) near.push(f);
-  near.sort((a, b) => R[idx(a.x, a.y)] - R[idx(b.x, b.y)] || a.id - b.id);
+  const wd = w.wx.wd || 0, at = (x, y) => tideAt(w, lv, wd, x, y), over = (x, y) => R[idx(x, y)] - at(x, y);
+  for (const f of w.fields) if (f.sa == null && over(f.x, f.y) <= 0) near.push(f);
+  near.sort((a, b) => over(a.x, a.y) - over(b.x, b.y) || a.id - b.id);
   const hit = near.slice(0, Math.max(3, Math.floor(w.fields.length / SURGE_SHARE)));
   let crop = 0, wattle = 0, land = 0;
-  for (let i = 0; i < MAP * MAP; i++) if (w.tiles[i] !== T.WATER && R[i] <= lv) land++;
+  for (let i = 0; i < MAP * MAP; i++) if (w.tiles[i] !== T.WATER && R[i] <= lv + SURGE_TILT && R[i] <= at(i % MAP, (i / MAP) | 0)) land++;
   for (const f of hit) {
     if (f.stage === 'planted' || f.stage === 'ripe') crop++;
     if (f.fence) { f.fence = undefined; wattle++; }
@@ -2199,26 +2212,33 @@ function surgeDay(w, c, wx) {
     f.sa = SALT_WASH + ri(w, SALT_MORE); f.sw = w.t;
   }
   const first = !w.surge, who = elder(w), n = hit.length, wood = SURGE_DRIFT + ri(w, SURGE_DRIFT) + n * SURGE_WRACK;
-  const S = w.surge || (w.surge = { n: 0, k: 0, y: 0, yt: 0, s: 0, g: 0, b: 0, last: 0, lv: 0, nm: who ? who.name : '', at: w.t });
-  S.n++; S.yt++; S.k += n; S.y += n; S.s += n; S.g += wood; S.last = w.t; S.lv = lv;
+  const S = w.surge || (w.surge = { n: 0, k: 0, y: 0, yt: 0, s: 0, g: 0, b: 0, last: 0, lv: 0, nm: who ? who.name : '', at: w.t, wd: -1, ls: 0 });
+  S.n++; S.yt++; S.k += n; S.y += n; S.s += n; S.g += wood; S.last = w.t; S.lv = lv; S.wd = wd;
   logsIn(w, wood);
-  const K = w.canoe, boat = !!(K && K.ok && K.at == null && R[idx(K.bx, K.by)] <= lv && rnd(w) < SURGE_BOAT);
+  // the beach things are hit by the breakers, not the level: square on to the gale they take the full sea, in the lee
+  // of the island hardly any. exp is -SURGE_TILT (lee) .. +SURGE_TILT (windward)
+  const exp = (x, y) => at(x, y) - lv, K = w.canoe, onLand = !!(K && K.ok && K.at == null && R[idx(K.bx, K.by)] <= lv);
+  const be = onLand ? exp(K.bx, K.by) : 0, boat = onLand && rnd(w) < SURGE_BOAT * (1 + be / SURGE_TILT);
+  const spared = onLand && !boat && be <= -SURGE_TILT / 2;
   if (boat) { K.ok = 0; K.wk = -1; K.lost++; S.b++; }
-  const bed = !!(w.wade && w.wade.c >= 1);
+  if (spared) S.ls++;
+  const bi = w.wade ? w.wade.b : -1, bed = !!(w.wade && w.wade.c >= 1 && exp(bi % MAP, (bi / MAP) | 0) > -SURGE_TILT / 2);
   if (bed) w.wade.c = 0;
-  const shore = (boat ? ' The dugout is lifted off the landing and thrown up into the dunes, split from end to end.' : '') + (bed ? ' The cockle bed is scoured down to bare shingle.' : '') + panSanded(w, R, lv);
-  const moon = moonLight(c.day) >= 8 ? 'full moon' : 'new moon', low = lowFields(w, R, lv);
+  const lee = spared ? ` The landing lies in the lee of the island, out of the ${WIND_NAME[wd]} gale, and the dugout rides it out on the sand.` : '';
+  const shore = (boat ? ' The dugout is lifted off the landing and thrown up into the dunes, split from end to end.' : '') + (bed ? ' The cockle bed is scoured down to bare shingle.' : '') + panSanded(w, R, (x, y) => over(x, y) <= 0 && exp(x, y) > -SURGE_TILT / 2) + lee;
+  const moon = moonLight(c.day) >= 8 ? 'full moon' : 'new moon', low = lowFields(w, R, at);
   const near2 = low ? ` The water stopped a stone's throw below ${low === 1 ? 'the lowest field' : low <= 5 ? `the ${low} lowest fields` : 'the lowest fields'}.` : '';
   if (first) {
     if (!w.techs.includes('surge')) w.techs.push('surge');
-    milestone(w, `On ${w.wx.n === 1 ? 'the first day' : `day ${w.wx.n}`} of the storm, with the ${moon} pulling the tide high, the sea does not stop at the sand. ` +
+    milestone(w, `On ${w.wx.n === 1 ? 'the first day' : `day ${w.wx.n}`} of the storm, with the ${moon} pulling the tide high and the gale blowing in from the ${WIND_NAME[wd]}, the sea does not stop at the sand. ` +
       (n ? `${who ? who.name : 'The village'} watches grey water pour in over the dunes and spread across ${plural(n, 'field', 'fields')} behind the beach${crop ? ', over the standing grain' : ''}${wattle ? ', and the wattle fences go out with it' : ''}. ` +
         `By evening it has drained back, leaving the ground crusted white and the tide line heaped with weed and ${wood} armfuls of driftwood. ${who ? `${who.name} scoops up a handful of earth, tastes it and spits` : 'The earth tastes of the sea'}: nothing will grow there until the rain has washed it out.`
         : `It comes up over the beach, into the hollows behind the dunes and ${land >= 300 ? 'far up the low ground' : 'up the low ground'} in a sheet of grey water, and by evening it has drained back and left a long line of weed and ${wood} armfuls of driftwood. No field lay low enough to drown.${near2 || ` ${who ? who.name : 'The eldest'} looks from the tide line up to the fields and says grain must never be sown down there.`}`) +
       `${shore} ${w.name} learns what a storm tide can do.`);
   } else {
-    const text = (n ? `A storm tide at the ${moon} comes in over the low ground: ${plural(n, 'field', 'fields')} drowned in salt water${crop ? (crop === n ? (n === 1 ? ', grain and all' : ', all of them in grain') : `, ${crop} of them in grain`) : ''}.`
-      : `A storm tide at the ${moon} runs up over the beach and into the hollows behind it.${near2}`) + `${shore} ${wood} driftwood is dragged up off the tide line.`;
+    const g = WIND_NAME[wd];
+    const text = (n ? `A storm tide at the ${moon}, driven by a ${g} gale, comes in over the low ground on the ${g} side: ${plural(n, 'field', 'fields')} drowned in salt water${crop ? (crop === n ? (n === 1 ? ', grain and all' : ', all of them in grain') : `, ${crop} of them in grain`) : ''}.`
+      : `A storm tide at the ${moon}, driven by a ${g} gale, runs up over the ${g} beaches and into the hollows behind them.${near2}`) + `${shore} ${wood} driftwood is dragged up off the tide line.`;
     if (n >= 5 || boat) milestone(w, text); else log(w, text, n || bed ? 'bad' : 'info');
   }
   if (w.terra) { // the tide leaves the dunes heaped up over the turf behind them
@@ -2227,9 +2247,9 @@ function surgeDay(w, c, wx) {
   }
 }
 // fields that a sea a little higher than this one would have reached
-function lowFields(w, R, lv) {
+function lowFields(w, R, at) {
   let k = 0;
-  for (const f of w.fields) { const r = R[idx(f.x, f.y)]; if (r > lv && r <= lv + SURGE_VAR) k++; }
+  for (const f of w.fields) { const r = R[idx(f.x, f.y)], lv = at(f.x, f.y); if (r > lv && r <= lv + SURGE_VAR) k++; }
   return k;
 }
 export const surgeWet = (w) => !!(w.surge && w.surge.last && w.t - w.surge.last < SURGE_WET);
@@ -5560,9 +5580,9 @@ function panDay(w, c, wx) {
   }
 }
 // a storm tide comes over the beach: the pan is filled with sand
-function panSanded(w, R, lv) {
+function panSanded(w, R, hits) {
   const P = w.pan;
-  if (!P || P.b < PAN_WORK - PAN_REDIG || R[idx(P.x, P.y)] > lv) return '';
+  if (!P || P.b < PAN_WORK - PAN_REDIG || !hits(P.x, P.y)) return '';
   P.b = Math.min(P.b, PAN_WORK - PAN_REDIG); P.st = 0; P.d = 0; P.sc++;
   return ' The salt pan is buried in wet sand and its clay lip torn open.';
 }
@@ -15651,6 +15671,9 @@ const MIGRATIONS = {
     for (const e of w.chronicle || []) fix(e);
     for (const e of w.log || []) fix(e);
   },
+  146: (w) => { // storm tides follow the wind: the wind of the last tide, and dugouts spared in the lee
+    if (w.surge) { if (w.surge.wd === undefined) w.surge.wd = -1; if (w.surge.ls === undefined) w.surge.ls = 0; }
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -15790,7 +15813,8 @@ export function summary(w) {
     ditchHeld: w.wet ? w.wet.dh || 0 : 0, ditchingNow: w.people.filter((p) => p.task && p.task.k === 'ditch').length,
     surges: w.surge ? w.surge.n : 0, saltNow: w.surge && w.surge.s ? w.fields.filter((f) => f.sa != null).length : 0,
     saltEver: w.surge ? w.surge.k : 0, saltYear: w.surge ? w.surge.y : 0, surgeWood: w.surge ? w.surge.g : 0,
-    surgeBoats: w.surge ? w.surge.b : 0, surgeNow: surgeWet(w),
+    surgeBoats: w.surge ? w.surge.b : 0, surgeNow: surgeWet(w), surgeLee: w.surge ? w.surge.ls || 0 : 0,
+    surgeWind: w.surge && w.surge.wd >= 0 ? WIND_NAME[w.surge.wd] : null,
     climbs: w.climb ? w.climb.n : 0, climbing: w.people.filter((p) => p.task && p.task.k === 'climb' && p.x === p.px && p.y === p.py).length,
     climbFalls: w.climb ? w.climb.f : 0, climbBroken: w.climb ? w.climb.b : 0, climbLost: w.climb ? w.climb.d : 0,
     climbYear: w.climb && w.climb.y === clock(w.t).year ? w.climb.yf : 0,

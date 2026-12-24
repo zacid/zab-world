@@ -573,15 +573,21 @@ function drawPath(x, y, X, Y, v, pal) {
   if (!e) px(tc, X + 6, Y + 2 + ((h * 30) | 0) % 4, edge, 1, 2);
 }
 // a storm tide: grey sea water over the low ground for a day, then a line of weed and sticks where it stopped
+let tideOf = '', tideLv = null;
 function drawTide() {
   const T = w.surge;
   if (!T || !T.last) return;
   const age = w.t - T.last, wet = S.surgeWet(w);
   if (age >= 24 * 20) return;
-  const R = S.seaReach(w), lv = T.lv, above = (x, y) => x >= 0 && y >= 0 && x < N && y < N && R[y * N + x] > lv;
+  const R = S.seaReach(w);
+  if (tideOf !== T.last + ':' + T.lv + ':' + T.wd) { // the sea stands higher on the shore the gale blew onto
+    tideOf = T.last + ':' + T.lv + ':' + T.wd; tideLv = new Int16Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) tideLv[y * N + x] = S.tideLevel(T.lv, T.wd, w.fire.x, w.fire.y, x, y);
+  }
+  const above = (x, y) => x >= 0 && y >= 0 && x < N && y < N && R[y * N + x] > tideLv[y * N + x];
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = y * N + x;
-    if (w.tiles[i] === S.T.WATER || R[i] > lv) continue;
+    if (w.tiles[i] === S.T.WATER || R[i] > tideLv[i]) continue;
     const X = x * TILE, Y = y * TILE, h = S.hash(x, y, 71);
     const edge = above(x + 1, y) || above(x - 1, y) || above(x, y + 1) || above(x, y - 1);
     if (wet) {
@@ -4042,7 +4048,7 @@ function updatePanels() {
     ...(s.muck ? [['muck', 'Muck', `${s.mucking ? `<span class="fest">${s.mucking} forking muck</span> · ` : ''}${s.wracking ? `<span class="fest">${s.wracking} carrying storm weed</span> · ` : ''}${s.leaGrazing ? '<span class="fest">goats on the clover</span> · ' : ''}${s.mucked} <span class="m">${s.mucked === 1 ? 'field' : 'fields'} mucked${s.weeded ? ` (${s.weeded} with weed)` : ''} · heap for ${s.muckHeap} more${s.wrackOn ? `, weed on the strand for ${s.wrackOn}` : ''} · soil ${s.soil}%${s.soilTired ? `, ${s.soilTired} tired` : ''}${s.lea ? ` · ${s.leaNow ? `${s.leaNow} resting under clover, ` : ''}${s.leaEver} rested in all (+${s.leaBack} soil${s.leaDung ? `, ${s.leaDung} of it goat dung` : ''})${s.leaGrazed ? `, ${s.leaGrazedYear ? `${s.leaGrazedYear.toLocaleString()} goat-days on the clover this year` : 'grazed by the goats'}${s.leaMilk ? ` for ${s.leaMilk.toLocaleString()} more milk in all` : ''}` : ''}` : ''} · ${s.muckGrainYear.toLocaleString()} more grain this year, ${s.muckGrain.toLocaleString()} in all</span>`]] : []),
     ...(s.wetDrowned || s.wetYellowed ? [['wet', 'Standing water', `${s.wetNow ? `<span class="bad">${s.wetNow} low ${s.wetNow === 1 ? 'field' : 'fields'} under water</span> · ` : ''}${s.ditchingNow ? `<span class="fest">${s.ditchingNow} cutting ditches</span> · ` : ''}<span class="m">${s.wetDrowned.toLocaleString()} fields of young grain drowned · ${s.wetYellowed.toLocaleString()} yellowed${s.ditching ? ` · ${s.ditches} ditched${s.ditchesSilted ? `, ${s.ditchesSilted} silting` : ''}${s.ditchesDue ? `, ${s.ditchesDue} to dig` : ''}` : ''}${s.wetNow ? '' : ` · ground ${s.wetSoak >= 10 ? 'sodden' : s.wetSoak >= 4 ? 'damp' : 'dry'}`}</span>`]] : []),
     ...(s.frosts ? [['frost', 'Frost', `${s.frostBlack ? `<span class="bad">${s.frostBlack} ${s.frostBlack === 1 ? 'field' : 'fields'} frost-black</span> · ` : ''}<span class="m">${s.frosts} late ${s.frosts === 1 ? 'frost' : 'frosts'} · ${s.frostKilled.toLocaleString()} fields killed · last ${when(w.frost.last)}</span>`]] : []),
-    ...(s.surges ? [['tide', 'Storm tides', `${s.surgeNow ? '<span class="bad">the sea is over the low ground</span> · ' : ''}${s.saltNow ? `<span class="bad">${s.saltNow} ${s.saltNow === 1 ? 'field' : 'fields'} salted</span> · ` : ''}<span class="m">${s.surges} ${s.surges === 1 ? 'tide' : 'tides'} over the low ground · ${s.saltEver.toLocaleString()} fields drowned${s.surgeBoats ? ` · ${s.surgeBoats} ${s.surgeBoats === 1 ? 'dugout' : 'dugouts'} lost` : ''} · ${s.surgeWood.toLocaleString()} driftwood · last ${when(w.surge.last)}</span>`]] : []),
+    ...(s.surges ? [['tide', 'Storm tides', `${s.surgeNow ? '<span class="bad">the sea is over the low ground</span> · ' : ''}${s.saltNow ? `<span class="bad">${s.saltNow} ${s.saltNow === 1 ? 'field' : 'fields'} salted</span> · ` : ''}<span class="m">${s.surges} ${s.surges === 1 ? 'tide' : 'tides'} over the low ground · ${s.saltEver.toLocaleString()} fields drowned${s.surgeBoats ? ` · ${s.surgeBoats} ${s.surgeBoats === 1 ? 'dugout' : 'dugouts'} lost` : ''}${s.surgeLee ? ` · ${s.surgeLee} rode it out in the lee` : ''} · ${s.surgeWood.toLocaleString()} driftwood · last ${when(w.surge.last)}${s.surgeWind ? ` on a ${s.surgeWind} gale` : ''}</span>`]] : []),
     ...(s.rusts ? [['rust', 'Rust', `${s.rusted ? `<span class="bad">${s.rusted} ${s.rusted === 1 ? 'field' : 'fields'} rusted</span> · ` : ''}<span class="m">${s.rusts} ${s.rusts === 1 ? 'outbreak' : 'outbreaks'} · ${s.rustEver.toLocaleString()} fields spotted · ~${s.rustGrain.toLocaleString()} grain lost · last ${when(w.rust.last)}</span>`]] : []),
     ...(s.rogue ? [['rogue', 'Rogueing', `${s.rogueing ? `<span class="fest">${s.rogueing} pulling rusted grain</span> · ` : ''}<span class="m">${s.rogueEver.toLocaleString()} ${s.rogueEver === 1 ? 'field' : 'fields'} pulled clean · ${s.rogueStopped} ${s.rogueStopped === 1 ? 'outbreak' : 'outbreaks'} stopped before the harvest${w.rogue.nm ? ` · taught by ${esc(w.rogue.nm)}` : ''}</span>`]] : []),
     ...(s.spurKnown ? [['spur', 'Spurs', `${s.spurPicking ? `<span class="fest">${s.spurPicking} picking spurs by the granary</span> · ` : ''}${s.spurHeap ? `${s.spurHeap.toLocaleString()} <span class="m">grain on the heap · </span>` : ''}<span class="m">${s.spurPicked.toLocaleString()} picked over${s.spurPickedYear ? ` (${s.spurPickedYear.toLocaleString()} this year)` : ''} · ${s.spurBurnt.toLocaleString()} burnt with the spurs · ${s.spurMissed.toLocaleString()} missed${s.spurBy ? ` · blamed by ${esc(s.spurBy)}` : ''}</span>`]] : []),

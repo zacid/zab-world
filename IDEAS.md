@@ -1493,3 +1493,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Trading under sail: the far isle's boats come oftener on a fair wind and stay away on a foul one (barter days could read windSea).
   - A bigger planked boat (from the wreck) that carries two, or goods and settlers.
   - Sky lore for the boat: the eldest calls the wind for the morning, and the timid go out only when it blows onto the beach.
+- Storm tides follow the wind (SIM_VERSION 147; w.surge.wd wind of the last tide, -1 before it was kept, ls dugouts spared in the lee;
+  SURGE_TILT, tideLevel(lv, wd, fx, fy, x, y) exported, tideAt in sim.js; drawTide caches a per-tile level in render.js; probes
+  scripts/_tidewind.mjs [years] [seed|live], scripts/_tidehead.mjs [seed] [years] compares HEAD). Answers it invites:
+  - Tide lore: the reader already sees tomorrow's storm (w.wx.nx) and the moon; with the wind known too, the dugout could be carried up
+    to the houses only on the nights a gale will blow onto the landing at a spring tide (the losses that are left).
+  - A second landing on the other side of the island, so there is always a lee beach to run the boat to.
+  - The windward fields drown again and again late game (19-73 fields a tide on seed 20261114 after Y65). A sea bank along that shore,
+    built a stretch each winter, would be the answer; the side to build on is the one the gales come from most.
+  - Driftwood and storm weed could also land on the windward beaches only (wrack already reads the wind for its strand).
