@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 156;
+export const SIM_VERSION = 157;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -1048,6 +1048,7 @@ export function step(w, fx) {
   if (w.crow !== undefined) crowHour(w, c);
   if (w.dogs) dogHour(w, c);
   if (w.lost) lostHour(w, c);
+  if (w.mind && (w.mind.dz.cur || w.mind.on.length)) dozeHour(w, c);
   if (w.isle && w.isle.boat) isleHour(w, c);
   if (w.land) landHour(w, c);
   if (w.raid && (w.raid.cur || w.raid.on === c.day)) raidHour(w, c);
@@ -1080,7 +1081,7 @@ export const GL_OUT = ['e', 'r', 't', 'a', 'x', 'g', 's', 'd', 'b'];
 // One year's line in the History: written at New Year for the year just gone, and asked for by the History panel
 // (read-only) for the year still running, so its strips can show a column that fills in as the days pass.
 export function yearRow(w, y) {
-  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, ...(w.lee && w.lee.y ? { lee: w.lee.y } : {}), ...(w.mind && w.mind.y ? { minded: w.mind.y } : {}), ...(w.mind && w.mind.ys ? { mindShared: w.mind.ys } : {}),wolves: w.stats.yw || 0, raids: w.stats.yr || 0, ...(w.fauna && w.fauna.my === y ? { boarLitter: w.fauna.mn } : {}),...(w.fauna && w.fauna.mq && w.fauna.mq[0] === y ? { youngBoars: w.fauna.mq[1] } : {}),...(w.fauna && w.fauna.wy === y ? { wolfYoung: w.fauna.wq } : {}),...(w.fauna && w.fauna.cy === y ? { fedCubs: w.fauna.cn } : {}),hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}), ...(w.canoe.sy ? { sailed: w.canoe.sy, sailFish: w.canoe.syx } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wet && (w.wet.k || w.wet.g) ? { drowned: w.wet.yd, soaked: w.wet.yy } : {}), ...(w.wet && w.wet.dat >= 0 ? { ditched: w.wet.dy, ditchHeld: w.wet.hy } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}), ...(w.crow.ry ? { robbed: w.crow.ry } : {}), ...(w.crow.py ? { grubbed: w.crow.py } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ice && w.ice.yr === y && w.ice.y ? { iced: w.ice.y, slid: w.ice.ys, ...(w.ice.fy ? { iceFish: w.ice.fy } : {}) } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.hf && w.hf.yr === y && w.hf.y ? { roofFires: w.hf.y, roofsBurnt: w.hf.yb } : {}), ...(w.ague && w.ague.y ? { ague: w.ague.y, agueDied: w.ague.yd } : {}), ...(w.ague && w.ague.sy ? { agueSmoke: w.ague.sy, agueTurned: w.ague.sty } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}), ...(w.land.dgy ? { dearSold: w.land.dgy } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}), ...(w.pigs.yrn ? { ringed: w.pigs.yrn } : {}), ...(w.pigs.yrh ? { ringHeld: w.pigs.yrh } : {}), ...(w.pigs.ypd ? { pannage: w.pigs.ypd, mast: w.pigs.ms } : {}), ...(w.pigs.ypx ? { pigWoods: w.pigs.ypx } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.terra ? terraRow(w) : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
+  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, ...(w.lee && w.lee.y ? { lee: w.lee.y } : {}), ...(w.mind && w.mind.y ? { minded: w.mind.y } : {}), ...(w.mind && w.mind.ys ? { mindShared: w.mind.ys } : {}), ...(w.mind && w.mind.dz.y ? { strays: w.mind.dz.y } : {}),wolves: w.stats.yw || 0, raids: w.stats.yr || 0, ...(w.fauna && w.fauna.my === y ? { boarLitter: w.fauna.mn } : {}),...(w.fauna && w.fauna.mq && w.fauna.mq[0] === y ? { youngBoars: w.fauna.mq[1] } : {}),...(w.fauna && w.fauna.wy === y ? { wolfYoung: w.fauna.wq } : {}),...(w.fauna && w.fauna.cy === y ? { fedCubs: w.fauna.cn } : {}),hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}), ...(w.canoe.sy ? { sailed: w.canoe.sy, sailFish: w.canoe.syx } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wet && (w.wet.k || w.wet.g) ? { drowned: w.wet.yd, soaked: w.wet.yy } : {}), ...(w.wet && w.wet.dat >= 0 ? { ditched: w.wet.dy, ditchHeld: w.wet.hy } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}), ...(w.crow.ry ? { robbed: w.crow.ry } : {}), ...(w.crow.py ? { grubbed: w.crow.py } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ice && w.ice.yr === y && w.ice.y ? { iced: w.ice.y, slid: w.ice.ys, ...(w.ice.fy ? { iceFish: w.ice.fy } : {}) } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.hf && w.hf.yr === y && w.hf.y ? { roofFires: w.hf.y, roofsBurnt: w.hf.yb } : {}), ...(w.ague && w.ague.y ? { ague: w.ague.y, agueDied: w.ague.yd } : {}), ...(w.ague && w.ague.sy ? { agueSmoke: w.ague.sy, agueTurned: w.ague.sty } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}), ...(w.land.dgy ? { dearSold: w.land.dgy } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}), ...(w.pigs.yrn ? { ringed: w.pigs.yrn } : {}), ...(w.pigs.yrh ? { ringHeld: w.pigs.yrh } : {}), ...(w.pigs.ypd ? { pannage: w.pigs.ypd, mast: w.pigs.ms } : {}), ...(w.pigs.ypx ? { pigWoods: w.pigs.ypx } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.terra ? terraRow(w) : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
 }
 function gl(w, k, n) {
   const L = w.stats.gl;
@@ -1306,7 +1307,7 @@ function daily(w, c, fx) {
     if (w.frost) w.frost.y = 0;
     if (w.surge) w.surge.y = w.surge.yt = 0;
     if (w.lee) w.lee.y = 0;
-    if (w.mind) { w.mind.y = 0; w.mind.ys = 0; }
+    if (w.mind) { w.mind.y = 0; w.mind.ys = 0; w.mind.dz.y = 0; }
     if (w.ale) w.ale.yg = w.ale.yd = 0;
     if (w.bear) w.bear.yr = 0;
     if (w.wade) w.wade.y = 0;
@@ -13473,6 +13474,7 @@ function act(w, p, c, fx) {
   const a = ageY(w, p), h = c.hour;
   if (p.task && p.task.sea) { paddle(w, p, p.task, c, fx); return; } // out past the surf, nothing on land can call them
   if (w.lost && w.lost.cur && lostAct(w, p, a)) return; // someone is out in the fog: they wander, and everyone able goes looking
+  if (w.mind && w.mind.dz.cur && strayAct(w, p)) return; // a little one off from a dozing minder's door, and the hands running after
   if (w.horn && w.horn.hid === p.id) { // keeping the fog horn at the hearth
     p.asleep = false;
     if (!p.task || p.task.k !== 'horn') { release(w, p); p.task = { k: 'horn', x: w.fire.x + 1, y: w.fire.y - 1, h: 99 }; }
@@ -13718,11 +13720,11 @@ function mindDay(w, c) {
       if (!shared) shared = [best, hid, k[2]];
     }
   }
-  if (!on.length) { if (w.mind) w.mind.on = on; return; }
+  if (!on.length) { if (w.mind) { w.mind.on = on; w.mind.dz.ey = []; } return; }
   if (!w.mind) {
     const e = aliveId(w, on[0][0]), kids = little.get(on[0][1]), k = kids[0], his = poss(e), he = pron(e);
     const gran = k.mother != null && w.people.some((q) => q.id === k.mother && (q.mother === e.id || q.father === e.id)) || k.father != null && w.people.some((q) => q.id === k.father && (q.mother === e.id || q.father === e.id));
-    w.mind = { on, n: 0, y: 0, nm: e.name, at: w.t, tg: {}, tn: 0, ...MIND_SHARED() };
+    w.mind = { on, n: 0, y: 0, nm: e.name, at: w.t, tg: {}, tn: 0, ...MIND_SHARED(), ...MIND_DOZE() };
     milestone(w, `${e.name} is ${Math.floor(ageY(w, e))} now, and ${his} back will not bend to the rows all day. While the others go out to the work, ${he} stays by the door with ${k.name}${kids.length > 1 ? ` and the other little ${kids.length > 2 ? 'ones' : 'one'}` : ''}, ${gran ? `${his} ${k.sex === 'f' ? 'granddaughter' : 'grandson'}` : `${kids.length > 1 ? 'the small ones' : k.sex === 'f' ? 'the girl' : 'the boy'} of the house`}, and keeps ${kids.length > 1 ? 'them' : k.sex === 'f' ? 'her' : 'him'} out of the pool and away from the fire. From then on the old of ${w.name} mind the little ones, and the mothers and fathers can go out to the fields.`);
   }
   w.mind.on = on;
@@ -13731,6 +13733,7 @@ function mindDay(w, c) {
   if (sh) { w.mind.sh += sh; w.mind.ys += sh; }
   if (shared && w.mind.snm == null) mindShareTold(w, shared, little);
   doorDay(w, c, on, little);
+  dozeEyes(w, on);
 }
 // the first time an old one calls the small ones of the next house over to their own door
 function mindShareTold(w, [mid, hid, own], little) {
@@ -13800,6 +13803,177 @@ function mindTask(w, p, m) {
   const x = b.x + (p.id % 2), y = b.y + 1;
   return newTask('mind', tile(w, x, y) === T.WATER ? b.x : x, y, 3);
 }
+// ---------- the minder nods off ----------
+// On a warm afternoon an old minder on the stool may nod off, and a little one who can walk toddles away from the
+// door toward the nearest water (the shore or the spring pool), or else into the bracken at the wood's edge, at a
+// toddler's pace. The minder wakes within an hour or two and shouts; the nearest grown hands drop their work and run.
+// Anyone grown who comes within reach first brings the child back; a child at the water's edge with nobody near can drown.
+// After a second stray once a child has been in the water (or DZ_LEARN strays) the old ones say a second pair of eyes is wanted:
+// from then on the eldest child of 7-11 of the houses a minder keeps (or of a house near by) sits by the door by day, and catches
+// most strays before they are past the next house.
+// w.mind.dz { n strays ever, y this year, f found dry, wt pulled out of the water, d drowned, el tick the eyes were
+//   learned (-1 not yet), en who said it, eg strays the eyes caught, ey [[minder id, child id]] today,
+//   cur null | { id child, m minder, x, y where they are heading, k 0 shore 1 pool 2 woods, t start, s woke and shouted,
+//   wk hours until the minder wakes, at 1 once at the water, hs [hands running] } }
+const DZ_ODDS = 0.003;      // chance a warm afternoon hour that a minder of 65+ nods off and a little one slips away (half under 65, x1.5 past 75 or at a door of 4+)
+const DZ_FROM = 12, DZ_TO = 17; // the warm afternoon hours
+const DZ_WALK = 1;          // tiles an hour, a toddler going off on their own
+const DZ_R = 7;             // how far from the door a little one looks for water to go to
+const DZ_HANDS = 3;         // grown islanders who run when the minder shouts
+const DZ_REACH = 2.25;      // this close (squared) and a grown one has the child by the hand
+const DZ_DROWN = 0.3;       // chance an hour at the water's edge with nobody in reach
+const DZ_MAX = 8;           // hours before the little one is found or comes home crying on their own
+const DZ_LEARN = 4;         // strays before the old ones see they need a second pair of eyes (2 once one has been in the water)
+const DZ_EYES = 0.8;        // share of strays a big child sat by the door catches
+const DZ_EYE_AGE = 7;       // the age a child can be trusted with that (up to 11)
+const DZ_EYE_FROM = 9;      // the hour the big child goes over to the minder's door, to be sat there by the warm of the afternoon
+const MIND_DOZE = () => ({ dz: { n: 0, y: 0, f: 0, wt: 0, d: 0, el: -1, en: null, eg: 0, ey: [], cur: null } });
+const strayName = (w, k) => { const L = w.mind && w.mind.dz.cur, p = L && aliveId(w, k ? L.m : L.id); return p ? p.name : null; };
+export const dozeOf = (w) => (w.mind && w.mind.dz) || null;
+export const dozing = (w, p) => { const D = dozeOf(w); return !!(D && D.cur && !D.cur.s && D.cur.m === p.id); };
+export const strayOf = (w, p) => { const D = dozeOf(w); return D && D.cur && D.cur.id === p.id ? D.cur : null; };
+export const eyesOf = (w, p) => { const D = dozeOf(w); if (!D) return null; for (const e of D.ey) if (e[1] === p.id) return aliveId(w, e[0]); return null; };
+// the water (or failing that the woods) nearest a door: { x, y, k } or null
+function dozeGoal(w, b) {
+  let best = null, bd = DZ_R * DZ_R + 1;
+  const S = w.spring;
+  if (S && S.l > 0) { const dd = d2(S.x, S.y, b.x, b.y); if (dd < bd) { bd = dd; best = { x: S.x, y: S.y, k: 1 }; } }
+  for (let y = b.y - DZ_R; y <= b.y + DZ_R; y++) for (let x = b.x - DZ_R; x <= b.x + DZ_R; x++) {
+    if (!inMap(x, y) || tile(w, x, y) !== T.WATER) continue;
+    const dd = d2(x, y, b.x, b.y);
+    if (dd < bd) { bd = dd; best = { x, y, k: 0 }; }
+  }
+  if (best) return best;
+  for (let y = b.y - DZ_R; y <= b.y + DZ_R; y++) for (let x = b.x - DZ_R; x <= b.x + DZ_R; x++) {
+    if (!inMap(x, y) || tile(w, x, y) !== T.FOREST) continue;
+    const dd = d2(x, y, b.x, b.y);
+    if (dd < bd) { bd = dd; best = { x, y, k: 2 }; }
+  }
+  return best;
+}
+const DZ_WHERE = ['the water', 'the pool', "the wood's edge"];
+// the big children who sit by a minder's door in the afternoons, once that is the way (chosen each morning)
+function dozeEyes(w, on) {
+  const D = w.mind.dz;
+  D.ey = [];
+  if (D.el < 0) return;
+  const used = new Set(), byId = bldById(w), big = [];
+  for (const q of w.people) {
+    if (q.dead || q.sick || q.hurt || q.home == null) continue;
+    const a = ageY(w, q);
+    if (a >= DZ_EYE_AGE && a < 12) big.push(q);
+  }
+  for (const m of on) {
+    if (D.ey.some((e) => e[0] === m[0])) continue;
+    const hs = on.filter((o) => o[0] === m[0]).map((o) => o[1]), door = byId.get(hs[0]);
+    let best = null, bs = 9;
+    for (const q of big) { // the eldest of the kept houses, else of a house within MIND_NEAR of the door
+      if (used.has(q.id)) continue;
+      let s = hs.includes(q.home) ? 0 : 1;
+      if (s) { const b = byId.get(q.home); if (!b || !door || Math.abs(b.x - door.x) > MIND_NEAR || Math.abs(b.y - door.y) > MIND_NEAR) continue; }
+      if (s < bs || (s === bs && (q.born < best.born || (q.born === best.born && q.id < best.id)))) { bs = s; best = q; }
+    }
+    if (best) { used.add(best.id); D.ey.push([m[0], best.id]); }
+  }
+}
+function dozeHour(w, c) {
+  const D = w.mind.dz, h = c.hour;
+  if (!D.cur) {
+    if (h < DZ_FROM || h >= DZ_TO || c.season === 3 || !w.wx || (w.wx.k !== 'clear' && w.wx.k !== 'heat') || (w.lost && w.lost.cur)) return;
+    const seen = new Set();
+    for (const m of w.mind.on) {
+      if (seen.has(m[0])) continue;
+      seen.add(m[0]);
+      const e = aliveId(w, m[0]);
+      if (!e || e.asleep || !e.task || e.task.k !== 'mind' || e.x !== e.task.x + 0.5 || e.y !== e.task.y + 0.5) continue;
+      const hs = w.mind.on.filter((o) => o[0] === e.id).map((o) => o[1]);
+      const kids = w.people.filter((q) => !q.dead && !q.sick && !q.hurt && hs.includes(q.home) && ageY(w, q) >= 2 && ageY(w, q) < MIND_KID);
+      if (!kids.length) continue;
+      const ea = ageY(w, e);
+      const odds = DZ_ODDS * (w.wx.k === 'heat' ? 2 : 1) * (ea < 65 ? 0.5 : ea >= 75 ? 1.5 : 1) * (kids.length >= 4 ? 1.5 : 1);
+      if (rnd(w) >= odds) continue;
+      const k = kids[ri(w, kids.length)], b = bldById(w).get(k.home);
+      const g = b && dozeGoal(w, b);
+      if (!g) return;
+      const eye = D.ey.find((o) => o[0] === e.id), ec = eye && aliveId(w, eye[1]);
+      if (ec && !ec.asleep && !ec.sick && ec.task && ec.task.k === 'eyes' && d2(ec.x, ec.y, e.x, e.y) < 100 && rnd(w) < DZ_EYES) { // the big child sat by the door is quicker
+        D.eg++;
+        if (D.eg === 1) log(w, `${e.name}'s chin drops onto ${poss(e)} chest in the warm afternoon, and ${k.name} is off toward ${DZ_WHERE[g.k]} at once. ${ec.name}, sat on the step beside, is up and after ${k.sex === 'f' ? 'her' : 'him'} before the next house, and carries ${k.sex === 'f' ? 'her' : 'him'} back kicking.`, 'good');
+        return;
+      }
+      release(w, k);
+      k.task = { k: 'stray', x: g.x, y: g.y, h: 99 };
+      D.cur = { id: k.id, m: e.id, x: g.x, y: g.y, k: g.k, t: w.t, s: 0, wk: 1 + ri(w, 2), at: 0, hs: [] };
+      D.n++; D.y++;
+      return;
+    }
+    return;
+  }
+  const L = D.cur, p = aliveId(w, L.id), e = aliveId(w, L.m);
+  const end = (text, big, k = 'good') => {
+    D.cur = null;
+    if (p) release(w, p);
+    for (const id of L.hs) { const o = aliveId(w, id); if (o && o.task && o.task.k === 'seek') release(w, o); }
+    if (big) milestone(w, text); else if (text) log(w, text, k);
+    if (D.el < 0 && ((D.wt + D.d >= 1 && D.n >= 2) || D.n >= DZ_LEARN)) dozeLearn(w, e);
+  };
+  if (!p) return end(null);
+  const hn = w.t - L.t, hrs = plural(hn, 'hour', 'hours'), obj = p.sex === 'f' ? 'her' : 'him', first = D.n === 1;
+  const kn = `${p.name}, ${Math.floor(ageY(w, p))},`;
+  if (!L.s && hn >= L.wk) { // the minder wakes with a start and shouts
+    L.s = 1;
+    const hands = w.people.filter((o) => !o.dead && !o.asleep && !o.sick && !o.hurt && o.id !== p.id && o !== e && !(o.task && o.task.sea) && !isLost(w, o) && ageY(w, o) >= 14 && ageY(w, o) < 65)
+      .map((o) => [o, d2(o.x, o.y, p.x, p.y)]).sort((a, b) => a[1] - b[1] || a[0].id - b[0].id).slice(0, DZ_HANDS).map((o) => o[0]);
+    L.hs = hands.map((o) => o.id);
+    for (const o of hands) release(w, o);
+    const by = e ? e.name : 'The minder', run = hands.length ? andJoin(hands.map((o) => o.name).join('; ')) : '';
+    const text = `${by} nods off on the stool by the door in the warm afternoon and wakes with a start: ${kn} is gone. ${e ? pron(e)[0].toUpperCase() + pron(e).slice(1) : 'The minder'} shouts${run ? `, and ${run} drop${hands.length > 1 ? '' : 's'} everything and run toward ${DZ_WHERE[L.k]}` : ' until the whole street is out'}.`;
+    if (first) milestone(w, text); else log(w, text, 'bad');
+  }
+  const near = w.people.find((o) => o !== p && o !== e && !o.dead && !o.asleep && !(o.task && o.task.sea) && ageY(w, o) >= 14 && d2(o.x, o.y, p.x, p.y) < DZ_REACH);
+  if (near) {
+    if (L.at && L.k !== 2) {
+      D.wt++;
+      return end(`${near.name} gets to ${DZ_WHERE[L.k]} ${hrs} after ${p.name} wandered off, and hauls ${obj} out of the water by the back of the shirt, soaked through, coughing and roaring. ${e ? `${e.name} sits up the rest of the day with ${obj} in ${poss(e)} lap and will not let go.` : ''}`, D.wt === 1, 'bad');
+    }
+    D.f++;
+    return end(L.s ? `${near.name} catches up with ${p.name} on the way to ${DZ_WHERE[L.k]}, ${hrs} after ${pron(p)} wandered off, and carries ${obj} home on one hip.` : `${near.name} meets ${p.name} toddling off toward ${DZ_WHERE[L.k]} alone, and carries ${obj} back to the door before ${e ? e.name : 'the minder'} has woken.`, false);
+  }
+  if (L.at && L.k !== 2 && rnd(w) < DZ_DROWN) {
+    D.d++;
+    const who = e ? e.name : 'the minder';
+    die(w, p, L.k === 1 ? 'drowned in the spring pool, wandered off from the door' : 'drowned at the water\'s edge, wandered off from the door',
+      D.d === 1 ? `${who} had nodded off on the stool in the warm afternoon. The searchers find ${obj} face down in ${L.k === 1 ? 'the pool' : 'the shallows'}, and ${who} does not sit by a door again for a long time.` : null);
+    return end(null);
+  }
+  if (hn >= DZ_MAX) { D.f++; return end(`${p.name} comes back to the door on ${poss(p)} own, ${hrs} after ${pron(p)} wandered off, muddy and crying for ${poss(p)} mother.`, false); }
+}
+function strayAct(w, p) {
+  const L = w.mind.dz.cur;
+  if (p.id === L.id) {
+    p.asleep = false;
+    if (!p.task || p.task.k !== 'stray') p.task = { k: 'stray', x: L.x, y: L.y, h: 99 };
+    if (!L.at && moveToward(p, L.x + 0.5, L.y + 0.5, DZ_WALK)) L.at = 1;
+    return true;
+  }
+  if (!L.s || !L.hs.includes(p.id) || p.dead || p.sick || p.hurt) return false;
+  const k = aliveId(w, L.id);
+  if (!k) return false;
+  p.asleep = false;
+  if (!p.task || p.task.k !== 'seek') { release(w, p); p.task = { k: 'seek', x: Math.floor(k.x), y: Math.floor(k.y), h: 99 }; }
+  p.task.x = Math.floor(k.x); p.task.y = Math.floor(k.y);
+  moveToward(p, k.x, k.y, SPEED);
+  return true;
+}
+// the second pair of eyes at the door
+function dozeLearn(w, e) {
+  const D = w.mind.dz;
+  const old = e && !e.dead ? e : w.people.filter((q) => !q.dead && ageY(w, q) >= MIND_AGE).sort((a, b) => a.born - b.born || a.id - b.id)[0];
+  D.el = w.t; D.en = old ? old.name : null;
+  const why = D.d ? `Nobody on ${w.name} has forgotten the little one found in the water, and now another has slipped off from a dozing minder.` : D.wt ? `Nobody on ${w.name} has forgotten the little one hauled out of the water, and now another has slipped off from a dozing minder.` : `${plural(D.n, 'little one has', 'little ones have')} slipped off from a dozing minder now.`;
+  milestone(w, `${why} ${old ? old.name : 'The eldest'} says the old cannot be asked to keep their eyes open through a warm afternoon, and nobody should pretend otherwise. ` +
+    `From now on the eldest child of 7 to 11 of every house a minder keeps sits on the step by the door through the warm of the day, mending a net or shelling peas, and goes after any little one who toddles off. ${w.name} gives its minders a second pair of eyes.`);
+}
 
 // children, the old and the hurt: play, chores and pottering about (only for a < 14, a >= 65 or hurt)
 function idleTask(w, p, c, h, a) {
@@ -13809,6 +13983,7 @@ function idleTask(w, p, c, h, a) {
     p.task = by && !by.asleep && by.task && by.task.k === 'mind' ? wander(w, p, Math.floor(by.x), Math.floor(by.y), 1, 2) : wander(w, p, homeOf(w, p).x, homeOf(w, p).y, 2, 3);
   }
   else if (a >= 65 && !p.hurt && w.mind && w.mind.on.length && (mm = minderOf(w, p)) && (tt = mindTask(w, p, mm))) p.task = tt;
+  else if (a >= DZ_EYE_AGE && a < 12 && h >= DZ_EYE_FROM && h < DZ_TO && w.mind && w.mind.dz.ey.length && (mm = eyesOf(w, p)) && mm.task && mm.task.k === 'mind') { const ex = mm.task.x + (p.id & 1 ? 1 : -1); p.task = newTask('eyes', tile(w, ex, mm.task.y) === T.WATER ? mm.task.x : ex, mm.task.y, DZ_TO - h); } // on the step beside the minder
   else if (w.pigs && w.pigs.ph === p.id && !p.hurt && (tt = mastTask(w, p, c, h))) p.task = tt; // the swineherd: the pigs into the oaks
   else if (a >= 5 && a < 14 && w.wx.bow && w.wx.bow.x != null && bowOn(w, c) && (p.id + c.day) % 3 < BOW_CHASE) p.task = bowTask(w, p) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
   else if (a < 14 && a >= WADE_AGE && w.ice && !p.hurt && iceOk(w, c, h) && (p.id + c.day) % 3 < 1 && (tt = iceTask(w, p))) p.task = tt;
@@ -13843,7 +14018,7 @@ function arrive(w, p, t, c, fx) {
 }
 
 function finish(w, p, t, c, fx) {
-  if (t.k === 'idle' || t.k === 'mind') return; // the commonest by far: a wander ends with nothing to show (and no trade practised)
+  if (t.k === 'idle' || t.k === 'mind' || t.k === 'eyes') return; // the commonest by far: a wander ends with nothing to show (and no trade practised)
   if (p.tr && w.jobs) jobPractise(w, p, t.k);
   const pop = (text, color) => fx && fx.push({ x: t.x + 0.5, y: t.y, text, color });
   // the longer ones live in their own functions (compiled on their own, like act's pieces)
@@ -16326,6 +16501,10 @@ const MIGRATIONS = {
     const F = w.fauna;
     if (F) for (const [k, v] of Object.entries(MAST_WOODS())) if (F[k] === undefined) F[k] = v;
   },
+  // v156 -> v157: a minder may nod off on a warm afternoon and a little one stray off toward the water (w.mind.dz). Counting starts today.
+  156: (w) => {
+    if (w.mind && w.mind.dz === undefined) Object.assign(w.mind, MIND_DOZE());
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -16383,6 +16562,7 @@ export function summary(w) {
     minders: w.mind ? new Set(w.mind.on.map((m) => m[0])).size : 0, mindedAll: w.mind ? w.mind.n : 0, mindFirst: w.mind ? w.mind.nm : null,
     mindShared: w.mind ? w.mind.on.length - new Set(w.mind.on.map((m) => m[0])).size : 0, mindSharedAll: w.mind ? w.mind.sh || 0 : 0, mindShareFirst: w.mind ? w.mind.snm || null : null,
     doorKids: w.mind && w.mind.tg ? Object.keys(w.mind.tg).length : 0, doorTaught: w.mind && w.mind.tg ? w.mind.tn : 0,
+    strays: w.mind && w.mind.dz ? { n: w.mind.dz.n, found: w.mind.dz.f, wet: w.mind.dz.wt, drowned: w.mind.dz.d, eyes: w.mind.dz.el >= 0, eyesBy: w.mind.dz.en, caught: w.mind.dz.eg, now: w.mind.dz.cur ? 1 : 0, who: strayName(w, 0), by: strayName(w, 1), run: w.mind.dz.cur ? w.mind.dz.cur.s : 0 } : null,
     wolves: (w.beasts || []).filter((b) => b.k === 'wolf').length, boars: (w.beasts || []).filter((b) => b.k === 'boar').length,
     boarsYoung: w.fauna ? mastYoung(w, w.fauna) : 0, mastHuntKnown: !!(w.fauna && w.fauna.ml), mastHunting: !!(w.fauna && mastHunt(w, w.fauna, clock(w.t))), youngBoarsTaken: w.fauna ? w.fauna.mh || 0 : 0, wolfYoungAll: w.fauna ? w.fauna.wn || 0 : 0, fedLitters: w.fauna ? w.fauna.ck || 0 : 0,
     afraid: !!(w.fauna && w.fauna.fear > w.t), hurt: w.people.filter((p) => p.hurt).length,

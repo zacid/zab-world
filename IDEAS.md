@@ -1575,3 +1575,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A hunter who finds the wallow kill could follow the prints to the den and take the cubs in spring (den hunting), or bring one home as a second dog.
   - The pack lies up a day after a kill; a fed summer could also mean fewer stalkings of people that season, so the mast is a mixed blessing.
   - The fed cubs leave at doy 300 only one a year; a hard winter on an over-full pack could drive it to the goat pen harder (WOLF_DEER, pen raids scaled by pack size).
+- The dozing minder is done (SIM_VERSION 157; w.mind.dz {n, y, f found, wt hauled out, d drowned, el/en eyes learned, eg caught by the eyes, ey [[minder, child]]
+  today, cur {id, m, x, y, k 0 shore 1 pool 2 woods, t, s, wk, at, hs}}; DZ_* and dozeGoal/dozeEyes/dozeHour/strayAct/dozeLearn in sim.js; dozing/strayOf/eyesOf
+  exported; tasks 'stray', 'seek', 'eyes'; yearly `strays`; probes scripts/_doze.mjs [years] [seed|live], _doze2.mjs (minder-hours), _doze3.mjs (eyes placement)).
+  The big children often start far off at the hearth, so the eyes count from the moment they set off for the door. Answers it invites:
+  - A wattle hurdle across the path from a door to the water (once a child has drowned there), or houses by the shore never minded at.
+  - A child who keeps the eyes many summers could earn a byname, or become the next minder-like role (the village's child-keeper).
+  - A dog lying by the minder's door could bark when a little one goes (the dogs already find lost ones in the fog).
+  - The minded child who was hauled out of the water could fear it later (p.tm), and never wade for cockles.
