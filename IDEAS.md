@@ -1601,3 +1601,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Only dogs of 8+ count, and on a small island there may be none for years; a pup raised at the door (a "door dog") could be kept for it.
   - A dog that barks at many strays could be remembered at its death ("the old dog who kept the doors"), or get a grave by its owner's.
   - Young dogs left at heel and old ones at the doors: the hunters' and woodcutters' guard against wolves thins as the pack of dogs ages.
+- The drying kiln is done (SIM_VERSION 160; w.dk {x, y, nm, at, b, g parched in store, l loose at end of yesterday, n, yy, s, sa, fw, ly, ls};
+  PARCH_* and parchSite/learnParch/parchOf/parchTask/parchDone in sim.js, parchSummary/PARCH_WORK exported; task 'parch' (key kd, farm practice);
+  drawParch() and the kiln tip in render.js; yearly `parched`, `parchSaved`; probe scripts/_damp.mjs [years] [seed|live]). Note: w.damp.y counts
+  open-heap rot too, so most of the "damp" loss in a big harvest year is the heap outside the granaries, which the kiln cannot help. Answers it invites:
+  - Kiln fires: drying kilns often burnt down (a spark through the straw floor). A firing could set the kiln roof or the granary beside it
+    alight, tying it into the roof-fire code (w.hf), and a watcher could be kept on the batch.
+  - Parched grain for the brewer: malt is sprouted grain dried on a kiln, so ale could use the kiln (better ale, or ale that keeps longer).
+  - Parched grain does not sprout, so the seed corn must be kept back unparched; parching it all by mistake one year would leave bare fields.
+  - Peat or seaweed as kiln fuel once the woods near the village are cut out (the firewood guard stops firings late game).
+  - A kiln-keeper with skill: fewer scorched batches, or a "the Dryer" byname after many firings.

@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 159;
+export const SIM_VERSION = 160;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -64,6 +64,7 @@ export const TECHS = {
   hedges:   { name: 'Hedges', added: '2026-11-21T09:42Z', desc: 'Slips of hawthorn dug from the wood\'s edge and set a hand apart along the fields by the trees, in autumn and winter while the thorn sleeps. For three years a hedge is only twigs behind the wattle; then it is a wall of thorn that turns nearly every boar and keeps the goats out of the grain. It costs no timber, does not rot and stands up to storms, so the fence behind it is left to fall. Only fire kills it.', req: ['fencing'] },
   laying:   { name: 'Hedge laying', added: '2026-12-11T21:41Z', desc: 'An old hawthorn hedge gone up into thin grey trunks is cut back into a wall. Each stem is cut nearly through at the foot with a billhook and bent over along the line, still joined by a strip of bark, so it lives and sprouts all along its length; stakes are driven between and the tops bound with hazel. A day\'s work in autumn or winter for one field edge, and the hedge holds at once. In twenty years it has grown up thin again and must be laid again.', req: ['hedges'] },
   saltpan:  { name: 'Salt pan', added: '2026-12-12T12:45Z', desc: 'A shallow pan scraped out of the sand behind the jetty and lined with puddled clay, with a gap in its seaward lip. At the spring tides, new moon and full, the sea runs in and the gap is stopped with turf. Then the sun and the wind do the work: a few hot days in summer, more in spring and autumn, and the brine goes thick and leaves a grey-white crust that is raked up into baskets. Rain thins the brine and melts a crust left lying; a storm tide fills the pan with sand. The far isle\'s salt runs out every winter. The pan\'s lasts.', req: ['landing'] },
+  parch:    { name: 'Drying kiln', added: '2026-12-25T02:47Z', desc: 'A bowl of shore stones daubed with clay against the granary wall, a flue at its foot for a low fire, and a floor of hazel rods and straw across the top. A batch of loose grain is spread on the straw and turned with a wooden shovel for a morning until it comes off hard and rattling. Parched grain lies on the granary floor through any rain or sea fog as well as through a frost, so the wet years cost far less of the stores. Every firing burns firewood, and when the woodpile is low the kiln stays cold.', req: ['granary'] },
   whale:    { name: 'Whales', added: '2026-11-21T10:08Z', desc: 'Once in a few years a long storm drives a whale onto the sand. The morning after, everyone who can hold a flint knife goes down to the beach and cuts: strips of meat for the stores, blubber for the fires. In three days it begins to stink and the gulls and the tide take what is left; the great ribs stay on the beach for good.', req: ['fishing'] },
   smudge:   { name: 'Smudge fires', added: '2026-11-21T11:57Z', desc: 'Twice blackened by a late frost, the village fights back. When a spring cold snap settles in and the evenings turn clear and still, the young and strong carry damp straw and green wood out between the rows at dusk and keep small fires smouldering till dawn. The smoke lies low over the young grain like a blanket and the frost mostly cannot settle under it. It costs firewood and a night\'s sleep; the smudgers lie in late the next morning.', req: ['fire', 'farming'] },
   frost:    { name: 'Late frost', added: '2026-11-21T10:44Z', desc: 'Some springs the cold comes back after the sowing. On a still, clear night the frost settles on the fields, and by morning the young green shoots have gone black and limp. Grain killed while it is still short has to be dug over and sown again; grain already knee-high only has its leaf tips burnt. Nobody on the island yet knows how to read a frost coming.', req: ['farming'] },
@@ -816,7 +817,7 @@ export function genesis(seed, epoch) {
     stats: { births: 0, deaths: 0, peak: 0, yb: 0, yd: 0, yh: 0, ys: 0, yf: 0, hungry: false, cold: false, gl: { o: 500 } },
     wx: newWx('clear'), lie: { d: 0, t: 0, f: -1 }, ice: iceShape(), wet: wetShape(), trk: { pr: [], n: 0, t: 0, k: 0, wl: null, ww: null }, thorn: null,
     beasts: [], fauna: null, fest: { y: 0, on: -1, n: 0, k: 0 }, tale: null,
-    fever: { k: 0, n: 0, d: 0, all: 0 }, clim: climShape(), lodge: null, pan: null, bench: null, ergot: null, temper: { n: 0, y: 0, k: [] },
+    fever: { k: 0, n: 0, d: 0, all: 0 }, clim: climShape(), lodge: null, pan: null, dk: null, bench: null, ergot: null, temper: { n: 0, y: 0, k: [] },
     wear: new Array(MAP * MAP).fill(0),
     graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, climb: climbShape(), smudge: null, moon: null, rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, laid: null, cb: cbShape(), rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, surge: null, lee: null, mind: null, hf: HF_FRESH(), ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, mkt: null, street: null, jobs: null, pigs: null, roll: [],
   };
@@ -1083,7 +1084,7 @@ export const GL_OUT = ['e', 'r', 't', 'a', 'x', 'g', 's', 'd', 'b'];
 // One year's line in the History: written at New Year for the year just gone, and asked for by the History panel
 // (read-only) for the year still running, so its strips can show a column that fills in as the days pass.
 export function yearRow(w, y) {
-  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, ...(w.lee && w.lee.y ? { lee: w.lee.y } : {}), ...(w.mind && w.mind.y ? { minded: w.mind.y } : {}), ...(w.mind && w.mind.ys ? { mindShared: w.mind.ys } : {}), ...(w.mind && w.mind.dz.y ? { strays: w.mind.dz.y } : {}),wolves: w.stats.yw || 0, raids: w.stats.yr || 0, ...(w.fauna && w.fauna.my === y ? { boarLitter: w.fauna.mn } : {}),...(w.fauna && w.fauna.mq && w.fauna.mq[0] === y ? { youngBoars: w.fauna.mq[1] } : {}),...(w.fauna && w.fauna.wy === y ? { wolfYoung: w.fauna.wq } : {}),...(w.fauna && w.fauna.cy === y ? { fedCubs: w.fauna.cn } : {}),hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}), ...(w.canoe.sy ? { sailed: w.canoe.sy, sailFish: w.canoe.syx } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wet && (w.wet.k || w.wet.g) ? { drowned: w.wet.yd, soaked: w.wet.yy } : {}), ...(w.wet && w.wet.dat >= 0 ? { ditched: w.wet.dy, ditchHeld: w.wet.hy } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}), ...(w.crow.ry ? { robbed: w.crow.ry } : {}), ...(w.crow.py ? { grubbed: w.crow.py } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.cough && w.cough.wy ? { coughHall: w.cough.wy } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ice && w.ice.yr === y && w.ice.y ? { iced: w.ice.y, slid: w.ice.ys, ...(w.ice.fy ? { iceFish: w.ice.fy } : {}) } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.hf && w.hf.yr === y && w.hf.y ? { roofFires: w.hf.y, roofsBurnt: w.hf.yb } : {}), ...(w.ague && w.ague.y ? { ague: w.ague.y, agueDied: w.ague.yd } : {}), ...(w.ague && w.ague.sy ? { agueSmoke: w.ague.sy, agueTurned: w.ague.sty } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}), ...(w.land.dgy ? { dearSold: w.land.dgy } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}), ...(w.pigs.yrn ? { ringed: w.pigs.yrn } : {}), ...(w.pigs.yrh ? { ringHeld: w.pigs.yrh } : {}), ...(w.pigs.ypd ? { pannage: w.pigs.ypd, mast: w.pigs.ms } : {}), ...(w.pigs.ypx ? { pigWoods: w.pigs.ypx } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.terra ? terraRow(w) : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
+  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, ...(w.lee && w.lee.y ? { lee: w.lee.y } : {}), ...(w.mind && w.mind.y ? { minded: w.mind.y } : {}), ...(w.mind && w.mind.ys ? { mindShared: w.mind.ys } : {}), ...(w.mind && w.mind.dz.y ? { strays: w.mind.dz.y } : {}),wolves: w.stats.yw || 0, raids: w.stats.yr || 0, ...(w.fauna && w.fauna.my === y ? { boarLitter: w.fauna.mn } : {}),...(w.fauna && w.fauna.mq && w.fauna.mq[0] === y ? { youngBoars: w.fauna.mq[1] } : {}),...(w.fauna && w.fauna.wy === y ? { wolfYoung: w.fauna.wq } : {}),...(w.fauna && w.fauna.cy === y ? { fedCubs: w.fauna.cn } : {}),hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}), ...(w.canoe.sy ? { sailed: w.canoe.sy, sailFish: w.canoe.syx } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wet && (w.wet.k || w.wet.g) ? { drowned: w.wet.yd, soaked: w.wet.yy } : {}), ...(w.wet && w.wet.dat >= 0 ? { ditched: w.wet.dy, ditchHeld: w.wet.hy } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.dk ? { parched: Math.round(w.dk.yy), parchSaved: Math.round(w.dk.s) } : {}),...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}), ...(w.crow.ry ? { robbed: w.crow.ry } : {}), ...(w.crow.py ? { grubbed: w.crow.py } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.cough && w.cough.wy ? { coughHall: w.cough.wy } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ice && w.ice.yr === y && w.ice.y ? { iced: w.ice.y, slid: w.ice.ys, ...(w.ice.fy ? { iceFish: w.ice.fy } : {}) } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.hf && w.hf.yr === y && w.hf.y ? { roofFires: w.hf.y, roofsBurnt: w.hf.yb } : {}), ...(w.ague && w.ague.y ? { ague: w.ague.y, agueDied: w.ague.yd } : {}), ...(w.ague && w.ague.sy ? { agueSmoke: w.ague.sy, agueTurned: w.ague.sty } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}), ...(w.land.dgy ? { dearSold: w.land.dgy } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}), ...(w.pigs.yrn ? { ringed: w.pigs.yrn } : {}), ...(w.pigs.yrh ? { ringHeld: w.pigs.yrh } : {}), ...(w.pigs.ypd ? { pannage: w.pigs.ypd, mast: w.pigs.ms } : {}), ...(w.pigs.ypx ? { pigWoods: w.pigs.ypx } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.terra ? terraRow(w) : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
 }
 function gl(w, k, n) {
   const L = w.stats.gl;
@@ -1259,6 +1260,103 @@ function dampDay(w, c, rot, kept, loose, jar) {
       `while the heap on the granary floor beside it has gone grey and warm, and smells of mould. From now on ${w.name} puts the grain it means to keep longest into the jars first.`);
   } else if (jar >= DAMP_FIRST) log(w, `${spellLen(w.wx.n)} of ${wet}: the loose grain in the stores sweats and spoils, but ${Math.round(jar).toLocaleString()} sealed in jars stays dry.`, 'info');
   else log(w, `${spellLen(w.wx.n)} of ${wet}: damp creeps up through the granary floors and the loose grain sweats. Nobody can keep it dry.`, 'bad');
+  if (w.dk === null && D.m != null && w.t - D.m >= PARCH_AFTER && D.y + D.ly >= PARCH_LEARN && granaries(w) >= PARCH_GRANARIES) learnParch(w, wet);
+  else if (w.dk && w.dk.b >= PARCH_WORK && w.dk.g >= DAMP_FIRST) log(w, `The ${thou(Math.round(w.dk.g / 10) * 10)} grain parched at the drying kiln lies hard and rattling on the granary floor, and does not sweat.`, 'good');
+}
+
+// ---------- the drying kiln ----------
+// The jars keep only a sliver of a big harvest, and in a run of wet years the loose grain on the granary floors
+// sweats away by the thousand. Once the damp has taken PARCH_LEARN grain this year and last, on the third day of a wet
+// spell the potter (who knows what a slow fire does to wet clay) or the eldest builds a drying kiln beside the granary
+// nearest the hearth: a bowl of stones with a flue at the foot and a floor of rods and straw over it. A batch of loose
+// grain spread on the straw is parched for a few hours over a smoored fire of firewood; parched grain keeps on the
+// granary floor as well as on a frosty day, whatever the sky does (the open heap outside is past saving). It is eaten in step with the other loose grain.
+// No firing when the firewood is below half the winter's want.
+// w.dk { x, y tile (BUILD), nm who built it, at tick learned, b building spells done, g parched grain in the stores now,
+//   l loose grain at the end of yesterday, n firings ever, yy parched this year, s grain saved from the damp this year,
+//   sa saved ever, fw firewood burnt ever, ly / ls last year's }; null until learned; yearly `parched`, `parchSaved`
+const PARCH_LEARN = 2500;    // grain lost to damp this year and last before anyone thinks of a kiln
+const PARCH_AFTER = 3 * TICKS_PER_YEAR; // years after the jars were first seen to keep grain dry (they hold only a sliver)
+const PARCH_GRANARIES = 4;   // granaries standing: a kiln is worth building only for a big store
+const granaries = (w) => { let n = 0; for (const b of w.buildings) if (b.kind === 'granary' && b.progress >= 1) n++; return n; };
+export const PARCH_WORK = 3; // spells of stone-laying and clay-daubing to build it
+const PARCH_SPELL = 4;       // hours in a spell of building
+const PARCH_BATCH = 400;     // grain parched in one firing
+const PARCH_HOURS = 4;       // hours a firing takes, at the kiln
+const PARCH_FUEL = 2;        // firewood a firing burns
+const PARCH_DQ = 1;          // parched grain spoils at this many quarters of the base rate in any weather (as on a frosty day)
+const PARCH_LOW = 0.5;       // firewood below this share of the winter's want: the kiln stays cold
+// a grass tile beside a granary, the granary nearest the hearth first, off the paths and the street
+function parchSite(w) {
+  let best = null, bs = 1e9;
+  for (const b of w.buildings) {
+    if (b.kind !== 'granary' || b.progress < 1) continue;
+    const gd = d2(b.x, b.y, w.fire.x, w.fire.y);
+    for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [1, 1], [-1, 1], [0, -1], [1, -1], [-1, -1]]) {
+      const x = b.x + ax, y = b.y + ay;
+      if (!inMap(x, y) || tile(w, x, y) !== T.GRASS || isStool(w, idx(x, y)) || (w.wear && w.wear[idx(x, y)] >= PATH_AT) || onStreet(w, x, y)) continue;
+      const sc = gd * 4 + (ay < 0 ? 2 : 0) + hash(x, y, w.seed + 83);
+      if (sc < bs) { bs = sc; best = { x, y }; }
+    }
+  }
+  return best;
+}
+function learnParch(w, wet) {
+  const s = parchSite(w);
+  if (!s) return;
+  const po = w.pot ? aliveId(w, w.pot.id) : null, who = po && !po.sick ? po : elder(w);
+  if (!who) return;
+  setTile(w, idx(s.x, s.y), T.BUILD);
+  w.dk = { x: s.x, y: s.y, nm: who.name, at: w.t, b: 0, g: 0, l: 0, n: 0, yy: 0, s: 0, sa: 0, fw: 0, ly: 0, ls: 0 };
+  if (!w.techs.includes('parch')) w.techs.push('parch');
+  const D = w.damp, lost = Math.round((D.y + D.ly) / 100) * 100;
+  milestone(w, `Three days of ${wet}, and ${who.name} stands on the granary floor with a fistful of grain gone soft and sour, ${thou(lost)} of it lost to the damp since last spring. ` +
+    `${po === who ? `${Cap(pron(who))} has watched wet clay go hard and ringing over a slow fire for years` : `${Cap(pron(who))} has seen the potter's wet clay go hard and ringing over a slow fire`}, and says grain is no different. ` +
+    `Stones are carried up from the shore to build a bowl against the granary wall, with a flue at the foot for the fire and a floor of hazel rods and straw over the top. ` +
+    `Loose grain spread on the straw and parched for a morning over a smoored fire comes off hard and dry, and will lie on the granary floor through any weather. ${w.name} learns to dry its grain.`);
+}
+// the share of today's loose grain that is parched: what the kiln dried shrinks as the loose grain is eaten
+function parchOf(w, loose) {
+  const K = w.dk;
+  if (loose < K.l && K.l > 0) K.g = r2(K.g * loose / K.l);
+  if (K.g > loose) K.g = r2(loose);
+  return K.g;
+}
+const parchLow = (w) => (w.wy ? w.wy.fw < fuelTarget(w) * PARCH_LOW : w.timber < woodTarget(w) * PARCH_LOW);
+function parchTask(w, p, c) {
+  const K = w.dk;
+  if (!K || c.hour < 7 || c.hour > 15 || w.res.kd != null) return null;
+  const a = ageY(w, p);
+  if (a < 15 || a > 60) return null;
+  if (K.b < PARCH_WORK) { const wx = w.wx ? w.wx.k : 'clear'; return wx !== 'snow' && wx !== 'storm' ? { k: 'parch', key: 'kd', x: K.x, y: K.y, h: PARCH_SPELL } : null; }
+  if (K.l - K.g < PARCH_BATCH || parchLow(w)) return null;
+  return { k: 'parch', key: 'kd', x: K.x, y: K.y, h: PARCH_HOURS, r: 1 };
+}
+function parchDone(w, p, t, pop) {
+  const K = w.dk;
+  if (!K) return;
+  if (!t.r) {
+    if (K.b >= PARCH_WORK) return;
+    K.b++;
+    pop('building', 'wood');
+    if (K.b === PARCH_WORK) log(w, `${p.name} daubs the last of the clay over the stones of the drying kiln beside the granary and lays the straw on its floor of rods. It is ready for the first firing.`, 'good');
+    return;
+  }
+  const n = Math.min(PARCH_BATCH, Math.max(0, K.l - K.g));
+  if (n < 1) return;
+  K.g = r2(K.g + n); K.n++; K.yy = r2(K.yy + n); K.fw += PARCH_FUEL;
+  burnFuel(w, PARCH_FUEL);
+  pop('+parched', 'good');
+  if (K.n === 1) log(w, `${p.name} spreads the first basket of loose grain on the straw of the drying kiln and keeps a low fire going in the flue all morning, turning it with a wooden shovel. It comes off warm, hard and rattling, and smells of toast.`, 'good');
+  else if (K.n === 100 || K.n === 500 || K.n === 2000) log(w, `${K.n} batches of grain have been parched at the drying kiln, and it has kept ${thou(Math.round(K.sa / 100) * 100)} from the damp.`, 'info');
+}
+export function parchSummary(w) {
+  const K = w.dk;
+  if (!K) return null;
+  const at = w.people.find((q) => q.task && q.task.k === 'parch' && q.x === q.px && q.y === q.py);
+  return { x: K.x, y: K.y, built: K.b >= PARCH_WORK, work: Math.round((K.b / PARCH_WORK) * 100), g: Math.round(K.g), raw: Math.max(0, Math.round(K.l - K.g)),
+    n: K.n, yy: Math.round(K.yy), s: Math.round(K.s), sa: Math.round(K.sa), ly: Math.round(K.ly), ls: Math.round(K.ls), nm: K.nm,
+    at: at ? at.name : null, firing: !!(at && at.task.r), low: parchLow(w) };
 }
 
 function daily(w, c, fx) {
@@ -1266,7 +1364,14 @@ function daily(w, c, fx) {
   // food under a roof keeps; food heaped in the open rots; loose grain sweats in the wet, sealed jars keep it dry
   const open = Math.max(0, w.food - storeCap(w)), f0 = w.food;
   const jar = Math.min(sealed(w), w.food - open), loose = w.food - open - jar, base = spoilRate(w, c), dq = dampOf(w, c);
-  w.food = Math.round((loose * (1 - base * dq / 4) + jar * (1 - base * JAR_SPOIL) + open * (1 - SPOIL_OPEN)) * 100) / 100;
+  const dry = w.dk ? parchOf(w, loose) : 0, ddq = Math.min(dq, PARCH_DQ); // grain parched at the drying kiln keeps as on a frosty day
+  w.food = Math.round(((loose - dry) * (1 - base * dq / 4) + dry * (1 - base * ddq / 4) + jar * (1 - base * JAR_SPOIL) + open * (1 - SPOIL_OPEN)) * 100) / 100;
+  if (w.dk) {
+    const K = w.dk, sv = r2(dry * base * (dq - ddq) / 4);
+    K.g = r2(dry * (1 - base * ddq / 4));
+    K.l = r2((loose - dry) * (1 - base * dq / 4) + K.g);
+    if (sv > 0) { K.s = r2(K.s + sv); K.sa = r2(K.sa + sv); }
+  }
   const rotNow = f0 - w.food;
   gl(w, 'r', rotNow);
   dampDay(w, c, rotNow, jar * base * Math.max(0, dq / 4 - JAR_SPOIL), loose, jar);
@@ -1292,6 +1397,7 @@ function daily(w, c, fx) {
     temperYear(w, c);
     if (w.laid) w.laid.y = w.laid.yg = w.laid.yr = 0;
     if (w.cb) w.cb.y = w.cb.yd = 0;
+    if (w.dk) { w.dk.ly = Math.round(w.dk.yy); w.dk.ls = Math.round(w.dk.s); w.dk.yy = w.dk.s = 0; }
     w.stats.yw =w.stats.yr = w.stats.yk = w.stats.yi = w.stats.yg = w.stats.ybd = w.stats.yold = w.stats.ymis = w.stats.ylv =w.stats.yjn = w.stats.yfo = w.stats.ysv = 0;
     if (w.ration) { w.ration.ld = w.ration.d; w.ration.d = 0; }
     if (w.heal && w.heal.mw) w.heal.mw.y = 0;
@@ -10231,7 +10337,7 @@ export const JOBS = {
   herd: { who: 'herder', many: 'herders', w: 1, into: 'to the goats', need: (w) => !!w.goats, mark: (p) => `The goats come to ${p.name}'s whistle now, and ${pron(p)} can tell a sick one across the pen.` },
 };
 const JOB_KEYS = Object.keys(JOBS);
-export const JOB_OF = { harvest: 'farm', plant: 'farm', clear: 'farm', muck: 'farm', wrack: 'farm', hedge: 'farm', lay: 'farm', ditch: 'farm', crowman: 'farm', rogue: 'farm',
+export const JOB_OF = { harvest: 'farm', plant: 'farm', clear: 'farm', muck: 'farm', wrack: 'farm', hedge: 'farm', lay: 'farm', ditch: 'farm', crowman: 'farm', rogue: 'farm', parch: 'farm',
   chop: 'wood', dig: 'wood', split: 'wood', logs: 'wood', shed: 'build', build: 'build', thatch: 'build', fence: 'build', street: 'build', hall: 'build', jetty: 'build', well: 'build', pit: 'build',
   fish: 'fish', icefish: 'fish', paddle: 'fish', seal: 'fish', hunt: 'hunt', haul: 'hunt', pare: 'herd', cheese: 'herd', thorn: 'herd' };
 const JOB_QUICK = new Set(['harvest', 'plant', 'clear', 'muck', 'hedge', 'lay', 'ditch', 'chop', 'split', 'shed', 'dig', 'build', 'thatch', 'fence', 'street', 'hall', 'jetty', 'cheese', 'pare', 'thorn']);
@@ -12781,6 +12887,9 @@ function pickTask(w, p, c) {
   // the salt pan by the jetty: dug and clay-lined, and the crust raked up before rain can melt it
   const spk = w.pan ? panTask(w, p, c) : null;
   if (spk) return spk;
+  // the drying kiln by the granary: built, then a batch of loose grain parched over a low fire
+  const dkk = w.dk ? parchTask(w, p, c) : null;
+  if (dkk) return dkk;
   // the street cut on a stretch at a time, and the hall raised beside it
   const stk = w.street ? streetTask(w, p, c) : null;
   if (stk) return stk;
@@ -14310,6 +14419,8 @@ function finishMore(w, p, t, c, pop) {
     jettyDone(w, p, t, pop);
   } else if (t.k === 'pan') {
     panDone(w, p, t, pop);
+  } else if (t.k === 'parch') {
+    parchDone(w, p, t, pop);
   } else if (t.k === 'street') {
     streetDone(w, p, t, pop);
   } else if (t.k === 'hall') {
@@ -16660,6 +16771,9 @@ const MIGRATIONS = {
     if (D && D.db === undefined) { D.db = 0; D.dn = null; }
     if (D && D.cur && D.cur.dg === undefined) D.cur.dg = -1;
   },
+  // v159 -> v160: the drying kiln by the granary (w.dk; task kind 'parch', key kd). Nobody has thought of it yet: the next
+  // wet spell after the damp has taken enough grain may teach it.
+  159: (w) => { if (w.dk === undefined) w.dk = null; },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -16770,7 +16884,7 @@ export function summary(w) {
     raids: w.raid ? w.raid.n : 0, raidGrain: w.raid ? w.raid.g : 0, raidsDriven: w.raid ? w.raid.d : 0, raidLean: !!(w.raid && w.raid.lean === c.year),
     watch: !!w.watch, watcher: (watchOn(w) && (aliveId(w, w.watch.hid) || {}).name) || null, watchNights: w.watch ? w.watch.n : 0, watchTurned: w.watch ? w.watch.s : 0,
     moon: moonName(c.day), moonLight: moonLight(c.day), moonLore: !!w.moon, moonRested: w.moon ? w.moon.s : 0,
-    damp: !!w.damp, dampNow: dampWet(w) && w.wx.n >= DAMP_SPELL && w.food - sealed(w) >= DAMP_TELL, rotYear: w.damp ? Math.round(w.damp.y) : 0,
+    parch: parchSummary(w), damp: !!w.damp, dampNow: dampWet(w) && w.wx.n >= DAMP_SPELL && w.food - sealed(w) >= DAMP_TELL, rotYear: w.damp ? Math.round(w.damp.y) : 0,
     ration: w.ration && w.ration.s < 1 ? w.ration.s : 1, rationDays: w.ration ? w.ration.d : 0, rationEver: w.ration ? w.ration.n : 0,
     rotLast: w.damp ? w.damp.ly : 0, keptDry: w.damp ? Math.round(w.damp.ys) : 0, keptDryLast: w.damp ? w.damp.lys : 0,
     gifts: (w.raid && w.raid.peace) || 0, giftGrain: (w.raid && w.raid.pg) || 0, gifted: !!(w.raid && w.raid.gift === c.year),

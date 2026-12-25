@@ -2561,6 +2561,7 @@ function frame() {
   const canoe = drawCanoe(now);
   const jetty = drawJetty(now);
   const pan = drawSaltPan(now);
+  const dryKiln = drawParch(now);
   const market = drawMarket(now);
   const hall = drawHall(now);
   const seals = drawSeals(hf, now);
@@ -2838,6 +2839,11 @@ function frame() {
         if (p.task.r) { px(sc, X + 3, Y + 1, '#9a7a4e', 1, 3); px(sc, X + 2 + k * 2, Y + 4, '#9a7a4e', 3, 1); }
         else { px(sc, X + 3, Y + (k ? 1 : 2), '#8a6a4a', 1, 2); px(sc, X + 3, Y + (k ? 3 : 4), '#6f6a62', 2, 1); }
       }
+      else if (p.task.k === 'parch') { // a wooden shovel turning the grain on the kiln floor, or a stone carried up for the bowl
+        const k = Math.floor(now / 520 + p.id) % 3;
+        if (p.task.r) { px(sc, X + 3, Y + 1 + (k === 1 ? 1 : 0), '#9a7a4e', 1, 2); px(sc, X + 3 + (k === 2 ? 1 : 0), Y + 3, '#b49a6a', 2, 1); if (k === 2) px(sc, X + 5, Y + 2, '#d2b46a'); }
+        else px(sc, X + 2, Y + 2, '#8c8478', 2, 2);
+      }
     }    if (spin && !p.task && !moving && !p.sick && ((age >= 7 && age < 14) || age >= 55)) { // a drop spindle twirling on its thread
       const sy = age < 14 ? Y + 2 : Y + 1, g = Math.floor(now / 150 + p.id) % 2;
       px(sc, X + 3, sy - 1, LOOM_WARP, 1, 3); px(sc, X + 3 - g, sy + 2, '#8a6c4c', 2, 1);
@@ -2902,7 +2908,7 @@ function frame() {
   drawBees(hf, now);
   drawMidges(hf, now);
   drawVatFroth(now);
-  const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now), jetty ? [jetty] : [], pan ? [pan] : [], market, hall ? [hall] : []);
+  const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now), jetty ? [jetty] : [], pan ? [pan] : [], dryKiln ? [dryKiln] : [], market, hall ? [hall] : []);
   const beasts = drawBeasts(frac, now);
   const goats = drawGoats(frac, now);
   drawPigs(now);
@@ -3037,6 +3043,12 @@ function frame() {
       const P = S.panSummary(w), wd = panWord(P);
       tip.innerHTML = `<b>Salt pan</b><br>${P.at ? `<span class="fest">${esc(P.at)} ${P.raking ? 'raking up the crust' : 'digging it out'}</span> · ` : ''}${wd}<br>` +
         `<span class="m">${P.n} ${P.n === 1 ? 'basket' : 'baskets'} of salt raked${P.y ? ` (${P.y} this year)` : ''}${P.lost ? ` · ${P.lost} lost to the rain` : ''}${P.sc ? ` · sanded by ${P.sc} storm ${P.sc === 1 ? 'tide' : 'tides'}` : ''}${P.nm ? ` · thought of by ${esc(P.nm)}` : ''}<br>filled by the spring tides at new and full moon</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if (guest && guest.kiln) {
+      const K = S.parchSummary(w);
+      tip.innerHTML = !K.built ? `<b>Drying kiln</b><br>${K.at ? `<span class="fest">${esc(K.at)} laying stones</span> · ` : ''}going up beside the granary · ${K.work}% done<br><span class="m">thought of by ${esc(K.nm || 'the eldest')}</span>`
+        : `<b>Drying kiln</b><br>${K.firing ? `<span class="fest">${esc(K.at)} parching a batch over a low fire</span>` : K.low ? '<span class="bad">cold: the firewood is too low to spare</span>' : K.raw >= 400 ? `${K.raw.toLocaleString()} loose grain still to parch` : 'all the loose grain is parched'}<br>` +
+          `<span class="m">${K.g.toLocaleString()} parched grain in the stores · ${K.yy.toLocaleString()} parched this year${K.s ? `, ${K.s.toLocaleString()} kept from the damp` : ''} · ${K.sa.toLocaleString()} kept ever · ${K.n} ${K.n === 1 ? 'firing' : 'firings'} · built by ${esc(K.nm || 'the eldest')}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.land) {
       const s = S.landSummary(w), B = w.land.cur, g = guest.g;
@@ -3621,6 +3633,34 @@ function drawSaltPan(now) {
   }
   return { pan: true, x: P.x + 0.5, y: P.y + 0.5 };
 }
+// ---------- the drying kiln ----------
+// a low round bowl of grey shore stones against the granary, a dark flue mouth at its foot and a pale straw floor on
+// top; while a batch is on, the flue glows and thin grey smoke rises off the grain. Half-built, a ring of stones.
+const DK_STONE = '#7c776e', DK_DARK = '#57534c', DK_STRAW = '#c9b27a', DK_GRAIN = '#d6bd72';
+function drawParch(now) {
+  const K = w.dk;
+  if (!K) return null;
+  const X = K.x * TILE + 1, Y = K.y * TILE + 2, snow = snowCover() > 0.5;
+  if (K.b < S.PARCH_WORK) { // the bowl going up a course at a time
+    const h = 1 + K.b;
+    px(sc, X, Y + 5 - h, DK_STONE, 6, h); px(sc, X + 1, Y + 5 - h, DK_DARK, 4, 1);
+    px(sc, X + 1, Y + 5, '#8c8478'); px(sc, X + 4, Y + 5, '#8c8478'); // stones waiting on the grass
+    return { kiln: true, x: K.x + 0.5, y: K.y + 0.5 };
+  }
+  const firing = w.people.some((q) => q.task && q.task.k === 'parch' && q.task.r && q.x === q.px && q.y === q.py && q.x === K.x && q.y === K.y);
+  px(sc, X + 1, Y, DK_STONE, 4, 1); px(sc, X, Y + 1, DK_STONE, 6, 4); px(sc, X + 1, Y + 5, DK_DARK, 4, 1); // the stone bowl
+  px(sc, X + 1, Y + 1, snow && !firing ? '#e6ece9' : firing ? DK_GRAIN : DK_STRAW, 4, 1); // the straw floor, grain spread on it while firing
+  px(sc, X + 2, Y + 3, '#1c1814', 2, 2); // the flue mouth
+  if (firing) {
+    const g = Math.floor(now / 260 + K.x) % 3;
+    px(sc, X + 2, Y + 4, g ? '#e07a2a' : '#c8541e', 2, 1); if (g === 2) px(sc, X + 3, Y + 3, '#f0a040');
+    for (let k = 0; k < 3; k++) { // smoke rising off the grain, drifting a little
+      const t = (now / 900 + k / 3) % 1, sy = Y - 1 - Math.floor(t * 9), sx = X + 2 + Math.round(Math.sin(t * 5 + k) * 1.5) + Math.floor(t * 3);
+      px(sc, sx, sy, `rgba(200,200,200,${(0.5 * (1 - t)).toFixed(2)})`);
+    }
+  }
+  return { kiln: true, x: K.x + 0.5, y: K.y + 0.5 };
+}
 function drawLandBoat(frac, now) {
   const out = [], L = w.land, B = L && L.cur;
   if (!B) return out;
@@ -4188,7 +4228,7 @@ function updatePanels() {
       if (!s.pop) return '';
       const days = Math.floor(s.food / s.pop), left = S.harvestIn(c.doy), waiting = w.people.filter((p) => S.birthWait(w, p)).length;
       const lean = left > 0 && left <= S.HARVEST_DOY && days < left + 30; // the hungry gap before the grain comes in
-      const rot = s.damp && (s.rotYear || s.rotLast) ? ` · ${s.jarsSealed ? `${s.jarsSealed.toLocaleString()} dry in jars · ` : ''}${s.rotYear.toLocaleString()} spoilt this year${s.rotLast ? ` (${s.rotLast.toLocaleString()} last)` : ''}` : '';
+      const rot = s.damp && (s.rotYear || s.rotLast) ? ` · ${s.jarsSealed ? `${s.jarsSealed.toLocaleString()} dry in jars · ` : ''}${s.parch && s.parch.g >= 100 ? `${s.parch.g.toLocaleString()} parched at the kiln · ` : ''}${s.rotYear.toLocaleString()} spoilt this year${s.rotLast ? ` (${s.rotLast.toLocaleString()} last)` : ''}` : '';
       return ` <span class="m">· ${days} days a head${left === 0 ? ' · harvest coming in' : left <= S.HARVEST_DOY ? ` · harvest in ~${left} days` : ''}${rot}</span>` +
         (s.dampNow ? ' <span class="bad">damp: the loose grain sweats</span>' : '') +
         (s.ration < 1 ? ` <span class="bad">rationed: bowls ${S.bowlWord(s.ration)}, day ${s.rationDays}</span>` : '') +

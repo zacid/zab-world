@@ -868,5 +868,10 @@
   "at": "2026-12-25T02:40:59.355Z",
   "title": "Let old dogs lie by the minders' doors and bark at strays",
   "body": "- Refine, SIM_VERSION 159 (w.mind.dz db/dn, cur.dg; DOG_DOOR 8 yrs, DOG_DOOR_R, DZ_BARK 0.85, DZ_SHIRT 0.3; mindDoors/dogDoor/dozeDog/dozeShout/dozeBark in sim.js)\n- A dog of 8+ years stops following its owner out by day and lies by a minder's stool, at its own house's door or the nearest one; one dog to a door\n- When a little one slips off from a dozing minder, the old dog barks: the minder wakes and the hands run in the same hour, and the dog trots at the child's heels (drowning odds x0.3 with it there)\n- On screen: old dogs go grey about the muzzle; the tooltip shows \"lying by X's stool\" and the bark count\n- Live probe: an old dog lies by the stool on ~80% of minding days; 5 of 8 strays in 12 years were barked at, none drowned"
+ },
+ {
+  "at": "2026-12-25T03:30:13.582Z",
+  "title": "Add a drying kiln that parches loose grain against the damp",
+  "body": "- Develop, SIM_VERSION 160 (w.dk; tech 'parch'; task 'parch', key kd; PARCH_* in sim.js). Learned on the third day of a wet spell once the damp has taken 2,500 grain this year and last, 3+ years after the jar lesson, with 4+ granaries\n- A stone kiln goes up on a tile beside the granary nearest the hearth; each firing parches 400 loose grain for 2 firewood. Parched grain spoils at the frost rate in any weather, and no firing happens below half the winter's firewood\n- Live probe: learned at the end of Y42, then 12-28k grain parched and 1-2k saved from the damp a year; seeds learn it Y18-33. The open heap outside the granaries still rots as before\n- On screen: a stone bowl with a straw floor by the granary, with glow and smoke while a batch is on; a hover tip; parched grain in the Grain row; yearly `parched`, `parchSaved`"
  }
 ]
