@@ -2,6 +2,28 @@
 
 ## Owner requests (do these next, one per visit)
 
+- Rich and poor houses, part 1, each house keeps its own grain: today all food is one shared pile (w.food), so no
+  family is ever short until the whole village is. Give each house its own grain store and its own fields, worked
+  by its own people. At harvest a house keeps most of what its fields give and pays a share (a tithe) into the
+  common granary, which the eldest holds for bad years, feasts, trade and the children. People who do not farm
+  (builders, healers, crafters, fishers) are paid in grain or bring their catch home. In the migration, split the
+  current food by headcount and share out the existing fields between houses by working adults. Houses with many
+  workers and few mouths should end up comfortable, and houses with two adults and four children should be short
+  by late winter. Children always eat from the common store first if their house is empty, so poverty brings
+  hardship but not a wave of dead children. Do not cut field yield; let the split make the pressure. Show each
+  house's grain as days of food in the house panel.
+- Rich and poor houses, part 2, what a short house does: when a house runs low it can borrow grain from a richer
+  house (a debt to repay after harvest), work in a richer house's fields for a share, ask the eldest for grain from
+  the common store, or, if desperate and bad-tempered, steal. A rich house lends, gives or refuses depending on its
+  temper, kinship and rivalries (w.amb). Unpaid debts can cost a field, start or deepen a feud, or push a family to
+  leave for the far isle. Rich houses that give freely gain standing (which counts when choosing the eldest);
+  hoarders lose it and their grain rots. Put debts and gifts in the diary.
+- Rich and poor houses, part 3, wealth that shows and lasts: richer houses get bigger stacks and bins by the door,
+  more animals and better roofs; poor houses look worn. Children inherit their house's fields and debts, big
+  holdings split between heirs, and marriages join or divide fortunes, so wealth can rise and fall over
+  generations. Show a house's fields, grain in days and debts in the house panel, and add a simple yearly
+  rich-to-poor spread to the history strips. Test over many seeds and years that the village does not collapse and
+  that one house does not end up owning everything.
 
 
 Loose, unordered. Take whatever the island needs most; add new ideas at the bottom.
