@@ -1617,3 +1617,8 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A floor of flat stones or clay tiles over the rods (after pottery skill grows), which cannot catch at all.
   - Firers who have burnt a floor could be wary for life (per-person, p.dd), or a careful firer could earn a byname.
   - A kiln fire in a heat spell with an east wind is the worst case: watch whether it ever takes houses with it.
+- The hobbling minder is done (SIM_VERSION 162; w.mind.dz mg/mn, DZ_HOBBLE/DZ_STIFF, hobble() in sim.js; probe scripts/_hobble.mjs
+  [years] [seed|live]; the older probes named above are gone). The minder leaves the other little ones at the door while away. Answers it invites:
+  - A second little one at the empty door could slip off too while the minder is gone (two strays at once), or the eyes child stays with them.
+  - An old one who wades in after a child could take a chill (fever odds) or fall; a minder who saved one could be named for it at the wake.
+  - The minder's pace could slow in the heat or with a hurt hip; a stick by every stool (a small craft) could be what makes it work.

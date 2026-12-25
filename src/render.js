@@ -149,7 +149,7 @@ function doingNow(p) {
   if (p.hurt && p.cw && w.t - p.cw < S.TICKS_PER_DAY * 20) return 'warming through by the fire after the wreck';
   if (!p.task && w.cough && w.cough.nu.includes(p.id)) return 'sitting up with a coughing child';
   if (p.task && p.task.k === 'stray') { const L = S.strayOf(w, p), wh = ['the water', 'the pool', "the wood's edge"][L ? L.k : 2]; return L && L.at ? (L.k === 2 ? "sitting in the bracken at the wood's edge, alone" : `at the edge of ${wh}, alone`) : `toddling off toward ${wh} alone`; }
-  if (p.task && p.task.k === 'seek') { const L = w.mind && w.mind.dz.cur, k = L && w.people.find((q) => q.id === L.id); return k ? `running after ${k.name}, who wandered off from the door` : 'running after a little one'; }
+  if (p.task && p.task.k === 'seek') { const L = w.mind && w.mind.dz.cur, k = L && w.people.find((q) => q.id === L.id); const go = L && L.m === p.id ? 'hobbling after' : 'running after'; return k ? `${go} ${k.name}, who wandered off from the door` : `${go} a little one`; }
   if (p.task && p.task.k === 'eyes') { const m = S.eyesOf(w, p); return m ? `sat on the step by ${m.name}'s door, keeping an eye on the little ones` : 'sat on the step, keeping an eye on the little ones'; }
   if (p.task && p.task.k === 'mind' && S.dozing(w, p)) return 'nodding off on the stool by the door in the warm afternoon';
   if (p.task && p.task.k === 'mind') { // an old one at a door, keeping the small ones of that house
@@ -2879,6 +2879,10 @@ function frame() {
       const sw = !moving && Math.floor(now / 190 + p.id) % 2;
       if (p.id % 2) { px(sc, X + 1, Y - 1 - sw, '#a8643a', 2, 2); if (sw) px(sc, X + 1, Y - 4, '#7fb6d8', 2, 2); }
       else { px(sc, X + 3, Y - 2 + sw, '#6e4a2a', 1, 3); px(sc, X + 3, Y - 3 + sw * 3, '#5f9a3e', 2, 2); }
+    }
+    if (p.task && p.task.k === 'seek' && w.mind && w.mind.dz.cur && w.mind.dz.cur.m === p.id) { // the old minder after the stray, leaning on a stick
+      const st = Math.floor(now / 400 + p.id) % 2;
+      px(sc, X + 3, Y + 1 + st, '#8a6a46', 1, 4 - st);
     }
     if (p.task && p.task.k === 'hwet') { // a jar of water carried up and flung onto the downwind thatch
       const sw = !moving && Math.floor(now / 210 + p.id) % 2;

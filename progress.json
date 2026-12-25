@@ -878,5 +878,10 @@
   "at": "2026-12-25T07:44:20.819Z",
   "title": "Let the drying kiln floor catch and fire the granary",
   "body": "- Challenge, SIM_VERSION 161 (w.dk bf/fr/fg/fc/ft; KILN_CATCH/KILN_WX/KILN_SPREAD/KILN_WARY, kilnCatch in sim.js). No new tech. Links the drying kiln to the roof fires\n- From a year after the kiln is built, each firing has a 0.2% chance (x2.5 in a heat spell, x0.3 in rain, x0.3 for 2 years after the last fire) to set the straw floor alight: the batch (up to 400 grain) is scorched and the kiln stays cold until someone lays a new floor\n- 55% of the time (less in the wet) the flames reach the granary the kiln leans on and it becomes a normal roof fire: hands, soaking, hook and sparks to the houses all apply\n- Seed 20261114: 6 kiln fires in 55 years, 4 of them reaching a granary. Live probe: the kiln is learned soon and the first fire comes around Y55, then Y64\n- On screen: a burnt kiln has a black floor, and its tooltip says so and counts fires, scorched grain and granaries set alight"
+ },
+ {
+  "at": "2026-12-25T08:16:46.284Z",
+  "title": "Let a woken minder hobble after a stray little one",
+  "body": "- Refine, SIM_VERSION 162 (w.mind.dz mg/mn; DZ_HOBBLE/DZ_STIFF, hobble() in sim.js; summary strays.minderGot/minderFirst). No new tech\n- Why: the first stray the old dog barked at on Hais still reached the water, because the minder only shouted and the hands were 5 hours away in the fields\n- Once awake (or barked awake) the minder gets up and goes after the child: 1.25 tiles/h under 65, 0.75 at 65-74, 0.5 at 75+, not at all past 80. If they reach the child first they bring them back, or wade in and drag them out at the water\n- On screen: the hobbling minder carries a stick, the card says \"hobbling after X\"; the first time it happens is a chronicle entry\n- Live probe (20 years): Emys, 62, catches the next stray an hour from the door; the eyes at the door are learned straight after"
  }
 ]

@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 161;
+export const SIM_VERSION = 162;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -14099,7 +14099,14 @@ const DZ_EYE_FROM = 9;      // the hour the big child goes over to the minder's 
 // dz also counts db strays the old dog barked at, dn the first one's name; cur.dg is that dog's id (-1 none).
 const DZ_BARK = 0.85;       // chance the old dog by the stool barks before the little one is past the next house
 const DZ_SHIRT = 0.3;       // drowning odds with the dog at the child's side, its teeth in the shirt
-const MIND_DOZE = () => ({ dz: { n: 0, y: 0, f: 0, wt: 0, d: 0, el: -1, en: null, eg: 0, ey: [], cur: null, db: 0, dn: null } });
+// Once awake the minder gets up off the stool and goes after the little one too, as fast as old legs allow: under 65
+// a little quicker than a toddler, slower past that, and past DZ_STIFF not at all (they stay and shout). The hands
+// from the fields are quicker but often hours away, so an old one at the water's edge first is what saves most.
+// dz also counts mg strays the minder got to first, mn the first one's name.
+const DZ_HOBBLE = [1.25, 0.75, 0.5]; // tiles an hour: under 65, 65-74, 75 and over
+const DZ_STIFF = 80;        // too stiff to go after anyone
+const hobble = (w, e) => { if (!e || e.dead || e.sick || e.hurt || e.asleep) return 0; const a = ageY(w, e); return a >= DZ_STIFF ? 0 : DZ_HOBBLE[a < 65 ? 0 : a < 75 ? 1 : 2]; };
+const MIND_DOZE = () => ({ dz: { n: 0, y: 0, f: 0, wt: 0, d: 0, el: -1, en: null, eg: 0, ey: [], cur: null, db: 0, dn: null, mg: 0, mn: null } });
 const strayName = (w, k) => { const L = w.mind && w.mind.dz.cur, p = L && aliveId(w, k ? L.m : L.id); return p ? p.name : null; };
 export const dozeOf = (w) => (w.mind && w.mind.dz) || null;
 export const dozing = (w, p) => { const D = dozeOf(w); return !!(D && D.cur && !D.cur.s && D.cur.m === p.id); };
@@ -14188,6 +14195,7 @@ function dozeHour(w, c) {
     D.cur = null;
     if (p) release(w, p);
     for (const id of L.hs) { const o = aliveId(w, id); if (o && o.task && o.task.k === 'seek') release(w, o); }
+    if (e && e.task && e.task.k === 'seek') release(w, e); // back to the stool
     if (big) milestone(w, text); else if (text) log(w, text, k);
     if (D.el < 0 && ((D.wt + D.d >= 1 && D.n >= 2) || D.n >= DZ_LEARN)) dozeLearn(w, e);
   };
@@ -14210,6 +14218,19 @@ function dozeHour(w, c) {
     const dg = L.dg >= 0 && w.dogs ? w.dogs.d.find((d) => d.id === L.dg) : null;
     if (dg) return end(`${near.name} follows the barking and finds ${p.name} ${L.at ? `at the edge of ${DZ_WHERE[L.k]}` : `on the way to ${DZ_WHERE[L.k]}`} with ${dg.nm} going round and round ${obj}, and carries ${obj} home on one hip. ${dg.nm} trots back to the stool and lies down again.`, false);
     return end(L.s ? `${near.name} catches up with ${p.name} on the way to ${DZ_WHERE[L.k]}, ${hrs} after ${pron(p)} wandered off, and carries ${obj} home on one hip.` : `${near.name} meets ${p.name} toddling off toward ${DZ_WHERE[L.k]} alone, and carries ${obj} back to the door before ${e ? e.name : 'the minder'} has woken.`, false);
+  }
+  if (L.s && e && e.task && e.task.k === 'seek' && hobble(w, e) && d2(e.x, e.y, p.x, p.y) < DZ_REACH) { // the old one got there first
+    D.mg++;
+    const wet = L.at && L.k !== 2, ea = Math.floor(ageY(w, e)), they = pron(e), Th = Cap(they);
+    if (wet) D.wt++; else D.f++;
+    const how = wet
+      ? `${e.name}, ${ea}, has no run left in ${poss(e)} legs, but ${they} keeps going, stick and all, and gets to ${DZ_WHERE[L.k]} ${hrs} after ${p.name} wandered off. ${Th} wades in to the knees and drags ${obj} out by the arm, and the two of them sit in the mud getting their breath`
+      : `${e.name}, ${ea}, hobbles after ${p.name} with a stick and gets a hand on ${obj} ${hrs} out from the door, short of ${DZ_WHERE[L.k]}, and they come home slowly, the little one in front`;
+    if (D.mg === 1) {
+      D.mn = e.name;
+      return end(`${how}. The young ones running from the fields find them already on the way back. From then on, the old of ${w.name} do not sit and shout when a little one is gone: they get up and go after them, however slowly.`, true);
+    }
+    return end(`${how}.`, false, wet ? 'bad' : 'good');
   }
   const shirt = L.dg >= 0 && w.dogs && w.dogs.d.some((d) => d.id === L.dg && d2(d.x, d.y, p.x, p.y) < 4); // the dog has the child by the shirt
   if (L.at && L.k !== 2 && rnd(w) < DZ_DROWN * (shirt ? DZ_SHIRT : 1)) {
@@ -14261,6 +14282,14 @@ function strayAct(w, p) {
     p.asleep = false;
     if (!p.task || p.task.k !== 'stray') p.task = { k: 'stray', x: L.x, y: L.y, h: 99 };
     if (!L.at && moveToward(p, L.x + 0.5, L.y + 0.5, DZ_WALK)) L.at = 1;
+    return true;
+  }
+  if (p.id === L.m) { // the minder, once awake, goes after the little one at an old one's pace
+    const sp = L.s ? hobble(w, p) : 0, k = sp && aliveId(w, L.id);
+    if (!k) return false;
+    if (!p.task || p.task.k !== 'seek') { release(w, p); p.task = { k: 'seek', x: Math.floor(k.x), y: Math.floor(k.y), h: 99 }; }
+    p.task.x = Math.floor(k.x); p.task.y = Math.floor(k.y);
+    moveToward(p, k.x, k.y, sp);
     return true;
   }
   if (!L.s || !L.hs.includes(p.id) || p.dead || p.sick || p.hurt) return false;
@@ -16827,6 +16856,8 @@ const MIGRATIONS = {
   // wet spell after the damp has taken enough grain may teach it.
   159: (w) => { if (w.dk === undefined) w.dk = null; },
   // v160 -> v161: the kiln floor can catch (w.dk bf floor burnt, fr fires, fg grain scorched, fc granaries caught, ft tick of the last fire)
+  // v161 -> v162: a woken minder goes after a stray too (w.mind.dz mg got there first, mn the first one's name). Counting starts today.
+  161: (w) => { const D = w.mind && w.mind.dz; if (D && D.mg === undefined) { D.mg = 0; D.mn = null; } },
   160: (w) => { if (w.dk) { const K = w.dk; if (K.bf === undefined) K.bf = 0; if (K.fr === undefined) K.fr = 0; if (K.fg === undefined) K.fg = 0; if (K.fc === undefined) K.fc = 0; if (K.ft === undefined) K.ft = null; } },
 };
 export function migrate(w) {
@@ -16885,7 +16916,7 @@ export function summary(w) {
     minders: w.mind ? new Set(w.mind.on.map((m) => m[0])).size : 0, mindedAll: w.mind ? w.mind.n : 0, mindFirst: w.mind ? w.mind.nm : null,
     mindShared: w.mind ? w.mind.on.length - new Set(w.mind.on.map((m) => m[0])).size : 0, mindSharedAll: w.mind ? w.mind.sh || 0 : 0, mindShareFirst: w.mind ? w.mind.snm || null : null,
     doorKids: w.mind && w.mind.tg ? Object.keys(w.mind.tg).length : 0, doorTaught: w.mind && w.mind.tg ? w.mind.tn : 0,
-    strays: w.mind && w.mind.dz ? { barked: w.mind.dz.db || 0, barkFirst: w.mind.dz.dn || null, doorDogs: w.dogs ? w.dogs.d.filter((d) => d.lie === 1 && w.t - d.b >= DOG_DOOR * TICKS_PER_YEAR && w.mind.on.some((m) => { const e = aliveId(w, m[0]); return e && d2(d.x, d.y, e.x, e.y) < 4; })).length : 0, n: w.mind.dz.n, found: w.mind.dz.f, wet: w.mind.dz.wt, drowned: w.mind.dz.d, eyes: w.mind.dz.el >= 0, eyesBy: w.mind.dz.en, caught: w.mind.dz.eg, now: w.mind.dz.cur ? 1 : 0, who: strayName(w, 0), by: strayName(w, 1), run: w.mind.dz.cur ? w.mind.dz.cur.s : 0 } : null,
+    strays: w.mind && w.mind.dz ? { barked: w.mind.dz.db || 0, barkFirst: w.mind.dz.dn || null, minderGot: w.mind.dz.mg || 0, minderFirst: w.mind.dz.mn || null,doorDogs: w.dogs ? w.dogs.d.filter((d) => d.lie === 1 && w.t - d.b >= DOG_DOOR * TICKS_PER_YEAR && w.mind.on.some((m) => { const e = aliveId(w, m[0]); return e && d2(d.x, d.y, e.x, e.y) < 4; })).length : 0, n: w.mind.dz.n, found: w.mind.dz.f, wet: w.mind.dz.wt, drowned: w.mind.dz.d, eyes: w.mind.dz.el >= 0, eyesBy: w.mind.dz.en, caught: w.mind.dz.eg, now: w.mind.dz.cur ? 1 : 0, who: strayName(w, 0), by: strayName(w, 1), run: w.mind.dz.cur ? w.mind.dz.cur.s : 0 } : null,
     wolves: (w.beasts || []).filter((b) => b.k === 'wolf').length, boars: (w.beasts || []).filter((b) => b.k === 'boar').length,
     boarsYoung: w.fauna ? mastYoung(w, w.fauna) : 0, mastHuntKnown: !!(w.fauna && w.fauna.ml), mastHunting: !!(w.fauna && mastHunt(w, w.fauna, clock(w.t))), youngBoarsTaken: w.fauna ? w.fauna.mh || 0 : 0, wolfYoungAll: w.fauna ? w.fauna.wn || 0 : 0, fedLitters: w.fauna ? w.fauna.ck || 0 : 0,
     afraid: !!(w.fauna && w.fauna.fear > w.t), hurt: w.people.filter((p) => p.hurt).length,
