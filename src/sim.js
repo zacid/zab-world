@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 162;
+export const SIM_VERSION = 163;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -910,7 +910,7 @@ const newWx = (k, wd = 0) => wxShape({ k, n: 1, f: 0, r: 0, d: 0, wd });
 // goats: lm (gone lame), pf (in the sick fold) and im (sound again, for a while) come with foot rot
 const goatShape = (o) => ({ id: o.id, x: o.x, y: o.y, px: o.px, py: o.py, b: o.b, tx: o.tx, ty: o.ty, h: o.h, out: o.out, lm: o.lm, pf: o.pf, im: o.im });
 const beastShape = (o) => ({ id: o.id, k: o.k, x: o.x, y: o.y, px: o.px, py: o.py, out: o.out, tx: o.tx, ty: o.ty, h: o.h, prey: o.prey, f: o.f, rest: o.rest, run: o.run, pen: o.pen });
-const buildingShape = (o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, progress: o.progress, hands: o.hands, dmg: o.dmg, tie: o.tie, burnt: o.burnt, th: o.th, tp: o.tp, tr: o.tr, gd: o.gd, gp: o.gp, gq: o.gq, sd: o.sd, dk: o.dk });
+const buildingShape = (o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, progress: o.progress, hands: o.hands, dmg: o.dmg, tie: o.tie, burnt: o.burnt, th: o.th, tp: o.tp, tr: o.tr, gd: o.gd, gp: o.gp, gq: o.gq, sd: o.sd, dk: o.dk, dq: o.dq });
 // rebuild a list loaded from JSON in the shared shape, keeping any key the shape does not know about
 function reshape(list, make) {
   if (!list) return list;
@@ -6017,6 +6017,29 @@ const MKT_PRICE = 0.8;        // of the usual price, at the market
 const MKT_SWAPS = 10;         // swaps between the houses before anyone thinks of a fixed day
 const MKT_WAIT = 7;           // days before the market that a house holds off swapping at the trade house door
 const MKT_JUGS = 2;           // jugs a house takes home from the market to keep on the shelf
+// The cheese trestle: when the rack by the pen holds more than CHEESE_SELL rounds, a herder who is not out with the goats
+// that day carries the spare down to the green. A house with little ones or old ones under its roof buys a round or two
+// for its own shelf (HOUSE_CHEESE), and eats it on a bitter day when the rack is bare, so the rack has room for more milk.
+const CHEESE_SELL = 30;       // rounds kept on the rack for the bitter days before any go to market
+const HOUSE_CHEESE = 2;       // rounds a house keeps on its own shelf
+// the herder (by trade) who keeps the cheese trestle: the most skilled one not out with the goats
+function cheeseKeeper(w) {
+  if (!w.cheese || !w.goats || w.cheese.c <= CHEESE_SELL) return null;
+  let best = null;
+  for (const p of w.people) {
+    if (p.dead || p.tr !== 'herd' || p.id === w.goats.hid || p.sick || p.hurt) continue;
+    const a = ageY(w, p);
+    if (a < 16 || a >= 70 || !houseOf(w, p)) continue;
+    if (!best || skillOf(p, 'herd') > skillOf(best, 'herd') || (skillOf(p, 'herd') === skillOf(best, 'herd') && p.id < best.id)) best = p;
+  }
+  return best;
+}
+// does this house want a round off the trestle? only with someone small or old under its roof
+function cheeseWant(w, hb) {
+  if ((hb.gq || 0) >= HOUSE_CHEESE) return false;
+  for (const p of w.people) if (!p.dead && p.home === hb.id) { const a = ageY(w, p); if (a < 6 || a > 55) return true; }
+  return false;
+}
 const mktOn = (w, c) => !!(w.mkt && w.mkt.d === c.day && c.hour >= MKT_FROM && c.hour < MKT_TO);
 const mktBad = (wx) => wx === 'storm' || wx === 'snow' || wx === 'fog'; // rain does not stop it
 // the far isle can come today: in the boat season, calm, nothing else going on at sea
@@ -6050,6 +6073,8 @@ function mktTrades(w) {
   if (ok(lm) && lb && goodsOf(lb).c > BLANKET_HOUSE) out.push({ k: 'c', id: lm.id });
   const A = w.ale, am = A && aliveId(w, A.id);
   if (ok(am) && houseOf(w, am) && A.a >= aleKeep(w) + 1) out.push({ k: 'a', id: am.id });
+  const qm = cheeseKeeper(w);
+  if (qm && !out.some((o) => o.id === qm.id)) out.push({ k: 'q', id: qm.id });
   return out;
 }
 function mktOpen(w, c) {
@@ -6060,13 +6085,13 @@ function mktOpen(w, c) {
   if (far) tr.unshift({ k: 'f', id: null });
   M.st = tr.slice(0, sp.length).map((o, i) => ({ k: o.k, x: sp[i].x, y: sp[i].y, id: o.id }));
   M.far = M.st.some((s) => s.k === 'f') ? 1 : 0;
-  M.d = c.day; M.tk = { j: 0, c: 0, a: 0, b: 0 }; M.hv = [];
+  M.d = c.day; M.tk = { j: 0, c: 0, a: 0, b: 0, q: 0 }; M.hv = [];
   M.n++; M.y++;
   return true;
 }
 function learnMarket(w, c) {
   const who = elder(w);
-  w.mkt = { at: w.t, nm: who ? who.name : null, n: 0, y: 0, ys: 0, yg: 0, d: -1, pp: -1, st: [], tk: { j: 0, c: 0, a: 0, b: 0 }, hv: [], far: 0, ft: null, last: null };
+  w.mkt = { at: w.t, nm: who ? who.name : null, n: 0, y: 0, ys: 0, yg: 0, d: -1, pp: -1, st: [], tk: { j: 0, c: 0, a: 0, b: 0, q: 0 }, hv: [], far: 0, ft: null, last: null, q: 0, qt: 0 };
   if (!mktOpen(w, c)) { w.mkt = null; return; }
   const M = w.mkt, names = M.st.map((s) => (s.k === 'f' ? 'the far isle' : aliveId(w, s.id).name));
   milestone(w, `${who ? who.name : 'The eldest'} says it at the hearth: the boats come when they like, the houses send over to the trade houses when they are short, and half the time nobody knows who has what. ` +
@@ -6093,7 +6118,7 @@ function mktHour(w, c) {
     return;
   }
   if (!M || M.d !== c.day || c.hour !== MKT_TO) return;
-  const k = M.tk, sold = [k.c && plural(k.c, 'blanket', 'blankets'), k.j && plural(k.j, 'jar', 'jars'), k.a && plural(k.a, 'jug of ale', 'jugs of ale')].filter(Boolean);
+  const k = M.tk, sold = [k.c && plural(k.c, 'blanket', 'blankets'), k.j && plural(k.j, 'jar', 'jars'), k.a && plural(k.a, 'jug of ale', 'jugs of ale'), k.q && plural(k.q, 'round of cheese', 'rounds of cheese')].filter(Boolean);
   const far = M.ft || null;
   M.last = { d: c.day, h: M.hv.length, tk: { ...k }, far };
   if (M.n > 1 && (sold.length || M.far)) log(w, `The trestles come down off the green. ${plural(M.hv.length, 'house', 'houses')} came to the market${sold.length ? `; ${sold.length > 1 ? sold.slice(0, -1).join(', ') + ' and ' + sold[sold.length - 1] : sold[0]} changed hands` : ', but nobody needed anything'}${M.far ? (far ? '. The far-isle traders pack up lighter than they came' : ". The far-isle traders carry everything back down to their boat") : ''}.`, 'info');
@@ -6112,12 +6137,13 @@ function mktVisit(w, p, c) {
   if (M.st.some((s) => s.id === p.id)) return null; // minding a stall of their own
   const g = goodsOf(hb), keeperAt = (k) => M.st.find((s) => s.k === k && s.id != null);
   let s = null, q = 'b';
-  for (const k of ['c', 'j', 'a']) {
+  for (const k of ['c', 'j', 'a', 'q']) {
     const st = keeperAt(k);
     if (!st) continue;
     const m = aliveId(w, st.id), mb = houseOf(w, m);
     if (!m || mb === hb) continue;
-    if (k === 'c' ? g.c < BLANKET_HOUSE && goodsOf(mb).c > BLANKET_HOUSE : k === 'j' ? g.j < HOUSE_JARS && w.pot && w.pot.j >= 1 : g.a < MKT_JUGS && w.ale && w.ale.a >= 1) { s = st; q = k; break; }
+    if (k === 'c' ? g.c < BLANKET_HOUSE && goodsOf(mb).c > BLANKET_HOUSE : k === 'j' ? g.j < HOUSE_JARS && w.pot && w.pot.j >= 1
+      : k === 'a' ? g.a < MKT_JUGS && w.ale && w.ale.a >= 1 : w.cheese && w.cheese.c > CHEESE_SELL && cheeseWant(w, hb)) { s = st; q = k; break; }
   }
   if (!s) s = M.st[(hb.id + c.day) % M.st.length];
   M.hv.push(hb.id);
@@ -6145,6 +6171,7 @@ export function mktSummary(w) {
     on, n: M.n, y: M.y, ys: M.ys, yg: M.yg, next, far: !!M.far, houses: on ? M.hv.length : 0, homes: landHomes(w), tk: on ? M.tk : null, last: M.last, nm: M.nm,
     stalls: on ? M.st.map((s) => { const m = s.id != null ? aliveId(w, s.id) : null; return { k: s.k, x: s.x, y: s.y, nm: m ? m.name : null, at: !!(m && m.task && m.task.k === 'stall' && m.x === m.task.x + 0.5 && m.y === m.task.y + 0.5) }; }) : [],
     put: M.pp > c.day,
+    q: M.q || 0, shelf: w.buildings.filter((b) => isHouse(b) && b.gq > 0).length, // rounds sold on the green ever, houses with a round on the shelf
   };
 }
 
@@ -10598,7 +10625,7 @@ export function jobsNow(w) {
 // b.sd day it last sent anyone out, b.dk day it last drank its jug or ate its cheese on a bitter night.
 // w.swap { n swaps ever, y this year, yk { j, c, a } this year, yg grain paid this year, g ever, q cheese ever,
 //   f favours ever, h day a trade house was seen eating its own store while the village went short, last { a, s, k, p, t } }
-const SWAP_PRICE = { j: 15, c: 40, a: 6 }; // grain a jar, a blanket and a jug of ale fetch
+const SWAP_PRICE = { j: 15, c: 40, a: 6, q: 10 }; // grain a jar, a blanket, a jug of ale and a round of cheese (market only) fetch
 const SWAP_KEEP = 150;       // grain per islander in the common store before anyone has grain to pay with
 const SWAP_CHEESE = 20;      // rounds on the rack before one goes over instead of grain
 const SWAP_HANDS = 1;        // out on a swap at once, plus one per 30 islanders
@@ -10608,7 +10635,7 @@ const PANTRY_LEARN = 1.25;   // a master with grain put by learns this much fast
 const HOUSE_JARS = 1;        // a crock by the door
 const JUG_GUARD = 0.85;      // on a bitter night a jug by the fire keeps the cold off the frail this much
 const newSwap = () => ({ n: 0, y: 0, yk: { j: 0, c: 0, a: 0 }, yg: 0, g: 0, q: 0, f: 0, h: -9, last: null, ks: {} });
-const SWAP_GOODS = { j: 'a jar', c: 'a blanket', a: 'a jug of ale' };
+const SWAP_GOODS = { j: 'a jar', c: 'a blanket', a: 'a jug of ale', q: 'a round of cheese' };
 const goodsOf = (b) => b.gd || (b.gd = { j: 0, c: 0, a: 0 });
 const livedHouses = (w) => w.buildings.filter((b) => isHouse(b) && b.progress >= 1 && w.people.some((p) => p.home === b.id));
 const storeJars = (w) => Math.min(POT_MAX, Math.ceil(w.food / JAR_HOLD));
@@ -10671,25 +10698,29 @@ function swapTrade(w, p, t) {
   if (k === 'c') { const g = goodsOf(sb); if (g.c <= BLANKET_HOUSE) return false; g.c--; }
   else if (k === 'j') { if (!w.pot || w.pot.j < 1) return false; w.pot.j--; }
   else if (k === 'a') { if (!w.ale || w.ale.a < 1) return false; w.ale.a = Math.round((w.ale.a - 1) * 100) / 100; }
+  else if (k === 'q') { if (!w.cheese || w.cheese.c <= CHEESE_SELL) return false; w.cheese.c--; }
   const price = t.mk ? Math.round(SWAP_PRICE[k] * MKT_PRICE) : SWAP_PRICE[k], room = PANTRY_CAP - (sb.gp || 0), C = w.cheese;
   let pk = 'favour';
   if (room >= price && w.food >= w.people.length * SWAP_KEEP + price) {
     w.food = Math.round((w.food - price) * 100) / 100; gl(w, 's', price); sb.gp = Math.round(((sb.gp || 0) + price) * 100) / 100;
     S.yg += price; S.g += price; pk = 'grain';
     if (t.mk && w.mkt) w.mkt.yg += price;
-  } else if (C && C.c > SWAP_CHEESE) { C.c--; sb.gq = (sb.gq || 0) + 1; S.q++; pk = 'cheese'; }
+  } else if (k !== 'q' && C && C.c > SWAP_CHEESE) { C.c--; sb.gq = (sb.gq || 0) + 1; S.q++; pk = 'cheese'; }
   else S.f++;
   hb.sd = dayNo(w);
-  S.n++; S.y++; S.yk[k]++;
-  if (t.mk && w.mkt) { w.mkt.ys++; if (w.mkt.tk) w.mkt.tk[k]++; }
+  S.n++; S.y++; if (k !== 'q') S.yk[k]++;
+  if (t.mk && w.mkt) { w.mkt.ys++; if (w.mkt.tk) w.mkt.tk[k]++; if (k === 'q') w.mkt.q++; }
   t.pk = pk;
   S.last = { a: p.name, s: t.sn, k, p: pk, t: w.t };
   const first = (S.ks || (S.ks = {}));
   if (!first[k]) {
     first[k] = 1;
     const pay = pk === 'grain' ? `a basket of grain` : pk === 'cheese' ? 'a round of cheese' : 'a promise of a day at the harvest';
-    const what = { j: `one of ${t.sn}'s jars, for a crock by the door of ${poss(p)} own house`, c: `a blanket off ${t.sn}'s loom for the beds at home`, a: `a stoppered jug of ${t.sn}'s ale for the cold nights` }[k];
-    log(w, S.n === 1
+    const what = { j: `one of ${t.sn}'s jars, for a crock by the door of ${poss(p)} own house`, c: `a blanket off ${t.sn}'s loom for the beds at home`, a: `a stoppered jug of ${t.sn}'s ale for the cold nights`, q: `a round of cheese` }[k];
+    if (k === 'q') log(w, `The cheese rack by the pen is full past what the bitter days will want, and ${t.sn} has carried the spare rounds down to a trestle on the green. ` +
+      `${p.name} pays ${pk === 'grain' ? 'a basket of grain' : 'with a promise of a day at the harvest'} and carries one home under ${poss(p)} arm for the shelf: when the frost comes and the rack by the pen is bare, the little ones and the old of that house will still have a wedge by the fire. ` +
+      `With room on the rack again, more of the summer milk goes into the press instead of the cups.`, 'good');
+    else log(w, S.n === 1
       ? `${p.name} walks over to ${t.sn}'s house with ${pay} on ${poss(p)} hip, and walks home with ${what}. It is the first swap between two houses on ${w.name}: what one house makes past its own needs goes to the others, and something comes back for it.`
       : `${p.name} takes ${pay} to ${t.sn}'s door and comes back with ${what}.`, 'good');
   }
@@ -10697,7 +10728,9 @@ function swapTrade(w, p, t) {
 }
 function swapDone(w, t) {
   const hb = w.buildings.find((o) => o.id === t.hb);
-  if (hb) goodsOf(hb)[t.q]++;
+  if (!hb) return;
+  if (t.q === 'q') hb.gq = (hb.gq || 0) + 1; // a round for the shelf
+  else goodsOf(hb)[t.q]++;
 }
 // once a day: blankets counted, crocks, jugs and cheese for the bitter nights, empty houses' stores back to the heap
 function swapDay(w, c) {
@@ -10726,7 +10759,14 @@ function swapDay(w, c) {
     if (bitter && b.dk !== day) { // a bitter night: the jug comes down off the shelf, the cheese out of the crock
       if (b === ab && A.a >= 1) b.dk = day; // the brewer's house drinks from the vat
       else if (g && g.a > 0) { g.a--; b.dk = day; if (A) { A.yd++; A.d++; } }
-      if (b.gq > 0) { b.gq--; b.dk = day; }
+      // its own round of cheese: on a day the rack by the pen fed nobody, or when it has more put by than the shelf holds
+      if (b.gq > 0 && (!cheeseFed(w) || b.gq > HOUSE_CHEESE)) {
+        b.gq--; b.dk = day;
+        if (!cheeseFed(w)) {
+          b.dq = day;
+          if (w.mkt && w.mkt.q && !w.mkt.qt) { w.mkt.qt = 1; const h = houseHead(w, b.id); log(w, `The rack by the goat pen is bare, but in ${h ? `${h.name}'s house` : 'one house'} a round of cheese comes down off the shelf, bought on the green in the summer, and is cut into wedges by the fire for the little ones and the old.`, 'good'); }
+        }
+      }
     }
   }
   if (w.loom) w.loom.b = blank;
@@ -10756,7 +10796,8 @@ function pantrySupper(w, short) {
 export function houseGuard(w, b) {
   if (!w.swap || !b) return 1;
   const g = b.gd, cv = g ? Math.min(1, g.c / BLANKET_HOUSE) : 0;
-  return (1 - cv * BLANKET_GUARD) * (b.dk === dayNo(w) ? JUG_GUARD : 1);
+  const day = dayNo(w);
+  return (1 - cv * BLANKET_GUARD) * (b.dq === day ? CHEESE_GUARD : b.dk === day ? JUG_GUARD : 1); // its own cheese when the rack was bare, else the jug
 }
 export function swapsNow(w) {
   const S = w.swap;
@@ -16858,6 +16899,9 @@ const MIGRATIONS = {
   // v160 -> v161: the kiln floor can catch (w.dk bf floor burnt, fr fires, fg grain scorched, fc granaries caught, ft tick of the last fire)
   // v161 -> v162: a woken minder goes after a stray too (w.mind.dz mg got there first, mn the first one's name). Counting starts today.
   161: (w) => { const D = w.mind && w.mind.dz; if (D && D.mg === undefined) { D.mg = 0; D.mn = null; } },
+  // v162 -> v163: a cheese trestle at the market (stall kind 'q'; w.mkt.q rounds sold there ever, tk.q today; b.dq day a house
+  // ate its own round on a bitter day the rack was bare; w.mkt.qt that was told). Nobody has bought one yet.
+  162: (w) => { const M = w.mkt; if (M) { if (M.q === undefined) { M.q = 0; M.qt = 0; } if (M.tk && M.tk.q === undefined) M.tk.q = 0; if (M.last && M.last.tk && M.last.tk.q === undefined) M.last.tk.q = 0; } },
   160: (w) => { if (w.dk) { const K = w.dk; if (K.bf === undefined) K.bf = 0; if (K.fr === undefined) K.fr = 0; if (K.fg === undefined) K.fg = 0; if (K.fc === undefined) K.fc = 0; if (K.ft === undefined) K.ft = null; } },
 };
 export function migrate(w) {

@@ -196,13 +196,13 @@ function doingNow(p) {
   if (p.task && p.task.k === 'clay') return 'digging clay at the bank';
   if (p.task && p.task.k === 'shape') return S.potShed(w) ? 'coiling a jar in the shed against the house' : 'coiling a jar by the kiln';
   if (p.task && p.task.k === 'swap') {
-    const t = p.task, what = { j: 'a jar', c: 'a blanket', a: 'a jug of ale' }[t.q] || 'something', who = t.sn || 'the trade house';
+    const t = p.task, what = { j: 'a jar', c: 'a blanket', a: 'a jug of ale', q: 'a round of cheese' }[t.q] || 'something', who = t.sn || 'the trade house';
     if (t.b) return `carrying ${what} home from ${t.mk ? 'the market' : who + "'s"}${t.pk === 'cheese' ? ', paid for with a cheese' : t.pk === 'favour' ? ', owing a day at the harvest for it' : ''}`;
     if (t.mk && t.q === 'b') return p.x === p.px && p.y === p.py ? `looking over ${who === 'the far isle' ? "the far isle's" : who + "'s"} trestle and hearing the news` : 'going over to the market on the green';
     if (t.mk) return p.x === p.px && p.y === p.py ? `buying ${what} at ${who}'s trestle` : `going to the market for ${what}`;
     return `taking a basket of grain over to ${who}'s for ${what}`;
   }
-  if (p.task && p.task.k === 'stall') return p.x === p.px && p.y === p.py ? `minding the ${{ j: 'jars', c: 'blankets', a: 'ale' }[p.task.q] || 'goods'} on the trestle at the market` : 'carrying goods out to the market on the green';
+  if (p.task && p.task.k === 'stall') return p.x === p.px && p.y === p.py ? `minding the ${{ j: 'jars', c: 'blankets', a: 'ale', q: 'cheeses' }[p.task.q] || 'goods'} on the trestle at the market` : 'carrying goods out to the market on the green';
   if (p.task && p.task.k === 'learn') {
     const T = S.TRADES.find((o) => o.k === p.task.q), o = T && T.of(w), m = o && w.people.find((q) => q.id === o.id);
     const what = { pot: 'watching the coils go round', loom: 'passing the threads', ale: 'stirring the mash' }[p.task.q] || 'learning';
@@ -3032,10 +3032,10 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.mkt) {
       const s = guest.s, m = s.id != null && w.people.find((q) => q.id === s.id), M = S.mktSummary(w);
-      const what = { j: 'jars', c: 'blankets', a: 'jugs of ale', f: 'hides, salt, axe stone and amber' }[s.k];
-      const pr = { j: 12, c: 32, a: 5 }[s.k];
-      tip.innerHTML = `<b>${s.k === 'f' ? 'Far-isle trestle' : `${esc(m ? m.name : 'A')}'s trestle`}</b><br>${what}${pr ? ` · ${pr} grain each, a fifth off the price at the door` : ''}<br>` +
-        `<span class="m">market day on the green · ${M.houses} of ${M.homes} houses been so far${M.tk && (M.tk.j + M.tk.c + M.tk.a) ? ` · ${M.tk.j + M.tk.c + M.tk.a} sold` : ''}</span>`;
+      const what = { j: 'jars', c: 'blankets', a: 'jugs of ale', q: 'rounds of cheese off the rack by the pen, for houses with little ones or old ones', f: 'hides, salt, axe stone and amber' }[s.k];
+      const pr = { j: 12, c: 32, a: 5, q: 8 }[s.k], nT = M.tk ? M.tk.j + M.tk.c + M.tk.a + (M.tk.q || 0) : 0;
+      tip.innerHTML = `<b>${s.k === 'f' ? 'Far-isle trestle' : `${esc(m ? m.name : 'A')}'s trestle`}</b><br>${what}${pr ? ` · ${pr} grain each${s.k === 'q' ? '' : ', a fifth off the price at the door'}` : ''}<br>` +
+        `<span class="m">market day on the green · ${M.houses} of ${M.homes} houses been so far${nT ? ` · ${nT} sold` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.hall) {
       const H = S.streetSummary(w);
@@ -3699,7 +3699,7 @@ function drawLandBoat(frac, now) {
 // trestles on the green round the hearth on the day of the full moon: two legs, a board, a striped cloth stretched
 // over two poles against the sun, and the goods laid along the board (jars, folded blankets, stoppered jugs, or the
 // far isle's hides, salt, axe heads and amber). The board empties as things are bought.
-const AWNING = { j: ['#b8643a', '#e8d8b8'], c: ['#5a7fa8', '#e6e2d8'], a: ['#7a5232', '#d8b060'], f: ['#2a4a66', '#6fa3c8'] };
+const AWNING = { j: ['#b8643a', '#e8d8b8'], c: ['#5a7fa8', '#e6e2d8'], a: ['#7a5232', '#d8b060'], q: ['#6a8a4a', '#e8dcae'], f: ['#2a4a66', '#6fa3c8'] };
 function drawMarket(now) {
   const M = w.mkt, out = [];
   if (!M || !M.st || !M.st.length) return out;
@@ -3722,6 +3722,7 @@ function drawMarket(now) {
       const gx = X + 1 + i * 2;
       if (s.k === 'j') { px(sc, gx, Y + 3, JAR, 2, 2); px(sc, gx, Y + 3, JAR_HI); }
       else if (s.k === 'c') { px(sc, gx, Y + 4, LOOM_CLOTH[i % 2], 2, 1); px(sc, gx, Y + 3, LOOM_CLOTH[(i + 1) % 2], 2, 1); }
+      else if (s.k === 'q') { px(sc, gx, Y + 3, '#e8dcae', 2, 2); px(sc, gx, Y + 4, '#b89a5a', 2, 1); } // a round with its rind
       else { px(sc, gx, Y + 3, '#a4532e', 1, 2); px(sc, gx, Y + 3, '#d4c4aa'); }
     }
     out.push({ mkt: true, s, x: s.x + 0.5, y: s.y + 0.4 });
@@ -4276,11 +4277,11 @@ function updatePanels() {
     ...(s.bees ? [['bee', 'Bees', `${s.hives} <span class="m">${s.hives === 1 ? 'hive' : 'hives'}${s.hiveLogs > s.hives ? ` (${s.hiveLogs - s.hives} empty ${s.hiveLogs - s.hives === 1 ? 'log' : 'logs'})` : ''} · ${s.honey} honey kept${s.honeyYear ? ` · ${s.honeyYear} taken this year` : ''}${s.meads ? ` · mead at ${s.meads} ${s.meads === 1 ? 'midsummer' : 'midsummers'}` : ''}</span>${s.honeyTaking ? ' · <span class="fest">taking the honey</span>' : ''}`]] : []),
     ...(s.goatsCame ? [['goat', 'Goats', `${s.goats} <span class="m">· ${s.goatClover ? `<span class="fest">the clover carries ${s.goatClover} more</span> · ` : ''}${s.herdDog ? `<span class="fest">${esc(s.herdDog)} the dog minds them alone</span>` : s.herder ? esc(s.herder) + ' minds them' : 'nobody minds them'}${s.dogHerdYear ? ` · the dog kept them ${Math.max(1, Math.round(s.dogHerdYear / 9))} ${Math.round(s.dogHerdYear / 9) > 1 ? 'days' : 'day'} this year` : ''}${s.goatsSpared ? ` · ${s.goatsSpared} kept for the clover` : ''}${s.lame ? ` · <span class="bad">${s.lame} lame with foot rot${s.folded ? `, ${s.folded} in the fold` : ''}</span>` : ''}${s.paring ? ` · ${s.pared} ${s.pared === 1 ? 'hoof' : 'hooves'} pared` : ''}${s.goatMilk ? ` · ${s.goatMilk} milk this year` : ''}${s.rotDied ? ` · ${s.rotDied} lost to foot rot` : ''}${s.penYear ? ` · wolves at the pen ${s.penYear}x this year` : ''}${s.hay ? ` · ${s.haying ? `<span class="fest">${s.haying} mowing hay</span>, ` : ''}${s.haySwath ? `${s.haySwath} ${s.haySwath === 1 ? 'swath' : 'swaths'} drying, ` : ''}${s.hayTurning ? `<span class="fest">${s.hayTurning} ${s.hayTurning === 1 ? 'child turning' : 'children turning'} the hay</span>, ` : ''}${s.hayFire ? '<span class="bad">haystack on fire</span>, ' : s.hayHeat ? (s.haySalted ? '<span class="fest">damp haystack salted</span>, ' : '<span class="bad">haystack heating</span>, ') : ''}${s.hayOut ? '<span class="bad">haystack eaten up</span>' : `haystack ${s.hayWant ? Math.min(100, Math.round((s.hayStack / s.hayWant) * 100)) : 0}% of a winter`}` : ''}${s.thorn ? ` · thorn fold ${s.thornFull < 50 && clockNow().season >= 2 ? `<span class="bad">thin (${s.thornFull}%)</span>` : `${s.thornFull}%`}${s.thornTurned ? `, ${s.thornTurned} ${s.thornTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}` : ''}${w.goats && w.goats.gap ? ' · <span class="bad">wattle torn</span>' : ''}${s.pigs ? ` · ${s.pigSows + s.pigYoung} ${s.pigSows + s.pigYoung === 1 ? 'pig' : 'pigs'} at the sty${s.pigKillIn === 0 && s.pigPorkYear ? ' · <span class="fest">killing day</span>' : s.pigYoung ? ` (${s.pigFat}% fat)` : ''}${s.pigOut ? ' · <span class="bad">a pig loose in the grain</span>' : ''}${s.pigPanOut ? ` · <span class="fest">${esc(s.pigPanOut)} has them under the oaks${s.pigMast === 2 ? ', a mast year' : ''}</span>` : ''}${s.pigBoarNow ? ' · <span class="bad">a wild boar at the sty</span>' : s.pigWild ? ` · ${s.pigWild} boar-blooded${s.pigRinged ? `, ${s.pigRinged === s.pigWild ? 'all' : s.pigRinged} ringed` : ''}` : ''}` : ''}</span>`]] : []),
     ...(s.ale ? [['ale', 'Ale', `${s.harvestHomeNow ? '<span class="fest">harvest home</span> · ' : s.brewingNow ? '<span class="fest">mashing</span> · ' : ''}${s.aleJugs} jugs <span class="m">· ${s.aleVat ? 'a brew in the vat · ' : ''}${s.brewerAlive ? esc(s.brewer) + ' brews' + craftBit(s, 'ale') : 'nobody brews'} · ${s.harvestHomes} harvest ${s.harvestHomes === 1 ? 'home' : 'homes'}${s.aleGrainYear ? ` · ${s.aleGrainYear} grain brewed this year` : ''}</span>`]] : []),
-    ...(s.swaps && s.swaps.n ? [['swap', 'Swaps', `${s.swaps.out ? `<span class="fest">${s.swaps.out} out swapping</span> · ` : ''}${s.swaps.y} <span class="m">this year${s.swaps.y ? ` (${[s.swaps.yk.c && s.swaps.yk.c + ' cloth', s.swaps.yk.j && s.swaps.yk.j + ' jars', s.swaps.yk.a && s.swaps.yk.a + ' ale'].filter(Boolean).join(', ')}) for ${s.swaps.yg} grain` : ''} · ${s.swaps.crocks}/${s.swaps.homes} houses with a crock · ${s.swaps.put} grain put by in the trade houses${s.swaps.last ? ` · last, ${esc(s.swaps.last.a)} fetched ${{ j: 'a jar', c: 'a blanket', a: 'a jug' }[s.swaps.last.k]} from ${esc(s.swaps.last.s)}'s` : ''}</span>`]] : []),
+    ...(s.swaps && s.swaps.n ? [['swap', 'Swaps', `${s.swaps.out ? `<span class="fest">${s.swaps.out} out swapping</span> · ` : ''}${s.swaps.y} <span class="m">this year${s.swaps.y ? ` (${[s.swaps.yk.c && s.swaps.yk.c + ' cloth', s.swaps.yk.j && s.swaps.yk.j + ' jars', s.swaps.yk.a && s.swaps.yk.a + ' ale'].filter(Boolean).join(', ')}) for ${s.swaps.yg} grain` : ''} · ${s.swaps.crocks}/${s.swaps.homes} houses with a crock · ${s.swaps.put} grain put by in the trade houses${s.swaps.last ? ` · last, ${esc(s.swaps.last.a)} fetched ${{ j: 'a jar', c: 'a blanket', a: 'a jug', q: 'a cheese' }[s.swaps.last.k]} from ${esc(s.swaps.last.s)}'s` : ''}</span>`]] : []),
     ...(s.market ? [['mkt', 'Market', (() => {
-      const K = s.market, sold = (t) => t.j + t.c + t.a;
+      const K = s.market, sold = (t) => t.j + t.c + t.a + (t.q || 0), shelf = K.q ? ` · ${K.q} ${K.q === 1 ? 'cheese' : 'cheeses'} sold off the rack, ${K.shelf} ${K.shelf === 1 ? 'house has one' : 'houses have one'} on the shelf` : '';
       if (K.on) return `<span class="fest">market on the green · ${K.stalls.length} ${K.stalls.length === 1 ? 'trestle' : 'trestles'}${K.far ? ' with the far isle' : ''} · ${K.houses}/${K.homes} houses been${sold(K.tk) ? ` · ${sold(K.tk)} sold` : ''}</span>`;
-      return `${K.y} <span class="m">this year · ${K.ys} bought there for ${K.yg} grain · ${K.put ? 'put off to tomorrow' : K.next === 1 ? 'next tomorrow, at the full moon' : `next at the full moon, in ${K.next} days`}${K.last ? ` · last: ${K.last.h} houses came${sold(K.last.tk) ? `, ${sold(K.last.tk)} sold` : ''}` : ''}</span>`;
+      return `${K.y} <span class="m">this year · ${K.ys} bought there for ${K.yg} grain · ${K.put ? 'put off to tomorrow' : K.next === 1 ? 'next tomorrow, at the full moon' : `next at the full moon, in ${K.next} days`}${K.last ? ` · last: ${K.last.h} houses came${sold(K.last.tk) ? `, ${sold(K.last.tk)} sold` : ''}` : ''}${shelf}</span>`;
     })()]] : []),
     ...(s.loom ? [['loom', 'Blankets', `${s.weaving ? '<span class="fest">at the loom</span> · ' : ''}${s.blankets} <span class="m">· ${Math.round(s.blanketCover * 100)}% of beds · ${s.weaverAlive ? esc(s.weaver) + ' weaves' + craftBit(s, 'loom') : 'nobody weaves'} · ${s.yarn} yarn · ${s.hair} hair${s.wovenYear ? ` · ${s.wovenYear} woven this year` : ''}</span>`]] : []),
     ...(s.land ? [['jetty', 'Jetty', (() => {

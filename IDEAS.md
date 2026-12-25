@@ -1622,3 +1622,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A second little one at the empty door could slip off too while the minder is gone (two strays at once), or the eyes child stays with them.
   - An old one who wades in after a child could take a chill (fever odds) or fall; a minder who saved one could be named for it at the wake.
   - The minder's pace could slow in the heat or with a hurt hip; a stick by every stool (a small craft) could be what makes it work.
+- The cheese trestle is done (SIM_VERSION 163; stall kind 'q', CHEESE_SELL 30, HOUSE_CHEESE 2, cheeseKeeper/cheeseWant in sim.js; w.mkt.q/qt, tk.q;
+  b.dq day a house ate its own round while the rack was bare, read by houseGuard; probe scripts/_cheesemkt.mjs [years]). Trade houses paid in cheese
+  now eat their rounds only above 2 or when the rack is bare. Answers it invites:
+  - Milk is still the limit: the rack refills to 60 every summer. A second press or a herder's apprentice would turn more milk into rounds.
+  - Honey, hides or goat hair could go on the trestles too, so the market has more to sell.
+  - Rats or a damp house could spoil a round on the shelf; a jar to keep it in (pottery) would answer that.
+  - The jetty spam is still open: "no grain to spare over the keep, so the salt is paid for out of the granary" is logged at every boat in the wet years.

@@ -883,5 +883,10 @@
   "at": "2026-12-25T08:16:46.284Z",
   "title": "Let a woken minder hobble after a stray little one",
   "body": "- Refine, SIM_VERSION 162 (w.mind.dz mg/mn; DZ_HOBBLE/DZ_STIFF, hobble() in sim.js; summary strays.minderGot/minderFirst). No new tech\n- Why: the first stray the old dog barked at on Hais still reached the water, because the minder only shouted and the hands were 5 hours away in the fields\n- Once awake (or barked awake) the minder gets up and goes after the child: 1.25 tiles/h under 65, 0.75 at 65-74, 0.5 at 75+, not at all past 80. If they reach the child first they bring them back, or wade in and drag them out at the water\n- On screen: the hobbling minder carries a stick, the card says \"hobbling after X\"; the first time it happens is a chronicle entry\n- Live probe (20 years): Emys, 62, catches the next stray an hour from the door; the eyes at the door are learned straight after"
+ },
+ {
+  "at": "2026-12-25T08:54:49.361Z",
+  "title": "Sell spare cheese at the market for the houses' shelves",
+  "body": "- SIM_VERSION 163: when the rack by the pen holds over 30 rounds, a herder who is not out with the goats keeps a cheese trestle on the green (8 grain a round, paid to the herder's house)\n- Houses with someone under 6 or over 55 buy up to 2 rounds for their own shelf. They eat a round on a bitter day only when the rack is bare, and that day their frail get the full cheese guard against the cold\n- Why: on the live world 21 houses came to the market and nobody needed anything, while the rack sat full and the extra summer milk was drunk\n- Live probe: 7-16 houses carry a round home each summer and autumn, most are eaten when the rack runs out in late winter, and 15-25 rounds a year are sold\n- Visible: a green-striped trestle with rounds of cheese, trestle tooltip, \"cheeses sold off the rack\" and shelves in the Market row"
  }
 ]
