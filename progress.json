@@ -863,5 +863,10 @@
   "at": "2026-12-25T01:59:35.311Z",
   "title": "Keep whooping children in the hall, away from babies",
   "body": "- Once the cough has killed 2 little ones, and the hall stands, the healer sends coughing children (2-13) of any house with a baby who never had it to sleep in the hall and sit on its step until they recover; no parent stays home for them\n- From then on, during an outbreak, babies under 2 who never had it catch it at play at 0.3x; the hall coughers no longer count toward spread in their own house; on bitter nights nobody open to the cough is benched in the hall with them\n- Live probe (4 runs x 15 years): cough cases 268 -> 232, cough deaths 12 -> 9. The outbreak-end line now says how many babies in those houses never caught it\n- Yearly `coughHall` (child-nights in the hall) shows in the Hard-years sickness row; the follow card shows a child on the hall step. SIM_VERSION 158 (w.cough wl/wn/wi/wk/wy/wo/wb/wv)\n- Watch for the next outbreak on Hais (the probe puts it around Y45). That is when it should be learned"
+ },
+ {
+  "at": "2026-12-25T02:40:59.355Z",
+  "title": "Let old dogs lie by the minders' doors and bark at strays",
+  "body": "- Refine, SIM_VERSION 159 (w.mind.dz db/dn, cur.dg; DOG_DOOR 8 yrs, DOG_DOOR_R, DZ_BARK 0.85, DZ_SHIRT 0.3; mindDoors/dogDoor/dozeDog/dozeShout/dozeBark in sim.js)\n- A dog of 8+ years stops following its owner out by day and lies by a minder's stool, at its own house's door or the nearest one; one dog to a door\n- When a little one slips off from a dozing minder, the old dog barks: the minder wakes and the hands run in the same hour, and the dog trots at the child's heels (drowning odds x0.3 with it there)\n- On screen: old dogs go grey about the muzzle; the tooltip shows \"lying by X's stool\" and the bark count\n- Live probe: an old dog lies by the stool on ~80% of minding days; 5 of 8 strays in 12 years were barked at, none drowned"
  }
 ]

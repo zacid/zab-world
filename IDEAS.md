@@ -1592,3 +1592,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The old who sit up in the hall could catch a chill, or one of them could become known for it (a byname, a tale on the longest night).
   - An outbreak while the hall is in use for a wake, the market in rain, or the harvest home: where do the whooping go?
   - Islands with no hall never learn this. A hut by the woods for the whooping could do the same on a village with no street.
+- Old dogs by the doors are done (SIM_VERSION 159; w.mind.dz db barks, dn first dog, cur.dg; DOG_DOOR exported, DOG_DOOR_R, DZ_BARK, DZ_SHIRT;
+  mindDoors/dogDoor in dogHour, dozeDog/dozeShout/dozeBark in sim.js; summary strays.barked/barkFirst/doorDogs; grey muzzle and stool tooltip in
+  render.js; probes scripts/_doordog.mjs [years] [seed|live], scripts/_doordog2.mjs [days]). Old dogs no longer walk at their owner's heel by day,
+  so an old dog's owner is now alone against wolves in the afternoon. Answers it invites:
+  - The first barked stray on the live world still reached the water: the hands were 5 hours away in the fields. The awake minder could hobble
+    after the child too, or the dog could stand between the child and the water.
+  - Only dogs of 8+ count, and on a small island there may be none for years; a pup raised at the door (a "door dog") could be kept for it.
+  - A dog that barks at many strays could be remembered at its death ("the old dog who kept the doors"), or get a grave by its owner's.
+  - Young dogs left at heel and old ones at the doors: the hunters' and woodcutters' guard against wolves thins as the pack of dogs ages.

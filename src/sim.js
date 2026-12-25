@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 158;
+export const SIM_VERSION = 159;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -663,6 +663,8 @@ const DOG_EAT = 0.5;         // scraps each dog eats a day
 const DOG_PER = 7;           // islanders it takes to feed one dog
 const DOG_MAX = 8;
 const DOG_OLD = 10;          // years; the hardiest live a few more
+export const DOG_DOOR = 8;   // years; a dog this old lies by a minder's stool by day instead of following its owner out (see dozeHour)
+const DOG_DOOR_R = 36;       // squared tiles: how far the minder's door may be from the old dog's own house
 const DOG_HERD = 300;        // hours a dog must trot out with the herd at the goatherd's heel before it can keep the goats alone
 const DOG_HOLD = 0.85;       // chance each hour that a herd dog on its own keeps the goats off the grain (a quick goat slips past now and then)
 const DOG_NAMES = ['Bran', 'Gyp', 'Fen', 'Tor', 'Mab', 'Rua', 'Ash', 'Nip', 'Scar', 'Brock', 'Moss', 'Tansy', 'Holt', 'Wisp', 'Cull', 'Sorrel', 'Grim', 'Dun', 'Pip', 'Rook'];
@@ -11182,15 +11184,47 @@ function dogDay(w, c) {
     }
   }
 }
+// the minders sat on their stools this hour: [[minder, house ids they keep, dog lying by them yet]]
+function mindDoors(w) {
+  const out = [];
+  for (const m of w.mind.on) {
+    let r = out.find((o) => o[0].id === m[0]);
+    if (r) { r[1].push(m[1]); continue; }
+    const e = aliveId(w, m[0]);
+    if (!e || e.asleep || !e.task || e.task.k !== 'mind' || e.x !== e.task.x + 0.5 || e.y !== e.task.y + 0.5) continue;
+    out.push([e, [m[1]], 0]);
+  }
+  return out;
+}
+// the minder an old dog goes to lie by: the one keeping its own house, else the nearest door to its house; one dog to a door
+function dogDoor(w, o, doors) {
+  if (!doors.length || o.home == null) return null;
+  const h = bldById(w).get(o.home);
+  if (!h) return null;
+  let best = null, bd = DOG_DOOR_R + 1;
+  for (const r of doors) {
+    if (r[2] || r[0] === o) continue;
+    const dd = r[1].includes(o.home) ? -1 : d2(r[0].x, r[0].y, h.x + 0.5, h.y + 0.5);
+    if (dd < bd) { bd = dd; best = r; }
+  }
+  if (!best) return null;
+  best[2] = 1;
+  return best[0];
+}
 // every hour: at heel while the owner is up and about, across the doorway while they sleep
 function dogHour(w, c) {
   const C = cacheOf(w);
+  const Z = w.mind && w.mind.dz && w.mind.dz.cur, kid = Z && Z.dg >= 0 ? aliveId(w, Z.id) : null;
+  let doors = null; // minders on the stool this hour, and whether an old dog already lies by each
   for (const d of w.dogs.d) {
     d.px = d.x; d.py = d.y;
     const o = aliveId(w, d.own), k = (d.id % 5) * 0.25 - 0.5;
-    let tx, ty;
+    let tx, ty, door = null;
     const G = w.goats;
     if (G && G.dg === d.id && G.at) { tx = G.at.x + 0.5 + k * 1.6; ty = G.at.y + 0.5 + ((d.id >> 1) % 3 - 1) * 0.8; d.lie = 0; } // out with the herd on its own
+    else if (kid && Z.dg === d.id) { tx = kid.x + 0.4; ty = kid.y + 0.2; d.lie = 0; } // barking at the heels of the little one who slipped off
+    else if (o && !o.asleep && !(o.task && o.task.sea) && c.hour >= 7 && c.hour < 20 && w.mind && w.mind.on.length && w.t - d.b >= DOG_DOOR * TICKS_PER_YEAR
+      && (door = dogDoor(w, o, doors || (doors = mindDoors(w))))) { tx = door.x + 0.3; ty = door.y + 0.45; d.lie = 1; } // the old dog by the minder's stool
     else if (!o) { tx = w.fire.x + 0.5 + k; ty = w.fire.y + 1.6; d.lie = 1; }
     else if (o.task && o.task.sea && w.canoe) { tx = w.canoe.bx + 0.5 + k * 0.6; ty = w.canoe.by + 0.4; d.lie = 1; } // waits on the sand for the dugout to come in
     else if (o.asleep) {
@@ -13898,7 +13932,13 @@ const DZ_LEARN = 4;         // strays before the old ones see they need a second
 const DZ_EYES = 0.8;        // share of strays a big child sat by the door catches
 const DZ_EYE_AGE = 7;       // the age a child can be trusted with that (up to 11)
 const DZ_EYE_FROM = 9;      // the hour the big child goes over to the minder's door, to be sat there by the warm of the afternoon
-const MIND_DOZE = () => ({ dz: { n: 0, y: 0, f: 0, wt: 0, d: 0, el: -1, en: null, eg: 0, ey: [], cur: null } });
+// An old dog (DOG_DOOR years on) is past keeping up with its owner at the work, and by day lies by a minder's stool
+// instead, at the door of its own house or one near it. If a little one slips off while the minder dozes, it barks:
+// the minder wakes at once and the hands run in the same hour, and the dog trots at the child's heels to the water.
+// dz also counts db strays the old dog barked at, dn the first one's name; cur.dg is that dog's id (-1 none).
+const DZ_BARK = 0.85;       // chance the old dog by the stool barks before the little one is past the next house
+const DZ_SHIRT = 0.3;       // drowning odds with the dog at the child's side, its teeth in the shirt
+const MIND_DOZE = () => ({ dz: { n: 0, y: 0, f: 0, wt: 0, d: 0, el: -1, en: null, eg: 0, ey: [], cur: null, db: 0, dn: null } });
 const strayName = (w, k) => { const L = w.mind && w.mind.dz.cur, p = L && aliveId(w, k ? L.m : L.id); return p ? p.name : null; };
 export const dozeOf = (w) => (w.mind && w.mind.dz) || null;
 export const dozing = (w, p) => { const D = dozeOf(w); return !!(D && D.cur && !D.cur.s && D.cur.m === p.id); };
@@ -13974,8 +14014,10 @@ function dozeHour(w, c) {
       }
       release(w, k);
       k.task = { k: 'stray', x: g.x, y: g.y, h: 99 };
-      D.cur = { id: k.id, m: e.id, x: g.x, y: g.y, k: g.k, t: w.t, s: 0, wk: 1 + ri(w, 2), at: 0, hs: [] };
+      const dog = dozeDog(w, e), bark = !!dog && rnd(w) < DZ_BARK;
+      D.cur = { id: k.id, m: e.id, x: g.x, y: g.y, k: g.k, t: w.t, s: 0, wk: bark ? 0 : 1 + ri(w, 2), at: 0, hs: [], dg: bark ? dog.id : -1 };
       D.n++; D.y++;
+      if (bark) dozeBark(w, D, D.cur, k, e, dog);
       return;
     }
     return;
@@ -13992,11 +14034,7 @@ function dozeHour(w, c) {
   const hn = w.t - L.t, hrs = plural(hn, 'hour', 'hours'), obj = p.sex === 'f' ? 'her' : 'him', first = D.n === 1;
   const kn = `${p.name}, ${Math.floor(ageY(w, p))},`;
   if (!L.s && hn >= L.wk) { // the minder wakes with a start and shouts
-    L.s = 1;
-    const hands = w.people.filter((o) => !o.dead && !o.asleep && !o.sick && !o.hurt && o.id !== p.id && o !== e && !(o.task && o.task.sea) && !isLost(w, o) && ageY(w, o) >= 14 && ageY(w, o) < 65)
-      .map((o) => [o, d2(o.x, o.y, p.x, p.y)]).sort((a, b) => a[1] - b[1] || a[0].id - b[0].id).slice(0, DZ_HANDS).map((o) => o[0]);
-    L.hs = hands.map((o) => o.id);
-    for (const o of hands) release(w, o);
+    const hands = dozeShout(w, L, p, e);
     const by = e ? e.name : 'The minder', run = hands.length ? andJoin(hands.map((o) => o.name).join('; ')) : '';
     const text = `${by} nods off on the stool by the door in the warm afternoon and wakes with a start: ${kn} is gone. ${e ? pron(e)[0].toUpperCase() + pron(e).slice(1) : 'The minder'} shouts${run ? `, and ${run} drop${hands.length > 1 ? '' : 's'} everything and run toward ${DZ_WHERE[L.k]}` : ' until the whole street is out'}.`;
     if (first) milestone(w, text); else log(w, text, 'bad');
@@ -14008,9 +14046,12 @@ function dozeHour(w, c) {
       return end(`${near.name} gets to ${DZ_WHERE[L.k]} ${hrs} after ${p.name} wandered off, and hauls ${obj} out of the water by the back of the shirt, soaked through, coughing and roaring. ${e ? `${e.name} sits up the rest of the day with ${obj} in ${poss(e)} lap and will not let go.` : ''}`, D.wt === 1, 'bad');
     }
     D.f++;
+    const dg = L.dg >= 0 && w.dogs ? w.dogs.d.find((d) => d.id === L.dg) : null;
+    if (dg) return end(`${near.name} follows the barking and finds ${p.name} ${L.at ? `at the edge of ${DZ_WHERE[L.k]}` : `on the way to ${DZ_WHERE[L.k]}`} with ${dg.nm} going round and round ${obj}, and carries ${obj} home on one hip. ${dg.nm} trots back to the stool and lies down again.`, false);
     return end(L.s ? `${near.name} catches up with ${p.name} on the way to ${DZ_WHERE[L.k]}, ${hrs} after ${pron(p)} wandered off, and carries ${obj} home on one hip.` : `${near.name} meets ${p.name} toddling off toward ${DZ_WHERE[L.k]} alone, and carries ${obj} back to the door before ${e ? e.name : 'the minder'} has woken.`, false);
   }
-  if (L.at && L.k !== 2 && rnd(w) < DZ_DROWN) {
+  const shirt = L.dg >= 0 && w.dogs && w.dogs.d.some((d) => d.id === L.dg && d2(d.x, d.y, p.x, p.y) < 4); // the dog has the child by the shirt
+  if (L.at && L.k !== 2 && rnd(w) < DZ_DROWN * (shirt ? DZ_SHIRT : 1)) {
     D.d++;
     const who = e ? e.name : 'the minder';
     die(w, p, L.k === 1 ? 'drowned in the spring pool, wandered off from the door' : 'drowned at the water\'s edge, wandered off from the door',
@@ -14018,6 +14059,40 @@ function dozeHour(w, c) {
     return end(null);
   }
   if (hn >= DZ_MAX) { D.f++; return end(`${p.name} comes back to the door on ${poss(p)} own, ${hrs} after ${pron(p)} wandered off, muddy and crying for ${poss(p)} mother.`, false); }
+}
+// the old dog lying (or sat at its old owner's heel) by a minder on the stool, if there is one
+function dozeDog(w, e) {
+  if (!w.dogs) return null;
+  let best = null, bd = 4;
+  for (const d of w.dogs.d) {
+    if (w.t - d.b < DOG_DOOR * TICKS_PER_YEAR) continue;
+    const dd = d2(d.x, d.y, e.x, e.y);
+    if (dd < bd) { bd = dd; best = d; }
+  }
+  return best;
+}
+// the minder wakes and shouts; the nearest grown hands drop their work and run. Returns them.
+function dozeShout(w, L, p, e) {
+  L.s = 1;
+  const hands = w.people.filter((o) => !o.dead && !o.asleep && !o.sick && !o.hurt && o.id !== p.id && o !== e && !(o.task && o.task.sea) && !isLost(w, o) && ageY(w, o) >= 14 && ageY(w, o) < 65)
+    .map((o) => [o, d2(o.x, o.y, p.x, p.y)]).sort((a, b) => a[1] - b[1] || a[0].id - b[0].id).slice(0, DZ_HANDS).map((o) => o[0]);
+  L.hs = hands.map((o) => o.id);
+  for (const o of hands) release(w, o);
+  return hands;
+}
+// the old dog by the stool barks as the little one goes: the minder is awake before the child is past the next house
+function dozeBark(w, D, L, k, e, dog) {
+  const hands = dozeShout(w, L, k, e);
+  D.db++;
+  const o = aliveId(w, dog.own), whose = o && o !== e ? `${o.name}'s old dog` : 'the old dog';
+  const he = dog.sex === 'f' ? 'she' : 'he', his = dog.sex === 'f' ? 'her' : 'his', obj = k.sex === 'f' ? 'her' : 'him';
+  const run = hands.length ? `${andJoin(hands.map((q) => q.name).join('; '))} ${hands.length > 1 ? 'are' : 'is'} already running` : 'the whole street comes out';
+  if (D.db === 1) {
+    D.dn = dog.nm;
+    milestone(w, `${e.name} nods off on the stool in the warm afternoon, and ${k.name}, ${Math.floor(ageY(w, k))}, gets up and toddles off toward ${DZ_WHERE[L.k]}. ` +
+      `${dog.nm}, ${whose}, is lying across the step with ${his} grey muzzle on ${his} paws. ${Cap(he)} lifts ${his} head, watches ${obj} go three steps, and starts to bark, and goes on barking until ${e.name} wakes with a start and shouts, and ${run}. ` +
+      `Since ${dog.nm} grew too stiff to keep up at the work, ${he} has lain by the minders' doors through the day with the old ones. Nobody on ${w.name} thought anything of it until now.`);
+  } else log(w, `${e.name} nods off on the stool, and ${k.name} toddles off toward ${DZ_WHERE[L.k]}. ${dog.nm} is up barking before ${pron(k)} is past the next house; ${e.name} wakes and shouts, and ${run}.`, 'good');
 }
 function strayAct(w, p) {
   const L = w.mind.dz.cur;
@@ -16579,6 +16654,12 @@ const MIGRATIONS = {
   // v157 -> v158: the whooping children of a house with a baby may sleep in the hall (w.cough wl/wn/wi/wk/wy/wo/wb/wv).
   // Nobody has thought of it yet; the next outbreak may teach it. A cough going on now gains the empty lists.
   157: (w) => { if (w.cough) COUGH_HALL(w.cough); },
+  // v158 -> v159: old dogs lie by the minders' doors and bark when a little one strays (w.mind.dz db/dn). Counting starts today.
+  158: (w) => {
+    const D = w.mind && w.mind.dz;
+    if (D && D.db === undefined) { D.db = 0; D.dn = null; }
+    if (D && D.cur && D.cur.dg === undefined) D.cur.dg = -1;
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -16636,7 +16717,7 @@ export function summary(w) {
     minders: w.mind ? new Set(w.mind.on.map((m) => m[0])).size : 0, mindedAll: w.mind ? w.mind.n : 0, mindFirst: w.mind ? w.mind.nm : null,
     mindShared: w.mind ? w.mind.on.length - new Set(w.mind.on.map((m) => m[0])).size : 0, mindSharedAll: w.mind ? w.mind.sh || 0 : 0, mindShareFirst: w.mind ? w.mind.snm || null : null,
     doorKids: w.mind && w.mind.tg ? Object.keys(w.mind.tg).length : 0, doorTaught: w.mind && w.mind.tg ? w.mind.tn : 0,
-    strays: w.mind && w.mind.dz ? { n: w.mind.dz.n, found: w.mind.dz.f, wet: w.mind.dz.wt, drowned: w.mind.dz.d, eyes: w.mind.dz.el >= 0, eyesBy: w.mind.dz.en, caught: w.mind.dz.eg, now: w.mind.dz.cur ? 1 : 0, who: strayName(w, 0), by: strayName(w, 1), run: w.mind.dz.cur ? w.mind.dz.cur.s : 0 } : null,
+    strays: w.mind && w.mind.dz ? { barked: w.mind.dz.db || 0, barkFirst: w.mind.dz.dn || null, doorDogs: w.dogs ? w.dogs.d.filter((d) => d.lie === 1 && w.t - d.b >= DOG_DOOR * TICKS_PER_YEAR && w.mind.on.some((m) => { const e = aliveId(w, m[0]); return e && d2(d.x, d.y, e.x, e.y) < 4; })).length : 0, n: w.mind.dz.n, found: w.mind.dz.f, wet: w.mind.dz.wt, drowned: w.mind.dz.d, eyes: w.mind.dz.el >= 0, eyesBy: w.mind.dz.en, caught: w.mind.dz.eg, now: w.mind.dz.cur ? 1 : 0, who: strayName(w, 0), by: strayName(w, 1), run: w.mind.dz.cur ? w.mind.dz.cur.s : 0 } : null,
     wolves: (w.beasts || []).filter((b) => b.k === 'wolf').length, boars: (w.beasts || []).filter((b) => b.k === 'boar').length,
     boarsYoung: w.fauna ? mastYoung(w, w.fauna) : 0, mastHuntKnown: !!(w.fauna && w.fauna.ml), mastHunting: !!(w.fauna && mastHunt(w, w.fauna, clock(w.t))), youngBoarsTaken: w.fauna ? w.fauna.mh || 0 : 0, wolfYoungAll: w.fauna ? w.fauna.wn || 0 : 0, fedLitters: w.fauna ? w.fauna.ck || 0 : 0,
     afraid: !!(w.fauna && w.fauna.fear > w.t), hurt: w.people.filter((p) => p.hurt).length,

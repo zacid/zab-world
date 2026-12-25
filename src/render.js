@@ -3011,8 +3011,14 @@ function frame() {
     } else if (dog) {
       const d = dog.d, o = d.own != null && w.people.find((q) => q.id === d.own);
       const yrs = Math.floor((w.t - d.b) / S.TICKS_PER_YEAR);
-      const what = dog.pup ? (o ? `tumbling after ${esc(o.name)}` : 'tumbling about the hearth') : !o ? 'lying by the hearth' : d.lie ? `asleep across ${esc(o.name)}'s doorway` : `at ${esc(o.name)}'s heels`;
-      tip.innerHTML = `<b>${esc(d.nm)}</b><br>${dog.pup ? 'pup' : `dog · ${yrs} yrs`} · ${what}`;
+      const Z = w.mind && w.mind.dz && w.mind.dz.cur, kid = Z && Z.dg === d.id && w.people.find((q) => q.id === Z.id);
+      const old = yrs >= S.DOG_DOOR, mind = old && d.lie && o && !o.asleep && w.mind && w.mind.on.length
+        ? w.people.find((q) => q.task && q.task.k === 'mind' && Math.hypot(q.x - d.x, q.y - d.y) < 2) : null;
+      const what = kid ? `<span class="bad">barking at ${esc(kid.name)}'s heels</span>`
+        : mind ? `<span class="fest">lying by ${esc(mind.name)}'s stool, an eye on the little ones</span>`
+        : dog.pup ? (o ? `tumbling after ${esc(o.name)}` : 'tumbling about the hearth') : !o ? 'lying by the hearth' : d.lie ? `asleep across ${esc(o.name)}'s doorway` : `at ${esc(o.name)}'s heels`;
+      const bk = w.mind && w.mind.dz && w.mind.dz.db && old ? `<br><span class="m">the old dogs by the doors have barked ${w.mind.dz.db === 1 ? 'once' : `${w.mind.dz.db} times`} when a little one slipped off</span>` : '';
+      tip.innerHTML = `<b>${esc(d.nm)}</b><br>${dog.pup ? 'pup' : `${old ? 'old dog, grey about the muzzle' : 'dog'} · ${yrs} yrs`} · ${what}${bk}`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.mkt) {
       const s = guest.s, m = s.id != null && w.people.find((q) => q.id === s.id), M = S.mktSummary(w);
@@ -3940,7 +3946,8 @@ function drawDogs(frac, now) {
     const step = Math.floor(now / 120 + d.id) % 2;
     const rows = pup ? PUP : d.lie && !moving ? DOG_LIE : moving ? (step ? DOG_STEP : DOG) : Math.floor(now / 260 + d.id) % 2 ? DOG_WAG : DOG;
     const coat = DCOATS[d.id % 3];
-    const map = { b: coat.b, h: coat.h, t: coat.b, e: '#2e2a26', l: '#2e2a26' };
+    const old = w.t - d.b >= S.DOG_DOOR * S.TICKS_PER_YEAR; // gone grey about the muzzle
+    const map = { b: coat.b, h: old ? '#c4c2bc' : coat.h, t: coat.b, e: '#2e2a26', l: '#2e2a26' };
     const hop = pup && moving && step ? 1 : 0;
     const n = rows[0].length, X = sub(x * TILE) - (n >> 1), Y = sub(y * TILE) - rows.length + 1 - hop;
     for (let r = 0; r < rows.length; r++) for (let k = 0; k < n; k++) {
