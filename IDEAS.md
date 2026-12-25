@@ -2,16 +2,6 @@
 
 ## Owner requests (do these next, one per visit)
 
-- Rich and poor houses, part 1, each house keeps its own grain: today all food is one shared pile (w.food), so no
-  family is ever short until the whole village is. Give each house its own grain store and its own fields, worked
-  by its own people. At harvest a house keeps most of what its fields give and pays a share (a tithe) into the
-  common granary, which the eldest holds for bad years, feasts, trade and the children. People who do not farm
-  (builders, healers, crafters, fishers) are paid in grain or bring their catch home. In the migration, split the
-  current food by headcount and share out the existing fields between houses by working adults. Houses with many
-  workers and few mouths should end up comfortable, and houses with two adults and four children should be short
-  by late winter. Children always eat from the common store first if their house is empty, so poverty brings
-  hardship but not a wave of dead children. Do not cut field yield; let the split make the pressure. Show each
-  house's grain as days of food in the house panel.
 - Rich and poor houses, part 2, what a short house does: when a house runs low it can borrow grain from a richer
   house (a debt to repay after harvest), work in a richer house's fields for a share, ask the eldest for grain from
   the common store, or, if desperate and bad-tempered, steal. A rich house lends, gives or refuses depending on its
@@ -1651,3 +1641,19 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Honey, hides or goat hair could go on the trestles too, so the market has more to sell.
   - Rats or a damp house could spoil a round on the shelf; a jar to keep it in (pottery) would answer that.
   - The jetty spam is still open: "no grain to spare over the keep, so the salt is paid for out of the granary" is logged at every boat in the wet years.
+- Houses keep their own grain (v164, w.hh; b.gp is a house's share of w.food, f.ho a field's house; TITHE 0.1, DOLE 0.6).
+  On the live world (probe, 4 years) 10-15 of ~25 houses go bare each year from late autumn, the big families first;
+  lone old couples with 5-11 fields sit on 1,500-4,000 days of grain. Notes for part 2/3:
+  - Hoards are huge: the richest bins hold years of grain while the common store hits 0 in late winter. Rot in a
+    house bin (hoarders' grain rots), lending and gifts are the natural answer.
+  - Adults of a bare house sit at hunger ~6.4 on the dole (illness risk doubled) for months. Working a rich house's
+    fields for a share, or asking the eldest, should lift that.
+  - The whole village still reaps every field; only the grain is split. Sending a house's own hands to its own
+    fields first would make a house with few hands slow to bring its crop in.
+  - Births still look at the whole store (birthFed): a poor house could wait for a child while a rich one does not.
+  - Feasts, trades, brewing and the dogs still gate on the whole store and draw on the houses through hhClamp once
+    the common store is empty. Gating them on commonGrain() would make the common store matter more.
+  - Fresh worlds start split from day one (hhStart in genesis); new couples get fields only at New Year (HH_LOW
+    rebalance), so a house built in spring lives on the dole until then.
+- rationPlan now counts late grain still standing after the harvest instead of skipping rationing while any field
+  grows. On seed 20261114 the old rule let a run of dry years end in a famine (221 -> 10 at Y81).

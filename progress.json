@@ -888,5 +888,10 @@
   "at": "2026-12-25T08:54:49.361Z",
   "title": "Sell spare cheese at the market for the houses' shelves",
   "body": "- SIM_VERSION 163: when the rack by the pen holds over 30 rounds, a herder who is not out with the goats keeps a cheese trestle on the green (8 grain a round, paid to the herder's house)\n- Houses with someone under 6 or over 55 buy up to 2 rounds for their own shelf. They eat a round on a bitter day only when the rack is bare, and that day their frail get the full cheese guard against the cold\n- Why: on the live world 21 houses came to the market and nobody needed anything, while the rack sat full and the extra summer milk was drunk\n- Live probe: 7-16 houses carry a round home each summer and autumn, most are eaten when the rack runs out in late winter, and 15-25 rounds a year are sold\n- Visible: a green-striped trestle with rounds of cheese, trestle tooltip, \"cheeses sold off the rack\" and shelves in the Market row"
+ },
+ {
+  "at": "2026-12-25T18:50:08.741Z",
+  "title": "Give each house its own grain bin and its own fields",
+  "body": "- Owner request, rich and poor houses part 1. SIM_VERSION 164: every field belongs to a house (f.ho), shared by working hands; a house keeps 90% of its fields' grain and tithes 10% to the common granary. Fish, forage and hunted meat go to the catcher's house\n- Supper comes from the house bin first. When it is bare, children get a full bowl from the common store and adults get a 0.6 dole (hungry, not starving)\n- Migration splits the stores by heads (a fifth kept in common) and shares out the fields. At each New Year, fields with nobody to work them, and strips from the biggest holdings, go to new houses\n- Fix: rationing now counts late grain still standing instead of waiting for it. Before, a run of dry years on seed 20261114 ended in a famine\n- Watch: house tooltip shows fields and days of grain; the Grain row shows the common store and bare houses. Expect 10-15 houses bare from late autumn and big hoards in small old houses"
  }
 ]

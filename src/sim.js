@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 163;
+export const SIM_VERSION = 164;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -872,6 +872,7 @@ export function genesis(seed, epoch) {
     if (c < 2) addPerson(w, rnd(w) < 0.5 ? 'f' : 'm', 2 + ri(w, 4), f.id, m.id, home);
   }
   for (let i = 0; i < 3; i++) addField(w);
+  hhStart(w); // each family its own bin from the first day
   milestone(w, `${w.people.length} settlers land on ${w.name} and light a fire.`);
   stockWilds(w);
   w.stats.peak = w.people.length;
@@ -900,7 +901,7 @@ const personShape = (o) => ({
 });
 const fieldShape = (o) => ({
   id: o.id, x: o.x, y: o.y, stage: o.stage, growth: o.growth, rg: o.rg, rl: o.rl, ru: o.ru, fr: o.fr, burnt: o.burnt,
-  lost: o.lost, root: o.root, flat: o.flat, mk: o.mk, fence: o.fence, hg: o.hg, gp: o.gp, ly: o.ly, sa: o.sa, sw: o.sw, sl: o.sl, wk: o.wk, rs: o.rs, lg: o.lg, eg: o.eg, sn: o.sn, wl: o.wl, dt: o.dt, gb: o.gb,
+  lost: o.lost, root: o.root, flat: o.flat, mk: o.mk, fence: o.fence, hg: o.hg, gp: o.gp, ly: o.ly, sa: o.sa, sw: o.sw, sl: o.sl, wk: o.wk, rs: o.rs, lg: o.lg, eg: o.eg, sn: o.sn, wl: o.wl, dt: o.dt, gb: o.gb, ho: o.ho,
 });
 // the day's weather: one shape too, since nearly every hourly function reads w.wx.k and a spell that gains a key
 // (a fence blown down, a frost, a rainbow) would otherwise throw them all out of their compiled code
@@ -1016,6 +1017,7 @@ function addField(w, at) {
     f.sl = ash; B.af++;
     if (B.ak && B.al !== y) { B.al = y; log(w, `A new field is broken on the black ground ${sideOf(w, s.x, s.y)} of the village. The ash is dug in with the turf, and the soil comes up dark and crumbly.`, 'good'); }
   }
+  if (w.hh) fieldHome(w, f);
   w.fields.push(f);
   return f;
 }
@@ -1084,7 +1086,7 @@ export const GL_OUT = ['e', 'r', 't', 'a', 'x', 'g', 's', 'd', 'b'];
 // One year's line in the History: written at New Year for the year just gone, and asked for by the History panel
 // (read-only) for the year still running, so its strips can show a column that fills in as the days pass.
 export function yearRow(w, y) {
-  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, ...(w.lee && w.lee.y ? { lee: w.lee.y } : {}), ...(w.mind && w.mind.y ? { minded: w.mind.y } : {}), ...(w.mind && w.mind.ys ? { mindShared: w.mind.ys } : {}), ...(w.mind && w.mind.dz.y ? { strays: w.mind.dz.y } : {}),wolves: w.stats.yw || 0, raids: w.stats.yr || 0, ...(w.fauna && w.fauna.my === y ? { boarLitter: w.fauna.mn } : {}),...(w.fauna && w.fauna.mq && w.fauna.mq[0] === y ? { youngBoars: w.fauna.mq[1] } : {}),...(w.fauna && w.fauna.wy === y ? { wolfYoung: w.fauna.wq } : {}),...(w.fauna && w.fauna.cy === y ? { fedCubs: w.fauna.cn } : {}),hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}), ...(w.canoe.sy ? { sailed: w.canoe.sy, sailFish: w.canoe.syx } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wet && (w.wet.k || w.wet.g) ? { drowned: w.wet.yd, soaked: w.wet.yy } : {}), ...(w.wet && w.wet.dat >= 0 ? { ditched: w.wet.dy, ditchHeld: w.wet.hy } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.dk ? { parched: Math.round(w.dk.yy), parchSaved: Math.round(w.dk.s) } : {}),...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}), ...(w.crow.ry ? { robbed: w.crow.ry } : {}), ...(w.crow.py ? { grubbed: w.crow.py } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.cough && w.cough.wy ? { coughHall: w.cough.wy } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ice && w.ice.yr === y && w.ice.y ? { iced: w.ice.y, slid: w.ice.ys, ...(w.ice.fy ? { iceFish: w.ice.fy } : {}) } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.hf && w.hf.yr === y && w.hf.y ? { roofFires: w.hf.y, roofsBurnt: w.hf.yb } : {}), ...(w.ague && w.ague.y ? { ague: w.ague.y, agueDied: w.ague.yd } : {}), ...(w.ague && w.ague.sy ? { agueSmoke: w.ague.sy, agueTurned: w.ague.sty } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}), ...(w.land.dgy ? { dearSold: w.land.dgy } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}), ...(w.pigs.yrn ? { ringed: w.pigs.yrn } : {}), ...(w.pigs.yrh ? { ringHeld: w.pigs.yrh } : {}), ...(w.pigs.ypd ? { pannage: w.pigs.ypd, mast: w.pigs.ms } : {}), ...(w.pigs.ypx ? { pigWoods: w.pigs.ypx } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.terra ? terraRow(w) : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
+  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, ...(w.lee && w.lee.y ? { lee: w.lee.y } : {}), ...(w.mind && w.mind.y ? { minded: w.mind.y } : {}), ...(w.mind && w.mind.ys ? { mindShared: w.mind.ys } : {}), ...(w.mind && w.mind.dz.y ? { strays: w.mind.dz.y } : {}),wolves: w.stats.yw || 0, raids: w.stats.yr || 0, ...(w.fauna && w.fauna.my === y ? { boarLitter: w.fauna.mn } : {}),...(w.fauna && w.fauna.mq && w.fauna.mq[0] === y ? { youngBoars: w.fauna.mq[1] } : {}),...(w.fauna && w.fauna.wy === y ? { wolfYoung: w.fauna.wq } : {}),...(w.fauna && w.fauna.cy === y ? { fedCubs: w.fauna.cn } : {}),hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}), ...(w.canoe.sy ? { sailed: w.canoe.sy, sailFish: w.canoe.syx } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wet && (w.wet.k || w.wet.g) ? { drowned: w.wet.yd, soaked: w.wet.yy } : {}), ...(w.wet && w.wet.dat >= 0 ? { ditched: w.wet.dy, ditchHeld: w.wet.hy } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.dk ? { parched: Math.round(w.dk.yy), parchSaved: Math.round(w.dk.s) } : {}),...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}), ...(w.crow.ry ? { robbed: w.crow.ry } : {}), ...(w.crow.py ? { grubbed: w.crow.py } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.cough && w.cough.wy ? { coughHall: w.cough.wy } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ice && w.ice.yr === y && w.ice.y ? { iced: w.ice.y, slid: w.ice.ys, ...(w.ice.fy ? { iceFish: w.ice.fy } : {}) } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.hf && w.hf.yr === y && w.hf.y ? { roofFires: w.hf.y, roofsBurnt: w.hf.yb } : {}), ...(w.ague && w.ague.y ? { ague: w.ague.y, agueDied: w.ague.yd } : {}), ...(w.ague && w.ague.sy ? { agueSmoke: w.ague.sy, agueTurned: w.ague.sty } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}), ...(w.land.dgy ? { dearSold: w.land.dgy } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}), ...(w.pigs.yrn ? { ringed: w.pigs.yrn } : {}), ...(w.pigs.yrh ? { ringHeld: w.pigs.yrh } : {}), ...(w.pigs.ypd ? { pannage: w.pigs.ypd, mast: w.pigs.ms } : {}), ...(w.pigs.ypx ? { pigWoods: w.pigs.ypx } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.hh ? { tithe: Math.round(w.hh.t), bareHouses: w.hh.yb.length } : {}), ...(w.terra ? terraRow(w) : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
 }
 function gl(w, k, n) {
   const L = w.stats.gl;
@@ -1118,10 +1120,12 @@ const RATION_EASE = 0.25;  // how fast hunger climbs to that a day
 function rationPlan(w, m, doy) {
   const days = harvestIn(doy);
   if (!days || m <= 0) return 1;
-  if (doy >= HARVEST_DOY && w.fields.some(growing)) return 1; // this year's grain is still standing: wait until it is in
+  // this year's late grain still standing is counted at what the sky has let it be, not waited for blind
+  let standing = 0;
+  if (doy >= HARVEST_DOY) for (const f of w.fields) if (growing(f)) standing += FIELD_YIELD * w.harvest * (1 - (f.lost || 0)) * soilOf(f) / 100;
   const H = w.hist.yearly, led = H.length ? H[H.length - 1].led : null;
   const inflow = led ? Math.max(0, ((led.f || 0) + (led.m || 0) + (led.w || 0) + (led.k || 0) - (led.d || 0)) / DAYS_PER_YEAR) : 0;
-  const s = (w.food + inflow * days * RATION_IN) / (m * (days + RATION_PAD));
+  const s = (w.food + standing + inflow * days * RATION_IN) / (m * (days + RATION_PAD));
   const R = w.ration, on = !!R && R.s < 1;
   if (s >= (on ? 1 : RATION_SET)) return 1; // once cut, the bowls stay measured until the grain truly reaches
   const b = Math.max(RATION_MIN, Math.floor(s * 20) / 20);
@@ -1199,28 +1203,237 @@ function rationDay(w, plan) {
   if (plan < R.lo) R.lo = plan;
 }
 
+// ---------- each house its own grain ----------
+// The grain is no longer one heap for all. Every field belongs to a house (f.ho), shared out by the hands it has to
+// work them (a grown body one share, the old half, children none). The whole village still reaps together, but each
+// sack goes into the bin of the house whose field it came off, less a tithe (TITHE) carried into the common granary
+// that the eldest holds. What a fisher lands, a forager gathers or a hunter carries home goes into their own house's
+// bin too. The milk, the beasts, the whales and every other windfall feed the common store, as before.
+// The sacks all lie in the same granaries: w.food is every grain on the island, b.gp is the part of it marked for
+// house b, and the common store is what is left over. Rot, rats and fire take from every house's sacks alike; when
+// the village spends more than the common store holds (a feast, a trade, the dogs), every house gives its part.
+// At supper a house eats from its own bin. When the bin is bare, its children still eat a full bowl from the common
+// store, but the grown get only the eldest's measured dole (DOLE): hungry, never starving, while the common lasts.
+// So a house with many hands and few mouths ends the year with grain to spare, and a young couple with four little
+// ones scrapes the bottom of the bin long before the harvest.
+// w.hh { m tick begun, t tithe this year, tt tithe ever, y house-days bare this year, yc children's bowls and yd
+//   grown bowls from the common this year, yb ids of houses bare since the last harvest, ly how many went bare last
+//   year, lo name of the head of the first house to go bare this year, lt day last told, f fields reshared ever }
+const TITHE = 0.1;         // share of a field's grain that goes to the common granary
+const DOLE = 0.6;          // bowl the eldest measures out to a grown body whose house is bare
+const HH_COMMON = 0.2;     // share of the stores kept in common when the grain was first split between the houses
+const HH_OVER = 1.5;       // a house holding more than this times its fair share of fields gives the rest back
+const HH_LOW = 0.5;        // a house with less than this share of its fair fields is given more at the New Year
+const newHh = (t) => ({ m: t, t: 0, tt: 0, y: 0, yc: 0, yd: 0, yb: [], ly: 0, lo: null, lt: -9, f: 0 });
+const hhHands = (w, p) => { const a = ageY(w, p); return a < 14 ? 0 : a > 60 ? 0.5 : 1; };
+// the hands each lived house has to work its fields
+function hhWeights(w) {
+  const wt = new Map();
+  for (const p of w.people) {
+    const b = houseOf(w, p);
+    if (b) wt.set(b.id, (wt.get(b.id) || 0) + hhHands(w, p));
+  }
+  for (const [id, v] of wt) if (!v) wt.delete(id);
+  return wt;
+}
+// fields with no working house behind them go to whichever house has fewest fields for its hands; with all, every
+// field is shared out afresh (the first split). Returns how many fields changed hands.
+function shareFields(w, all) {
+  const wt = hhWeights(w);
+  if (!wt.size) return 0;
+  const had = new Map(), free = [];
+  let W = 0;
+  for (const v of wt.values()) W += v;
+  for (const f of w.fields) if (!all && f.ho != null && wt.has(f.ho)) had.set(f.ho, (had.get(f.ho) || 0) + 1);
+  for (const [id, v] of wt) { // a house far over its fair share lets its last-broken fields go back
+    const fair = w.fields.length * v / W, n = had.get(id) || 0;
+    if (all || n <= Math.ceil(fair * HH_OVER)) continue;
+    let give = n - Math.ceil(fair * HH_OVER);
+    for (let i = w.fields.length - 1; i >= 0 && give > 0; i--) if (w.fields[i].ho === id) { w.fields[i].ho = undefined; give--; }
+    had.set(id, Math.ceil(fair * HH_OVER));
+  }
+  for (const f of w.fields) if (all || f.ho == null || !wt.has(f.ho)) free.push(f);
+  for (const f of free) {
+    let best = null, bs = Infinity;
+    for (const [id, v] of wt) {
+      const s = ((had.get(id) || 0) + 1) / v;
+      if (s < bs || (s === bs && id < best)) { bs = s; best = id; }
+    }
+    f.ho = best; had.set(best, (had.get(best) || 0) + 1);
+  }
+  // a house with less than half its fair share (a young couple in a new house) is handed fields by the house that
+  // holds the most for its hands
+  let moved = 0;
+  for (let it = 0; !all && it < w.fields.length; it++) {
+    let lo = null, ls = Infinity, hi = null, hs = -Infinity;
+    for (const [id, v] of wt) {
+      const r = (had.get(id) || 0) / (w.fields.length * v / W);
+      if (r < ls || (r === ls && id < lo)) { ls = r; lo = id; }
+      if (r > hs || (r === hs && id < hi)) { hs = r; hi = id; }
+    }
+    if (ls >= HH_LOW || hs <= 1 || lo === hi) break;
+    let i = w.fields.length - 1;
+    while (i >= 0 && w.fields[i].ho !== hi) i--;
+    if (i < 0) break;
+    w.fields[i].ho = lo; had.set(hi, had.get(hi) - 1); had.set(lo, (had.get(lo) || 0) + 1); moved++;
+  }
+  return free.length + moved;
+}
+// a new field goes to the house with fewest fields for its hands
+function fieldHome(w, f) {
+  const wt = hhWeights(w);
+  if (!wt.size) return;
+  const had = new Map();
+  for (const o of w.fields) if (o.ho != null) had.set(o.ho, (had.get(o.ho) || 0) + 1);
+  let best = null, bs = Infinity;
+  for (const [id, v] of wt) {
+    const s = ((had.get(id) || 0) + 1) / v;
+    if (s < bs || (s === bs && id < best)) { bs = s; best = id; }
+  }
+  f.ho = best;
+}
+// grain marked for a house: the field's owner keeps all but the tithe, a fisher's or forager's catch goes home whole
+function hhKeep(w, id, n) {
+  const b = id != null ? bldById(w).get(id) : null;
+  if (!b || b.progress < 1 || !isHouse(b) || !n) return 0;
+  b.gp = Math.round(((b.gp || 0) + n) * 100) / 100;
+  return n;
+}
+function hhHarvest(w, f, y) {
+  const H = w.hh;
+  if (!H) return;
+  const keep = Math.round(y * (1 - TITHE) * 100) / 100;
+  if (f.ho != null && w.people.some((p) => p.home === f.ho) && hhKeep(w, f.ho, keep)) { H.t = Math.round((H.t + y - keep) * 100) / 100; H.tt = Math.round((H.tt + y - keep) * 100) / 100; }
+}
+const hhHome = (w, p, n) => { if (w.hh && p) hhKeep(w, p.home, n); };
+// what the houses hold between them, and the common store that is left
+export function hhHeld(w) {
+  let n = 0;
+  for (const b of w.buildings) if (b.gp) n += b.gp;
+  return n;
+}
+export const commonGrain = (w) => Math.max(0, w.food - (w.hh ? hhHeld(w) : 0));
+// for the panels: the common store, how many lived houses, how many have scraped their bin bare and the children
+// of those eating at the common granary; tithe is this year's, bareYear houses gone bare since the last harvest
+function hhSummary(w) {
+  const H = w.hh;
+  if (!H) return null;
+  const heads = new Map();
+  for (const p of w.people) if (p.home != null) heads.set(p.home, (heads.get(p.home) || 0) + 1);
+  let houses = 0, bare = 0, kids = 0;
+  const by = bldById(w);
+  for (const id of heads.keys()) {
+    const b = by.get(id);
+    if (!b || b.progress < 1 || !isHouse(b)) continue;
+    houses++;
+    if ((b.gp || 0) < 1) { bare++; for (const p of w.people) if (p.home === id && ageY(w, p) < 14) kids++; }
+  }
+  return { common: Math.floor(commonGrain(w)), houses, bare, kids, tithe: Math.round(H.t), titheAll: Math.round(H.tt), bareYear: H.yb.length, bareLast: H.ly,
+    kidBowls: H.yc, dole: H.yd, first: H.lo, reshared: H.f };
+}
+// grain lost from the heap as a whole (rot, rats): every house's sacks lose their part
+function hhLoss(w, f0) {
+  if (!w.hh || f0 <= 0 || w.food >= f0) return;
+  const k = Math.max(0, w.food) / f0;
+  for (const b of w.buildings) if (b.gp) b.gp = Math.floor(b.gp * k * 100) / 100;
+}
+// the houses can never hold more than lies in the granaries: when the village has spent past the common store,
+// every house has given its part
+function hhClamp(w) {
+  const held = hhHeld(w);
+  if (held <= w.food || held <= 0) return;
+  const k = Math.max(0, w.food) / held;
+  for (const b of w.buildings) if (b.gp) b.gp = Math.floor(b.gp * k * 100) / 100;
+}
+// the first split: the old common heap, and anything the trade houses had put by, shared out by heads
+function hhStart(w) {
+  for (const b of w.buildings) if (b.gp) { w.food = Math.round((w.food + b.gp) * 100) / 100; gl(w, 's', -b.gp); b.gp = 0; }
+  w.hh = newHh(w.t);
+  const heads = new Map();
+  for (const p of w.people) { const b = houseOf(w, p); if (b && isHouse(b)) heads.set(b.id, (heads.get(b.id) || 0) + 1); }
+  let n = 0;
+  for (const v of heads.values()) n += v;
+  if (n) {
+    const each = Math.floor(w.food * (1 - HH_COMMON) / n * 100) / 100;
+    for (const [id, v] of heads) bldById(w).get(id).gp = Math.round(each * v * 100) / 100;
+  }
+  shareFields(w, true);
+}
+function hhDay(w, c) {
+  const H = w.hh;
+  if (!H) return;
+  const lived = new Set();
+  for (const p of w.people) if (p.home != null) lived.add(p.home);
+  for (const b of w.buildings) if (b.gp && !lived.has(b.id)) b.gp = 0; // nobody left: the bin goes back to the common store
+  if (c.doy === 0) {
+    const n = shareFields(w, false);
+    H.f += n;
+    if (n && w.people.length) log(w, `On the first morning of the year the eldest paces the field edges, and ${plural(n, 'field changes', 'fields change')} hands: ground left with nobody to work it, and strips off the biggest holdings, go to the houses with the fewest fields for their hands.`, 'info');
+    H.t = 0;
+  }
+  if (c.doy === HARVEST_DOY) {
+    H.ly = H.yb.length;
+    if (H.yb.length) log(w, `The new grain is coming in. Since the last harvest ${plural(H.yb.length, 'house', 'houses')} went to the bottom of ${H.yb.length === 1 ? 'its' : 'their'} own bin, and their little ones ate at the common granary: ${H.yc.toLocaleString()} children's bowls and ${H.yd.toLocaleString()} measured bowls for the grown came out of the common store.`, 'info');
+    H.yb = []; H.y = 0; H.yc = 0; H.yd = 0; H.lo = null;
+  }
+}
 function supper(w) {
-  // everyone shares what there is; in a thin year the elders measure the bowls; hunger builds with the shortfall
   const n = w.people.length;
   if (!n) return;
-  const fed = pantrySupper(w, w.food < n), m = n - (fed ? fed.size : 0); // a trade house eats from its own store first
-  const plan = m ? rationPlan(w, m, clock(w.t).doy) : 1;
-  const share = m ? Math.min(plan, w.food / m) : 1;
-  const planned = plan < 1 && w.food >= plan * m; // a measured bowl, not a bare store
-  const lean = planned ? (1 - share) * RATION_LEAN : 0;
-  const f0 = w.food;
-  w.food = Math.max(0, Math.round((w.food - share * m) * 100) / 100);
+  const H = w.hh, plan = rationPlan(w, n, clock(w.t).doy), day = dayNo(w);
+  // each house eats its own grain first; what it lacks comes from the store as a whole
+  const groups = new Map(), loose = [];
+  for (const p of w.people) {
+    const b = houseOf(w, p);
+    if (!b) { loose.push(p); continue; }
+    let g = groups.get(b.id);
+    if (!g) groups.set(b.id, (g = { b, ps: [] }));
+    g.ps.push(p);
+  }
+  const f0 = w.food, own = new Map(); // a person's bowl from their own house
+  let want = loose.length * plan;
+  for (const p of loose) own.set(p.id, 0);
+  for (const g of groups.values()) {
+    const need = g.ps.length * plan, gp = g.b.gp || 0, take = Math.min(gp, need);
+    g.b.gp = Math.round((gp - take) * 100) / 100;
+    w.food = Math.round((w.food - take) * 100) / 100;
+    const r = need > 0 ? take / need * plan : plan;
+    for (const p of g.ps) own.set(p.id, r);
+    if (take < need - 0.01) {
+      for (const p of g.ps) want += (ageY(w, p) < 14 ? plan : Math.max(r, Math.min(plan, DOLE))) - r;
+      if (H) {
+        H.y++;
+        if (!H.yb.includes(g.b.id)) {
+          H.yb.push(g.b.id);
+          const hd = houseHead(w, g.b.id), kids = g.ps.filter((p) => ageY(w, p) < 14).length;
+          if (H.yb.length === 1 && hd) {
+            H.lo = hd.name;
+            if (H.lt !== day) log(w, `${hd.name} scrapes the bottom of the bin by the door: the last of the house's own grain${kids ? `. From tomorrow the ${kids === 1 ? 'little one goes' : 'little ones go'} to the common granary for ${kids === 1 ? 'a bowl' : 'their bowls'}, and the grown take the eldest's measured scoop` : ' is gone, and the grown take the eldest\'s measured scoop from the common granary'} until the harvest.`, 'bad');
+            H.lt = day;
+          }
+        }
+      }
+    }
+  }
+  // the common share: children of a bare house a full bowl, the grown the dole, anyone without a roof the plan
+  const bare = want > w.food + 0.01, k = bare ? (want > 0 ? Math.max(0, w.food) / want : 0) : 1;
+  w.food = Math.max(0, Math.round((w.food - want * k) * 100) / 100);
   gl(w, 'e', f0 - w.food);
   for (const p of w.people) {
-    const s = fed && fed.has(p.id) ? 1 : share;
+    const r = own.get(p.id), b = houseOf(w, p), grown = ageY(w, p) >= 14;
+    const top = r >= plan - 0.0001 ? 0 : (!b ? plan - r : grown ? Math.max(r, Math.min(plan, DOLE)) - r : plan - r);
+    const s = Math.min(1, r + top * k);
+    if (H && top > 0) { if (grown && b) H.yd++; else if (b) H.yc++; }
+    const lean = (1 - s) * RATION_LEAN;
     p.hunger = s >= 1 ? Math.max(0, p.hunger - 2)
-      : planned ? Math.round((p.hunger < lean ? Math.min(lean, p.hunger + RATION_EASE) : Math.max(lean, p.hunger - 2)) * 100) / 100
+      : !bare ? Math.round((p.hunger < lean ? Math.min(lean, p.hunger + RATION_EASE) : Math.max(lean, p.hunger - 2)) * 100) / 100
       : Math.round((p.hunger + (1 - s)) * 100) / 100;
   }
-  if (planned || plan >= 1) rationDay(w, plan);
+  hhClamp(w);
+  if (!bare || plan >= 1) rationDay(w, plan);
   else if (w.ration && w.ration.s < 1) w.ration.d++; // the scoop scrapes the bottom: the bare-store famine below
-  const hungry = share < 1 && !planned ? m : 0;
-  if (hungry && !w.stats.hungry) { w.stats.hungry = true; log(w, share > 0.5 ? 'Rations are cut. Bowls are half full.' : 'The stores are empty. The village goes hungry.', 'bad'); }
+  const hungry = bare;
+  if (hungry && !w.stats.hungry) { w.stats.hungry = true; log(w, k > 0.5 ? 'Rations are cut. Bowls are half full.' : 'The stores are empty. The village goes hungry.', 'bad'); }
   if (!hungry && w.stats.hungry) { w.stats.hungry = false; log(w, 'There is food on every plate again.', 'good'); }
 }
 
@@ -1425,6 +1638,7 @@ function daily(w, c, fx) {
     if (sv > 0) { K.s = r2(K.s + sv); K.sa = r2(K.sa + sv); }
   }
   const rotNow = f0 - w.food;
+  hhLoss(w, f0);
   gl(w, 'r', rotNow);
   dampDay(w, c, rotNow, jar * base * Math.max(0, dq / 4 - JAR_SPOIL), loose, jar);
   if (open >= 1000 && !w.techs.includes('granary') && w.techs.includes('farming') && w.techs.includes('woodcut')) {
@@ -1584,6 +1798,7 @@ function daily(w, c, fx) {
   if (w.ale !== undefined) aleDay(w, c, wx);
   if (w.jobs !== undefined) jobsDay(w, c);
   if (w.pot || w.loom || w.ale) { tradesDay(w); if (!w.swap) w.swap = newSwap(); swapDay(w, c); }
+  hhDay(w, c);
   if (w.muck) { muckDay(w); wrackDay(w); }
   soilDay(w);
   if (w.dogs !== undefined) dogDay(w, c);
@@ -8238,7 +8453,8 @@ function rats(w, c) {
   }
   if (R.n > R.top) R.top = R.n;
   const eat = Math.max(0, Math.min(loose, Math.round(R.n * RAT_EAT * 100) / 100));
-  w.food = Math.round((w.food - eat) * 100) / 100; gl(w, 't', eat);
+  const r0 = w.food;
+  w.food = Math.round((w.food - eat) * 100) / 100; gl(w, 't', eat); hhLoss(w, r0);
   R.y = Math.round((R.y + eat) * 100) / 100;
   R.all = Math.round((R.all + eat) * 100) / 100;
   if (R.n >= RAT_SWARM && !R.sw) {
@@ -10265,7 +10481,7 @@ const SKILL_MARKS = [
     ale: (p) => `${p.name}'s ale is talked of round every hearth: clear, strong, and it keeps through the summer.` }],
 ];
 function practise(w, p, k, g, master) {
-  if (master && w.swap) { const b = houseOf(w, p); if (b && b.gp >= PANTRY_KEEP) g *= PANTRY_LEARN; } // grain put by: whole days for the work
+  if (master && w.swap) { const b = houseOf(w, p); if (b && b.gp >= (w.hh ? PANTRY_FULL : PANTRY_KEEP)) g *= PANTRY_LEARN; } // grain put by: whole days for the work
   const s = skillOf(p, k), n = Math.min(100, Math.round((s + g * (1 - s / 110)) * 100) / 100);
   (p.sk || (p.sk = {}))[k] = n;
   if (!master) return;
@@ -10618,7 +10834,8 @@ export function jobsNow(w) {
 // house wants one crock of its own by the door; in autumn and winter a house fetches a jug of ale from the brewer's
 // for a bitter night. Whoever goes carries the price over: a basket of grain, or a round off the cheese rack when
 // grain is short and the rack is full, or (when the trade house's own store is full) only a promise of help.
-// The grain goes into the trade house's own store (b.gp): it eats from it once the store is over PANTRY_KEEP,
+// The grain goes into the trade house's own store (b.gp), out of the buyer's own bin since each house keeps its own
+// grain (see w.hh); before that it came out of the common heap and the trade house ate from it over PANTRY_KEEP,
 // and keeps the rest put by for a hungry spring, when it still eats while the common bowls are half empty.
 // A master whose house has grain put by can give whole days to the work and learns faster.
 // b.gd { j crock, c blankets on the beds, a jugs } what a house holds; b.gp grain put by, b.gq cheese rounds put by,
@@ -10629,8 +10846,10 @@ const SWAP_PRICE = { j: 15, c: 40, a: 6, q: 10 }; // grain a jar, a blanket, a j
 const SWAP_KEEP = 150;       // grain per islander in the common store before anyone has grain to pay with
 const SWAP_CHEESE = 20;      // rounds on the rack before one goes over instead of grain
 const SWAP_HANDS = 1;        // out on a swap at once, plus one per 30 islanders
+const SWAP_HOUSE = 30;       // grain per mouth a house keeps in its own bin before it pays with grain
 const PANTRY_KEEP = 40;      // grain a trade house keeps put by; over this it eats from its own store
 const PANTRY_CAP = 120;      // most it keeps
+const PANTRY_FULL = 400;     // grain in a house's own bin before its master can give whole days to the work
 const PANTRY_LEARN = 1.25;   // a master with grain put by learns this much faster
 const HOUSE_JARS = 1;        // a crock by the door
 const JUG_GUARD = 0.85;      // on a bitter night a jug by the fire keeps the cold off the frail this much
@@ -10699,10 +10918,14 @@ function swapTrade(w, p, t) {
   else if (k === 'j') { if (!w.pot || w.pot.j < 1) return false; w.pot.j--; }
   else if (k === 'a') { if (!w.ale || w.ale.a < 1) return false; w.ale.a = Math.round((w.ale.a - 1) * 100) / 100; }
   else if (k === 'q') { if (!w.cheese || w.cheese.c <= CHEESE_SELL) return false; w.cheese.c--; }
-  const price = t.mk ? Math.round(SWAP_PRICE[k] * MKT_PRICE) : SWAP_PRICE[k], room = PANTRY_CAP - (sb.gp || 0), C = w.cheese;
+  const price = t.mk ? Math.round(SWAP_PRICE[k] * MKT_PRICE) : SWAP_PRICE[k], C = w.cheese;
   let pk = 'favour';
-  if (room >= price && w.food >= w.people.length * SWAP_KEEP + price) {
-    w.food = Math.round((w.food - price) * 100) / 100; gl(w, 's', price); sb.gp = Math.round(((sb.gp || 0) + price) * 100) / 100;
+  // the price comes out of the buyer's own bin, if it holds a month for every mouth besides
+  if (w.hh ? (hb.gp || 0) >= w.people.filter((o) => o.home === hb.id).length * SWAP_HOUSE + price
+    : PANTRY_CAP - (sb.gp || 0) >= price && w.food >= w.people.length * SWAP_KEEP + price) {
+    if (w.hh) hb.gp = Math.round((hb.gp - price) * 100) / 100;
+    else { w.food = Math.round((w.food - price) * 100) / 100; gl(w, 's', price); }
+    sb.gp = Math.round(((sb.gp || 0) + price) * 100) / 100;
     S.yg += price; S.g += price; pk = 'grain';
     if (t.mk && w.mkt) w.mkt.yg += price;
   } else if (k !== 'q' && C && C.c > SWAP_CHEESE) { C.c--; sb.gq = (sb.gq || 0) + 1; S.q++; pk = 'cheese'; }
@@ -10751,7 +10974,7 @@ function swapDay(w, c) {
     if (b === pb && P.j >= 1 && (!g || g.j < HOUSE_JARS)) { P.j--; goodsOf(b).j++; } // the potter's own crock
     const home = w.people.some((p) => p.home === b.id);
     if (!home) { // nobody left: what was put by goes back to the common store
-      if (b.gp) { w.food = Math.round((w.food + b.gp) * 100) / 100; gl(w, 's', -b.gp); b.gp = 0; }
+      if (b.gp && !w.hh) { w.food = Math.round((w.food + b.gp) * 100) / 100; gl(w, 's', -b.gp); b.gp = 0; }
       if (b.gq && w.cheese) { w.cheese.c = Math.min(CHEESE_RACK, w.cheese.c + b.gq); b.gq = 0; }
       continue;
     }
@@ -10770,27 +10993,6 @@ function swapDay(w, c) {
     }
   }
   if (w.loom) w.loom.b = blank;
-}
-// supper from a house's own store: once it is over what they keep put by, or when the common bowls are short
-function pantrySupper(w, short) {
-  if (!w.swap) return null;
-  let fed = null;
-  for (const b of w.buildings) {
-    if (!b.gp || b.gp < 1) continue;
-    if (!short && b.gp <= PANTRY_KEEP) continue;
-    const ps = w.people.filter((p) => p.home === b.id);
-    const n = Math.min(ps.length, Math.floor(short ? b.gp : b.gp - PANTRY_KEEP));
-    if (n <= 0) continue;
-    b.gp = Math.round((b.gp - n) * 100) / 100;
-    fed ||= new Set();
-    for (let k = 0; k < n; k++) fed.add(ps[k].id);
-    if (short && w.swap.h !== dayNo(w) - 1 && w.swap.h !== dayNo(w)) {
-      const ht = houseTrade(w, b);
-      if (ht) log(w, `The bowls are short at every hearth, but the ${ht.n >= 2 ? ht.T.house : ht.T.who + "'s household"} still eat${ht.n >= 2 ? '' : 's'} their fill: the grain the other houses paid for their ${{ pot: 'jars', loom: 'blankets', ale: 'ale' }[ht.T.k]} is put by under their own roof.`, 'info');
-    }
-    if (short) w.swap.h = dayNo(w);
-  }
-  return fed;
 }
 // how well a house keeps the cold off its frail: blankets on its own beds, and its jug or its cheese on a bitter night
 export function houseGuard(w, b) {
@@ -13361,7 +13563,7 @@ function paddle(w, p, t, c, fx) {
   if (t.far) { farLanded(w, p, t, fx); return; }
   const got = Math.min(K.d, 12 + ri(w, 10));
   K.d -= got; K.f += got; K.y += got; K.t++;
-  w.food += got; gl(w, 'f', got);
+  w.food += got; gl(w, 'f', got); hhHome(w, p, got);
   deed(w, p, 'f', got);
   if (fx && got) fx.push({ x: K.bx + 0.5, y: K.by, text: '+' + got, color: 'fish' });
   t.sea = 0; K.at = null;
@@ -13374,7 +13576,7 @@ function farLanded(w, p, t, fx) {
   const K = w.canoe;
   const got = Math.min(K.fd, 14 + ri(w, 12));
   K.fd -= got; K.f += got; K.y += got; K.t++; K.ft++; K.ff += got; K.fy += got;
-  w.food += got; gl(w, 'f', got);
+  w.food += got; gl(w, 'f', got); hhHome(w, p, got);
   deed(w, p, 'f', got);
   if (fx && got) fx.push({ x: K.bx + 0.5, y: K.by, text: '+' + got, color: 'fish' });
   t.sea = 0; K.at = null;
@@ -13483,7 +13685,7 @@ function sailLanded(w, p, t, fx, ws) {
   if (got <= 0) return;
   if (t.far) { K.fd -= got; K.ff += got; K.fy += got; } else K.d -= got;
   K.f += got; K.y += got; K.sx += got; K.syx += got;
-  w.food += got; gl(w, 'f', got);
+  w.food += got; gl(w, 'f', got); hhHome(w, p, got);
   deed(w, p, 'f', got);
   if (K.sx === got) log(w, `${p.name} comes in under sail with the ${ws === 1 ? 'wind behind' : ws === -1 ? 'wind pushing home' : 'wind on the beam'}, after ${plural(t.gh, 'hour', 'hours')} on the ground where the paddle would have given ${t.rg}. ${got} more fish come up the sand than a paddle alone would have brought.`, 'good');
 }
@@ -13552,7 +13754,7 @@ function squallHour(w, p, t, c, fx) {
   if (moveToward(p, bx, by, Q.h > 0 ? (ws === 1 ? OFF_ROW : ws === -1 && K.sa ? SQUALL_ROW + SAIL_RIG : SQUALL_ROW) : CANOE_ROW)) { // in through the surf
     const got = Math.min(K.d, ri(w, 6));
     K.d -= got; K.f += got; K.y += got; K.t++;
-    w.food += got; gl(w, 'f', got);
+    w.food += got; gl(w, 'f', got); hhHome(w, p, got);
     if (fx && got) fx.push({ x: K.bx + 0.5, y: K.by, text: '+' + got, color: 'fish' });
     S.h++;
     squallEnds(w, p, Q, 'in', c);
@@ -14423,7 +14625,7 @@ function harvestDone(w, p, t, pop) {
     const y = Math.round(base * sl / 100 * grubMul(w, f));
     if (f.gb) grubCut(w, p, f, base * sl / 100);
     if (f.mk && w.muck) { const more = Math.min(y, Math.round(base * f.mk / 100)); w.muck.g += more; w.muck.yg += more; }
-    w.food += y; w.stats.yh += y; gl(w, 'h', y); f.stage = 'harvested'; f.growth = 0; rustCut(w, f, y); ergotCut(w, p, f, y); f.lost = f.mk = f.wk = undefined;
+    w.food += y; w.stats.yh += y; gl(w, 'h', y); hhHarvest(w, f, y); f.stage = 'harvested'; f.growth = 0; rustCut(w, f, y); ergotCut(w, p, f, y); f.lost = f.mk = f.wk = undefined;
     if (f.flat) { f.flat = undefined; if (w.laid) { w.laid.n++; w.laid.g += y; w.laid.yg += y; } }
     f.sl = Math.round(sl * (1 - SOIL_TIRE) * 100) / 100; // the crop takes its strength out of the ground
     if (w.muck && !w.muck.tn && sl < SOIL_TIRED) soilSeen(w, p, f, sl);
@@ -14628,7 +14830,7 @@ function finishMore(w, p, t, c, pop) {
     if (t.key === 'h0') strike(w, p, t);
   } else if (t.k === 'haul') {
     const n = MEAT[t.q] || 0;
-    w.food += n; gl(w, 'm', n); p.haul = undefined;
+    w.food += n; gl(w, 'm', n); hhHome(w, p, n); p.haul = undefined;
     pop('+' + n, 'meat');
   }
 }
@@ -14636,12 +14838,12 @@ function finishMore(w, p, t, c, pop) {
 function shoreDone(w, p, t, pop) {
   if (t.k === 'forage') {
     const got = Math.min(w.wild, 3 + ri(w, 3));
-    w.wild -= got; w.food += got; gl(w, 'w', got);
+    w.wild -= got; w.food += got; gl(w, 'w', got); hhHome(w, p, got);
     if (got > 0) pop('+' + got, 'food');
     return;
   }
   const got = Math.min(w.fish, 3 + ri(w, 4) + Math.floor(jobSkill(w, p, 'fish') / 35)); // a skilled fisher knows where they lie
-  w.fish -= got; w.food += got; gl(w, 'f', got);
+  w.fish -= got; w.food += got; gl(w, 'f', got); hhHome(w, p, got);
   deed(w, p, 'f', got);
   if (got > 0) pop('+' + got, 'fish');
 }
@@ -15379,7 +15581,7 @@ function iceFishDone(w, p, c, pop) {
   const I = w.ice;
   if (!I || !I.on) return;
   const got = Math.min(w.fish, 1 + ri(w, 3) + Math.floor(jobSkill(w, p, 'fish') / 50));
-  w.fish -= got; w.food += got; gl(w, 'f', got);
+  w.fish -= got; w.food += got; gl(w, 'f', got); hhHome(w, p, got);
   deed(w, p, 'f', got);
   I.fh++; I.fg += got; I.fy += got;
   if (got > 0) pop('+' + got, 'fish');
@@ -16902,6 +17104,17 @@ const MIGRATIONS = {
   // v162 -> v163: a cheese trestle at the market (stall kind 'q'; w.mkt.q rounds sold there ever, tk.q today; b.dq day a house
   // ate its own round on a bitter day the rack was bare; w.mkt.qt that was told). Nobody has bought one yet.
   162: (w) => { const M = w.mkt; if (M) { if (M.q === undefined) { M.q = 0; M.qt = 0; } if (M.tk && M.tk.q === undefined) M.tk.q = 0; if (M.last && M.last.tk && M.last.tk.q === undefined) M.last.tk.q = 0; } },
+  // v163 -> v164: each house keeps its own grain (w.hh; b.gp is now a house's share of w.food, f.ho the house a field
+  // belongs to). The common heap and what the trade houses had put by are shared out by heads, a fifth kept in common,
+  // and every field is handed to a house by the hands it has to work it.
+  163: (w) => {
+    if (w.hh !== undefined) return;
+    hhStart(w);
+    if (!w.people.length) return;
+    const eld = w.people.reduce((a, p) => (!a || p.born < a.born ? p : a), null), nm = eld ? eld.name : 'the eldest';
+    const houses = new Set(w.fields.map((f) => f.ho).filter((id) => id != null)).size;
+    milestone(w, `${nm}, the eldest, calls every house to the granary door. The sacks are counted out by heads: each family carries its share to its own bin, and a fifth stays behind in the common store for the children, the bad years and the feasts. Then the fields are paced out between ${plural(houses, 'house', 'houses')}, so many for every pair of hands. From this harvest each house keeps what its own ground gives and carries a tenth of it to the common granary. ${w.name} learns that a house with many hands and few mouths eats well, and one with a crowd of little ones must make its grain stretch.`);
+  },
   160: (w) => { if (w.dk) { const K = w.dk; if (K.bf === undefined) K.bf = 0; if (K.fr === undefined) K.fr = 0; if (K.fg === undefined) K.fg = 0; if (K.fc === undefined) K.fc = 0; if (K.ft === undefined) K.ft = null; } },
 };
 export function migrate(w) {
@@ -16929,7 +17142,7 @@ export function summary(w) {
   return {
     name: w.name, year: c.year, season: SEASONS[c.season], day: c.dos, hour: c.hour,
     pop: w.people.length, adults, children: w.people.length - adults,
-    food: Math.floor(w.food), timber: Math.floor(w.timber),
+    food: Math.floor(w.food), timber: Math.floor(w.timber), houseGrain: hhSummary(w),
     yard: w.wy ? { logs: Math.round(w.wy.lg), firewood: Math.round(w.wy.fw), fuelWant: fuelTarget(w), green: Math.round(wyGreen(w.wy)), stacks: w.wy.gr.length,
       timberWant: timberTarget(w), carried: Math.round(w.wy.in), split: Math.round(w.wy.sp), seasoned: Math.round(w.wy.ss), rotted: Math.round(w.wy.wet),
       rottedYear: Math.round(w.wy.yw), shed: w.wy.sh == null ? null : Math.round(w.wy.sh * 100), timberBurnt: Math.round(w.wy.bt),
