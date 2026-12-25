@@ -3060,6 +3060,7 @@ function frame() {
       const R = beast.k === 'bear' && w.bear && w.bear.cur;
       tip.innerHTML = R ? `<b>${esc(R.nm)}</b><br><span class="m">bear · ${beast.pit ? '<span class="fest">down in the bear pit among the stakes; the spears come at first light</span>' : beast.vp ? 'coming out of the trees, past the covered pit' : beast.raid && beast.eat ? `<span class="bad">${beast.raid === 'hive' ? 'tearing the comb out of a bee log' : 'pulling the cheese off the rack'}</span>` : beast.raid ? 'coming out of the trees for the village' : 'going back to the trees'}${R.r ? ` · ${R.r} ${R.r === 1 ? 'night' : 'nights'} in the village this year` : ''}</span>`
         : L ? `<b>${esc(L.nm)}</b><br><span class="m">lone wolf · ${what}${L.g || L.b ? ` · ${[L.g && `${L.g} ${L.g === 1 ? 'goat' : 'goats'} taken`, L.b && `${L.b} bitten`].filter(Boolean).join(' · ')}` : ''}</span>`
+        : beast.k === 'wolf' && S.fedCubIds(w).includes(beast.id) ? `<b>Wolf cub</b><br><span class="m">${what} · of the litter fed on the mast young</span>`
         : `<b>${beast.k === 'wolf' ? 'Grey wolf' : beast.k === 'deer' ? 'Red deer' : S.mastYoungIds(w).includes(beast.id) ? 'Young boar' : 'Wild boar'}</b><br><span class="m">${what}${beast.k === 'boar' && S.mastYoungIds(w).includes(beast.id) ? ' · striped, from the mast litter' : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (best) {
@@ -3792,6 +3793,9 @@ function drawSquall(frac, now) {
 const WOLF = ['....gG', 'G..gGg', '.gggg.', '.d..d.'];
 const WOLF_RUN = ['....gG', 'G..gGg', '.gggg.', 'd....d'];
 const WCOL = { g: '#8a8d93', G: '#b4b7bc', d: '#55585e' };
+// a cub of a fed litter (the spring after the pack took the mast young): 5x3, round and pale in the face, until next spring
+const WCUB = ['G..gG', '.gggg', '.d.d.'];
+const WCUB_RUN = ['G..gG', '.gggg', 'd...d'];
 // the lone wolf: a size bigger and pale as ash, one ear up; it sits on its haunches to watch the village
 const LONE = ['.....G.', 'G...gGG', '.gggggg', '.ggggg.', '.d...d.'];
 const LONE_RUN = ['.....G.', 'G...gGG', '.gggggg', '.ggggg.', 'd.....d'];
@@ -3821,10 +3825,11 @@ const BEAR_PIT_UP = ['......', '......', '..ee..', '.bbbb.', 'pbnnbp', '.p..p.']
 const BEARCOL = { b: '#5e4129', h: '#46301d', e: '#3a2818', n: '#1a120c', d: '#2a1d13', p: '#3a2818' };
 const facing = new Map();
 function drawBeasts(frac, now) {
-  const out = [], yb = S.mastYoungIds(w);
+  const out = [], yb = S.mastYoungIds(w), cb = S.fedCubIds(w);
   for (const b of w.beasts || []) {
     if (!b.out) continue;
     const sq = b.k === 'boar' && yb.length > 0 && yb.includes(b.id);
+    const cub = b.k === 'wolf' && cb.length > 0 && cb.includes(b.id);
     const x = b.px + (b.x - b.px) * fw(b, frac), y = b.py + (b.y - b.py) * fw(b, frac);
     const dx = b.x - b.px, moving = (dx !== 0 || b.y !== b.py) && fw(b, frac) < 1;
     let face = facing.get(b.id) || 1;
@@ -3833,14 +3838,15 @@ function drawBeasts(frac, now) {
     const X = sub(x * TILE) - 3, Y = sub(y * TILE) - 3;
     const stepF = Math.floor(now / 160 + b.id) % 2;
     let rows;
-    if (b.k === 'wolf') rows = moving && stepF ? WOLF_RUN : WOLF;
+    if (cub) rows = moving && stepF ? WCUB_RUN : WCUB;
+    else if (b.k === 'wolf') rows = moving && stepF ? WOLF_RUN : WOLF;
     else if (b.k === 'lone') rows = moving ? (stepF ? LONE_RUN : LONE) : LONE_SIT;
     else if (b.k === 'deer') rows = moving ? (stepF ? DEER_RUN : DEER) : Math.floor(now / 900 + b.id * 1.7) % 4 ? DEER_GRAZE : DEER;
     else if (b.k === 'bear') rows = b.pit ? (Math.floor(now / 700) % 3 ? BEAR_PIT : BEAR_PIT_UP) : !moving && b.raid && b.eat ? BEAR_UP : moving && stepF ? BEAR_RUN : BEAR;
     else if (sq) rows = !moving && b.f != null ? (Math.floor(now / 300 + b.id) % 2 ? SQUEAKER_ROOT : SQUEAKER) : moving && stepF ? SQUEAKER_RUN : SQUEAKER;
     else rows = !moving && b.f != null ? (Math.floor(now / 380 + b.id) % 2 ? BOAR_ROOT : BOAR) : moving && stepF ? BOAR_RUN : BOAR;
     const map = b.k === 'wolf' ? WCOL : b.k === 'lone' ? LCOL : b.k === 'deer' ? DCOL : b.k === 'bear' ? BEARCOL : sq ? SQCOL : BCOL;
-    const Yr = b.k === 'lone' ? Y - 1 : b.k === 'bear' ? Y - rows.length + 4 : sq ? Y + 1 : Y, wd = rows[0].length; // the lone wolf stands a pixel taller, the bear reared up three, the young boar a pixel lower
+    const Yr = b.k === 'lone' ? Y - 1 : b.k === 'bear' ? Y - rows.length + 4 : sq || cub ? Y + 1 : Y, wd = rows[0].length; // the lone wolf stands a pixel taller, the bear reared up three, the young boar a pixel lower
     for (let r = 0; r < rows.length; r++) for (let k = 0; k < wd; k++) {
       const ch = rows[r][k];
       if (ch !== '.' && map[ch]) px(sc, face > 0 ? X + k : X + wd - 1 - k, Yr + r, map[ch]);

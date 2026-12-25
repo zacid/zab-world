@@ -1568,3 +1568,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Neighbours of the burning house wake first and run straight to it; a dog barking at the smoke could wake a house.
   - A child who carries the hook to the fire could earn a byname; the hook could break (ash pole snaps) and need remaking.
   - A stripped roof rethatched in a rush with damp straw could catch sooner next time.
+- Wolves on the mast litter are done (SIM_VERSION 156; w.fauna wy/wq/wn/cy/cn/ck/cb; WOLF_YOUNG 0.012/day spring-autumn of the mast year,
+  never below HUNT_KEEP boars; WOLF_FED_CUBS [1,2], WOLF_FED_OVER 1 past the wolf cap; WCUB sprite in render.js; probe
+  scripts/_wolfmast.mjs [years] [seed] [v] [head]). Without the herd guard the boars fell to 1 and never bred again: keep that guard. Answers it invites:
+  - The fed cubs could be the ones that turn into the lone wolf (a big litter means one more young wolf driven out of the den).
+  - A hunter who finds the wallow kill could follow the prints to the den and take the cubs in spring (den hunting), or bring one home as a second dog.
+  - The pack lies up a day after a kill; a fed summer could also mean fewer stalkings of people that season, so the mast is a mixed blessing.
+  - The fed cubs leave at doy 300 only one a year; a hard winter on an over-full pack could drive it to the goat pen harder (WOLF_DEER, pen raids scaled by pack size).
