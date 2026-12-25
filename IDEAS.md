@@ -1611,3 +1611,9 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Parched grain does not sprout, so the seed corn must be kept back unparched; parching it all by mistake one year would leave bare fields.
   - Peat or seaweed as kiln fuel once the woods near the village are cut out (the firewood guard stops firings late game).
   - A kiln-keeper with skill: fewer scorched batches, or a "the Dryer" byname after many firings.
+- Kiln fires are done (SIM_VERSION 161; w.dk bf floor burnt, fr fires, fg scorched, fc granaries set alight, ft last fire; KILN_* and kilnCatch in sim.js;
+  probe scripts/_kilnfire.mjs [years] [seed|live]). Nothing cures them yet; a kiln fire becomes a w.hf roof fire on the granary beside it. Answers it invites:
+  - After the second kiln fire, a child or the firer keeps a jar of water and a wet sack by the flue (KILN_CATCH x0.3), or the kiln is moved a tile off the granary.
+  - A floor of flat stones or clay tiles over the rods (after pottery skill grows), which cannot catch at all.
+  - Firers who have burnt a floor could be wary for life (per-person, p.dd), or a careful firer could earn a byname.
+  - A kiln fire in a heat spell with an east wind is the worst case: watch whether it ever takes houses with it.

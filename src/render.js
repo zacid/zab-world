@@ -3047,8 +3047,8 @@ function frame() {
     } else if (guest && guest.kiln) {
       const K = S.parchSummary(w);
       tip.innerHTML = !K.built ? `<b>Drying kiln</b><br>${K.at ? `<span class="fest">${esc(K.at)} laying stones</span> · ` : ''}going up beside the granary · ${K.work}% done<br><span class="m">thought of by ${esc(K.nm || 'the eldest')}</span>`
-        : `<b>Drying kiln</b><br>${K.firing ? `<span class="fest">${esc(K.at)} parching a batch over a low fire</span>` : K.low ? '<span class="bad">cold: the firewood is too low to spare</span>' : K.raw >= 400 ? `${K.raw.toLocaleString()} loose grain still to parch` : 'all the loose grain is parched'}<br>` +
-          `<span class="m">${K.g.toLocaleString()} parched grain in the stores · ${K.yy.toLocaleString()} parched this year${K.s ? `, ${K.s.toLocaleString()} kept from the damp` : ''} · ${K.sa.toLocaleString()} kept ever · ${K.n} ${K.n === 1 ? 'firing' : 'firings'} · built by ${esc(K.nm || 'the eldest')}</span>`;
+        : `<b>Drying kiln</b><br>${K.bf ? `<span class="bad">the straw floor burnt out</span>${K.at ? ` · ${esc(K.at)} laying a new one` : ' · cold until it is laid again'}` : K.firing ? `<span class="fest">${esc(K.at)} parching a batch over a low fire</span>` : K.low ? '<span class="bad">cold: the firewood is too low to spare</span>' : K.raw >= 400 ? `${K.raw.toLocaleString()} loose grain still to parch` : 'all the loose grain is parched'}<br>` +
+          `<span class="m">${K.g.toLocaleString()} parched grain in the stores · ${K.yy.toLocaleString()} parched this year${K.s ? `, ${K.s.toLocaleString()} kept from the damp` : ''} · ${K.sa.toLocaleString()} kept ever · ${K.n} ${K.n === 1 ? 'firing' : 'firings'}${K.fr ? ` · the floor has caught ${K.fr === 1 ? 'once' : `${K.fr} times`}, ${K.fg.toLocaleString()} grain scorched${K.fc ? `, ${K.fc === 1 ? 'a granary' : `${K.fc} granaries`} set alight` : ''}` : ''} · built by ${esc(K.nm || 'the eldest')}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.land) {
       const s = S.landSummary(w), B = w.land.cur, g = guest.g;
@@ -3649,7 +3649,8 @@ function drawParch(now) {
   }
   const firing = w.people.some((q) => q.task && q.task.k === 'parch' && q.task.r && q.x === q.px && q.y === q.py && q.x === K.x && q.y === K.y);
   px(sc, X + 1, Y, DK_STONE, 4, 1); px(sc, X, Y + 1, DK_STONE, 6, 4); px(sc, X + 1, Y + 5, DK_DARK, 4, 1); // the stone bowl
-  px(sc, X + 1, Y + 1, snow && !firing ? '#e6ece9' : firing ? DK_GRAIN : DK_STRAW, 4, 1); // the straw floor, grain spread on it while firing
+  px(sc, X + 1, Y + 1, K.bf ? '#2a2420' : snow && !firing ? '#e6ece9' : firing ? DK_GRAIN : DK_STRAW, 4, 1); // the straw floor, grain spread on it while firing, black once it has burnt
+  if (K.bf) px(sc, X + 3, Y + 1, '#4a403a'); // a charred rod end
   px(sc, X + 2, Y + 3, '#1c1814', 2, 2); // the flue mouth
   if (firing) {
     const g = Math.floor(now / 260 + K.x) % 3;

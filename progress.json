@@ -873,5 +873,10 @@
   "at": "2026-12-25T03:30:13.582Z",
   "title": "Add a drying kiln that parches loose grain against the damp",
   "body": "- Develop, SIM_VERSION 160 (w.dk; tech 'parch'; task 'parch', key kd; PARCH_* in sim.js). Learned on the third day of a wet spell once the damp has taken 2,500 grain this year and last, 3+ years after the jar lesson, with 4+ granaries\n- A stone kiln goes up on a tile beside the granary nearest the hearth; each firing parches 400 loose grain for 2 firewood. Parched grain spoils at the frost rate in any weather, and no firing happens below half the winter's firewood\n- Live probe: learned at the end of Y42, then 12-28k grain parched and 1-2k saved from the damp a year; seeds learn it Y18-33. The open heap outside the granaries still rots as before\n- On screen: a stone bowl with a straw floor by the granary, with glow and smoke while a batch is on; a hover tip; parched grain in the Grain row; yearly `parched`, `parchSaved`"
+ },
+ {
+  "at": "2026-12-25T07:44:20.819Z",
+  "title": "Let the drying kiln floor catch and fire the granary",
+  "body": "- Challenge, SIM_VERSION 161 (w.dk bf/fr/fg/fc/ft; KILN_CATCH/KILN_WX/KILN_SPREAD/KILN_WARY, kilnCatch in sim.js). No new tech. Links the drying kiln to the roof fires\n- From a year after the kiln is built, each firing has a 0.2% chance (x2.5 in a heat spell, x0.3 in rain, x0.3 for 2 years after the last fire) to set the straw floor alight: the batch (up to 400 grain) is scorched and the kiln stays cold until someone lays a new floor\n- 55% of the time (less in the wet) the flames reach the granary the kiln leans on and it becomes a normal roof fire: hands, soaking, hook and sparks to the houses all apply\n- Seed 20261114: 6 kiln fires in 55 years, 4 of them reaching a granary. Live probe: the kiln is learned soon and the first fire comes around Y55, then Y64\n- On screen: a burnt kiln has a black floor, and its tooltip says so and counts fires, scorched grain and granaries set alight"
  }
 ]

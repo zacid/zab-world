@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 160;
+export const SIM_VERSION = 161;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -1307,7 +1307,7 @@ function learnParch(w, wet) {
   const po = w.pot ? aliveId(w, w.pot.id) : null, who = po && !po.sick ? po : elder(w);
   if (!who) return;
   setTile(w, idx(s.x, s.y), T.BUILD);
-  w.dk = { x: s.x, y: s.y, nm: who.name, at: w.t, b: 0, g: 0, l: 0, n: 0, yy: 0, s: 0, sa: 0, fw: 0, ly: 0, ls: 0 };
+  w.dk = { x: s.x, y: s.y, nm: who.name, at: w.t, b: 0, g: 0, l: 0, n: 0, yy: 0, s: 0, sa: 0, fw: 0, ly: 0, ls: 0, bf: 0, fr: 0, fg: 0, fc: 0, ft: null };
   if (!w.techs.includes('parch')) w.techs.push('parch');
   const D = w.damp, lost = Math.round((D.y + D.ly) / 100) * 100;
   milestone(w, `Three days of ${wet}, and ${who.name} stands on the granary floor with a fistful of grain gone soft and sour, ${thou(lost)} of it lost to the damp since last spring. ` +
@@ -1328,7 +1328,7 @@ function parchTask(w, p, c) {
   if (!K || c.hour < 7 || c.hour > 15 || w.res.kd != null) return null;
   const a = ageY(w, p);
   if (a < 15 || a > 60) return null;
-  if (K.b < PARCH_WORK) { const wx = w.wx ? w.wx.k : 'clear'; return wx !== 'snow' && wx !== 'storm' ? { k: 'parch', key: 'kd', x: K.x, y: K.y, h: PARCH_SPELL } : null; }
+  if (K.b < PARCH_WORK || K.bf) { const wx = w.wx ? w.wx.k : 'clear'; return wx !== 'snow' && wx !== 'storm' && !hfOn(w) ? { k: 'parch', key: 'kd', x: K.x, y: K.y, h: PARCH_SPELL } : null; }
   if (K.l - K.g < PARCH_BATCH || parchLow(w)) return null;
   return { k: 'parch', key: 'kd', x: K.x, y: K.y, h: PARCH_HOURS, r: 1 };
 }
@@ -1336,6 +1336,12 @@ function parchDone(w, p, t, pop) {
   const K = w.dk;
   if (!K) return;
   if (!t.r) {
+    if (K.bf) { // a new floor of rods and straw over the burnt one
+      K.bf = 0;
+      pop('new floor', 'wood');
+      log(w, `${p.name} rakes the black ash out of the drying kiln, lays a new floor of green hazel rods across the bowl and spreads clean straw over it.`, 'info');
+      return;
+    }
     if (K.b >= PARCH_WORK) return;
     K.b++;
     pop('building', 'wood');
@@ -1346,9 +1352,55 @@ function parchDone(w, p, t, pop) {
   if (n < 1) return;
   K.g = r2(K.g + n); K.n++; K.yy = r2(K.yy + n); K.fw += PARCH_FUEL;
   burnFuel(w, PARCH_FUEL);
+  if (kilnCatch(w, p, n)) { pop('fire!', 'bad'); return; }
   pop('+parched', 'good');
   if (K.n === 1) log(w, `${p.name} spreads the first basket of loose grain on the straw of the drying kiln and keeps a low fire going in the flue all morning, turning it with a wooden shovel. It comes off warm, hard and rattling, and smells of toast.`, 'good');
   else if (K.n === 100 || K.n === 500 || K.n === 2000) log(w, `${K.n} batches of grain have been parched at the drying kiln, and it has kept ${thou(Math.round(K.sa / 100) * 100)} from the damp.`, 'info');
+}
+// A spark up through the rods sets the straw floor alight under the batch: the grain on it is scorched black and the floor
+// must be laid again before the next firing. The granary the kiln leans on may catch too, and from then on it is a roof
+// fire like any other (w.hf: the hands, the soaking and the hook all come into it). Hot dry days are the worst.
+// w.dk bf floor burnt (1 until re-laid), fr floor fires ever, fg grain scorched ever, fc granaries set alight ever,
+//   ft tick of the last fire (the flue is kept low for KILN_WARY after it)
+const KILN_CATCH = 0.002;    // chance a firing sets the straw floor alight
+const KILN_WARY = 2 * TICKS_PER_YEAR; // for a while after a fire the flue is kept low
+const KILN_WARY_F = 0.3;
+const KILN_WX = { heat: 2.5, cold: 1.2, clear: 1, storm: 0.6, fog: 0.5, rain: 0.3, snow: 0.3 };
+const KILN_SPREAD = 0.55;    // chance the flames reach the thatch of the granary beside it (less in the wet)
+function kilnCatch(w, p, n) {
+  const K = w.dk, wx = w.wx ? w.wx.k : 'clear';
+  if (w.t < K.at + TICKS_PER_YEAR) return false; // a first year of careful firings
+  if (rnd(w) >= KILN_CATCH * (KILN_WX[wx] || 1) * (K.ft != null && w.t - K.ft < KILN_WARY ? KILN_WARY_F : 1)) return false;
+  K.ft = w.t;
+  const lost = Math.min(n, K.g, w.food);
+  w.food = r2(w.food - lost); gl(w, 'b', lost);
+  K.g = r2(K.g - lost); K.l = r2(Math.max(0, K.l - lost)); K.yy = r2(Math.max(0, K.yy - lost));
+  K.bf = 1; K.fr++; K.fg = r2(K.fg + lost);
+  const H = w.hf, c = clock(w.t);
+  let g = null, gs = 1e9;
+  for (const b of w.buildings) {
+    if (b.kind !== 'granary' || b.progress < 1 || b.dmg || Math.abs(b.x - K.x) > 1 || Math.abs(b.y - K.y) > 1) continue;
+    const s = d2(b.x, b.y, K.x, K.y);
+    if (s < gs) { gs = s; g = b; }
+  }
+  const spread = g && H && !H.cur && H.sk == null && rnd(w) < KILN_SPREAD * (1 - (BLAZE_DOUSE[wx] || 0));
+  const first = K.fr === 1, lg = thou(Math.round(lost));
+  const head = `${p.name} builds the fire in the flue of the drying kiln too high, and a tongue of flame licks up through the hazel rods. The straw floor goes up in a sheet of fire under the batch, and ${lg} grain on it is scorched black`;
+  if (!spread) {
+    const tail = `${p.name} beats it out with ${poss(p)} jacket before it can reach the granary thatch. The floor will have to be laid again before the next firing.`;
+    if (first) milestone(w, `${head}. ${tail}`); else log(w, `${head}. ${tail}`, 'bad');
+    return true;
+  }
+  K.fc++;
+  H.n++;
+  if (H.yr !== c.year) { H.yr = c.year; H.y = 0; H.yb = 0; }
+  H.y++;
+  H.cur = { at: w.t, h: 0, wd: w.wx ? w.wx.wd : 0, b: [[g.id, 0, 0, 0]], r: 0, s: 0, g: 0, hands: [p.id], seen: 1, nm: [], gn: 0, wt: [], wk: [], wc: 0, hk: [] };
+  g.tie = undefined;
+  const wind = WIND_NAME[H.cur.wd];
+  const tail = `Burning straw blows off it onto the thatch of the granary the kiln leans on, and on ${wind === 'east' ? 'an' : 'a'} ${wind} wind the granary roof is alight. ${p.name} shouts for water, and everyone runs.`;
+  if (first || K.fc === 1) milestone(w, `${head}. ${tail}`); else log(w, `${head}. ${tail}`, 'bad');
+  return true;
 }
 export function parchSummary(w) {
   const K = w.dk;
@@ -1356,7 +1408,7 @@ export function parchSummary(w) {
   const at = w.people.find((q) => q.task && q.task.k === 'parch' && q.x === q.px && q.y === q.py);
   return { x: K.x, y: K.y, built: K.b >= PARCH_WORK, work: Math.round((K.b / PARCH_WORK) * 100), g: Math.round(K.g), raw: Math.max(0, Math.round(K.l - K.g)),
     n: K.n, yy: Math.round(K.yy), s: Math.round(K.s), sa: Math.round(K.sa), ly: Math.round(K.ly), ls: Math.round(K.ls), nm: K.nm,
-    at: at ? at.name : null, firing: !!(at && at.task.r), low: parchLow(w) };
+    at: at ? at.name : null, firing: !!(at && at.task.r), low: parchLow(w), bf: !!K.bf, fr: K.fr || 0, fg: Math.round(K.fg || 0), fc: K.fc || 0 };
 }
 
 function daily(w, c, fx) {
@@ -16774,6 +16826,8 @@ const MIGRATIONS = {
   // v159 -> v160: the drying kiln by the granary (w.dk; task kind 'parch', key kd). Nobody has thought of it yet: the next
   // wet spell after the damp has taken enough grain may teach it.
   159: (w) => { if (w.dk === undefined) w.dk = null; },
+  // v160 -> v161: the kiln floor can catch (w.dk bf floor burnt, fr fires, fg grain scorched, fc granaries caught, ft tick of the last fire)
+  160: (w) => { if (w.dk) { const K = w.dk; if (K.bf === undefined) K.bf = 0; if (K.fr === undefined) K.fr = 0; if (K.fg === undefined) K.fg = 0; if (K.fc === undefined) K.fc = 0; if (K.ft === undefined) K.ft = null; } },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
