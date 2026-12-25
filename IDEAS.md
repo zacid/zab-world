@@ -1583,3 +1583,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A child who keeps the eyes many summers could earn a byname, or become the next minder-like role (the village's child-keeper).
   - A dog lying by the minder's door could bark when a little one goes (the dogs already find lost ones in the fog).
   - The minded child who was hauled out of the water could fear it later (p.tm), and never wade for cockles.
+- The whooping hall is done (SIM_VERSION 158; w.cough wl/wn/wi/wk/wy/wo/wb/wv, careful: w.cough.hs is the honey spent; COUGH_HALL_* / COUGH_CRADLE,
+  hallBeds/hallSpared/coughBed in sim.js, coughHall exported; yearly `coughHall`; probes scripts/_coughhall.mjs [years] [seed|live], scripts/_coughcmp.mjs
+  [years] [runs] [head|new]). Trace finding: by the time the cough comes back (COUGH_GAP 4 years) the big children have all had it, so nearly every case
+  is a baby or toddler born since. They catch it from each other at play, so the hall children matter less than keeping the babies in. Answers it invites:
+  - A coughing baby under 2 stays at home with its mother, so a house with two little ones still passes it from cradle to cradle. Taking the
+    well baby to a grandmother's house (like the fever lodging) would close that gap.
+  - The old who sit up in the hall could catch a chill, or one of them could become known for it (a byname, a tale on the longest night).
+  - An outbreak while the hall is in use for a wake, the market in rain, or the harvest home: where do the whooping go?
+  - Islands with no hall never learn this. A hut by the woods for the whooping could do the same on a village with no street.
