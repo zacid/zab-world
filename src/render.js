@@ -312,7 +312,8 @@ function drawWho() {
   if (fos.length) kin.push(['fostering', fos.map((o) => link(o.id)).join(', ')]);
   if (S.wordFor(w) === p.id) kin.push(['waiting', '<span class="fest">word has gone to the far isle: nobody here to marry</span>']);
   const wife = p.sex === 'f' ? p : p.partner != null && w.people.find((o) => o.id === p.partner);
-  if (wife && S.birthWait(w, wife)) kin.push(['waiting', `<span class="bad">for fuller stores before ${wife.lastBirth >= 0 ? 'another' : 'a first'} child${w.harvest < 0.8 ? '; the spring was dry and the elders fear a thin harvest' : ''}</span>`]);
+  const bw = wife ? S.birthWait(w, wife) : 0;
+  if (bw) kin.push(['waiting', `<span class="bad">${bw === 2 ? 'for a fuller bin at home' : 'for fuller stores'} before ${wife.lastBirth >= 0 ? 'another' : 'a first'} child${bw === 2 ? '; the granaries would do, but not their own sacks' : w.harvest < 0.8 ? '; the spring was dry and the elders fear a thin harvest' : ''}</span>`]);
   const ev = mentions(p.name, 3), by = S.byname(p), deeds = S.deedsText(p.dd);
   if (deeds) kin.push(['so far', esc(deeds)]);
   const el0 = S.eldestWords(w, p);
@@ -4269,7 +4270,7 @@ function updatePanels() {
     ['pop', 'People', `${s.pop} <span class="m">(${s.children} young${s.incomers ? `, ${s.incomers} came over` : ''}${s.eldest && !s.choosing ? `; eldest ${esc(s.eldest)}${s.eldestChosen ? `, chosen in year ${s.eldestChosen}` : ''}` : ''}${s.wishes ? `; ${s.wishes} with a wish` : ''})</span>` + (s.choosing ? ` <span class="fest">choosing the eldest: ${esc(s.choosing.join(', '))} stand</span>` : '') + (s.badBlood && s.badBlood.length && !s.quarrel ? ` <span class="m">bad blood: ${esc(s.badBlood.join('; '))}</span>` : '') + (s.incBoat === 'in' ? ' <span class="fest">a household from the far isle coming over</span>' : '') + (s.sick ? ` <span class="bad">${s.sick} sick</span>` : '') + (s.lodged ? ` <span class="m">(${s.lodged} little ${s.lodged === 1 ? 'one' : 'ones'} carried out of fever houses)</span>` : '') + (s.burning ? ` <span class="bad">${s.burning} with the cold fire</span>` : '') + (s.ague ? ` <span class="bad">${s.ague} with the ague${s.agueFit ? `, ${s.agueFit} shaking today` : ''}</span>` : '') + (s.agueSmoke ? ` <span class="fest">${s.agueSmoke} ${s.agueSmoke === 1 ? 'doorway' : 'doorways'} smoking out the midges</span>` : '') + (s.coughing ? ` <span class="bad">${s.coughing} whooping${s.nursing ? `, ${s.nursing} sitting up with them` : ''}${s.coughEased ? `, ${s.coughEased} dosed with thyme` : ''}</span>` : '') + (s.lost ? ` <span class="bad">${esc(s.lost)} lost in the fog</span>` : '') + (s.strays && s.strays.now && s.strays.who ? ` <span class="bad">${esc(s.strays.who)} ${s.strays.run ? 'missing' : 'toddling off'} from ${esc(s.strays.by || 'a')}${s.strays.by ? "'s" : ''} door</span>` : '') + (s.quarrel ? ` <span class="bad">feud: ${esc(s.quarrel)}${s.quarrelHot && s.quarrelHot.length ? ` (${esc(s.quarrelHot.join(' and '))} quick to anger)` : ''}${s.bruised ? `, ${s.bruised} laid up after a fight` : ''}${s.lovers ? `; ${esc(s.lovers)} caught meeting across it` : ''}</span>` : '') + (s.loversOut ? ' <span class="fest">two out after dark</span>' : '')],
     ['food', 'Grain', (s.food > s.safe ? `${s.food.toLocaleString()} <span class="m">(${(s.food - s.safe).toLocaleString()} rotting)</span>` : s.food.toLocaleString()) + (() => { // how long the stores last, and whether that is enough to raise another child on
       if (!s.pop) return '';
-      const days = Math.floor(s.food / s.pop), left = S.harvestIn(c.doy), waiting = w.people.filter((p) => S.birthWait(w, p)).length;
+      const days = Math.floor(s.food / s.pop), left = S.harvestIn(c.doy), waits = w.people.map((p) => S.birthWait(w, p)), waiting = waits.filter(Boolean).length, onBin = waits.filter((v) => v === 2).length;
       const lean = left > 0 && left <= S.HARVEST_DOY && days < left + 30; // the hungry gap before the grain comes in
       const rot = s.damp && (s.rotYear || s.rotLast) ? ` · ${s.jarsSealed ? `${s.jarsSealed.toLocaleString()} dry in jars · ` : ''}${s.parch && s.parch.g >= 100 ? `${s.parch.g.toLocaleString()} parched at the kiln · ` : ''}${s.rotYear.toLocaleString()} spoilt this year${s.rotLast ? ` (${s.rotLast.toLocaleString()} last)` : ''}` : '';
       const hg = s.houseGrain, own = hg ? ` · ${hg.common.toLocaleString()} in the common granary, the rest in ${hg.houses} houses' bins` +
@@ -4280,7 +4281,7 @@ function updatePanels() {
         (s.dampNow ? ' <span class="bad">damp: the loose grain sweats</span>' : '') +
         (s.ration < 1 ? ` <span class="bad">rationed: bowls ${S.bowlWord(s.ration)}, day ${s.rationDays}</span>` : '') +
         (lean && s.ration >= 1 ?` <span class="bad">${days < left ? 'the stores will not reach the harvest' : 'the stores run thin before the harvest'}</span>` : '') +
-        (waiting ? ` <span class="bad">${waiting === 1 ? 'a couple waits' : `${waiting} couples wait`} for fuller stores before a child</span>` : '');
+        (waiting ? ` <span class="bad">${waiting === 1 ? 'a couple waits' : `${waiting} couples wait`} for ${onBin === waiting ? 'fuller bins at home' : onBin ? `fuller stores (${onBin} on their own thin bin)` : 'fuller stores'} before a child</span>` : '');
     })()],
     ['wood', 'Timber', !s.yard ? s.timber.toLocaleString() : (() => { // seasoned for building, green on the stacks, and the firewood for the hearths
       const Yd = s.yard, low = Yd.firewood < Yd.fuelWant / 2 && (s.season === 'Autumn' || s.season === 'Winter');

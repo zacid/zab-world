@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 166;
+export const SIM_VERSION = 167;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -1224,7 +1224,7 @@ const DOLE = 0.6;          // bowl the eldest measures out to a grown body whose
 const HH_COMMON = 0.2;     // share of the stores kept in common when the grain was first split between the houses
 const HH_OVER = 1.5;       // a house holding more than this times its fair share of fields gives the rest back
 const HH_LOW = 0.5;        // a house with less than this share of its fair fields is given more at the New Year
-const newHh = (t) => hhHeirShape({ m: t, t: 0, tt: 0, y: 0, yc: 0, yd: 0, yb: [], ly: 0, lo: null, lt: -9, f: 0 });
+const newHh = (t) => hhBirthShape(hhHeirShape({ m: t, t: 0, tt: 0, y: 0, yc: 0, yd: 0, yb: [], ly: 0, lo: null, lt: -9, f: 0 }));
 // the lending between houses (see 'a short house goes to a fuller door')
 function hhLendShape(H) {
   if (H.dl === undefined) Object.assign(H, { dl: [], ak: [], nt: [], yl: 0, yg: 0, yr: 0, ys: 0, yp: 0, yk: 0, yh: 0, ll: 0, lg: 0, ls: 0, lk: 0, fl: null, fy: -1, pf: 0 });
@@ -1337,7 +1337,8 @@ function hhSummary(w) {
     kidBowls: H.yc, dole: H.yd, first: H.lo, reshared: H.f,
     ...(H.dl ? { debts: H.dl.length, owed: Math.round(H.dl.reduce((n, D) => n + D.n, 0)), lent: H.yl, given: H.yg, turnedAway: H.yr, stolen: H.ys, paid: H.yp, fieldsForDebt: H.yk,
       hoardRot: Math.round(H.yh), lentAll: H.ll, givenAll: H.lg, stolenAll: H.ls, fieldsAll: H.lk } : {}),
-    ...(H.oc ? { inherited: H.yi, inheritedAll: H.li, heirFields: H.lf, portions: Math.round(H.yw), ...hhSpread(w) } : {}) };
+    ...(H.oc ? { inherited: H.yi, inheritedAll: H.li, heirFields: H.lf, portions: Math.round(H.yw), ...hhSpread(w) } : {}),
+    ...(H.bq ? { binWait: H.bq.length, binWaitLast: H.lq, fullBirths: H.br, fullBirthsLast: H.lr } : {}) };
 }
 // grain lost from the heap as a whole (rot, rats): every house's sacks lose their part
 function hhLoss(w, f0) {
@@ -1380,13 +1381,26 @@ function hhDay(w, c) {
     if (n && w.people.length) log(w, `On the first morning of the year the eldest paces the field edges, and ${plural(n, 'field changes', 'fields change')} hands: ground left with nobody to work it, and strips off the biggest holdings, go to the houses with the fewest fields for their hands.`, 'info');
     H.t = 0;
     if (H.oc) { H.yi = 0; H.yf = 0; H.yw = 0; }
+    if (H.bq) { H.lq = H.bq.length; H.lr = H.br; H.bq = []; H.br = 0; }
   }
   if (c.doy === HARVEST_DOY) {
+    if (H.bq && (H.bq.length >= 2 || H.br)) hhBirthTold(w, H);
     H.ly = H.yb.length;
     if (H.yb.length) log(w, `The new grain is coming in. Since the last harvest ${plural(H.yb.length, 'house', 'houses')} went to the bottom of ${H.yb.length === 1 ? 'its' : 'their'} own bin, and their little ones ate at the common granary: ${H.yc.toLocaleString()} children's bowls and ${H.yd.toLocaleString()} measured bowls for the grown came out of the common store.`, 'info');
     H.yb = []; H.y = 0; H.yc = 0; H.yd = 0; H.lo = null;
   }
   if (H.dl) hhLend(w, c);
+}
+
+// at the harvest: the wives who waited on a thin bin this year while the granaries as a whole would have done, and
+// the children the full houses had in the lean months
+function hhBirthTold(w, H) {
+  const ws = H.bq.map((id) => aliveId(w, id)).filter(Boolean), n = H.bq.length;
+  const nm = ws.slice(0, 2).map((p) => p.name);
+  const who = nm.length === 2 ? (n > 2 ? `${nm[0]}, ${nm[1]} and ${n === 3 ? 'one other' : `${n - 2} others`}` : `${nm[0]} and ${nm[1]}`) : nm.length ? `${nm[0]} and ${n === 2 ? 'one other' : `${n - 1} others`}` : `${n} wives`;
+  const rich = H.br ? `${H.br === 1 ? 'A child was' : `${H.br} children were`} born in the lean months all the same, to houses whose bins were deep enough.` : '';
+  if (n >= 2) log(w, `The talk at the spring before the harvest: ${who} ${n === 1 && nm.length ? 'has' : 'have'} waited this year for another child, not because the granaries were low, but because ${n === 1 ? 'her own house\'s bin was' : 'their own houses\' bins were'} too thin for more mouths.${rich ? ` ${rich}` : ''}`, 'info');
+  else if (rich) log(w, `${rich} The poorer houses notice.`, 'info');
 }
 
 // ---------- what a house leaves behind ----------
@@ -1757,6 +1771,8 @@ function hhYearRow(H) {
   if (H.ys) o.stolen = H.ys;
   if (H.yk) o.fieldsForDebt = H.yk;
   if (H.yh >= 1) o.hoardRot = Math.round(H.yh);
+  if (H.bq && H.bq.length) o.binWait = H.bq.length;
+  if (H.br) o.fullBirths = H.br;
   return o;
 }
 // what a house owes and is owed, for the house panel
@@ -12437,13 +12453,38 @@ export function birthBar(w, doy) {
   return Math.min(BIRTH_FOOD, harvestIn(doy) + (w.harvest < 0.8 ? BIRTH_CUSHION_DRY : BIRTH_CUSHION));
 }
 const birthFed = (w, doy) => w.food >= w.people.length * birthBar(w, doy);
-// a wife who could have a child now but for the stores (for the follow card)
+// Once each house keeps its own grain, a couple weighs their own bin, not the whole island's: what lies in it, and
+// their mouths' part of the common store (the eldest's granary feeds every child in a bad year). When the island as
+// a whole has enough, half the cushion in their own bin will do (BIN_HOPE: kin will lend); when it has not, only a
+// house holding the whole cushion itself goes ahead. So a full house has its children in a lean spring while a
+// crowded, bare one waits, even with the granaries heaped. Returns 1 fed, 0 waiting, and -1 waiting on the bin
+// alone (the island as a whole would have said yes).
+// w.hh adds bq [wife ids] who waited on their own bin this year, lq how many last year, br children born this year
+//   to a house whose bin was full while the island's stores were not, lr last year's
+const BIN_HOPE = 0.5;      // share of the cushion a house wants in its own bin when the island as a whole has enough
+function hhBirthShape(H) {
+  if (H.bq === undefined) Object.assign(H, { bq: [], lq: 0, br: 0, lr: 0 });
+  return H;
+}
+function houseFed(w, home, doy, isle, common) {
+  const H = w.hh;
+  if (!H || !H.bq) return isle ? 1 : 0;
+  const b = bldById(w).get(home);
+  if (!b || !isHouse(b)) return isle ? 1 : 0;
+  let m = 0;
+  for (const o of w.people) if (o.home === home) m++;
+  const own = (b.gp || 0) + common * m / Math.max(1, w.people.length), want = m * birthBar(w, doy);
+  return own >= want * (isle ? BIN_HOPE : 1) ? 1 : isle ? -1 : 0;
+}
+// a wife who could have a child now but for the stores (for the follow card): 0 no, 1 the island's stores, 2 her own bin
 export function birthWait(w, p) {
-  if (p.sex !== 'f' || p.partner == null || p.wants || p.home == null) return false;
+  if (p.sex !== 'f' || p.partner == null || p.wants || p.home == null) return 0;
   const a = ageY(w, p);
-  if (a < 18 || a > 42 || w.t - p.lastBirth < 2 * TICKS_PER_YEAR) return false;
+  if (a < 18 || a > 42 || w.t - p.lastBirth < 2 * TICKS_PER_YEAR) return 0;
   const dad = w.people.find((o) => o.id === p.partner);
-  return !!dad && dad.home === p.home && !birthFed(w, clock(w.t).doy);
+  if (!dad || dad.home !== p.home) return 0;
+  const doy = clock(w.t).doy, f = houseFed(w, p.home, doy, birthFed(w, doy), w.hh ? commonGrain(w) : 0);
+  return f === 1 ? 0 : f === -1 ? 2 : 1;
 }
 
 function lifeAndDeath(w, c) {
@@ -12501,6 +12542,7 @@ function lifeAndDeath(w, c) {
     }
   }
   // births
+  const H = w.hh && w.hh.bq ? w.hh : null, common = H ? commonGrain(w) : 0;
   for (const p of w.people) {
     if (p.dead || p.sex !== 'f' || p.partner == null || p.wants || p.home == null) continue;
     const a = ageY(w, p);
@@ -12508,8 +12550,11 @@ function lifeAndDeath(w, c) {
     const dad = w.people.find((o) => o.id === p.partner);
     if (!dad || dad.home !== p.home) continue;
     if (w.people.filter((o) => o.home === p.home).length >= HOUSE_CAP) continue;
-    if (!fedKids) continue;
+    const fed = H ? houseFed(w, p.home, c.doy, fedKids, common) : fedKids ? 1 : 0;
+    if (fed === -1 && !H.bq.includes(p.id)) H.bq.push(p.id);
+    if (fed !== 1) continue;
     if (rnd(w) < 0.0035) {
+      if (H && !fedKids) H.br++;
       const k = addPerson(w, rnd(w) < 0.5 ? 'f' : 'm', 0, p.id, dad.id, p.home);
       k.x = k.px = p.x; k.y = k.py = p.y;
       const firstKid = p.lastBirth < p.born;
@@ -17529,6 +17574,15 @@ const MIGRATIONS = {
     if (!w.people.length) return;
     const eld = w.people.reduce((a, p) => (!a || p.born < a.born ? p : a), null);
     milestone(w, `${eld ? eld.name : 'The eldest'} says it at the fire, and nobody argues: when a house stands empty, its bin and its marker stones do not go back to the common store, but to whoever slept there last and to the children of that roof, shared out between them. A son or daughter who goes to sleep under another roof carries a share of the old bin, and one who marries across from a house with ground to spare takes a field. On ${w.name} a full bin can now be handed down, and a big holding split.`);
+  },
+  // v166 -> v167: a couple weighs their own house's bin before another child, not the whole island's stores
+  // (w.hh bq wives who waited on their bin this year, lq last year's count, br / lr children born to full houses in lean months)
+  166: (w) => {
+    if (!w.hh) return;
+    hhBirthShape(w.hh);
+    if (!w.people.length) return;
+    const eld = w.people.reduce((a, p) => (!a || p.born < a.born ? p : a), null);
+    log(w, `${eld ? eld.name : 'The eldest'} hears it said at the spring, and it is true: now that every house keeps its own bin, a couple counts their own sacks before they hope for another child. A house with deep bins and few mouths fills its cradle; a crowded house with a thin bin waits, however high the common granary is heaped.`, 'info');
   },
   160: (w) => { if (w.dk) { const K = w.dk; if (K.bf === undefined) K.bf = 0; if (K.fr === undefined) K.fr = 0; if (K.fg === undefined) K.fg = 0; if (K.fc === undefined) K.fc = 0; if (K.ft === undefined) K.ft = null; } },
 };

@@ -1637,7 +1637,7 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     fields for a share, or asking the eldest, should lift that.
   - The whole village still reaps every field; only the grain is split. Sending a house's own hands to its own
     fields first would make a house with few hands slow to bring its crop in.
-  - Births still look at the whole store (birthFed): a poor house could wait for a child while a rich one does not.
+  - (done in v167: births weigh the house's own bin, see the end of this file)
   - Feasts, trades, brewing and the dogs still gate on the whole store and draw on the houses through hhClamp once
     the common store is empty. Gating them on commonGrain() would make the common store matter more.
   - Fresh worlds start split from day one (hhStart in genesis); new couples get fields only at New Year (HH_LOW
@@ -1661,4 +1661,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The rich could take on hands from poor houses at the harvest for a share of the sheaves (still open from part 2), or hire a herd boy.
   - Hens are only drawn: eggs could be a small food for rich houses, foxes a nuisance, and a poor house could be given a hen as a gift.
   - Heirs who quarrel over a split holding (a feud seed via quarrelBegin), or an eldest son who takes it all once the island is crowded.
-  - Births still look at the whole store (birthFed), so rich and poor houses have children at the same rate.
+- A house's own bin decides births (SIM_VERSION 167; houseFed/hhBirthShape/hhBirthTold in sim.js, BIN_HOPE 0.5; w.hh bq/lq/br/lr;
+  birthWait returns 0/1/2, 2 = waiting on the bin alone; yearly `binWait`, `fullBirths`; probe scripts/_binbirth.mjs [years] [live|seed] [head]).
+  A house counts its bin plus its mouths' part of the common store. When the island's stores are enough it needs half the cushion
+  (BIN_HOPE), and when they are not it needs the whole cushion. A first try with the whole cushion every time cut seed 777 at Y100
+  from 355 to 145; at 0.5 it reaches 352. Live world: 2-8 wives a year wait on their bin, and full houses rarely have a child in a lean spring.
+  Answers it invites:
+  - A waiting couple could ask to borrow for a child (hhLend only lends against hunger now), or work a rich house's harvest for sheaves.
+  - Rich houses with many children grow crowded and split; poor ones shrink. Watch topFields and spread over decades for a landed line.
+  - The bin-wait count could show in the hard-years strip (a 'cradles' row), next to 'wealth'.
+  - A woman from a poor house marrying into a rich one would have her children sooner: matches could start to weigh the bin (a dowry seed).
