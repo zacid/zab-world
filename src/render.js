@@ -2493,6 +2493,8 @@ function frame() {
   const skyOpen = { clear: 1, heat: 1, cold: 1 }[wxNow()] || 0;
   const moonL = dark > 0 ? (S.moonLight(Math.max(0, nightDay)) / 15) * skyOpen : 0;
 
+  if (isoOn && !thenOn) { isoFrame(now, c, frac, hf, dark, moonL); return requestAnimationFrame(frame); } // the other look: diorama.js
+
   // background sea: near-black with drifting glints; silver under a bright moon
   ctx.fillStyle = '#04070d'; ctx.fillRect(0, 0, cv.width, cv.height);
   const fogged = wxNow() === 'fog';
@@ -4903,15 +4905,19 @@ function drawBubbles(now) {
   const f = follow != null && byId.get(follow);
   if (f) bubble(f, doing(f.p), 1, true);
 }
+// where a spot on the map falls on the canvas, in whichever look is up; `lift` raises it that many map pixels
+function screenOf(x, y, lift = 0) {
+  return isoOn && !thenOn ? [isoX(x, y), isoY(x, y, (lift / TILE) * 1.6)] : [view.ox + x * TILE * view.s, view.oy + (y * TILE - lift) * view.s];
+}
 function onScreen(o) {
-  const x = view.ox + o.x * TILE * view.s, y = view.oy + o.y * TILE * view.s;
+  const [x, y] = screenOf(o.x, o.y);
   return x > 40 * dpr && x < cv.width - 40 * dpr && y > 80 * dpr && y < cv.height - 40 * dpr;
 }
 const short = (t) => (t.length > 30 ? t.split(/ (?:by|at|with|from|for|to|in|on|over|between) /)[0] : t).slice(0, 34);
 function bubble(o, text, alpha, strong) {
   const fs = Math.round(11 * dpr), pad = 4 * dpr;
   ctx.font = `${fs}px "Share Tech Mono", monospace`; ctx.textAlign = 'center';
-  const sx = Math.round(view.ox + o.x * TILE * view.s), sy = Math.round(view.oy + (o.y * TILE - 6) * view.s) - 6 * dpr;
+  const at = screenOf(o.x, o.y, 6), sx = Math.round(at[0]), sy = Math.round(at[1]) - 6 * dpr;
   const tw = ctx.measureText(text).width, bw = tw + pad * 2, bh = fs + pad * 1.6;
   const bx = Math.max(4 * dpr, Math.min(cv.width - bw - 4 * dpr, sx - bw / 2)), by = sy - bh;
   ctx.globalAlpha = alpha;
@@ -5090,7 +5096,8 @@ async function boot() {
     const r = cv.getBoundingClientRect();
     const mx = ((e.clientX - r.left) * dpr - view.ox) / (TILE * view.s), my = ((e.clientY - r.top) * dpr - view.oy) / (TILE * view.s);
     let best = null, bd = e.pointerType === 'mouse' ? 0.6 : 1.2;
-    for (const o of lastShown) { const dd = Math.hypot(o.x - mx, o.y - 0.2 - my); if (dd < bd) { bd = dd; best = o.p; } }
+    if (isoOn && !thenOn) best = isoPick((e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr, e.pointerType === 'mouse' ? 1 : 2);
+    else for (const o of lastShown) { const dd = Math.hypot(o.x - mx, o.y - 0.2 - my); if (dd < bd) { bd = dd; best = o.p; } }
     if (best) startFollow(best.id);
     else if (follow != null) stopFollow();
   });
@@ -5109,6 +5116,8 @@ async function boot() {
     showFamilies(false); startFollow(+a.dataset.kid);
   });
   $('kinbtn').onclick = () => showFamilies($('kin').hidden);
+  $('lookbtn').onclick = () => setLook(!isoOn);
+  $('lookbtn').classList.toggle('on', isoOn); $('app').classList.toggle('diorama', isoOn);
   $('thenbtn').onclick = () => showThen(!thenOn);
   $('kinback').onclick = () => showFamilies(false);
   cv.addEventListener('mouseleave', () => { mouse = null; $('tip').hidden = true; });
