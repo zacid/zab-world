@@ -2493,7 +2493,7 @@ function frame() {
   const skyOpen = { clear: 1, heat: 1, cold: 1 }[wxNow()] || 0;
   const moonL = dark > 0 ? (S.moonLight(Math.max(0, nightDay)) / 15) * skyOpen : 0;
 
-  if (isoOn && !thenOn) { isoFrame(now, c, frac, hf, dark, moonL); return requestAnimationFrame(frame); } // the other look: diorama.js
+  if (isoOn && !thenOn) { isoFrame(now, c, frac, hf, dark, moonL); spiritMarks(now); return requestAnimationFrame(frame); } // the other look: diorama.js
 
   // background sea: near-black with drifting glints; silver under a bright moon
   ctx.fillStyle = '#04070d'; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -3379,6 +3379,7 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else tip.hidden = true;
   }
+  if (!thenOn) spiritMarks(now);
   requestAnimationFrame(frame);
 }
 // ---------- the far isle ----------
@@ -5038,7 +5039,7 @@ async function checkUpdate() {
   let newer = false;
   try {
     const r = await fetch('world/summary.json', { cache: 'no-store' });
-    if (r.ok) { const j = await r.json(); if (j.version > S.SIM_VERSION) newer = true; }
+    if (r.ok) { const j = await r.json(); if (j.version > S.SIM_VERSION || (j.acts || 0) > (w.spirit ? w.spirit.n : 0)) newer = true; }
   } catch {}
   const tag = await tagNow();
   if (pageTag && tag && tag !== pageTag) newer = true;
@@ -5118,6 +5119,7 @@ async function boot() {
   });
   $('kinbtn').onclick = () => showFamilies($('kin').hidden);
   $('lookbtn').onclick = () => setLook(!isoOn);
+  spiritSetup();
   $('lookbtn').classList.toggle('on', isoOn); $('app').classList.toggle('diorama', isoOn);
   $('thenbtn').onclick = () => showThen(!thenOn);
   $('kinback').onclick = () => showFamilies(false);

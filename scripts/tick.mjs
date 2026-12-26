@@ -22,6 +22,13 @@ const before = S.summary(w);
 const target = S.tickAt(w, Date.now());
 const t0 = Date.now();
 S.advanceTo(w, target);
+// an act asked for by the owner, passed in by the workflow (see the spirit in sim.js)
+const act = (process.env.ACT || '').trim();
+if (act) {
+  const why = S.spiritBlock(w, act);
+  if (why) console.log(`act not applied: ${why}`);
+  else { S.spiritAct(w, act); console.log('act applied'); }
+}
 const after = S.summary(w);
 
 // sanity: never publish a broken world
@@ -32,5 +39,5 @@ if (w.people.length > 5000) bad.push('population runaway');
 if (bad.length) { console.error('Refusing to save:', bad.join(', ')); process.exit(1); }
 
 writeFileSync(file, JSON.stringify(w));
-writeFileSync(`${dir}/summary.json`, JSON.stringify({ ...after, t: w.t, updated: new Date().toISOString(), version: w.v, techs: w.techs }, null, 1));
+writeFileSync(`${dir}/summary.json`, JSON.stringify({ ...after, t: w.t, acts: w.spirit ? w.spirit.n : 0, updated: new Date().toISOString(), version: w.v, techs: w.techs }, null, 1));
 console.log(`${after.name}: Y${before.year} ${before.season} -> Y${after.year} ${after.season} ${after.day}, pop ${before.pop} -> ${after.pop} (${Date.now() - t0} ms)`);

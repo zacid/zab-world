@@ -81,6 +81,15 @@ html,body { margin:0; height:100%; background:#04070d; color:var(--fg); font:14p
 .btn:hover, .btn.on { border-color:var(--accent); color:var(--accent); }
 #nav { position:absolute; left:12px; top:12px; display:flex; gap:6px; }
 #nav .btn { position:static; }
+#nav .btn[hidden] { display:none; }
+#spirit { left:12px; top:56px; width:300px; z-index:4; background:#03050a; }
+#spirit[hidden], #spirit [hidden] { display:none; }
+#spirit p { margin:0 0 8px; color:var(--muted); font-size:12px; }
+#spirit .btn { position:static; display:block; width:100%; margin-top:6px; text-align:left; }
+#spirit .btn:disabled { opacity:.4; cursor:default; border-color:var(--line); color:var(--fg); }
+#sptoken { width:100%; box-sizing:border-box; background:#000; border:1px solid var(--line); color:var(--fg); font:inherit; padding:5px 8px; }
+#spsay { margin-top:8px; font-size:12px; color:var(--muted); }
+#spforget { margin-top:8px; font-size:11px; color:var(--muted); cursor:pointer; text-decoration:underline dotted; }
 #logbtn { display:none; }
 #kin { position:absolute; inset:0; background:#03050a; overflow:auto; scrollbar-width:thin; scrollbar-color:#333 transparent; }
 #kinback { left:12px; top:12px; position:fixed; z-index:2; }
@@ -185,6 +194,9 @@ html,body { margin:0; height:100%; background:#04070d; color:var(--fg); font:14p
   #hwrap { padding-top:54px; }
   .yr .ev .se { width:auto; margin-right:8px; }
   .yr .ys .yk { width:auto; margin-right:8px; }
+  #spirit { left:8px; right:8px; top:44px; width:auto; }
+  #nav:has(#spiritbtn:not([hidden])) { gap:3px; }
+  #nav:has(#spiritbtn:not([hidden])) .btn { padding:5px 3px; font-size:11px; }
   #tl { top:52px; left:8px; right:8px; width:auto; max-height:30%; }
 }
 </style>
@@ -193,13 +205,21 @@ html,body { margin:0; height:100%; background:#04070d; color:var(--fg); font:14p
 <div id="app">
   <canvas id="c"></canvas>
   <div id="top"><div id="title">…</div><div id="when"></div><div id="soon" hidden></div><div id="badge" hidden>demo · fast-forwarded world</div></div>
-  <div id="nav"><button class="btn" id="skybtn">✦ Sky</button><button class="btn" id="histbtn">≡ History</button><button class="btn" id="kinbtn">⋔ Families</button><button class="btn" id="thenbtn" title="The island as it was">◷ Then</button><button class="btn" id="lookbtn" title="Switch between the pixel map and the diorama">◆ Diorama</button></div>
+  <div id="nav"><button class="btn" id="skybtn">✦ Sky</button><button class="btn" id="histbtn">≡ History</button><button class="btn" id="kinbtn">⋔ Families</button><button class="btn" id="thenbtn" title="The island as it was">◷ Then</button><button class="btn" id="lookbtn" title="Switch between the pixel map and the diorama">◆ Diorama</button><button class="btn" id="spiritbtn" hidden>✺ Spirit</button></div>
   <div class="panel" id="then" hidden></div>
   <div class="panel" id="res"></div>
   <div class="panel" id="graph"><canvas id="spark"></canvas><div id="sparkcap"></div></div>
   <div class="panel" id="chron"><div class="hd">Chronicle</div><div id="log"></div></div>
   <button class="btn" id="logbtn">Chronicle</button>
   <div class="panel" id="who" hidden></div>
+  <div class="panel" id="spirit" hidden>
+    <div class="hd">Spirit</div>
+    <div id="spkey"><p>Paste a GitHub fine-grained token for this repository with “Actions: read and write”. It stays in this browser.</p>
+      <input type="password" id="sptoken" autocomplete="off" placeholder="github_pat_…"><button class="btn" id="spsave">Save</button></div>
+    <div id="spacts" hidden><button class="btn" data-act="rain">☂ Call rain</button><button class="btn" data-act="gift">❖ Leave a gift</button><button class="btn" data-act="sign">✦ Show a sign</button></div>
+    <div id="spsay"></div>
+    <div id="spforget" hidden>forget the key</div>
+  </div>
   <div id="tip" hidden></div>
   <div id="catch" hidden></div>
   <div class="panel" id="away" hidden></div>

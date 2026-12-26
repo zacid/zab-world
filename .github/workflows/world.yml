@@ -9,6 +9,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      act:
+        description: "Optional spirit act: rain, gift or sign"
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -46,6 +51,8 @@ jobs:
           fi
 
       - name: Advance the world to now
+        env:
+          ACT: ${{ inputs.act }}
         run: node scripts/tick.mjs world
 
       - name: Save the world

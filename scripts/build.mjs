@@ -9,7 +9,7 @@ for (const m of src.matchAll(/^export (?:const|let|function) (\w+)/gm)) names.ad
 for (const m of src.matchAll(/^export \{([^}]*)\}/gm)) for (const n of m[1].split(',')) if (n.trim()) names.add(n.trim());
 const sim = src.replace(/^export \{[^}]*\};?$/gm, '').replace(/^export /gm, '');
 // diorama.js is a second view; it goes first in the same scope, so render.js can call it and it can use render.js's helpers
-const render = readFileSync('src/diorama.js', 'utf8') + readFileSync('src/render.js', 'utf8').replace(/^import .*$/gm, '');
+const render = readFileSync('src/diorama.js', 'utf8') + readFileSync('src/spirit.js', 'utf8') + readFileSync('src/render.js', 'utf8').replace(/^import .*$/gm, '');
 const used = new Set([...render.matchAll(/\bS\.([A-Za-z_]\w*)/g)].map((m) => m[1]));
 const missing = [...used].filter((n) => !names.has(n));
 if (missing.length) { console.error('render.js uses names sim.js does not export: ' + missing.join(', ')); process.exit(1); }

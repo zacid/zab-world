@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 169;
+export const SIM_VERSION = 170;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -825,7 +825,7 @@ export function genesis(seed, epoch) {
     stats: { births: 0, deaths: 0, peak: 0, yb: 0, yd: 0, yh: 0, ys: 0, yf: 0, hungry: false, cold: false, gl: { o: 500 } },
     wx: newWx('clear'), lie: { d: 0, t: 0, f: -1 }, ice: iceShape(), wet: wetShape(), trk: { pr: [], n: 0, t: 0, k: 0, wl: null, ww: null }, thorn: null,
     beasts: [], fauna: null, fest: { y: 0, on: -1, n: 0, k: 0 }, tale: null,
-    fever: { k: 0, n: 0, d: 0, all: 0 }, clim: climShape(), lodge: null, pan: null, dk: null, bench: null, ergot: null, temper: { n: 0, y: 0, k: [] },
+    fever: { k: 0, n: 0, d: 0, all: 0 }, spirit: null, clim: climShape(), lodge: null, pan: null, dk: null, bench: null, ergot: null, temper: { n: 0, y: 0, k: [] },
     wear: new Array(MAP * MAP).fill(0),
     graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, climb: climbShape(), smudge: null, moon: null, rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, laid: null, cb: cbShape(), rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, surge: null, lee: null, mind: null, hf: HF_FRESH(), ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, mkt: null, street: null, jobs: null, pigs: null, roll: [],
   };
@@ -1035,6 +1035,7 @@ export function step(w, fx) {
   const c = clock(w.t);
   for (const p of w.people) { p.px = p.x; p.py = p.y; }
   if (c.hour === 0) daily(w, c, fx);
+  if (w.spirit && w.spirit.due === w.t) spiritTalk(w);
   hornHour(w, c);
   if (w.mkt !== undefined && (c.hour === MKT_PLAN || c.hour === MKT_TO)) mktHour(w, c);
   if (w.watch) watchHour(w, c);
@@ -17782,6 +17783,8 @@ const MIGRATIONS = {
     for (const r of w.roll || []) if (r.why === 'sailed away to the far isle') awayKeep(w, { id: r.id, nm: r.n, x: r.x, b: r.b, y: clock(r.d).year, m: r.m, f: r.f });
   },
   160: (w) => { if (w.dk) { const K = w.dk; if (K.bf === undefined) K.bf = 0; if (K.fr === undefined) K.fr = 0; if (K.fg === undefined) K.fg = 0; if (K.fc === undefined) K.fc = 0; if (K.ft === undefined) K.ft = null; } },
+  // v169 -> v170: a hand from outside the island (w.spirit), empty until it is first felt
+  169: (w) => { if (w.spirit === undefined) w.spirit = null; },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -18057,6 +18060,82 @@ export function summary(w) {
     goatMilk: w.goats ? Math.round(w.goats.ym) : 0, herder: (w.goats && w.goats.hid != null && (w.people.find((p) => p.id === w.goats.hid) || {}).name) || null,
     herdDog: (w.goats && w.goats.dg != null && w.dogs && (w.dogs.d.find((d) => d.id === w.goats.dg) || {}).nm) || null, dogHerdYear: w.goats ? w.goats.yd || 0 : 0,
   };
+}
+
+// ---------- the spirit ----------
+// Something outside the island may lend a small hand: call rain, leave a gift on the beach, or show a sign. It is never
+// named or explained to the islanders. An act is applied to the saved world by the world clock (scripts/tick.mjs), so
+// every viewer gets it with the state. One act per real day. w.spirit { n acts ever, at tick of the last, k kind
+// (rain|timber|grain|amber|star|hind), x, y where to look, who id, due tick the sign is talked over, seen {kind: true} }
+export const SPIRIT_ACTS = ['rain', 'gift', 'sign'];
+export const SPIRIT_WAIT = 86400000 / TICK_MS; // ticks between two acts
+const SPIRIT_TALK = 24;                        // a sign is argued over this many hours later
+export function spiritBlock(w, act) {
+  if (!SPIRIT_ACTS.includes(act)) return 'unknown';
+  const S = w.spirit;
+  if (S && w.t - S.at < SPIRIT_WAIT) return 'rest';
+  if (!w.people.length) return 'empty';
+  if (act === 'rain' && (w.wx.k === 'rain' || w.wx.k === 'storm')) return 'wet';
+  return null;
+}
+export function spiritAct(w, act) {
+  if (spiritBlock(w, act)) return false;
+  const c = clock(w.t);
+  const S = w.spirit || { n: 0, at: 0, k: null, x: 0, y: 0, who: null, due: 0, seen: {} };
+  const grown = w.people.filter((p) => !p.dead && ageY(w, p) >= 14);
+  const p = grown.length ? grown[ri(w, grown.length)] : w.people[0];
+  let k = act, x = w.fire.x + 0.5, y = w.fire.y + 0.5, text;
+  if (act === 'rain') {
+    const s = w.wx;
+    endSpell(w, s);
+    if (s.fk || s.fs) frostTold(w, s);
+    w.wx = newWx('rain', windRoll(w, 'rain'));
+    w.wx.nx = 'rain'; // and it holds through tomorrow, when the fields take it up
+    text = `Out of nowhere the cloud comes over and it begins to rain on ${w.name}. ${p.name} stands in it with ${poss(p)} face turned up.`;
+  } else {
+    const shore = w.shore && w.shore.length ? w.shore : findShore(w);
+    if (shore.length) { const i = shore[ri(w, shore.length)]; x = (i % MAP) + 0.5; y = Math.floor(i / MAP) + 0.5; }
+    if (act === 'gift') {
+      k = ['timber', 'grain', 'amber'][ri(w, 3)];
+      if (k === 'timber') {
+        const n = 30 + ri(w, 31);
+        w.timber += n;
+        text = `${p.name} finds sound timber lying on the sand, ${n} lengths of it, squared and dry, above where any tide could have left it.`;
+      } else if (k === 'grain') {
+        const n = 200 + ri(w, 201);
+        w.food += n; gl(w, 'w', n);
+        text = `${p.name} finds sealed jars standing in a row on the beach, full of clean grain, ${n} measures in all. No boat has been seen.`;
+      } else {
+        text = `${p.name} picks a lump of amber out of the wet sand, as big as a fist, with a whole bee inside it. People come from their work to hold it to the light.`;
+      }
+    } else {
+      const night = c.hour >= 19 || c.hour < 5;
+      k = night ? 'star' : 'hind';
+      text = night
+        ? `A star falls slowly across the whole sky over ${w.name}, white and then green, and goes down behind the sea without a sound. ${p.name} sees all of it.`
+        : `A white hind walks out of the trees, stands looking at ${p.name} for a long while, and walks back again.`;
+      S.due = w.t + SPIRIT_TALK;
+    }
+  }
+  S.n++; S.at = w.t; S.k = k; S.x = x; S.y = y; S.who = p.id;
+  w.spirit = S;
+  if (S.seen[act]) log(w, text, 'good');
+  else { S.seen[act] = true; milestone(w, text); }
+  return true;
+}
+function spiritTalk(w) {
+  const S = w.spirit;
+  const a = aliveId(w, S.who), others = w.people.filter((q) => !q.dead && q.id !== S.who && ageY(w, q) >= 14);
+  if (!a || !others.length) return;
+  const b = others[ri(w, others.length)];
+  const what = S.k === 'star' ? 'the falling star' : 'the white hind';
+  const said = [
+    `${b.name} says ${what} means a hard year is coming and the stores should be watched. ${a.name} says it means nothing of the kind.`,
+    `${a.name} will not stop talking about ${what}. ${b.name} says it is a good sign, and that somebody is looking after the island.`,
+    `By the hearth ${b.name} says ${a.name} dreamed ${what}. ${a.name} goes very quiet and does not answer.`,
+    `The eldest are asked about ${what}. None has heard of such a thing, and ${a.name} and ${b.name} sit up late over it.`,
+  ];
+  log(w, said[ri(w, said.length)], 'info');
 }
 
 // Keys are hashed in sorted order: a world reloaded from JSON holds the same values as the one that ran on,
