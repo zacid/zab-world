@@ -2,13 +2,6 @@
 
 ## Owner requests (do these next, one per visit)
 
-- Rich and poor houses, part 3, wealth that shows and lasts: richer houses get bigger stacks and bins by the door,
-  more animals and better roofs; poor houses look worn. Children inherit their house's fields and debts, big
-  holdings split between heirs, and marriages join or divide fortunes, so wealth can rise and fall over
-  generations. Show a house's fields, grain in days and debts in the house panel, and add a simple yearly
-  rich-to-poor spread to the history strips. Test over many seeds and years that the village does not collapse and
-  that one house does not end up owning everything.
-
 
 Loose, unordered. Take whatever the island needs most; add new ideas at the bottom.
 
@@ -1657,3 +1650,15 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   turned away leaving for the far isle. On Hais the same 5-6 crowded houses (6 mouths, 7 fields) borrow every winter
   and repay every summer; the real fix is shareFields weighting mouths as well as hands. Fields taken for debt can be
   handed back at the New Year by shareFields (HH_OVER), which part 3 (inheritance) should reconsider.
+- Heirs and portions are done (SIM_VERSION 166; w.hh oc [[house, ids, head name]] rebuilt daily, yi/li/yf/lf/yw; b.ih [name, year];
+  hhHeirs/hhSettle/hhHeirsOf/hhCarry in sim.js, HEIR_TELL, WED_FIELD; hhWealth (exported) and hhSpread; houseWealth() in render.js;
+  yearly spread/topFields/inherited/heirFields/portions and a 'wealth' row in the hard-years strip; probe scripts/_heirs.mjs [years] [seed|live] [log|quiet]).
+  The New Year reshare (HH_OVER 1.5, HH_LOW 0.5) still caps any holding at 1.5x its fair share, so wealth in ground cannot pile up far;
+  it is mostly grain that runs down the family lines. Answers it invites:
+  - Raise HH_OVER for inherited ground (an heir keeps what came down to them), and watch topFields: a real landed family over generations.
+  - Portions are large (a couple can carry 1,000+ grain into a new house), so young couples rarely start bare now. A dowry custom or a
+    bride-price in goats/hides would make marriage between a rich and a poor house a story.
+  - The rich could take on hands from poor houses at the harvest for a share of the sheaves (still open from part 2), or hire a herd boy.
+  - Hens are only drawn: eggs could be a small food for rich houses, foxes a nuisance, and a poor house could be given a hen as a gift.
+  - Heirs who quarrel over a split holding (a feud seed via quarrelBegin), or an eldest son who takes it all once the island is crowded.
+  - Births still look at the whole store (birthFed), so rich and poor houses have children at the same rate.

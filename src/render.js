@@ -895,6 +895,7 @@ function drawTerrain() {
     break;
   }
   const spurAt = S.spurHeap(w); // spurred grain waiting to be picked over
+  const wealth = w.hh ? S.hhWealth(w) : null; // each house's grain, ground and debts, for how it looks
   // houses
   for (const b of w.buildings) {
     if (b.kind === 'granary') {
@@ -937,7 +938,7 @@ function drawTerrain() {
       }
       continue;
     }
-    if (b.progress >= 1) sprite(tc, HOUSE, b.x * TILE, b.y * TILE, HCOL);
+    if (b.progress >= 1) { sprite(tc, HOUSE, b.x * TILE, b.y * TILE, HCOL); if (wealth) houseWealth(b, wealth.get(b.id), pal); }
     else {
       sprite(tc, FRAME, b.x * TILE, b.y * TILE, HCOL);
       if (b.progress > 0.5) sprite(tc, HOUSE.slice(0, 4), b.x * TILE, b.y * TILE, HCOL);
@@ -962,6 +963,30 @@ function drawTerrain() {
   drawLoom(pal);
   drawVat(pal);
   drawShed(pal);
+}
+// how a house is doing, at a glance: a rich one (t 2) has a fresh straw ridge on its roof, sacks stacked by the door
+// (one more for every 500 days of grain a mouth) and hens scratching in front by day; a poor one (t 0) has a sagging,
+// patched roof gone grey in places. Most houses (t 1) look as they always did.
+const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
+const RIDGE = '#e0b070', RIDGE_LO = '#c45a4c', HEN = '#ece6d8', HEN_BROWN = '#a8784a', PATCH = ['#5a2a20', '#6e6252', '#4a2418'];
+function houseWealth(b, e, pal) {
+  if (!e || b.dmg) return;
+  const X = b.x * TILE, Y = b.y * TILE;
+  if (e.t === 2) {
+    px(tc, X + 3, Y, RIDGE, 2, 1); px(tc, X + 3, Y + 1, RIDGE_LO, 2, 1);
+    const n = Math.min(3, 1 + Math.floor(e.d / 500));
+    const spots = [[0, 6, 1, 2], [1, 7, 2, 1], [7, 6, 1, 2]];
+    for (let k = 0; k < n; k++) { const [sx, sy, sw, sh] = spots[k]; px(tc, X + sx, Y + sy, '#d9c08a', sw, sh); px(tc, X + sx, Y + sy, '#b49a64'); }
+    const c = clockNow();
+    if (!pal.snow && c.hour >= 6 && c.hour < 20) for (let k = 0; k < 2; k++) {
+      const hx = 3 + Math.floor(S.hash(b.id, c.hour + k * 7, 61) * 3) + k; // they wander along the doorstep through the day
+      px(tc, X + Math.min(6, hx), Y + 7, k ? HEN_BROWN : HEN);
+    }
+  } else if (e.t === 0) {
+    const sp = [[3, 2], [5, 3], [2, 3], [4, 1]];
+    for (let k = 0; k < 3; k++) { const [hx, hy] = sp[(k + b.id) % sp.length]; px(tc, X + hx, Y + hy, PATCH[k]); }
+    px(tc, X, Y + 3, PATCH[0]); // the eave sags at one end
+  }
 }
 // the potter's shed: a lean-to of thatch on two posts against the potter's wall, sloping away from it, with a plank
 // shelf underneath where the coiled jars stand to stiffen before the firing
@@ -3327,13 +3352,17 @@ function frame() {
       const nf = w.hh ? w.fields.reduce((n, f) => n + (f.ho === b.id ? 1 : 0), 0) : 0, gd = in_.length ? Math.floor((b.gp || 0) / in_.length) : 0;
       const bin = w.hh && in_.length ? `<br>${nf ? `${nf} ${nf === 1 ? 'field' : 'fields'}` : 'no fields of its own yet'} · ${gd < 1 ? '<span class="bad">the bin is bare: the little ones eat at the common granary, the grown take the eldest\'s scoop</span>'
         : gd < 30 ? `<span class="bad">${gd} ${gd === 1 ? 'day' : 'days'} of grain left in the bin</span>` : `${gd.toLocaleString()} days of grain in the bin`}` : '';
+      // where it stands among the houses by grain and ground, and the last house it came into
+      const hw = w.hh && in_.length ? S.hhWealth(w) : null, we = hw && hw.get(b.id);
+      const rankWord = we ? `${we.rank === 1 ? 'the richest' : we.rank === hw.size ? 'the poorest' : `${ordinal(we.rank)} richest`} of ${hw.size} houses by grain and ground` : '';
+      const stand = we ? `<br>${we.t === 2 ? `<span class="fest">a rich house</span> · ${rankWord}` : we.t === 0 ? `<span class="bad">a poor house</span> · ${rankWord}` : rankWord}${b.ih ? ` <span class="m">· came into ${esc(b.ih[0])}'s house in year ${b.ih[1]}</span>` : ''}` : '';
       // what it owes and is owed between the houses
       const dt = w.hh && in_.length ? S.hhDebts(w, b.id) : null;
       const debt = dt && (dt.owes.length || dt.owed.length) ? `<br>${dt.owes.length ? `<span class="bad">owes ${dt.owes.map((o) => `${o.n.toLocaleString()} to ${esc(o.to)}`).join(', ')}</span>` : ''}` +
         `${dt.owes.length && dt.owed.length ? ' · ' : ''}${dt.owed.length ? `<span class="m">is owed ${dt.owed.map((o) => `${o.n.toLocaleString()} by ${esc(o.by)}`).join(', ')}</span>` : ''}` : '';
       const thatcher = w.people.find((p) => p.task && p.task.k === 'thatch' && p.task.key === 'rt' + b.id && p.x === p.px && p.y === p.py);
       const roof = b.dmg ? '' : thatcher ? ` · <span class="fest">${esc(thatcher.name)} ${b.tp ? 'pegging new thatch on' : 'stripping the old thatch off'} the roof</span>` : b.th != null ? ` · ${S.thatchFresh(w, b) ? 'new thatch' : 'thatched'} in year ${b.th}` : '';
-      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : 'nobody lives here now'}${b.dmg ? ` · <span class="bad">${b.dmg >= 2 && !b.burnt ? `roof torn off by a ${WIND_FROM[b.dmg - 2]} gale` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? 'the roof is burning' : b.burnt === 2 ? 'thatch dragged off with the fire hook; the rafters stand' : b.burnt ? 'roof burnt' : 'roof down'}</span>` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? ' · <span class="bad">the thatch is alight</span>' : S.hfOn(w) && w.hf.cur.wt.some((e) => e[0] === b.id) ? ' · <span class="fest">the thatch is soaked against the sparks</span>' : ''}${roof}${bin}${debt}` +
+      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : 'nobody lives here now'}${b.dmg ? ` · <span class="bad">${b.dmg >= 2 && !b.burnt ? `roof torn off by a ${WIND_FROM[b.dmg - 2]} gale` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? 'the roof is burning' : b.burnt === 2 ? 'thatch dragged off with the fire hook; the rafters stand' : b.burnt ? 'roof burnt' : 'roof down'}</span>` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? ' · <span class="bad">the thatch is alight</span>' : S.hfOn(w) && w.hf.cur.wt.some((e) => e[0] === b.id) ? ' · <span class="fest">the thatch is soaked against the sparks</span>' : ''}${roof}${bin}${stand}${debt}` +
         (has.length && in_.length ? `<br><span class="m">${has.join(' · ')}</span>` : '') +
         (ht ? `<br><span class="m">${cr ? `${esc(cr.nm)} is the ${ht.T.who}, ${cr.word}${cr.ap ? ` · ${esc(cr.ap)} learning beside them` : ''} · ` : ''}${ht.n >= 2 ? `${ht.n} ${ht.T.who}s in the family line${ht.now ? '' : ', who worked from here once'}` : ht.now ? `the trade came to this house with ${cr ? esc(cr.nm) : 'the last master'}` : ''}</span>` : '');
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
@@ -4515,6 +4544,8 @@ const HARD = [
   ['beasts', (h) => (h.wolves || 0) + (h.raids || 0) + (h.pens || 0) + (h.lone || 0) + (h.goatsLost || 0) + (h.bear || 0), (h) => [h.wolves && pl(h.wolves, 'wolf attack', 'wolf attacks'), h.lone && pl(h.lone, 'lone wolf attack', 'lone wolf attacks'), h.bear && pl(h.bear, 'night the bear came in', 'nights the bear came in'), h.raids && pl(h.raids, 'boar raid', 'boar raids'), h.pens && pl(h.pens, 'wolf night at the pen', 'wolf nights at the pen'), h.goatsLost && pl(h.goatsLost, 'goat lost', 'goats lost')]],
   ['fields', (h) => (h.flattened || 0) + (h.frosted || 0) + (h.drowned || 0) + (h.rusted || 0) + (h.salted || 0) + (h.burnt ? 1 : 0), (h) => [h.frosted && pl(h.frosted, 'field killed by frost', 'fields killed by frost'), h.drowned && pl(h.drowned, 'field drowned in standing water', 'fields drowned in standing water'), h.salted && pl(h.salted, 'field drowned by the sea', 'fields drowned by the sea'), h.rusted && pl(h.rusted, 'field rusted', 'fields rusted'), h.burnt && pl(h.burnt, 'acre burnt', 'acres burnt')]],
   ['grain', (h) => (h.rats || 0) + (h.stolen || 0) + (h.rooks || 0), (h) => [h.rats && `${h.rats} grain to rats`, h.stolen && `${h.stolen} grain stolen`, h.rooks && `${h.rooks} grain to rooks`]],
+  // rich and poor: how far the richest fifth of houses holds more than its even fifth of the grain and ground
+  ['wealth', (h) => Math.max(0, (h.spread || 20) - 20), (h) => [h.spread && `the richest fifth of houses held ${h.spread}% of the grain and ground`, h.topFields && `the biggest holding was ${pl(h.topFields, 'field', 'fields')}`, h.bareHouses && pl(h.bareHouses, 'house scraped its bin bare', 'houses scraped their bins bare'), h.inherited && `${pl(h.inherited, 'house', 'houses')} passed to heirs${h.heirFields ? ` with ${pl(h.heirFields, 'field', 'fields')}` : ''}`, h.portions && `${h.portions.toLocaleString()} grain carried to new roofs`]],
   ['feuds', (h) => (h.spats || 0) + (h.fights || 0) * 2, (h) => [h.spats && pl(h.spats, 'spat between feuding houses', 'spats between feuding houses'), h.fights && pl(h.fights, 'fight', 'fights')]],
   ['deaths', (h) => h.deaths || 0, (h) => [h.deaths && pl(h.deaths, 'death', 'deaths'), h.infants && pl(h.infants, 'of them a baby under two', 'of them babies under two'), h.old && pl(h.old, 'of old age', 'of old age'), h.childbed && pl(h.childbed, 'mother lost in childbed', 'mothers lost in childbed'), h.mishaps && pl(h.mishaps, 'grown one taken by sickness or a mishap', 'grown ones taken by sickness or a mishap'),h.mwSeen && pl(h.mwSeen, 'morning the midwife looked in on a newborn', 'mornings the midwife looked in on a newborn')]],
 ];
