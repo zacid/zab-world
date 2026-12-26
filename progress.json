@@ -908,5 +908,10 @@
   "at": "2026-12-26T03:36:28.909Z",
   "title": "Let each house weigh its own bin before another child",
   "body": "- Refine, SIM_VERSION 167: a couple now counts their own house's bin plus their mouths' part of the common store, not the whole island's grain (houseFed, BIN_HOPE 0.5 when the island has enough, the full cushion when it has not)\n- Crowded houses with thin bins wait while full ones fill the cradle, even in a lean spring; told at the spring before each harvest with names\n- Follow card says \"waiting for a fuller bin at home\"; the Grain row splits couples waiting on the stores from those waiting on their own bin\n- Yearly history gains binWait and fullBirths. Live world: 2-8 wives a year wait on their bin; seed 777 at Y100 is 352 (was 355)\n- Watch whether the poorer houses shrink and the rich lines grow over the coming decades (spread, topFields)"
+ },
+ {
+  "at": "2026-12-26T04:14:52.508Z",
+  "title": "Pay reapers from short houses the tenth sheaf",
+  "body": "- Refine, SIM_VERSION 168 (w.hh sv/sd/sn/sa/sb/sk/sp; SHEAF 0.1, SHEAF_SHORT 180). No new tech. Follows the rich and poor houses request\n- A grown reaper whose house has under 180 days of grain a mouth, and under half the field owner's, carries home 1/10 of the field's grain out of the owner's part. If the house owes the owner, the sheaf goes off the debt instead. No sheaf across a feud or bad blood\n- Visible: the follow card says \"harvesting X's field, for the tenth sheaf\". The Grain row shows a live count of reapers working for the sheaf and this year's sheaf grain. A chronicle line at the first sheaf and a summary each New Year\n- Live probe (8 years): 700-1,400 grain a year goes to about 17 short houses, 30-80 grain of debts is reaped off, and lending stays at 10-25 loans a year. Yearly `sheaves` and `reapedOff` in the history\n- Watch the first harvest of Y43 for the first sheaf, and whether the wealth spread (35-43%) narrows over the coming years"
  }
 ]

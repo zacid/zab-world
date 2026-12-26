@@ -123,6 +123,8 @@ function moveCam(target) {
 const MIND_STOOL = '#6e4c2e'; // the minder's stool by the door
 function doing(p) {
   const text = doingNow(p), t = p.task, k = t && S.JOB_OF[t.k];
+  const sf = t && t.k === 'harvest' ? S.sheafFor(w, p) : null;
+  if (sf) return `${text}${sf.nm ? ` ${esc(sf.nm)}'s field` : ''}, for the tenth sheaf${sf.debt ? ' against the debt' : ''}`;
   if (!k || !p.tr || p.asleep || p.sick || t.eve) return text;
   const tr = S.tradeOf(w, p), a = S.ageY(w, p);
   if (!tr || tr.craft || tr.k === k || a < 14 || a >= 65) return text;
@@ -4275,8 +4277,11 @@ function updatePanels() {
       const rot = s.damp && (s.rotYear || s.rotLast) ? ` · ${s.jarsSealed ? `${s.jarsSealed.toLocaleString()} dry in jars · ` : ''}${s.parch && s.parch.g >= 100 ? `${s.parch.g.toLocaleString()} parched at the kiln · ` : ''}${s.rotYear.toLocaleString()} spoilt this year${s.rotLast ? ` (${s.rotLast.toLocaleString()} last)` : ''}` : '';
       const hg = s.houseGrain, own = hg ? ` · ${hg.common.toLocaleString()} in the common granary, the rest in ${hg.houses} houses' bins` +
         (hg.debts ? ` · ${hg.debts} ${hg.debts === 1 ? 'debt' : 'debts'} between houses, ${hg.owed.toLocaleString()} owed` : '') +
-        (hg.lent || hg.given ? ` · this year ${[hg.lent ? `${hg.lent} lent` : '', hg.given ? `${hg.given} given` : '', hg.paid ? `${hg.paid} paid back` : '', hg.stolen ? `${hg.stolen} stolen` : ''].filter(Boolean).join(', ')}` : '') : '';
+        (hg.lent || hg.given ? ` · this year ${[hg.lent ? `${hg.lent} lent` : '', hg.given ? `${hg.given} given` : '', hg.paid ? `${hg.paid} paid back` : '', hg.stolen ? `${hg.stolen} stolen` : ''].filter(Boolean).join(', ')}` : '') +
+        (hg.sheaves || hg.reapedOff ? ` · ${(hg.sheaves || 0).toLocaleString()} grain in reapers' sheaves to ${hg.sheafHouses} short ${hg.sheafHouses === 1 ? 'house' : 'houses'}${hg.reapedOff ? `, ${hg.reapedOff.toLocaleString()} of debts reaped off` : ''}` : '') : '';
+      const sheafing = hg && hg.sheaves != null ? w.people.filter((p) => S.sheafFor(w, p)).length : 0;
       return ` <span class="m">· ${days} days a head${left === 0 ? ' · harvest coming in' : left <= S.HARVEST_DOY ? ` · harvest in ~${left} days` : ''}${own}${rot}</span>` +
+        (sheafing ? ` <span class="fest">${sheafing === 1 ? 'a hand from a short house is' : `${sheafing} hands from short houses are`} reaping fuller fields for the tenth sheaf</span>` : '') +
         (hg && hg.bare ? ` <span class="bad">${hg.bare === 1 ? 'a house has' : `${hg.bare} houses have`} scraped the bin bare: ${hg.kids ? `${hg.kids} little ${hg.kids === 1 ? 'one eats' : 'ones eat'} at the common granary, ` : ''}the grown on the eldest's scoop</span>` : '') +
         (s.dampNow ? ' <span class="bad">damp: the loose grain sweats</span>' : '') +
         (s.ration < 1 ? ` <span class="bad">rationed: bowls ${S.bowlWord(s.ration)}, day ${s.rationDays}</span>` : '') +

@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 167;
+export const SIM_VERSION = 168;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -1224,7 +1224,7 @@ const DOLE = 0.6;          // bowl the eldest measures out to a grown body whose
 const HH_COMMON = 0.2;     // share of the stores kept in common when the grain was first split between the houses
 const HH_OVER = 1.5;       // a house holding more than this times its fair share of fields gives the rest back
 const HH_LOW = 0.5;        // a house with less than this share of its fair fields is given more at the New Year
-const newHh = (t) => hhBirthShape(hhHeirShape({ m: t, t: 0, tt: 0, y: 0, yc: 0, yd: 0, yb: [], ly: 0, lo: null, lt: -9, f: 0 }));
+const newHh = (t) => hhSheafShape(hhHeirShape({ m: t, t: 0, tt: 0, y: 0, yc: 0, yd: 0, yb: [], ly: 0, lo: null, lt: -9, f: 0 }));
 // the lending between houses (see 'a short house goes to a fuller door')
 function hhLendShape(H) {
   if (H.dl === undefined) Object.assign(H, { dl: [], ak: [], nt: [], yl: 0, yg: 0, yr: 0, ys: 0, yp: 0, yk: 0, yh: 0, ll: 0, lg: 0, ls: 0, lk: 0, fl: null, fy: -1, pf: 0 });
@@ -1304,11 +1304,91 @@ function hhKeep(w, id, n) {
   b.gp = Math.round(((b.gp || 0) + n) * 100) / 100;
   return n;
 }
-function hhHarvest(w, f, y) {
+function hhHarvest(w, f, y, p) {
   const H = w.hh;
   if (!H) return;
   const keep = Math.round(y * (1 - TITHE) * 100) / 100;
-  if (f.ho != null && w.people.some((p) => p.home === f.ho) && hhKeep(w, f.ho, keep)) { H.t = Math.round((H.t + y - keep) * 100) / 100; H.tt = Math.round((H.tt + y - keep) * 100) / 100; }
+  if (f.ho != null && w.people.some((p) => p.home === f.ho) && hhKeep(w, f.ho, keep)) {
+    H.t = Math.round((H.t + y - keep) * 100) / 100; H.tt = Math.round((H.tt + y - keep) * 100) / 100;
+    if (p && H.sp) hhSheaf(w, H, f.ho, p, y);
+  }
+}
+
+// ---------- the reaper's sheaf ----------
+// The whole village reaps every field, but a grown body from a short house who cuts a fuller house's field carries
+// home the tenth sheaf (SHEAF of the grain it gave) out of the owner's part. If the reaper's house owes the owner,
+// the sheaf goes against the debt instead: the debt is reaped off in the rows. A house in a feud with the owner, or
+// with bad blood between them, cuts for nothing. "Short" is a bin under SHEAF_SHORT days for its mouths and under
+// half the owner's days a mouth.
+// w.hh adds sv grain carried home in sheaves this year, sd grain of debts reaped off this year, sn sheaves paid this
+//   year, sa / sb grain carried / reaped off ever, sk tick of the first sheaf, sp [[house, grain, debt grain]] this year
+const SHEAF = 0.1;         // share of the field's grain the reaper's house is paid
+const SHEAF_SHORT = 180;   // days of grain a mouth under which a house counts as short
+function hhSheafShape(H) {
+  hhBirthShape(H);
+  if (H.sp === undefined) Object.assign(H, { sv: 0, sd: 0, sn: 0, sa: 0, sb: 0, sk: null, sp: [] });
+  return H;
+}
+// does a reaper from p's house earn a sheaf off house `own`'s field: [owner house, reaper house, debt or null]
+function sheafPays(w, own, p) {
+  if (own == null || p.home == null || p.home === own || ageY(w, p) < 14) return null;
+  const by = bldById(w), A = by.get(own), B = by.get(p.home);
+  if (!A || !B || B.progress < 1 || !isHouse(B) || apart(w, p, { home: own }) || badBlood(w, own, p.home)) return null;
+  let ma = 0, mb = 0;
+  for (const o of w.people) { if (o.home === own) ma++; else if (o.home === p.home) mb++; }
+  if (!ma || !mb) return null;
+  const da = (A.gp || 0) / ma, db = (B.gp || 0) / mb;
+  if (db >= SHEAF_SHORT || db * 2 >= da) return null;
+  const D = w.hh.dl ? w.hh.dl.find((o) => o.a === p.home && o.b === own && o.n > 0) : null;
+  return [A, B, D || null];
+}
+function hhSheaf(w, H, own, p, y) {
+  const r = sheafPays(w, own, p);
+  if (!r) return;
+  const [A, B, D] = r, n = Math.round(y * SHEAF * 100) / 100;
+  if (n <= 0) return;
+  let off = 0;
+  if (D) {
+    off = Math.min(n, D.n);
+    D.n = Math.round((D.n - off) * 100) / 100;
+    if (D.n <= 0.5) {
+      D.n = 0; H.yp++;
+      H.dl = H.dl.filter((o) => o !== D);
+      const ah = houseHead(w, B.id), bh = houseHead(w, own);
+      hhNote(w, ah, `reaped off the last of the debt to ${hhName(w, own)}`);
+      hhNote(w, bh, `took the last of ${hhName(w, B.id)}'s debt in sheaves`);
+    }
+  }
+  const go = Math.round((n - off) * 100) / 100;
+  if (go > 0) hhMove(A, B, go);
+  H.sn++;
+  H.sv = Math.round((H.sv + go) * 100) / 100; H.sa = Math.round((H.sa + go) * 100) / 100;
+  H.sd = Math.round((H.sd + off) * 100) / 100; H.sb = Math.round((H.sb + off) * 100) / 100;
+  let e = H.sp.find((o) => o[0] === B.id);
+  if (!e && H.sp.length < 60) H.sp.push((e = [B.id, 0, 0]));
+  if (e) { e[1] = Math.round((e[1] + go) * 100) / 100; e[2] = Math.round((e[2] + off) * 100) / 100; }
+  if (H.sk != null) return;
+  H.sk = w.t;
+  const oh = houseHead(w, own);
+  milestone(w, `${p.name} straightens up at the end of a row of ${oh ? `${oh.name}'s` : 'a fuller house\'s'} grain and ties the last sheaf. ${p.sex === 'f' ? 'Her' : 'His'} own house's bin is nearly bare, and ${oh ? oh.name : 'the owner'} lifts one sheaf in ten off the stook and sets it at ${poss(p)} feet${D ? `, then says it plainly: this one goes against what ${poss(p)} house owes` : ''}. From now on, a hand from a short house who reaps a fuller house's field carries home the tenth sheaf.`);
+}
+// at the New Year: who reaped for the tenth sheaf, and what it came to
+function sheafTold(w, H) {
+  if (!H.sn) return;
+  const es = H.sp.slice().sort((a, b) => (b[1] + b[2]) - (a[1] + a[2]) || a[0] - b[0]);
+  for (const [id, g, d] of es.slice(0, 8)) hhNote(w, houseHead(w, id), `carried home ${Math.round(g)} grain in reapers' sheaves${d >= 1 ? ` and reaped off ${Math.round(d)} of a debt` : ''}`);
+  const top = es.slice(0, 2).map((e) => houseHead(w, e[0])).filter(Boolean).map((h) => `${h.name}'s`);
+  log(w, `The year's reaping is reckoned up: ${plural(es.length, 'short house', 'short houses')}${top.length ? `, ${andJoin(top.join('; '))} most of all,` : ''} carried home ${Math.round(H.sv).toLocaleString()} grain in the tenth sheaf off fuller houses' fields${H.sd >= 1 ? `, and ${Math.round(H.sd).toLocaleString()} grain of debts was reaped off in the rows` : ''}.`, 'info');
+}
+// for the follow card: whose field a reaper is cutting for the tenth sheaf, or null
+export function sheafFor(w, p) {
+  const t = p.task;
+  if (!w.hh || !w.hh.sp || !t || t.k !== 'harvest' || p.asleep) return null;
+  const f = w.fields.find((o) => 'f' + o.id === t.key);
+  const r = f && sheafPays(w, f.ho, p);
+  if (!r) return null;
+  const h = houseHead(w, f.ho);
+  return { nm: h ? h.name : null, debt: !!r[2] };
 }
 const hhHome = (w, p, n) => { if (w.hh && p) hhKeep(w, p.home, n); };
 // what the houses hold between them, and the common store that is left
@@ -1338,7 +1418,8 @@ function hhSummary(w) {
     ...(H.dl ? { debts: H.dl.length, owed: Math.round(H.dl.reduce((n, D) => n + D.n, 0)), lent: H.yl, given: H.yg, turnedAway: H.yr, stolen: H.ys, paid: H.yp, fieldsForDebt: H.yk,
       hoardRot: Math.round(H.yh), lentAll: H.ll, givenAll: H.lg, stolenAll: H.ls, fieldsAll: H.lk } : {}),
     ...(H.oc ? { inherited: H.yi, inheritedAll: H.li, heirFields: H.lf, portions: Math.round(H.yw), ...hhSpread(w) } : {}),
-    ...(H.bq ? { binWait: H.bq.length, binWaitLast: H.lq, fullBirths: H.br, fullBirthsLast: H.lr } : {}) };
+    ...(H.bq ? { binWait: H.bq.length, binWaitLast: H.lq, fullBirths: H.br, fullBirthsLast: H.lr } : {}),
+    ...(H.sp ? { sheaves: Math.round(H.sv), sheafHouses: H.sp.length, reapedOff: Math.round(H.sd), sheavesAll: Math.round(H.sa), reapedOffAll: Math.round(H.sb) } : {}) };
 }
 // grain lost from the heap as a whole (rot, rats): every house's sacks lose their part
 function hhLoss(w, f0) {
@@ -1382,6 +1463,7 @@ function hhDay(w, c) {
     H.t = 0;
     if (H.oc) { H.yi = 0; H.yf = 0; H.yw = 0; }
     if (H.bq) { H.lq = H.bq.length; H.lr = H.br; H.bq = []; H.br = 0; }
+    if (H.sp) { sheafTold(w, H); H.sv = 0; H.sd = 0; H.sn = 0; H.sp = []; }
   }
   if (c.doy === HARVEST_DOY) {
     if (H.bq && (H.bq.length >= 2 || H.br)) hhBirthTold(w, H);
@@ -1773,6 +1855,8 @@ function hhYearRow(H) {
   if (H.yh >= 1) o.hoardRot = Math.round(H.yh);
   if (H.bq && H.bq.length) o.binWait = H.bq.length;
   if (H.br) o.fullBirths = H.br;
+  if (H.sv >= 1) o.sheaves = Math.round(H.sv);
+  if (H.sd >= 1) o.reapedOff = Math.round(H.sd);
   return o;
 }
 // what a house owes and is owed, for the house panel
@@ -15072,7 +15156,7 @@ function harvestDone(w, p, t, pop) {
     const y = Math.round(base * sl / 100 * grubMul(w, f));
     if (f.gb) grubCut(w, p, f, base * sl / 100);
     if (f.mk && w.muck) { const more = Math.min(y, Math.round(base * f.mk / 100)); w.muck.g += more; w.muck.yg += more; }
-    w.food += y; w.stats.yh += y; gl(w, 'h', y); hhHarvest(w, f, y); f.stage = 'harvested'; f.growth = 0; rustCut(w, f, y); ergotCut(w, p, f, y); f.lost = f.mk = f.wk = undefined;
+    w.food += y; w.stats.yh += y; gl(w, 'h', y); hhHarvest(w, f, y, p); f.stage = 'harvested'; f.growth = 0; rustCut(w, f, y); ergotCut(w, p, f, y); f.lost = f.mk = f.wk = undefined;
     if (f.flat) { f.flat = undefined; if (w.laid) { w.laid.n++; w.laid.g += y; w.laid.yg += y; } }
     f.sl = Math.round(sl * (1 - SOIL_TIRE) * 100) / 100; // the crop takes its strength out of the ground
     if (w.muck && !w.muck.tn && sl < SOIL_TIRED) soilSeen(w, p, f, sl);
@@ -17584,6 +17668,9 @@ const MIGRATIONS = {
     const eld = w.people.reduce((a, p) => (!a || p.born < a.born ? p : a), null);
     log(w, `${eld ? eld.name : 'The eldest'} hears it said at the spring, and it is true: now that every house keeps its own bin, a couple counts their own sacks before they hope for another child. A house with deep bins and few mouths fills its cradle; a crowded house with a thin bin waits, however high the common granary is heaped.`, 'info');
   },
+  // v167 -> v168: a reaper from a short house who cuts a fuller house's field carries home the tenth sheaf, or reaps
+  // off a debt (w.hh sv/sd/sn this year, sa/sb ever, sk first sheaf tick, sp this year's houses). Told at the first sheaf.
+  167: (w) => { if (w.hh) hhSheafShape(w.hh); },
   160: (w) => { if (w.dk) { const K = w.dk; if (K.bf === undefined) K.bf = 0; if (K.fr === undefined) K.fr = 0; if (K.fg === undefined) K.fg = 0; if (K.fc === undefined) K.fc = 0; if (K.ft === undefined) K.ft = null; } },
 };
 export function migrate(w) {

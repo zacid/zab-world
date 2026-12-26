@@ -1671,3 +1671,15 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Rich houses with many children grow crowded and split; poor ones shrink. Watch topFields and spread over decades for a landed line.
   - The bin-wait count could show in the hard-years strip (a 'cradles' row), next to 'wealth'.
   - A woman from a poor house marrying into a rich one would have her children sooner: matches could start to weigh the bin (a dowry seed).
+- The reaper's sheaf is done (SIM_VERSION 168; w.hh sv/sd/sn/sa/sb/sk/sp; SHEAF 0.1, SHEAF_SHORT 180, sheafPays/hhSheaf/sheafTold in sim.js,
+  sheafFor exported for the follow card; yearly `sheaves`, `reapedOff`; probe scripts/_sheaf.mjs [years]). A reaper of 14+ from a house whose bin
+  is under 180 days a mouth, and under half the owner's, takes 1/10 of the field's grain out of the owner's part, or takes it off what the house
+  owes the owner. No sheaf across a feud or bad blood. Live probe: ~700-1,400 grain a year to ~17 short houses, 30-80 of debts reaped off;
+  lending stays at 10-25 loans a year. Answers it invites:
+  - Reapers still go to the nearest ripe field. A short house's hands could go first to fuller fields (a bias in the harvest pick), and a
+    house with few hands could hire them, so a rich old couple's crop comes in last when nobody wants their sheaf.
+  - Nearly every house is "short" in the first days of the harvest, because all bins are low before the new grain. Measuring
+    shortness on what the house will reap (its fields still standing) would keep the sheaf for the really poor.
+  - A generous owner (even temper) could give two sheaves in ten, and a hard one could refuse after a quarrel; the sheaf could ease bad
+    blood (rvHeat -1) after a good year of reaping together.
+  - Gleaning: children and the old of a bare house walk the cut fields for the dropped ears (a small extra, the poorest only).
