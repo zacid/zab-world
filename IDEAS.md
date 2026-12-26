@@ -2,12 +2,6 @@
 
 ## Owner requests (do these next, one per visit)
 
-- Rich and poor houses, part 2, what a short house does: when a house runs low it can borrow grain from a richer
-  house (a debt to repay after harvest), work in a richer house's fields for a share, ask the eldest for grain from
-  the common store, or, if desperate and bad-tempered, steal. A rich house lends, gives or refuses depending on its
-  temper, kinship and rivalries (w.amb). Unpaid debts can cost a field, start or deepen a feud, or push a family to
-  leave for the far isle. Rich houses that give freely gain standing (which counts when choosing the eldest);
-  hoarders lose it and their grain rots. Put debts and gifts in the diary.
 - Rich and poor houses, part 3, wealth that shows and lasts: richer houses get bigger stacks and bins by the door,
   more animals and better roofs; poor houses look worn. Children inherit their house's fields and debts, big
   holdings split between heirs, and marriages join or divide fortunes, so wealth can rise and fall over
@@ -1657,3 +1651,9 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
     rebalance), so a house built in spring lives on the dole until then.
 - rationPlan now counts late grain still standing after the harvest instead of skipping rationing while any field
   grows. On seed 20261114 the old rule let a run of dry years end in a famine (221 -> 10 at Y81).
+- Lending between houses is done (SIM_VERSION 165; w.hh.dl debts, ak, nt diary notes; p.dd.gv / p.dd.rf in standing;
+  yearly lent/given/turnedAway/stolen/fieldsForDebt/hoardRot). Left from the owner request: working in a richer house's
+  fields for a share of the sheaves (a hand from a crowded house reaps for a full one), and a family deep in debt and
+  turned away leaving for the far isle. On Hais the same 5-6 crowded houses (6 mouths, 7 fields) borrow every winter
+  and repay every summer; the real fix is shareFields weighting mouths as well as hands. Fields taken for debt can be
+  handed back at the New Year by shareFields (HH_OVER), which part 3 (inheritance) should reconsider.

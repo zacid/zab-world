@@ -3327,9 +3327,13 @@ function frame() {
       const nf = w.hh ? w.fields.reduce((n, f) => n + (f.ho === b.id ? 1 : 0), 0) : 0, gd = in_.length ? Math.floor((b.gp || 0) / in_.length) : 0;
       const bin = w.hh && in_.length ? `<br>${nf ? `${nf} ${nf === 1 ? 'field' : 'fields'}` : 'no fields of its own yet'} · ${gd < 1 ? '<span class="bad">the bin is bare: the little ones eat at the common granary, the grown take the eldest\'s scoop</span>'
         : gd < 30 ? `<span class="bad">${gd} ${gd === 1 ? 'day' : 'days'} of grain left in the bin</span>` : `${gd.toLocaleString()} days of grain in the bin`}` : '';
+      // what it owes and is owed between the houses
+      const dt = w.hh && in_.length ? S.hhDebts(w, b.id) : null;
+      const debt = dt && (dt.owes.length || dt.owed.length) ? `<br>${dt.owes.length ? `<span class="bad">owes ${dt.owes.map((o) => `${o.n.toLocaleString()} to ${esc(o.to)}`).join(', ')}</span>` : ''}` +
+        `${dt.owes.length && dt.owed.length ? ' · ' : ''}${dt.owed.length ? `<span class="m">is owed ${dt.owed.map((o) => `${o.n.toLocaleString()} by ${esc(o.by)}`).join(', ')}</span>` : ''}` : '';
       const thatcher = w.people.find((p) => p.task && p.task.k === 'thatch' && p.task.key === 'rt' + b.id && p.x === p.px && p.y === p.py);
       const roof = b.dmg ? '' : thatcher ? ` · <span class="fest">${esc(thatcher.name)} ${b.tp ? 'pegging new thatch on' : 'stripping the old thatch off'} the roof</span>` : b.th != null ? ` · ${S.thatchFresh(w, b) ? 'new thatch' : 'thatched'} in year ${b.th}` : '';
-      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : 'nobody lives here now'}${b.dmg ? ` · <span class="bad">${b.dmg >= 2 && !b.burnt ? `roof torn off by a ${WIND_FROM[b.dmg - 2]} gale` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? 'the roof is burning' : b.burnt === 2 ? 'thatch dragged off with the fire hook; the rafters stand' : b.burnt ? 'roof burnt' : 'roof down'}</span>` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? ' · <span class="bad">the thatch is alight</span>' : S.hfOn(w) && w.hf.cur.wt.some((e) => e[0] === b.id) ? ' · <span class="fest">the thatch is soaked against the sparks</span>' : ''}${roof}${bin}` +
+      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : 'nobody lives here now'}${b.dmg ? ` · <span class="bad">${b.dmg >= 2 && !b.burnt ? `roof torn off by a ${WIND_FROM[b.dmg - 2]} gale` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? 'the roof is burning' : b.burnt === 2 ? 'thatch dragged off with the fire hook; the rafters stand' : b.burnt ? 'roof burnt' : 'roof down'}</span>` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? ' · <span class="bad">the thatch is alight</span>' : S.hfOn(w) && w.hf.cur.wt.some((e) => e[0] === b.id) ? ' · <span class="fest">the thatch is soaked against the sparks</span>' : ''}${roof}${bin}${debt}` +
         (has.length && in_.length ? `<br><span class="m">${has.join(' · ')}</span>` : '') +
         (ht ? `<br><span class="m">${cr ? `${esc(cr.nm)} is the ${ht.T.who}, ${cr.word}${cr.ap ? ` · ${esc(cr.ap)} learning beside them` : ''} · ` : ''}${ht.n >= 2 ? `${ht.n} ${ht.T.who}s in the family line${ht.now ? '' : ', who worked from here once'}` : ht.now ? `the trade came to this house with ${cr ? esc(cr.nm) : 'the last master'}` : ''}</span>` : '');
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
@@ -4239,7 +4243,9 @@ function updatePanels() {
       const days = Math.floor(s.food / s.pop), left = S.harvestIn(c.doy), waiting = w.people.filter((p) => S.birthWait(w, p)).length;
       const lean = left > 0 && left <= S.HARVEST_DOY && days < left + 30; // the hungry gap before the grain comes in
       const rot = s.damp && (s.rotYear || s.rotLast) ? ` · ${s.jarsSealed ? `${s.jarsSealed.toLocaleString()} dry in jars · ` : ''}${s.parch && s.parch.g >= 100 ? `${s.parch.g.toLocaleString()} parched at the kiln · ` : ''}${s.rotYear.toLocaleString()} spoilt this year${s.rotLast ? ` (${s.rotLast.toLocaleString()} last)` : ''}` : '';
-      const hg = s.houseGrain, own = hg ? ` · ${hg.common.toLocaleString()} in the common granary, the rest in ${hg.houses} houses' bins` : '';
+      const hg = s.houseGrain, own = hg ? ` · ${hg.common.toLocaleString()} in the common granary, the rest in ${hg.houses} houses' bins` +
+        (hg.debts ? ` · ${hg.debts} ${hg.debts === 1 ? 'debt' : 'debts'} between houses, ${hg.owed.toLocaleString()} owed` : '') +
+        (hg.lent || hg.given ? ` · this year ${[hg.lent ? `${hg.lent} lent` : '', hg.given ? `${hg.given} given` : '', hg.paid ? `${hg.paid} paid back` : '', hg.stolen ? `${hg.stolen} stolen` : ''].filter(Boolean).join(', ')}` : '') : '';
       return ` <span class="m">· ${days} days a head${left === 0 ? ' · harvest coming in' : left <= S.HARVEST_DOY ? ` · harvest in ~${left} days` : ''}${own}${rot}</span>` +
         (hg && hg.bare ? ` <span class="bad">${hg.bare === 1 ? 'a house has' : `${hg.bare} houses have`} scraped the bin bare: ${hg.kids ? `${hg.kids} little ${hg.kids === 1 ? 'one eats' : 'ones eat'} at the common granary, ` : ''}the grown on the eldest's scoop</span>` : '') +
         (s.dampNow ? ' <span class="bad">damp: the loose grain sweats</span>' : '') +
@@ -4807,7 +4813,20 @@ function drawSky() {
 // Diaries: what each islander has been doing since this page was opened, one line per change of task.
 const diaries = new Map(); // id -> [{ t, text }]
 const DIARY_MAX = 10;
+let ledgerSeen = -1; // tick of the last grain-between-houses note copied into the diaries
 function noteDiaries() {
+  const L = w.hh && w.hh.nt; // lent, given, paid back, turned away: one line in the diary of each side
+  if (L && L.length) {
+    if (ledgerSeen < 0) ledgerSeen = L[L.length - 1][1];
+    for (const [id, t, text] of L) {
+      if (t <= ledgerSeen) continue;
+      const d = diaries.get(id) || [];
+      d.push({ t, text });
+      if (d.length > DIARY_MAX) d.shift();
+      diaries.set(id, d);
+    }
+    ledgerSeen = Math.max(ledgerSeen, L[L.length - 1][1]);
+  }
   for (const p of w.people) {
     const d = diaries.get(p.id) || [], text = doing(p);
     if (!d.length || d[d.length - 1].text !== text) {
