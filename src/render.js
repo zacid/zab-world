@@ -3109,10 +3109,11 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest) {
       const g = guest.g;
-      const what = g.isl ? 'leaving for the far isle' : g.k === 'boat' ? 'at the paddle' : g.k === 'fest' ? 'dancing at the midsummer fire'
+      const what = g.isl ? 'leaving for the far isle' : g.hm === 1 && g.k !== 'boat' ? `home from the far isle to see ${esc(g.kn)}` : g.k === 'boat' ? 'at the paddle' : g.k === 'fest' ? 'dancing at the midsummer fire'
         : g.k === 'sleep' ? 'asleep by the embers' : g.k === 'wait' ? 'waiting by the hearth for the fire' : 'walking';
       tip.innerHTML = guest.boat ? `<b>Dugout</b><br><span class="m">from the far isle · ${guest.n ? `${guest.n} aboard` : 'pulled up on the beach'}</span>`
-        : `<b>${esc(g.nm)}</b><br>${g.a} yrs · ${what}${g.isl ? '' : '<br><span class="m">guest from the far isle</span>'}`;
+        : `<b>${esc(g.nm)}</b><br>${g.a} yrs · ${what}${g.isl ? '' : g.hm === 1 ? `<br><span class="m">born on ${esc(w.name)}, wed on the far isle</span>`
+          : g.hm === 2 ? `<br><span class="m">came over with ${esc(g.kn)}</span>` : '<br><span class="m">guest from the far isle</span>'}`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (goat) {
       const g = goat.g, still = g.x === g.px && g.y === g.py;
@@ -3504,7 +3505,7 @@ function drawIsle(frac, now, fest) {
   const aboard = B.gs.filter((g) => g.k === 'boat');
   aboard.forEach((g, i) => { // heads and shoulders in a row, paddles dipping
     const gx = X + 1 + i * 2;
-    px(sc, gx, Y - 2, '#f1c9a5'); px(sc, gx, Y - 1, g.isl ? '#d9d9d9' : GUEST);
+    px(sc, gx, Y - 2, '#f1c9a5'); px(sc, gx, Y - 1, g.isl || g.hm === 1 ? '#d9d9d9' : GUEST);
     if (g.s) px(sc, gx + 1, Y - 1, SACK); // a gift sack in the bottom of the boat
     if (going && (Math.floor(now / 300) + i) % 2) px(sc, gx + 1, Y + 1 + ((i & 1) ? -2 : 2), '#b49a6a', 1, 2);
   });
@@ -3530,9 +3531,9 @@ function drawIsle(frac, now, fest) {
     }
     const GX = sub(x * TILE) - 1, GY = sub(y * TILE) - 3 - hop;
     const step = moving || hop ? Math.floor(now / 180 + h) % 2 : 0;
-    px(sc, GX + 1, GY, '#f1c9a5'); px(sc, GX, GY + 1, GUEST, 3, 2); px(sc, GX + 1, GY + 1, '#4f7fa0', 1, 1); // a shell bead on the breast
+    px(sc, GX + 1, GY, '#f1c9a5'); px(sc, GX, GY + 1, g.hm === 1 ? '#d9d9d9' : GUEST, 3, 2); px(sc, GX + 1, GY + 1, '#4f7fa0', 1, 1); // a shell bead on the breast
     px(sc, GX + step * 2, GY + 3, '#3a3a3a', 1, 1); px(sc, GX + 2 - step * 2, GY + 3, '#3a3a3a', 1, 1);
-    px(sc, GX + 1, GY - 1, '#e9dcc0'); // and a white feather in the hair
+    if (g.hm !== 1) px(sc, GX + 1, GY - 1, '#e9dcc0'); // and a white feather in the hair (not on one born here, home to visit)
     if (g.s && !(fest && g.k === 'fest')) { px(sc, GX - 1, GY, SACK, 2, 3); px(sc, GX - 1, GY, '#d6c08a'); } // carrying the gift home
     out.push({ g, x, y });
   }

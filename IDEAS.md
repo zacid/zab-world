@@ -1683,3 +1683,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A generous owner (even temper) could give two sheaves in ten, and a hard one could refuse after a quarrel; the sheaf could ease bad
     blood (rvHeat -1) after a good year of reaping together.
   - Gleaning: children and the old of a bare house walk the cut fields for the dropped ears (a small extra, the poorest only).
+- Word from over the water is done (SIM_VERSION 169; w.isle.aw [{id, nm, x, b, y left, m, f, pt spouse, ks [[name, born year, sex]], wd widowed,
+  dd died year, hy heard, vy/v visits}], awn/awv/awh; AW_* and awayWord/awayVisit/awayHome in sim.js; guests g.hm 1 the away-one, 2 their family,
+  g.kn; probe scripts/_away.mjs [years] [seed|live] [widow]). Only midsummer boats bring word; jetty traders do not. Answers it invites:
+  - The jetty boats could bring word too (they come far more often than the midsummer dugout), or a token sent back with them.
+  - Visitors could bring a far-isle custom, or a grandchild who stays for a summer; a grown child born over there could come to Hais to marry.
+  - Kin on both shores could lower the raid odds or ease a shut sea (foMood) more than one visit does.
+  - In a live-world probe no midsummer boat landed in Y42-55; check why (fuel for the fire, the far isle shut after a raid, or ISLE_COME).

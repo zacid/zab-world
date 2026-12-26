@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 168;
+export const SIM_VERSION = 169;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -573,6 +573,14 @@ const ISLE_LEAVE = 0.25;     // chance a single islander with nobody to marry sa
 const ISLE_CROWD = 30;       // people on the island before anyone would think of leaving
 const ISLE_TRADE = 300;      // grain the guests take home, if the stores can spare it
 const ISLE_FEVER = 0.08;     // chance the guests leave a fever behind
+// those who sailed away: the midsummer guests bring word of them, and now and then they come over to see their own
+const AW_KEEP = 10;          // away-ones remembered (the oldest dead are forgotten first)
+const AW_WORD = 0.7;         // chance a midsummer boat brings word of one of them, if they have kin on the island
+const AW_WED = 0.5;          // chance the word is a wedding, while they are single and sailed at 38 or under
+const AW_CHILD = 0.4;        // chance it is a child, while they are wed and under 43
+const AW_WIDOW = 0.06;       // chance it is the loss of the one they wed (30+)
+const AW_VISIT = 0.4;        // chance one who is wed comes over in the boat, 3+ years after leaving and 3+ after the last visit
+const AW_HOME = 0.5;         // chance one who has been widowed comes home for good with the little ones
 // raiders: in a thin year on the far isle the dugout comes back by night after the harvest, for the granaries
 const RAID_LEAN = 0.25;      // chance each year, once they have seen the island, that the far isle goes hungry (less with kin on both shores)
 const RAID_NIGHT = 0.05;     // chance per dark-moon (or fog) autumn or early-winter night of a thin year that they come
@@ -6012,7 +6020,7 @@ function boatComes(w, c) {
   if (rnd(w) >= come) return;
   const L = landing(w);
   if (!L) return;
-  w.isle ||= { n: 0, wed: 0, gone: 0, hides: 0, grain: 0, boat: null };
+  w.isle ||= { n: 0, wed: 0, gone: 0, hides: 0, grain: 0, boat: null, aw: [], awn: 0, awv: 0, awh: 0 };
   const gs = [], n = 2 + ri(w, 3) + (F && F.p >= 80 ? 1 : 0) + (peace ? 1 : 0);
   for (let i = 0; i < n; i++) {
     gs.push({ nm: makeName(w), sex: rnd(w) < 0.5 ? 'f' : 'm', a: 18 + ri(w, 20), x: L.sx + 0.5, y: L.sy + 0.5, px: L.sx + 0.5, py: L.sy + 0.5, k: 'boat' });
@@ -6031,7 +6039,7 @@ function isleWed(w) {
   const B = w.isle.boat;
   if (B.st !== 'ashore' || B.wed) return;
   for (const g of B.gs) {
-    if (g.k !== 'fest') continue;
+    if (g.k !== 'fest' || g.hm) continue; // one who came home to visit, and their family, are spoken for
     const p = w.people.find((o) => !o.dead && o.sex !== g.sex && o.partner == null && ageY(w, o) >= 17 && ageY(w, o) <= 45 &&
       Math.abs(ageY(w, o) - g.a) < 14 && alone(w, o) && !inLove(w, o));
     const F = w.isle.fo, wed = ISLE_WED * (F && (F.q === 3 || F.m >= 3) ? 1.3 : F && F.m < 0 ? 0.6 : 1); // a good year over there means a dowry
@@ -6099,6 +6107,7 @@ function boatLands(w, B) {
   const I = w.isle;
   I.n++;
   if (w.quarrel && w.quarrel.el) loveBack(w, B);
+  if (I.aw && I.aw.length) awayWord(w, B);
   B.gs.forEach((g, k) => { // up the beach to wait by the hearth until the fire is lit
     g.x = B.bx + 0.5; g.y = B.by + 0.5;
     g.tx = w.fire.x + 0.5 + (k % 3) - 1; g.ty = w.fire.y + 2.5 + (k >> 1) * 0.5;
@@ -6128,6 +6137,7 @@ function boatLeaves(w, B) {
       if (wisher) wishEnd(w, p, clock(w.t), 1, null);
       rollCall(w, { id: p.id, n: p.name, x: p.sex, b: p.born, d: w.t, why: 'sailed away to the far isle', m: p.mother, f: p.father, pt: null, by: byname(p) });
       release(w, p); p.dead = true; I.gone++; unname(w, p); foPeople(w, 1);
+      awayKeep(w, { id: p.id, nm: p.name, x: p.sex, b: p.born, y: clock(w.t).year, m: p.mother, f: p.father });
       B.gs.push({ nm: p.name, sex: p.sex, a: Math.floor(ageY(w, p)), x: B.x, y: B.y, px: p.x, py: p.y, k: 'boat', isl: 1 });
       const why = wisher ? `${p.name} has wanted to see the far isle since year ${wy}, and has a bundle tied up before the guests are awake.` : `Nobody on ${w.name} was left for ${p.sex === 'f' ? 'her' : 'him'} to marry.`;
       if (I.gone === 1) milestone(w, `At first light the guests push off for the far isle, and ${p.name} goes with them. ${why} The first islander to leave ${w.name} waves from the boat until it is gone into the haze.`);
@@ -6143,6 +6153,100 @@ function boatLeaves(w, B) {
       if (w.fever.n === 1) feverBegins(w, p, `The boat from the far isle is hardly out of sight when ${p.name} begins to shiver.`);
     }
   }
+}
+// ---------- word from over the water ----------
+// Islanders who sail away with the guests are not forgotten (w.isle.aw). At a midsummer landing the guests
+// may bring word of one who has kin left on the island: a wedding, a child, a loss, a death, or only that they
+// are well. One who is wed may come over in the boat for the dance with their family, and go home with it;
+// one left widowed may come home for good, with the little ones.
+function awayKeep(w, o) {
+  const I = w.isle;
+  if (!I.aw) { I.aw = []; I.awn = 0; I.awv = 0; I.awh = 0; }
+  I.aw.push({ id: o.id, nm: o.nm, x: o.x, b: o.b, y: o.y, m: o.m, f: o.f, pt: null, ks: [], wd: 0, dd: 0, hy: o.y, vy: 0, v: 0 });
+  while (I.aw.length > AW_KEEP) { const k = I.aw.findIndex((a) => a.dd); I.aw.splice(k < 0 ? 0 : k, 1); }
+}
+function awayKin(w, a) {
+  const mo = a.m != null ? aliveId(w, a.m) : null;
+  if (mo) return [mo, 'mother'];
+  const fa = a.f != null ? aliveId(w, a.f) : null;
+  if (fa) return [fa, 'father'];
+  for (const o of w.people) if (!o.dead && ((a.m != null && o.mother === a.m) || (a.f != null && o.father === a.f))) return [o, o.sex === 'f' ? 'sister' : 'brother'];
+  return null;
+}
+export const awayOf = (w) => (w.isle && w.isle.aw ? w.isle.aw : []);
+function awayWord(w, B) {
+  const I = w.isle, y = clock(w.t).year;
+  let a = null, kin = null;
+  for (const o of I.aw) {
+    if (o.dd || o.hy === y) continue;
+    const k = awayKin(w, o);
+    if (k && (!a || o.hy < a.hy)) { a = o; kin = k; }
+  }
+  if (!a || rnd(w) >= AW_WORD) return;
+  const quiet = y - a.hy >= 4; // nothing heard of them for years
+  a.hy = y; I.awn++;
+  const age = Math.floor((w.t - a.b) / TICKS_PER_YEAR), f = a.x === 'f', he = f ? 'she' : 'he', his = f ? 'her' : 'his';
+  const [K, rel] = kin, spw = f ? 'husband' : 'wife', live = a.ks.filter((k) => y - k[1] < 14);
+  if (a.wd && age <= 55 && rnd(w) < AW_HOME) return awayHome(w, B, a, K, rel, live, y);
+  if (a.pt && !a.wd && y - a.y >= 3 && y - a.vy >= 3 && rnd(w) < AW_VISIT) return awayVisit(w, B, a, K, rel, age, y);
+  const die = age >= 60 ? 0.3 : age >= 50 ? 0.1 : 0.01;
+  if (rnd(w) < die) {
+    a.dd = y;
+    const r = (w.roll || []).find((o) => o.id === a.id);
+    if (r) r.why = `sailed away to the far isle, and died there in year ${y}`;
+    return log(w, `The guests bring word that ${a.nm}, who sailed away in year ${a.y}, has died on the far isle, aged ${age}${a.ks.length ? `, and leaves ${plural(a.ks.length, 'child', 'children')} over there` : ''}. That evening ${K.name}, ${his} ${rel}, walks down to the rocks below the hearth where ${a.nm} used to sit looking out, and stays there until dark.`, 'bad');
+  }
+  if (!a.pt) {
+    const went = age - (y - a.y); // their age when they sailed
+    if (went <= 38 && rnd(w) < AW_WED) {
+      a.pt = makeName(w);
+      // the years nobody heard of: a child every four or so, while young enough
+      const wy = a.y + 1, last = Math.min(y - 1, a.y + Math.max(0, 42 - went));
+      for (let by = wy + 1 + ri(w, 2); by <= last && a.ks.length < 3; by += 3 + ri(w, 3)) a.ks.push([makeName(w), by, rnd(w) < 0.5 ? 'f' : 'm']);
+      const n = a.ks.length;
+      return log(w, `The guests from the far isle bring word of ${a.nm}, who sailed away in year ${a.y}: ${he} is wed over there${y - a.y > 3 ? ', and has been for years,' : ' now,'} to ${a.pt}${n ? `, and they have ${n === 1 ? `a child, ${a.ks[0][0]}` : `${plural(n, 'child', 'children')}`}` : ''}. ${K.name}, ${his} ${rel}, laughs out loud at the fire and has to sit down.`, 'love');
+    }
+  } else if (!a.wd && age >= 30 && rnd(w) < AW_WIDOW) {
+    a.wd = 1;
+    const how = rnd(w) < 0.5 ? 'at sea in the spring gales' : 'to a fever in the winter';
+    return log(w, `The guests bring hard news of ${a.nm}: ${a.pt}, ${his} ${spw}, was lost ${how}. ${a.nm} is alone over there${live.length ? ` with ${plural(live.length, 'little one', 'little ones')}` : ''}. ${K.name}, ${his} ${rel}, asks them to tell ${a.nm} there is a place by the fire on ${w.name}.`, 'bad');
+  } else if (!a.wd && age <= 42 && rnd(w) < AW_CHILD) {
+    const nm = makeName(w);
+    a.ks.push([nm, y, rnd(w) < 0.5 ? 'f' : 'm']);
+    const n = a.ks.length;
+    return log(w, `Word comes over with the guests: ${a.nm} and ${a.pt} have ${n === 1 ? 'a first child' : n <= 5 ? `a ${['', '', 'second', 'third', 'fourth', 'fifth'][n]} child` : 'another child'} on the far isle, ${nm}. ${K.name}, ${his} ${rel}, goes round the whole fire telling everyone.`, 'love');
+  }
+  if (quiet) log(w, `The guests bring word of ${a.nm}, who sailed away in year ${a.y}: ${he} is well over there, and asked after ${K.name} by name.`, 'info');
+}
+function awayVisit(w, B, a, K, rel, age, y) {
+  const I = w.isle, f = a.x === 'f', his = f ? 'her' : 'his';
+  a.vy = y; a.v++; I.awv++;
+  const at = { x: B.x, y: B.y, px: B.x, py: B.y, k: 'boat' };
+  B.gs.push({ nm: a.nm, sex: a.x, a: age, ...at, hm: 1, kn: K.name });
+  B.gs.push({ nm: a.pt, sex: f ? 'm' : 'f', a: Math.max(18, age + (f ? 2 : -2)), ...at, hm: 2, kn: a.nm });
+  const kids = a.ks.filter((k) => y - k[1] >= 1 && y - k[1] < 14).slice(-2);
+  for (const k of kids) B.gs.push({ nm: k[0], sex: k[2], a: y - k[1], ...at, hm: 2, kn: a.nm });
+  foMood(w, 1);
+  const with_ = `${a.pt}${kids.length ? ` and ${kids.length === 1 ? `little ${kids[0][0]}` : `the children, ${kids[0][0]} and ${kids[1][0]}`}` : ''}`;
+  const text = `${a.nm} is in the dugout from the far isle, ${y - a.y} years after ${f ? 'she' : 'he'} sailed away, with ${with_}. ${K.name}, ${his} ${rel}, sees ${f ? 'her' : 'him'} from the top of the beach and runs down the sand to meet them.`;
+  if (I.awv === 1) milestone(w, `${text} ${a.nm} sleeps by the fire with the guests and goes home with them at first light. Those who leave ${w.name} can come back to see their own.`);
+  else log(w, text, 'love');
+}
+function awayHome(w, B, a, K, rel, live, y) {
+  const I = w.isle, f = a.x === 'f';
+  const p = addPerson(w, a.x, 0, a.m, a.f, null);
+  p.name = a.nm; p.born = a.b; p.fi = y;
+  p.x = p.px = B.bx + 0.5; p.y = p.py = B.by + 0.5;
+  const kids = [];
+  for (const k of live) {
+    const c = addPerson(w, k[2], Math.max(0, y - k[1]), f ? p.id : null, f ? null : p.id, null);
+    c.name = k[0]; c.x = c.px = B.bx + 0.5; c.y = c.py = B.by + 0.5; c.fi = y;
+    kids.push(c.name);
+  }
+  I.aw.splice(I.aw.indexOf(a), 1); I.awh++;
+  if (w.roll) w.roll = w.roll.filter((o) => o.id !== a.id);
+  foPeople(w, -1 - kids.length);
+  log(w, `${a.nm} has come home. ${y - a.y} years after sailing away, and a widow${f ? '' : 'er'} since ${a.pt} was lost, ${f ? 'she' : 'he'} steps out of the guests' dugout${kids.length ? ` with ${kids.length === 1 ? kids[0] : andJoin(kids.join('; '))} by the hand` : ''}, and does not get back in it. ${K.name}, ${f ? 'her' : 'his'} ${rel}, makes room by the fire.`, 'love');
 }
 function isleHour(w, c) {
   const B = w.isle.boat, h = c.hour;
@@ -17671,6 +17775,12 @@ const MIGRATIONS = {
   // v167 -> v168: a reaper from a short house who cuts a fuller house's field carries home the tenth sheaf, or reaps
   // off a debt (w.hh sv/sd/sn this year, sa/sb ever, sk first sheaf tick, sp this year's houses). Told at the first sheaf.
   167: (w) => { if (w.hh) hhSheafShape(w.hh); },
+  168: (w) => { // those who sailed away are remembered, from the roll
+    if (!w.isle) return;
+    const I = w.isle;
+    I.aw = []; I.awn = 0; I.awv = 0; I.awh = 0;
+    for (const r of w.roll || []) if (r.why === 'sailed away to the far isle') awayKeep(w, { id: r.id, nm: r.n, x: r.x, b: r.b, y: clock(r.d).year, m: r.m, f: r.f });
+  },
   160: (w) => { if (w.dk) { const K = w.dk; if (K.bf === undefined) K.bf = 0; if (K.fr === undefined) K.fr = 0; if (K.fg === undefined) K.fg = 0; if (K.fc === undefined) K.fc = 0; if (K.ft === undefined) K.ft = null; } },
 };
 export function migrate(w) {
@@ -17777,6 +17887,9 @@ export function summary(w) {
     isleVisits: w.isle ? w.isle.n : 0, isleWed: w.isle ? w.isle.wed : 0, wordWed: w.land ? w.land.wd || 0 : 0,
     wordFor: (() => { const id = wordFor(w), p = id != null && w.people.find((o) => o.id === id); return p ? p.name : null; })(), isleGone: w.isle ? w.isle.gone : 0,
     guests: w.isle && w.isle.boat ? w.isle.boat.gs.filter((g) => !g.isl).length : 0,
+    away: w.isle && w.isle.aw ? { n: w.isle.aw.filter((a) => !a.dd).length, wed: w.isle.aw.filter((a) => a.pt && !a.dd).length, kids: w.isle.aw.reduce((s, a) => s + a.ks.length, 0),
+      dead: w.isle.aw.filter((a) => a.dd).length, words: w.isle.awn, visits: w.isle.awv, home: w.isle.awh,
+      here: w.isle.boat ? w.isle.boat.gs.filter((g) => g.hm === 1).map((g) => g.nm) : [] } : null,
     dogs: w.dogs ? w.dogs.d.length : 0, dogsCame: !!w.dogs, dogsTurned: w.dogs ? w.dogs.k : 0, dogsFound: w.dogs ? w.dogs.f : 0, dogsRats: w.dogs ? w.dogs.r : 0,
     tales: (w.tale && w.tale.n) || 0, teller: (taleNow(w, c) && (aliveId(w, w.tale.id) || {}).name) || null,
     raids: w.raid ? w.raid.n : 0, raidGrain: w.raid ? w.raid.g : 0, raidsDriven: w.raid ? w.raid.d : 0, raidLean: !!(w.raid && w.raid.lean === c.year),
