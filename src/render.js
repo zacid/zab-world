@@ -126,6 +126,8 @@ function doing(p) {
   const text = doingNow(p), t = p.task, k = t && S.JOB_OF[t.k];
   const sf = t && t.k === 'harvest' ? S.sheafFor(w, p) : null;
   if (sf) return `${text}${sf.nm ? ` ${esc(sf.nm)}'s field` : ''}, for the tenth sheaf${sf.debt ? ' against the debt' : ''}`;
+  const fo = t && !t.eve && !p.sick ? S.fieldOf(w, p) : null; // own ground first, then the neighbours'
+  if (fo) return text + (fo.own ? ' on their own ground' : ` on ${esc(fo.nm)}'s ground, lending a hand`);
   if (!k || !p.tr || p.asleep || p.sick || t.eve) return text;
   const tr = S.tradeOf(w, p), a = S.ageY(w, p);
   if (!tr || tr.craft || tr.k === k || a < 14 || a >= 65) return text;
@@ -4425,6 +4427,7 @@ function updatePanels() {
         (hg.sheaves || hg.reapedOff ? ` · ${(hg.sheaves || 0).toLocaleString()} grain in reapers' sheaves to ${hg.sheafHouses} short ${hg.sheafHouses === 1 ? 'house' : 'houses'}${hg.reapedOff ? `, ${hg.reapedOff.toLocaleString()} of debts reaped off` : ''}` : '') +
         (hg.gleaned ? ` · ${hg.gleaned.toLocaleString()} gleaned from the stubble by ${hg.gleaners} of the young and old` : '') +
         (hg.fieldSwaps ? ` · ${hg.fieldSwaps} ${hg.fieldSwaps === 1 ? 'pair' : 'pairs'} of fields swapped between houses this autumn` : '') +
+        (hg.ownCut || hg.helpCut ? ` · ${hg.ownCut} fields reaped by their own house, ${hg.helpCut} by neighbours, ${hg.cleanHouses} ${hg.cleanHouses === 1 ? 'house has' : 'houses have'} all their grain in` : '') +
         (hg.balkGrain ? ` · ${hg.balkGrain.toLocaleString()} more off the balks ploughed in` : '') : '';
       const gleaning = w.people.filter((p) => p.task && p.task.k === 'glean' && !p.asleep).length;
       const sheafing = hg && hg.sheaves != null ? w.people.filter((p) => S.sheafFor(w, p)).length : 0;
@@ -4709,7 +4712,7 @@ const HARD = [
 // Births and grain count for most; the rest are the island's small riches (sea, hunt, larder, play).
 const GOOD = [
   ['births', (h) => (h.births || 0) + (h.came || 0), (h) => [h.births && pl(h.births, 'child born', 'children born'), h.came && `${pl(h.came, 'newcomer', 'newcomers')} from the far isle`]],
-  ['harvest', (h) => h.harvest || 0, (h) => [h.harvest && `${h.harvest.toLocaleString()} grain harvested`, h.muckGrain && `${h.muckGrain} of it from the muck`, h.gleaned && `${h.gleaned.toLocaleString()} gleaned from the stubble for the poorest houses`, h.balkGrain && `${h.balkGrain.toLocaleString()} off the balks ploughed in`, h.weed && pl(h.weed, 'basket of storm weed carried up', 'baskets of storm weed carried up'), h.smudged && pl(h.smudged, 'field saved from frost', 'fields saved from frost')]],
+  ['harvest', (h) => h.harvest || 0, (h) => [h.harvest && `${h.harvest.toLocaleString()} grain harvested`, h.muckGrain && `${h.muckGrain} of it from the muck`, h.gleaned && `${h.gleaned.toLocaleString()} gleaned from the stubble for the poorest houses`, h.ownCut && `${h.ownCut} fields reaped by their own house, ${h.helpCut} by neighbours`, h.balkGrain && `${h.balkGrain.toLocaleString()} off the balks ploughed in`, h.weed && pl(h.weed, 'basket of storm weed carried up', 'baskets of storm weed carried up'), h.smudged && pl(h.smudged, 'field saved from frost', 'fields saved from frost')]],
   ['sea', (h) => (h.deep || 0) + Math.round((h.cockles || 0) / 4), (h) => [h.deep && pl(h.deep, 'fish from the dugout', 'fish from the dugout'), h.cockles && pl(h.cockles, 'cockle', 'cockles')]],
   ['hunt', (h) => h.hunted || 0, (h) => [h.hunted && pl(h.hunted, 'beast brought home', 'beasts brought home')]],
   ['larder', (h) => (h.cheese || 0) + Math.round((h.honey || 0) / 4) + Math.round((h.copse || 0) / 10), (h) => [h.cheese && pl(h.cheese, 'round of cheese', 'rounds of cheese'), h.honey && `${h.honey} honey`, h.copse && `${h.copse} timber from the coppice`]],

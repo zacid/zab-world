@@ -1722,3 +1722,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Ditches, hedges and muck belong to nobody; a house with its ground in one piece could tend its own.
   - A stubborn head who will not swap the one field in the middle of a neighbour's piece: bad blood, or a price in grain.
   - Late game timber still falls to 0 around Y97-100 on seeds 20261114 and 4242.
+- Own ground first is done (SIM_VERSION 174; w.hh og/on began, cr [[house, fields cut, by own hands]], cl [[house, day]] grain all in, ht year told;
+  OWN_* and fieldFor/ownDay/ownCut in sim.js, fieldOf exported for the follow card; yearly `ownCut`, `helpCut`; probe scripts/_own.mjs [years] [off]).
+  It covers sowing too. Starts on the first morning with ripe grain once 8 houses are lived in. Live probe: 48% of the fields are cut by their
+  owners in the first year, 58-64% after; the tenth sheaf falls from ~1,000 grain a year to ~250-600. Answers it invites:
+  - A race to be done first: the first house in could hang a sheaf over its door until the harvest home (visible on the map).
+  - Neighbours remember who came to help: hands lent in a late field could cool bad blood (rvHeat -1) or count in the choice of the eldest.
+  - A late house could call for hands before a storm the sky reader has seen; the evening reaping (prepTask) still takes the nearest field.
+  - Fields resown after a late frost make the "last house" of the year very late (30-50 days behind). Tell those apart from slow reapers.
+  - Seed 20261114 has 70 couples waiting for a house at Y100, with timber at 0 and the island full: bigger houses or fewer posts would answer it.

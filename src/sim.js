@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 173;
+export const SIM_VERSION = 174;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -1322,6 +1322,11 @@ function hhHarvest(w, f, y, p) {
   const keep = Math.round(y * (1 - TITHE) * 100) / 100;
   if (f.ho != null && w.people.some((p) => p.home === f.ho) && hhKeep(w, f.ho, keep)) {
     H.t = Math.round((H.t + y - keep) * 100) / 100; H.tt = Math.round((H.tt + y - keep) * 100) / 100;
+    if (p && H.cr) { // whose hands cut whose ground
+      let e = H.cr.find((o) => o[0] === f.ho);
+      if (!e) H.cr.push((e = [f.ho, 0, 0]));
+      e[1]++; if (p.home === f.ho) e[2]++;
+    }
     if (p && H.sp) hhSheaf(w, H, f.ho, p, y);
     if (w.glean) gleanLeft(w, f, y);
   }
@@ -1421,7 +1426,7 @@ const BALK_PICKY = { h: 4, c: 14 }; // points of worse soil a quick or an even-t
 const BALK_SOME = 9;       // ... and anyone else
 function hhBalkShape(H) {
   if (H.zk === undefined) Object.assign(H, { zs: 0, za: 0, zg: 0, zt: 0, zk: null, zb: 2 });
-  return H;
+  return hhOwnShape(H);
 }
 // sides of a tile that touch the house's own ground (not: a tile it is giving away)
 function ownSides(own, id, x, y, not) {
@@ -1520,6 +1525,82 @@ function balkDay(w, c) {
     H.zk = w.t;
     milestone(w, `The ground is bare, and ${ha.name} and ${hb.name} meet on the turf between two fields, each a long way from the rest of what they plough. ${ha.name} points at ${hb.name}'s field, then at ${poss(ha)} own, and ${hb.name} laughs out loud: every spring they have carried their seed past each other. They swap, field for field, and move the marker stones. ${H.zs > 1 ? `By dusk ${plural(H.zs, 'pair of fields has', 'pairs of fields have')} changed hands. ` : ''}Where two fields of one house lie side by side, the strip of turf between them goes under the hoe and will bear grain too. From now on the houses of ${w.name} swap ground every autumn, to draw what each one has together.`);
   } else log(w, `The heads of the houses walk the bare fields. ${plural(H.zs, 'pair of fields is', 'pairs of fields are')} swapped to draw each house's ground together, ${ha.name}'s with ${hb.name}'s first.${bh ? ` ${bh.name}'s house has the widest piece ${w.name} has seen: ${L.big} fields with no turf between them.` : ''}`, 'info');
+}
+
+// ---------- own ground first ----------
+// While the village was a handful of houses everybody cut whatever stood nearest. With many houses, and each with its
+// own bin, a house's hands sow and reap their own ground first, as long as it is not much farther than the nearest
+// field (OWN_DETOUR). Once their own is done they go into the nearest neighbour's rows (that is when the tenth sheaf
+// is earned), and a house they have bad blood or a feud with is helped last of all. So a house with many hands and
+// little ground is done early, and an old couple with broad fields waits for the neighbours.
+// w.hh adds og tick the houses began it | null, on who said so, cr [[house, fields cut, by its own hands]] this year,
+//   cl [[house, day of the year]] houses with all their grain in, in order, ht year the end of the harvest was told
+const OWN_HOUSES = 8;      // lived houses before one line of reapers is too many
+const OWN_DETOUR = 9;      // tiles farther than the nearest field a hand walks to work their own
+const OWN_TELL = 3;        // fields a house must have cut to be named first or last
+function hhOwnShape(H) {
+  if (H.cr === undefined) Object.assign(H, { og: null, on: null, cr: [], cl: [], ht: -1 });
+  return H;
+}
+// fields cut this year, and how many of them by the owner's own house
+function ownCut(H) {
+  let n = 0, own = 0;
+  for (const e of H.cr) { n += e[1]; own += e[2]; }
+  return [n, own];
+}
+// the field a hand goes to next: their own, then the nearest neighbour's, then one of a house they do not speak to
+function fieldFor(w, list, p, stage) {
+  if (!w.hh || w.hh.og == null || p.home == null) return nearestFree(w, list, p, stage, 'f');
+  let mine = null, md = 1e9, near = null, nd = 1e9, cold = null, cd = 1e9;
+  for (const o of list) {
+    if (o.stage !== stage) continue;
+    const dd = d2(o.x + 0.5, o.y + 0.5, p.x, p.y), own = o.ho === p.home;
+    if (dd >= (own ? md : nd) || w.res['f' + o.id] != null) continue;
+    if (own) { md = dd; mine = o; }
+    else if (o.ho != null && (badBlood(w, o.ho, p.home) || apart(w, p, { home: o.ho }))) { if (dd < cd) { cd = dd; cold = o; } }
+    else { nd = dd; near = o; }
+  }
+  if (mine && (!near || Math.sqrt(md) <= Math.sqrt(nd) + OWN_DETOUR)) return mine;
+  return near || cold;
+}
+function ownDay(w, c, lived) {
+  const H = w.hh;
+  if (c.doy === 0) { H.cr = []; H.cl = []; }
+  if (H.og == null) {
+    if (lived.size < OWN_HOUSES || !w.fields.some((f) => f.stage === 'ripe')) return;
+    const e = elder(w);
+    H.og = w.t; H.on = e ? e.name : null; H.cr = []; H.cl = [];
+    milestone(w, `The grain stands ripe, and at dawn the reapers of ${lived.size} houses crowd into the nearest field and get in each other's way, while other rows stand and wait. ${e ? e.name : 'The eldest'} sends them all out of it again. "Every house to its own ground," ${e ? `${pron(e)} says` : 'the word goes round'}, "and when yours is in, go and see whose is not." From now on the houses of ${w.name} sow and reap their own fields first, and then help the neighbours.`);
+    return;
+  }
+  if (H.ht === c.year || !H.cr.length) return;
+  const standing = new Set();
+  for (const f of w.fields) if (f.ho != null && growing(f) && lived.has(f.ho)) standing.add(f.ho);
+  const cut = (e) => H.cr.find((o) => o[0] === e[0]);
+  const done = H.cr.filter((e) => !standing.has(e[0]) && !H.cl.some((o) => o[0] === e[0])).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  for (const e of done) H.cl.push([e[0], c.doy]);
+  if (standing.size && c.doy < DAYS_PER_SEASON * 3) return;
+  H.ht = c.year;
+  const big = H.cl.filter((e) => cut(e)[1] >= OWN_TELL && houseHead(w, e[0])), [n, own] = ownCut(H);
+  if (big.length < 2) return;
+  const a = big[0], end = big[big.length - 1][1];
+  // of the houses that finished last, the one that needed the neighbours most
+  const z = big.filter((e) => e[1] === end).sort((x, y) => (cut(y)[1] - cut(y)[2]) - (cut(x)[1] - cut(x)[2]) || x[0] - y[0])[0];
+  if (a[1] === z[1]) return;
+  const ah = houseHead(w, a[0]), zh = houseHead(w, z[0]), zc = cut(z), hp = zc[1] - zc[2];
+  hhNote(w, ah, `had the grain in before any other house, ${plural(cut(a)[1], 'field', 'fields')}`);
+  hhNote(w, zh, `was last with the harvest${hp ? `: neighbours cut ${hp} of ${zc[1]} fields` : ''}`);
+  log(w, `The harvest is in. ${ah.name}'s house had its own ground clean first, ${plural(cut(a)[1], 'field', 'fields')} of it, and ${zh.name}'s was last, ${plural(z[1] - a[1], 'day', 'days')} behind${hp ? `, with neighbours' hands cutting ${hp} of its ${zc[1]} fields` : ' and with no help from anyone'}. Of ${n} fields cut on ${w.name}, ${own} were reaped by the house that owns them.`, 'good');
+}
+// for the follow card: whose ground a reaper or a sower is on, or null
+export function fieldOf(w, p) {
+  const t = p.task;
+  if (!w.hh || w.hh.og == null || !t || (t.k !== 'harvest' && t.k !== 'plant') || p.asleep || p.home == null) return null;
+  const f = w.fields.find((o) => 'f' + o.id === t.key);
+  if (!f || f.ho == null) return null;
+  if (f.ho === p.home) return { own: true, nm: null };
+  const h = houseHead(w, f.ho);
+  return h ? { own: false, nm: h.name } : null;
 }
 
 // ---------- gleaning ----------
@@ -1644,6 +1725,7 @@ function hhSummary(w) {
     ...(H.bq ? { binWait: H.bq.length, binWaitLast: H.lq, fullBirths: H.br, fullBirthsLast: H.lr } : {}),
     ...(H.sp ? { sheaves: Math.round(H.sv), sheafHouses: H.sp.length, reapedOff: Math.round(H.sd), sheavesAll: Math.round(H.sa), reapedOffAll: Math.round(H.sb) } : {}),
     ...(H.zk != null ? { fieldSwaps: H.zs, fieldSwapsAll: H.za, balkGrain: H.zg, balkGrainAll: H.zt, ground: holdings(w) } : {}),
+    ...(H.og != null ? { ownCut: ownCut(H)[1], helpCut: ownCut(H)[0] - ownCut(H)[1], cleanHouses: H.cl.length } : {}),
     ...(w.glean && w.glean.at != null ? { gleaned: Math.round(w.glean.y), gleanedAll: Math.round(w.glean.a), gleaners: w.glean.ps.length, stubble: w.glean.l.length } : {}) };
 }
 // grain lost from the heap as a whole (rot, rats): every house's sacks lose their part
@@ -1698,6 +1780,7 @@ function hhDay(w, c) {
   }
   if (H.dl) hhLend(w, c);
   if (H.zk !== undefined) balkDay(w, c);
+  if (H.cr) ownDay(w, c, lived);
 }
 
 // at the harvest: the wives who waited on a thin bin this year while the granaries as a whole would have done, and
@@ -2085,6 +2168,7 @@ function hhYearRow(H) {
   if (H.sd >= 1) o.reapedOff = Math.round(H.sd);
   if (H.zs) o.fieldSwaps = H.zs;
   if (H.zg) o.balkGrain = H.zg;
+  if (H.og != null && H.cr.length) { const [n, own] = ownCut(H); o.ownCut = own; o.helpCut = n - own; }
   return o;
 }
 // what a house owes and is owed, for the house panel
@@ -13979,11 +14063,11 @@ function pickTask(w, p, c) {
     if (mk) return mk;
   }
   // harvest
-  let f = nearestFree(w, L.ripe, p, 'ripe', 'f');
+  let f = fieldFor(w, L.ripe, p, 'ripe');
   if (f) return { k: 'harvest', key: 'f' + f.id, x: f.x, y: f.y, h: f.flat ? LAID_HOURS : 4 };
   // planting
   if (c.season === 0) {
-    f = nearestFree(w, L.fallow, p, 'fallow', 'f');
+    f = fieldFor(w, L.fallow, p, 'fallow');
     if (f) return { k: 'plant', key: 'f' + f.id, x: f.x, y: f.y, h: 3 };
   }
   // the spring has failed: to the pool in the woods for water
@@ -18081,6 +18165,9 @@ const MIGRATIONS = {
   // v172 -> v173: houses swap fields in autumn to draw their ground together (w.hh zs/za swaps, zg/zt grain off the
   // ploughed-in balks, zk first swap). Told at the first swap.
   172: (w) => { if (w.hh) hhBalkShape(w.hh); },
+  // v173 -> v174: each house sows and reaps its own ground first, then helps the neighbours (w.hh og, on, cr, cl, ht).
+  // Told on the first morning with ripe grain, once there are houses enough.
+  173: (w) => { if (w.hh) hhOwnShape(w.hh); },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
