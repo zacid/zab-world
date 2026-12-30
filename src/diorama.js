@@ -198,6 +198,16 @@ function isoHouse(b, pal, snow, burning) {
   isoBox(x + 0.2, y - 0.14, 0.06, 0.06, z + 0.1, z + 0.55, '#8d8478', '#5a534b');
 }
 
+// the first sheaf of the harvest, hung ears down over the door
+function isoSheaf(b) {
+  const x = b.x + 0.52, y = b.y + 0.98, a = ISO.a, at = (dx, z) => isoPt(x + dx, y, z);
+  isoPoly(ctx, [at(-0.09, 0.74), at(0.09, 0.74), at(0.03, 0.6), at(-0.03, 0.6)], '#d9a93c');
+  isoPoly(ctx, [at(-0.03, 0.6), at(0.03, 0.6), at(0.17, 0.3), at(-0.17, 0.3)], '#f2cc5a');
+  for (const dx of [-0.13, 0, 0.13]) { const [ex, ey] = at(dx, 0.3); isoOval(ctx, ex, ey, a * 0.05, a * 0.08, '#ffe48a'); }
+  const [rx, ry] = at(0, 0.6);
+  isoOval(ctx, rx, ry, a * 0.06, a * 0.035, '#e8493a');
+}
+
 function isoGranary(b, snow) {
   const x = b.x + 0.5, y = b.y + 0.5;
   isoShadow(x, y, 0.66);
@@ -450,12 +460,13 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
     else isoPush(x + 0.5, y + 0.5, () => isoTree(x, y, w.wood[i] / 12, isoPal(c.season, cover, x, y), snowAt(cover, x, y), c.season, now));
   }
   const burning = new Set(S.hfOn(w) ? w.hf.cur.b.map((e) => e[0]) : []);
-  const homes = new Set(w.people.map((p) => p.home));
+  const homes = new Set(w.people.map((p) => p.home)), first = S.firstIn(w);
   for (const b of w.buildings) {
     const x = b.x + 0.5, y = b.y + 0.5;
     if (b.kind === 'granary') { isoPush(x, y, () => isoGranary(b, snow)); continue; }
     isoPush(x, y, () => {
       isoHouse(b, pal, snow, burning.has(b.id));
+      if (first && first.h === b.id && b.progress >= 1) isoSheaf(b);
       if (burning.has(b.id)) for (let j = 0; j < 4; j++) isoFlame(x - 0.3 + j * 0.2, y + 0.1, 0.55 + (j % 2) * 0.2, 0.8, now, b.id + j);
       else if (homes.has(b.id) && b.progress >= 1 && (c.season === 3 || hf < 8 || hf > 17)) isoSmoke(x + 0.2, y - 0.14, 1.15, now, b.id, 0.5);
     });

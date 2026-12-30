@@ -1726,8 +1726,17 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   OWN_* and fieldFor/ownDay/ownCut in sim.js, fieldOf exported for the follow card; yearly `ownCut`, `helpCut`; probe scripts/_own.mjs [years] [off]).
   It covers sowing too. Starts on the first morning with ripe grain once 8 houses are lived in. Live probe: 48% of the fields are cut by their
   owners in the first year, 58-64% after; the tenth sheaf falls from ~1,000 grain a year to ~250-600. Answers it invites:
-  - A race to be done first: the first house in could hang a sheaf over its door until the harvest home (visible on the map).
-  - Neighbours remember who came to help: hands lent in a late field could cool bad blood (rvHeat -1) or count in the choice of the eldest.
   - A late house could call for hands before a storm the sky reader has seen; the evening reaping (prepTask) still takes the nearest field.
   - Fields resown after a late frost make the "last house" of the year very late (30-50 days behind). Tell those apart from slow reapers.
   - Seed 20261114 has 70 couples waiting for a house at Y100, with timber at 0 and the island full: bigger houses or fewer posts would answer it.
+- The first sheaf is done (SIM_VERSION 175; w.hh fs {h, y, d, n, r, nm}, fk, hn/hp [[helping house, owner house, fields]] this/last harvest,
+  p.dd.hl fields cut for others; FIRST_STAND, LENT_TRUST/COOL/MOST in sim.js, firstIn exported; firstSheaf in render.js, isoSheaf in diorama.js;
+  yearly `firstIn`). A first try with LENT_TRUST 0.25 and extra gifts cut the houses turned away at every door from 19 to 7 in 15 live years,
+  which took the bite out of a bare bin; keep it near 0.1. Answers it invites:
+  - A house of two or three with 5-6 fields wins as often as a big one. Two houses that race every year could become rivals (rvHeat +1).
+  - A house first in three years running could sell its seed at the market, or be asked by the others when to cut.
+  - The old sheaf could go to the hens, or be ploughed into the first furrow in spring, instead of just coming down.
+  - Help is spread thin: most pairs are one field, because a hand goes to the nearest neighbour. Hands could go first to a house that helped theirs.
+- Speed: a shortcut in act() for people asleep in bed, hourly lists for layTask and a cheaper balkDay were tried again and gave nothing that
+  could be measured, so they were left out. About a third of the time goes to recompiling, not to the simulation. Cost follows the number of people
+  (~10.7 ms a person a year on the live world), so the 1,500 ms limit will be met as Hais grows past ~140 on average.
