@@ -1697,3 +1697,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A far-isle grandchild of 17+ who comes over with the token to find their kin, and may stay to marry.
   - The haggling line is logged for nearly every boat (15-25 a summer) and crowds the log. Tell only the first of the season, big bargains
     and price swings, and sum up the rest when the boats stop in autumn.
+- Gleaning is done (SIM_VERSION 172; w.glean {l [[field id, x, y, grain lying]], g poor houses today, y/a grain this year/ever, ps [[person,
+  house, grain]], nm, at}; GLEAN_* and gleanLeft/gleanDay/gleanTask/gleanDone/gleanTold in sim.js, gleanOf exported; task 'glean' keys
+  le<fieldId> (never start a key with g or q: release() reads those as fence and hedge claims); yearly `gleaned`; probe scripts/_glean.mjs
+  [years] [seed|live]). Poor means under 240 days a mouth, counting the house's own grain still standing. Live probe: 125-1,270 grain a year,
+  9-15 gleaners from 4-9 houses. Answers it invites:
+  - The tenth sheaf could use the same measure of poor (bin plus standing grain), so it stops paying nearly every house early in the harvest.
+  - An owner with a quick temper could chase a child off the stubble (bad blood), or one who leaves the edges ragged could gain standing.
+  - Rooks and gulls on the fresh stubble take the ears first, so the children scare them off before they glean.
+  - A child who gleans the most for years could earn a byname, or lean to the farm trade at 14.

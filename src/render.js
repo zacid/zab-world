@@ -176,6 +176,7 @@ function doingNow(p) {
   if (p.task && p.task.k === 'water') { const v = w.techs.includes('pottery') ? 'jar' : 'skin'; return p.task.b ? (p.x === p.px && p.y === p.py ? `pouring a ${v} of water out by the dry spring` : `carrying a ${v} of water home from the pool in the woods`) : p.x === p.px && p.y === p.py ? `filling a ${v} at the pool in the woods` : `walking out to the pool in the woods with an empty ${v}`; }
   if (p.task && p.task.k === 'cheese') return p.x === p.px && p.y === p.py ? 'pressing curd in a basket under a stone' : 'carrying a pail of milk to the cheese rack';
   if (p.task && p.task.k === 'hay') return p.x === p.px && p.y === p.py ? 'mowing grass by the goat pen for hay' : 'going out with a sickle to mow hay';
+  if (p.task && p.task.k === 'glean') { const o = S.gleanOf(w, p), at = o ? `${esc(o)}'s stubble` : 'the stubble'; return p.x === p.px && p.y === p.py ? `gleaning dropped ears from ${at}` : `going out to glean ${at}`; }
   if (p.task && p.task.k === 'spur') return p.x === p.px && p.y === p.py ? 'picking black spurs out of the grain by the granary' : 'going to sit at the spur heap by the granary';
   if (p.task && p.task.k === 'turn') return p.x === p.px && p.y === p.py ? 'turning the hay in the swath with a forked stick' : 'running out with a forked stick to turn the hay';
   if (p.task && p.task.k === 'muck') return p.x === p.px && p.y === p.py ? 'forking muck over a bare field' : 'carrying a basket of muck from the heap by the pen';
@@ -462,6 +463,10 @@ function work(k, id, X, Y, now) {
   } else if (k === 'tie') { // a stone on a rope swung up and over the eaves
     const f = ph(300) % 3;
     px(sc, X + 3, Y - f, '#4a3826', 1, 1 + f); px(sc, X + 3, Y - 1 - f, '#8f8b82', 2, 1);
+  } else if (k === 'glean') { // an old one bent over the stubble, an ear lifted into the gathered apron
+    const f = ph(420) % 4;
+    px(sc, X, Y + 2, '#d9c38a', 2, 1);
+    px(sc, X + 3, Y + (f === 1 ? 4 : f === 2 ? 3 : 2), '#f1c9a5'); if (f > 1) px(sc, X + 3, Y + (f === 2 ? 2 : 1), '#f2cd4c');
   } else if (k === 'forage' || k === 'gather') { // a basket on the hip, a hand reaching down and coming up full
     const f = ph(380) % 4;
     px(sc, X - 1, Y + 2, WOOD, 1, 2);
@@ -725,6 +730,7 @@ function drawTerrain() {
     else if (t === S.T.ROAD) drawRoad(x, y, X, Y, tp);
   }
   // fields
+  const ears = new Map(w.glean ? w.glean.l.map((e) => [e[0], e[3]]) : []); // grain lying in the stubble
   for (const f of w.fields) {
     const X = f.x * TILE, Y = f.y * TILE, fp = tilePal(c.season, cover, f.x, f.y);
     px(tc, X, Y, fp.snow ? '#8a7f74' : '#5a3d24', 8, 8);
@@ -751,6 +757,8 @@ function drawTerrain() {
       for (let k = 0; sp > 0 && k < 2 + Math.round(sp * 20); k++) { const hh = S.hash(f.x * 13 + k, f.y * 13 + k, 71); px(tc, X + ((hh * 4) | 0) * 2 + 1, Y + ((((hh * 64) | 0) % 4) * 2), '#1c1418', 1, 2); }
     } else if (f.stage === 'harvested') {
       for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) px(tc, X + k * 2, Y + r * 2 + 1, '#b59b5c');
+      const lie = fp.snow ? 0 : Math.min(7, Math.ceil((ears.get(f.id) || 0) / 2)); // dropped ears, bright in the rows until they are gleaned
+      for (let k = 0; k < lie; k++) { const hh = S.hash(f.x * 9 + k, f.y * 7 + k, 101); px(tc, X + ((hh * 7) | 0), Y + ((hh * 61) | 0) % 4 * 2, '#f2cd4c', 2, 1); }
     } else if (f.flat) { // storm-flattened grain lying in the mud
       for (let r = 0; r < 4; r++) px(tc, X + (r & 1), Y + r * 2 + 1, '#8f7a3e', 6, 1);
     }
@@ -2793,6 +2801,11 @@ function frame() {
         if (g === 2) { px(sc, sx + dir * 2, Y, '#d9c98a', 2, 1); px(sc, sx + dir * 3, Y - 1, '#cdbb72'); }
         else px(sc, sx + dir * 2, Y + 3, '#cdbb72', 2, 1);
       }
+      if (p.task && p.task.k === 'glean' && !moving) { // bent to the stubble for a dropped ear, then up with it into the held-out shirt
+        const g = Math.floor(now / 380 + p.id) % 4, sx = (p.id & 1) ? X + 3 : X - 1;
+        px(sc, X, Y + 3, '#d9c38a', 3, 1);
+        px(sc, sx, Y + (g === 1 ? 4 : g === 2 ? 3 : 2), '#f1c9a5'); if (g > 1) px(sc, sx, Y + (g === 2 ? 2 : 1), '#f2cd4c');
+      }
       if (p.task && p.task.k === 'spur' && !moving) { // a hand dips to the heap and lifts a black spur toward the fire
         const g = Math.floor(now / 330 + p.id) % 4, sx = (p.id & 1) ? X + 3 : X - 1;
         px(sc, sx, Y + 3 - (g === 1 ? 1 : 0), '#f1c9a5');
@@ -4284,10 +4297,13 @@ function updatePanels() {
       const hg = s.houseGrain, own = hg ? ` · ${hg.common.toLocaleString()} in the common granary, the rest in ${hg.houses} houses' bins` +
         (hg.debts ? ` · ${hg.debts} ${hg.debts === 1 ? 'debt' : 'debts'} between houses, ${hg.owed.toLocaleString()} owed` : '') +
         (hg.lent || hg.given ? ` · this year ${[hg.lent ? `${hg.lent} lent` : '', hg.given ? `${hg.given} given` : '', hg.paid ? `${hg.paid} paid back` : '', hg.stolen ? `${hg.stolen} stolen` : ''].filter(Boolean).join(', ')}` : '') +
-        (hg.sheaves || hg.reapedOff ? ` · ${(hg.sheaves || 0).toLocaleString()} grain in reapers' sheaves to ${hg.sheafHouses} short ${hg.sheafHouses === 1 ? 'house' : 'houses'}${hg.reapedOff ? `, ${hg.reapedOff.toLocaleString()} of debts reaped off` : ''}` : '') : '';
+        (hg.sheaves || hg.reapedOff ? ` · ${(hg.sheaves || 0).toLocaleString()} grain in reapers' sheaves to ${hg.sheafHouses} short ${hg.sheafHouses === 1 ? 'house' : 'houses'}${hg.reapedOff ? `, ${hg.reapedOff.toLocaleString()} of debts reaped off` : ''}` : '') +
+        (hg.gleaned ? ` · ${hg.gleaned.toLocaleString()} gleaned from the stubble by ${hg.gleaners} of the young and old` : '') : '';
+      const gleaning = w.people.filter((p) => p.task && p.task.k === 'glean' && !p.asleep).length;
       const sheafing = hg && hg.sheaves != null ? w.people.filter((p) => S.sheafFor(w, p)).length : 0;
       return ` <span class="m">· ${days} days a head${left === 0 ? ' · harvest coming in' : left <= S.HARVEST_DOY ? ` · harvest in ~${left} days` : ''}${own}${rot}</span>` +
         (sheafing ? ` <span class="fest">${sheafing === 1 ? 'a hand from a short house is' : `${sheafing} hands from short houses are`} reaping fuller fields for the tenth sheaf</span>` : '') +
+        (gleaning ? ` <span class="fest">${gleaning} gleaning the cut fields</span>` : '') +
         (hg && hg.bare ? ` <span class="bad">${hg.bare === 1 ? 'a house has' : `${hg.bare} houses have`} scraped the bin bare: ${hg.kids ? `${hg.kids} little ${hg.kids === 1 ? 'one eats' : 'ones eat'} at the common granary, ` : ''}the grown on the eldest's scoop</span>` : '') +
         (s.dampNow ? ' <span class="bad">damp: the loose grain sweats</span>' : '') +
         (s.ration < 1 ? ` <span class="bad">rationed: bowls ${S.bowlWord(s.ration)}, day ${s.rationDays}</span>` : '') +
@@ -4565,7 +4581,7 @@ const HARD = [
 // Births and grain count for most; the rest are the island's small riches (sea, hunt, larder, play).
 const GOOD = [
   ['births', (h) => (h.births || 0) + (h.came || 0), (h) => [h.births && pl(h.births, 'child born', 'children born'), h.came && `${pl(h.came, 'newcomer', 'newcomers')} from the far isle`]],
-  ['harvest', (h) => h.harvest || 0, (h) => [h.harvest && `${h.harvest.toLocaleString()} grain harvested`, h.muckGrain && `${h.muckGrain} of it from the muck`, h.weed && pl(h.weed, 'basket of storm weed carried up', 'baskets of storm weed carried up'), h.smudged && pl(h.smudged, 'field saved from frost', 'fields saved from frost')]],
+  ['harvest', (h) => h.harvest || 0, (h) => [h.harvest && `${h.harvest.toLocaleString()} grain harvested`, h.muckGrain && `${h.muckGrain} of it from the muck`, h.gleaned && `${h.gleaned.toLocaleString()} gleaned from the stubble for the poorest houses`, h.weed && pl(h.weed, 'basket of storm weed carried up', 'baskets of storm weed carried up'), h.smudged && pl(h.smudged, 'field saved from frost', 'fields saved from frost')]],
   ['sea', (h) => (h.deep || 0) + Math.round((h.cockles || 0) / 4), (h) => [h.deep && pl(h.deep, 'fish from the dugout', 'fish from the dugout'), h.cockles && pl(h.cockles, 'cockle', 'cockles')]],
   ['hunt', (h) => h.hunted || 0, (h) => [h.hunted && pl(h.hunted, 'beast brought home', 'beasts brought home')]],
   ['larder', (h) => (h.cheese || 0) + Math.round((h.honey || 0) / 4) + Math.round((h.copse || 0) / 10), (h) => [h.cheese && pl(h.cheese, 'round of cheese', 'rounds of cheese'), h.honey && `${h.honey} honey`, h.copse && `${h.copse} timber from the coppice`]],
