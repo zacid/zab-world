@@ -1686,7 +1686,14 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
 - Word from over the water is done (SIM_VERSION 169; w.isle.aw [{id, nm, x, b, y left, m, f, pt spouse, ks [[name, born year, sex]], wd widowed,
   dd died year, hy heard, vy/v visits}], awn/awv/awh; AW_* and awayWord/awayVisit/awayHome in sim.js; guests g.hm 1 the away-one, 2 their family,
   g.kn; probe scripts/_away.mjs [years] [seed|live] [widow]). Only midsummer boats bring word; jetty traders do not. Answers it invites:
-  - The jetty boats could bring word too (they come far more often than the midsummer dugout), or a token sent back with them.
   - Visitors could bring a far-isle custom, or a grandchild who stays for a summer; a grown child born over there could come to Hais to marry.
   - Kin on both shores could lower the raid odds or ease a shut sea (foMood) more than one visit does.
-  - In a live-world probe no midsummer boat landed in Y42-55; check why (fuel for the fire, the far isle shut after a raid, or ISLE_COME).
+  - (checked: the midsummer boat stays away by chance alone, ISLE_COME 0.4; fuel, feud and mood were all fine on Hais)
+- Word at the jetty is done (SIM_VERSION 171; w.isle.awj, away-ones gain tk year of the last token and tg what it was, w.land.cur.ask {a, id, st};
+  KW_ODDS/KW_VISIT/KW_COME, kinCall/kinWordAct/kinToken/awayNews in sim.js, kinAsking exported; task 'kinword'; probe scripts/_kin.mjs [years] [seed|live]).
+  The jetty is 6-7 hours from the village on Hais, so anyone called down must set out when the boat is sighted, not when it ties up. Answers it invites:
+  - Tokens the other way: a far-isle keepsake that stays in the house (shown in the house tooltip, handed down with the bin, laid in a grave).
+  - A call nobody can answer (kin sick, or none left): the traders leave the news with the eldest, or the name goes unanswered on the beach.
+  - A far-isle grandchild of 17+ who comes over with the token to find their kin, and may stay to marry.
+  - The haggling line is logged for nearly every boat (15-25 a summer) and crowds the log. Tell only the first of the season, big bargains
+    and price swings, and sum up the rest when the boats stop in autumn.
