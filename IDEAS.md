@@ -1708,9 +1708,17 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A child who gleans the most for years could earn a byname, or lean to the farm trade at 14.
 - Whose ground is whose is done (render.js only: land/landAt/ringLand/drawLand/drawLandCard/houseTitle/landTip, landPin; diorama.js isoHover
   returns the house pointed at; card #land shares its corner and styles with #who). Answers it invites:
-  - It shows how scattered the holdings are: on Hais nearly every field of a house lies apart from its others (9-10 fields in 8-10
-    pieces). At the New Year two houses could swap fields so that each holding draws together, which would also shorten the walks.
   - Reapers go to the nearest ripe field, not their own house's. With the ground ringed this is now visible, and a house's hands could
     lean to its own fields first.
   - A Ground view that colours every field by rich, middling or poor house at once, or boundary stones drawn between holdings.
   - The card could show the house's debts and rank (now only in the hover words), and what it reaped last year.
+- Swapping fields is done (SIM_VERSION 173; w.hh zs/za/zg/zt/zk/zb; BALK_* and balkDay/balkGrain/ownSides in sim.js, holdings exported;
+  drawBalks in render.js, joined earth in diorama.js; yearly `fieldSwaps`, `balkGrain`). On Hais 13 of 288 touching field sides belonged
+  to one house; the probe gives ~75 after 5 years and a third of them after 10. The gain is ~1% of the harvest. Answers it invites:
+  - The New Year reshare (shareFields) still hands over the last-broken field of the biggest holding, wherever it lies. It could give the
+    field nearest the poor house's door, and a new field could go to the house whose ground it touches (fieldHome).
+  - A house's hands could lean to their own ground at the harvest now that it lies together (watch the tenth sheaf: it pays only on others').
+  - Rust crosses the balks as easily as ploughed ground. A balk could slow it, so broad fields yield more but catch the rust worse.
+  - Ditches, hedges and muck belong to nobody; a house with its ground in one piece could tend its own.
+  - A stubborn head who will not swap the one field in the middle of a neighbour's piece: bad blood, or a price in grain.
+  - Late game timber still falls to 0 around Y97-100 on seeds 20261114 and 4242.

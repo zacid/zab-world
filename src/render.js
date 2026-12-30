@@ -831,6 +831,7 @@ function drawTerrain() {
       for (let k = 0; k < 6; k++) { const hh = S.hash(f.x * 6 + k, f.y, 23); px(tc, X + ((hh * 7) | 0), Y + ((hh * 56) | 0) % 7, k < 3 ? '#2a1a10' : '#7a5636', 2, 1); }
     }
   }
+  drawBalks(c.season, cover);
   drawTide();
   drawIce();
   drawYard(pal);
@@ -1001,6 +1002,20 @@ function houseWealth(b, e, pal) {
     px(tc, X, Y + 3, PATCH[0]); // the eave sags at one end
   }
 }
+// the balks: a strip of unploughed turf wherever the fields of two houses meet. Where one house holds both sides there
+// is none, so as the houses swap ground the small patches run together into broad fields
+const BALK_COL = ['#7d9a4c', '#86a04e', '#94894a', '#7f7550'];
+function drawBalks(season, cover) {
+  if (!w.hh) return;
+  const at = new Map(w.fields.map((f) => [f.y * N + f.x, f]));
+  for (const f of w.fields) {
+    if (f.ho == null || f.sa != null) continue;
+    const X = f.x * TILE, Y = f.y * TILE, up = f.y > 0 && at.get((f.y - 1) * N + f.x), left = f.x > 0 && at.get(f.y * N + f.x - 1);
+    const col = tilePal(season, cover, f.x, f.y).snow ? '#eef3f7' : BALK_COL[season];
+    if (up && up.ho !== f.ho) px(tc, X, Y, col, 8, 1);
+    if (left && left.ho !== f.ho) px(tc, X, Y, col, 1, 8);
+  }
+}
 // ---------- whose ground is whose ----------
 // Every field belongs to a house. Point at a house or at one of its fields and all its ground is ringed in white, with
 // a dashed line from the door to each piece of it; click and it stays ringed, with a card that says who lives there.
@@ -1013,6 +1028,7 @@ function land(id) { // a house's fields, their outer edges (tile corners) and wh
   let L = null;
   if (b) {
     const left = new Map(fs.map((f) => [f.y * N + f.x, f])), own = new Set(left.keys()), edges = [], ties = [];
+    let pieces = 0;
     const has = (x, y) => x >= 0 && y >= 0 && x < N && y < N && own.has(y * N + x);
     for (const { x, y } of fs) {
       if (!has(x, y - 1)) edges.push([x, y, x + 1, y]);
@@ -1032,9 +1048,10 @@ function land(id) { // a house's fields, their outer edges (tile corners) and wh
           if (has(o.x + a, o.y + c) && left.has(k)) { todo.push(left.get(k)); left.delete(k); }
         }
       }
+      pieces++;
       if (nd > 1) ties.push([near.x + 0.5, near.y + 0.5]);
     }
-    L = { b, fs, edges, ties };
+    L = { b, fs, edges, ties, pieces };
   }
   landOf.set(id, L);
   return L;
@@ -1096,7 +1113,7 @@ function drawLandCard() {
   const rest = L.fs.filter((f) => f.rs != null && f.stage === 'fallow').length;
   const say = [n('planted') && `${n('planted')} growing`, n('ripe') && `${n('ripe')} ripe`, rest && `${rest} resting`, n('harvested') && `${n('harvested')} cut`, n('fallow') - rest && `${n('fallow') - rest} bare`].filter(Boolean);
   el.innerHTML = `<div class="hd">Ground of <span class="x" data-close>✕</span></div><b>${esc(houseTitle(b))}</b>` +
-    `<div class="do">${L.fs.length ? `${L.fs.length} ${L.fs.length === 1 ? 'field' : 'fields'}${say.length ? ` <span class="m">· ${say.join(', ')}</span>` : ''}` : 'no fields of its own'}` +
+    `<div class="do">${L.fs.length ? `${L.fs.length} ${L.fs.length === 1 ? 'field' : 'fields'}${L.fs.length > 1 ? L.pieces === 1 ? ' in one piece' : ` in ${L.pieces} pieces` : ''}${say.length ? ` <span class="m">· ${say.join(', ')}</span>` : ''}` : 'no fields of its own'}` +
     `${folk.length ? `<br>${days < 1 ? '<span class="bad">the grain bin is bare</span>' : `<span class="${days < 30 ? 'bad' : ''}">${days.toLocaleString()} ${days === 1 ? 'day' : 'days'} of grain in the bin</span>`}` : ''}</div>` +
     (folk.length ? `<div class="kin"><span class="m">under this roof</span> ${folk.map((p) => `<a data-id="${p.id}">${esc(p.name)}</a> <span class="m">${Math.floor(S.ageY(w, p))}</span>`).join(', ')}</div>` : '<div class="kin m">nobody lives here now</div>');
   el.hidden = false;
@@ -4406,7 +4423,9 @@ function updatePanels() {
         (hg.debts ? ` · ${hg.debts} ${hg.debts === 1 ? 'debt' : 'debts'} between houses, ${hg.owed.toLocaleString()} owed` : '') +
         (hg.lent || hg.given ? ` · this year ${[hg.lent ? `${hg.lent} lent` : '', hg.given ? `${hg.given} given` : '', hg.paid ? `${hg.paid} paid back` : '', hg.stolen ? `${hg.stolen} stolen` : ''].filter(Boolean).join(', ')}` : '') +
         (hg.sheaves || hg.reapedOff ? ` · ${(hg.sheaves || 0).toLocaleString()} grain in reapers' sheaves to ${hg.sheafHouses} short ${hg.sheafHouses === 1 ? 'house' : 'houses'}${hg.reapedOff ? `, ${hg.reapedOff.toLocaleString()} of debts reaped off` : ''}` : '') +
-        (hg.gleaned ? ` · ${hg.gleaned.toLocaleString()} gleaned from the stubble by ${hg.gleaners} of the young and old` : '') : '';
+        (hg.gleaned ? ` · ${hg.gleaned.toLocaleString()} gleaned from the stubble by ${hg.gleaners} of the young and old` : '') +
+        (hg.fieldSwaps ? ` · ${hg.fieldSwaps} ${hg.fieldSwaps === 1 ? 'pair' : 'pairs'} of fields swapped between houses this autumn` : '') +
+        (hg.balkGrain ? ` · ${hg.balkGrain.toLocaleString()} more off the balks ploughed in` : '') : '';
       const gleaning = w.people.filter((p) => p.task && p.task.k === 'glean' && !p.asleep).length;
       const sheafing = hg && hg.sheaves != null ? w.people.filter((p) => S.sheafFor(w, p)).length : 0;
       return ` <span class="m">· ${days} days a head${left === 0 ? ' · harvest coming in' : left <= S.HARVEST_DOY ? ` · harvest in ~${left} days` : ''}${own}${rot}</span>` +
@@ -4690,7 +4709,7 @@ const HARD = [
 // Births and grain count for most; the rest are the island's small riches (sea, hunt, larder, play).
 const GOOD = [
   ['births', (h) => (h.births || 0) + (h.came || 0), (h) => [h.births && pl(h.births, 'child born', 'children born'), h.came && `${pl(h.came, 'newcomer', 'newcomers')} from the far isle`]],
-  ['harvest', (h) => h.harvest || 0, (h) => [h.harvest && `${h.harvest.toLocaleString()} grain harvested`, h.muckGrain && `${h.muckGrain} of it from the muck`, h.gleaned && `${h.gleaned.toLocaleString()} gleaned from the stubble for the poorest houses`, h.weed && pl(h.weed, 'basket of storm weed carried up', 'baskets of storm weed carried up'), h.smudged && pl(h.smudged, 'field saved from frost', 'fields saved from frost')]],
+  ['harvest', (h) => h.harvest || 0, (h) => [h.harvest && `${h.harvest.toLocaleString()} grain harvested`, h.muckGrain && `${h.muckGrain} of it from the muck`, h.gleaned && `${h.gleaned.toLocaleString()} gleaned from the stubble for the poorest houses`, h.balkGrain && `${h.balkGrain.toLocaleString()} off the balks ploughed in`, h.weed && pl(h.weed, 'basket of storm weed carried up', 'baskets of storm weed carried up'), h.smudged && pl(h.smudged, 'field saved from frost', 'fields saved from frost')]],
   ['sea', (h) => (h.deep || 0) + Math.round((h.cockles || 0) / 4), (h) => [h.deep && pl(h.deep, 'fish from the dugout', 'fish from the dugout'), h.cockles && pl(h.cockles, 'cockle', 'cockles')]],
   ['hunt', (h) => h.hunted || 0, (h) => [h.hunted && pl(h.hunted, 'beast brought home', 'beasts brought home')]],
   ['larder', (h) => (h.cheese || 0) + Math.round((h.honey || 0) / 4) + Math.round((h.copse || 0) / 10), (h) => [h.cheese && pl(h.cheese, 'round of cheese', 'rounds of cheese'), h.honey && `${h.honey} honey`, h.copse && `${h.copse} timber from the coppice`]],

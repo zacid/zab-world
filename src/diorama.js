@@ -110,8 +110,12 @@ function isoBuildGround(res) {
       const sn = snowAt(cover, x, y);
       const quad = (x0, y0, x1, y1, col2) => isoPoly(g, [isoPt(x0, y0, 0), isoPt(x1, y0, 0), isoPt(x1, y1, 0), isoPt(x0, y1, 0)], col2);
       const bare = f.stage === 'fallow';
-      quad(x + 0.06, y + 0.06, x + 0.94, y + 0.94, sn ? '#b7b0a6' : bare ? '#a98c5e' : '#96704a');
-      for (let r = 0; r < 4; r++) quad(x + 0.1, y + 0.12 + r * 0.21, x + 0.9, y + 0.2 + r * 0.21, sn ? '#d9d6cf' : f.stage === 'harvested' ? '#dcc27c' : bare ? '#96784e' : '#7c5636');
+      // a balk of turf is left round each field, but not between two fields of one house: there the earth runs on
+      const mine = (j) => { const o = fieldAt.get(j); return !!o && f.ho != null && o.ho === f.ho; };
+      const lx = x > 0 && mine(i - 1) ? -0.06 : 0.06, ly = y > 0 && mine(i - N) ? -0.06 : 0.06;
+      quad(x + lx, y + 0.06, x + 0.94, y + 0.94, sn ? '#b7b0a6' : bare ? '#a98c5e' : '#96704a');
+      if (ly < 0) quad(x + 0.06, y + ly, x + 0.94, y + 0.08, sn ? '#b7b0a6' : bare ? '#a98c5e' : '#96704a');
+      for (let r = 0; r < 4; r++) quad(x + (lx < 0 ? -0.1 : 0.1), y + 0.12 + r * 0.21, x + 0.9, y + 0.2 + r * 0.21, sn ? '#d9d6cf' : f.stage === 'harvested' ? '#dcc27c' : bare ? '#96784e' : '#7c5636');
     }
   }
   Object.assign(ISO, keep);

@@ -933,5 +933,10 @@
   "at": "2026-12-30T01:05:09.673Z",
   "title": "Ring a house's fields when you point at it",
   "body": "- Refine, display only: no change to the simulation or the saved world. Since each house got its own fields, nothing on the map showed which fields belong to which house\n- Point at a house or one of its fields: all its ground is ringed in white, with dashed lines from the door to each piece. Works on the pixel map and in the diorama\n- Click or tap a house or field to keep the ring and open a card with its fields by stage, days of grain in the bin, and the people under its roof (click a name to follow them). Click again, click open ground or press Escape to clear it\n- The ground of a followed islander's house is ringed faintly. Every field tooltip now says whose field it is, and house names in the diorama match the map\n- Watch: holdings on Hais are very scattered (9-10 fields in 8-10 pieces). A later visit could let houses swap fields at the New Year to draw them together"
+ },
+ {
+  "at": "2026-12-30T01:43:11.734Z",
+  "title": "Let houses swap fields to draw their ground together",
+  "body": "- Refine, SIM_VERSION 173 (w.hh zs/za/zg/zt/zk/zb; BALK_*, balkDay and balkGrain in sim.js). No new tech. Until now the fields of a house lay scattered: on Hais only 13 of 288 touching field sides belonged to the same house\n- On the first day of autumn the heads of the houses swap bare fields one for one, up to two swaps a house. Neither side may lose by it (walk from the door, touching its own ground, soil). A quick temper is pickier about soil, and houses in a feud or bad blood do not deal\n- Where two fields of one house touch, the turf strip (balk) between them is ploughed in: 1.5% more grain a side, about 1% of the harvest after some years\n- Visible: green balks between the fields of different houses on the pixel map, and joined earth in the diorama, so small patches grow into broad fields. The ground card counts the pieces; the Grain row and History show swaps and extra grain\n- Watch the first swap in autumn of Y46 (about 9 pairs). In a live probe a third of the touching sides belong to one house after 10 years"
  }
 ]

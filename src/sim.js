@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 172;
+export const SIM_VERSION = 173;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -1340,7 +1340,7 @@ const SHEAF_SHORT = 180;   // days of grain a mouth under which a house counts a
 function hhSheafShape(H) {
   hhBirthShape(H);
   if (H.sp === undefined) Object.assign(H, { sv: 0, sd: 0, sn: 0, sa: 0, sb: 0, sk: null, sp: [] });
-  return H;
+  return hhBalkShape(H);
 }
 // does a reaper from p's house earn a sheaf off house `own`'s field: [owner house, reaper house, debt or null]
 function sheafPays(w, own, p) {
@@ -1403,6 +1403,125 @@ export function sheafFor(w, p) {
   const h = houseHead(w, f.ho);
   return { nm: h ? h.name : null, debt: !!r[2] };
 }
+
+// ---------- strips drawn together ----------
+// The fields were shared out one by one, so a house's ground lies scattered all round the village, and between any two
+// holdings runs a balk: a strip of turf nobody ploughs. On the first day of autumn, with the ground bare, the heads of
+// the houses walk the fields and swap them one for one. Neither may lose by it: a field is worth more to a house the
+// nearer it lies to its door and the more of its own ground it touches. Nobody takes much worse soil (a quick temper is
+// the pickiest), and houses in a feud or bad blood do not deal. Where two fields of one house touch, the balk between
+// them is ploughed in and bears grain too (BALK_GAIN a side).
+// w.hh adds zs swaps this year, za ever, zg grain off ploughed-in balks this year, zt ever, zk tick of the first swap,
+//   zb fields in the widest piece told of so far
+const BALK_GAIN = 0.015;   // more grain from a field for each side it shares with the same house's ground
+const BALK_TOUCH = 6;      // what touching its own ground is worth to a house, in tiles of walk from the door
+const BALK_MIN = 3;        // two houses only trouble to swap when it is worth this much between them
+const BALK_EACH = 2;       // swaps one house will make in an autumn
+const BALK_PICKY = { h: 4, c: 14 }; // points of worse soil a quick or an even-tempered head will take
+const BALK_SOME = 9;       // ... and anyone else
+function hhBalkShape(H) {
+  if (H.zk === undefined) Object.assign(H, { zs: 0, za: 0, zg: 0, zt: 0, zk: null, zb: 2 });
+  return H;
+}
+// sides of a tile that touch the house's own ground (not: a tile it is giving away)
+function ownSides(own, id, x, y, not) {
+  const i = y * MAP + x;
+  return (i - 1 !== not && own.get(i - 1) === id ? 1 : 0) + (i + 1 !== not && own.get(i + 1) === id ? 1 : 0) +
+    (i - MAP !== not && own.get(i - MAP) === id ? 1 : 0) + (i + MAP !== not && own.get(i + MAP) === id ? 1 : 0);
+}
+// how the ground lies now: sides where two fields of one house touch, all sides where fields touch, the separate
+// pieces, the biggest of them and whose it is
+export function holdings(w) {
+  const own = new Map(), seen = new Set(), out = { same: 0, sides: 0, pieces: 0, big: 0, bigOf: null };
+  for (const f of w.fields) if (f.ho != null) own.set(f.y * MAP + f.x, f.ho);
+  for (const f of w.fields) {
+    if (f.ho == null) continue;
+    const i = f.y * MAP + f.x;
+    for (const j of [i + 1, i + MAP]) {
+      const o = own.get(j);
+      if (o !== undefined) { out.sides++; if (o === f.ho) out.same++; }
+    }
+    if (seen.has(i)) continue;
+    const todo = [i];
+    let n = 0;
+    seen.add(i);
+    while (todo.length) {
+      const k = todo.pop();
+      n++;
+      for (const j of [k + 1, k - 1, k + MAP, k - MAP]) if (!seen.has(j) && own.get(j) === f.ho) { seen.add(j); todo.push(j); }
+    }
+    out.pieces++;
+    if (n > out.big) { out.big = n; out.bigOf = f.ho; }
+  }
+  return out;
+}
+// the extra grain off the balks ploughed in round a field
+function balkGrain(w, f, y) {
+  const H = w.hh;
+  if (!H || H.zk == null || f.ho == null) return 0;
+  let n = 0;
+  for (const o of w.fields) if (o.ho === f.ho && Math.abs(o.x - f.x) + Math.abs(o.y - f.y) === 1) n++;
+  const more = Math.round(y * BALK_GAIN * n);
+  H.zg += more; H.zt += more;
+  return more;
+}
+function balkDay(w, c) {
+  const H = w.hh;
+  if (c.doy === 0) { H.zs = 0; H.zg = 0; return; }
+  if (c.doy !== DAYS_PER_SEASON * 2) return;
+  const doors = bldById(w), heads = new Map(), own = new Map(), dealt = new Map(), shy = new Map(), now = new Map(), fs = [];
+  for (const f of w.fields) {
+    if (f.ho == null) continue;
+    own.set(f.y * MAP + f.x, f.ho);
+    if (!heads.has(f.ho)) heads.set(f.ho, doors.get(f.ho) ? houseHead(w, f.ho) : null);
+    if (heads.get(f.ho) && !growing(f)) fs.push(f);
+  }
+  const worth = (id, f, not) => { const b = doors.get(id); return BALK_TOUCH * ownSides(own, id, f.x, f.y, not) - Math.abs(f.x - b.x) - Math.abs(f.y - b.y); };
+  const picky = (id) => BALK_PICKY[heads.get(id).tm] || BALK_SOME;
+  const deals = (a, b) => { // will the two houses deal at all: asked once a pair
+    const k = a < b ? `${a}:${b}` : `${b}:${a}`;
+    if (!shy.has(k)) shy.set(k, !badBlood(w, a, b) && !apart(w, { home: a }, { home: b }));
+    return shy.get(k);
+  };
+  const most = Math.max(2, Math.ceil(heads.size / 3));
+  let told = null;
+  for (let n = 0; n < most; n++) { // the best swap on the island first, then the next
+    let best = null, bv = BALK_MIN - 1;
+    for (const f of fs) now.set(f.id, worth(f.ho, f, -1));
+    for (let i = 0; i < fs.length; i++) {
+      const f = fs[i], a = f.ho, fi = f.y * MAP + f.x, fw = now.get(f.id);
+      if ((dealt.get(a) || 0) >= BALK_EACH) continue;
+      for (let j = i + 1; j < fs.length; j++) {
+        const g = fs[j], b = g.ho;
+        if (a === b || (dealt.get(b) || 0) >= BALK_EACH) continue;
+        const ga = worth(a, g, fi) - fw;
+        if (ga < 0) continue;
+        const gb = worth(b, f, g.y * MAP + g.x) - now.get(g.id);
+        if (gb < 0 || ga + gb <= bv) continue;
+        const ds = soilOf(f) - soilOf(g); // the strength a gives up, and b the other way
+        if (ds > picky(a) || -ds > picky(b) || !deals(a, b)) continue;
+        bv = ga + gb; best = [f, g];
+      }
+    }
+    if (!best) break;
+    const [f, g] = best, a = f.ho, b = g.ho, ha = heads.get(a), hb = heads.get(b);
+    f.ho = b; g.ho = a;
+    own.set(f.y * MAP + f.x, b); own.set(g.y * MAP + g.x, a);
+    dealt.set(a, (dealt.get(a) || 0) + 1); dealt.set(b, (dealt.get(b) || 0) + 1);
+    H.zs++; H.za++;
+    hhNote(w, ha, `swapped a field with ${hb.name}'s house, to draw the ground together`);
+    hhNote(w, hb, `swapped a field with ${ha.name}'s house, to draw the ground together`);
+    if (!told) told = [ha, hb];
+  }
+  if (!told) return;
+  const [ha, hb] = told, L = holdings(w), bh = L.big > H.zb && L.bigOf != null ? heads.get(L.bigOf) : null;
+  H.zb = Math.max(H.zb, L.big);
+  if (H.zk == null) {
+    H.zk = w.t;
+    milestone(w, `The ground is bare, and ${ha.name} and ${hb.name} meet on the turf between two fields, each a long way from the rest of what they plough. ${ha.name} points at ${hb.name}'s field, then at ${poss(ha)} own, and ${hb.name} laughs out loud: every spring they have carried their seed past each other. They swap, field for field, and move the marker stones. ${H.zs > 1 ? `By dusk ${plural(H.zs, 'pair of fields has', 'pairs of fields have')} changed hands. ` : ''}Where two fields of one house lie side by side, the strip of turf between them goes under the hoe and will bear grain too. From now on the houses of ${w.name} swap ground every autumn, to draw what each one has together.`);
+  } else log(w, `The heads of the houses walk the bare fields. ${plural(H.zs, 'pair of fields is', 'pairs of fields are')} swapped to draw each house's ground together, ${ha.name}'s with ${hb.name}'s first.${bh ? ` ${bh.name}'s house has the widest piece ${w.name} has seen: ${L.big} fields with no turf between them.` : ''}`, 'info');
+}
+
 // ---------- gleaning ----------
 // A reaped field is never quite clean: some ears fall in the stubble. For a couple of weeks after the cutting, on dry
 // days, the children and the old of the poorest houses walk the rows, pick them up and carry them home to their own
@@ -1524,6 +1643,7 @@ function hhSummary(w) {
     ...(H.oc ? { inherited: H.yi, inheritedAll: H.li, heirFields: H.lf, portions: Math.round(H.yw), ...hhSpread(w) } : {}),
     ...(H.bq ? { binWait: H.bq.length, binWaitLast: H.lq, fullBirths: H.br, fullBirthsLast: H.lr } : {}),
     ...(H.sp ? { sheaves: Math.round(H.sv), sheafHouses: H.sp.length, reapedOff: Math.round(H.sd), sheavesAll: Math.round(H.sa), reapedOffAll: Math.round(H.sb) } : {}),
+    ...(H.zk != null ? { fieldSwaps: H.zs, fieldSwapsAll: H.za, balkGrain: H.zg, balkGrainAll: H.zt, ground: holdings(w) } : {}),
     ...(w.glean && w.glean.at != null ? { gleaned: Math.round(w.glean.y), gleanedAll: Math.round(w.glean.a), gleaners: w.glean.ps.length, stubble: w.glean.l.length } : {}) };
 }
 // grain lost from the heap as a whole (rot, rats): every house's sacks lose their part
@@ -1577,6 +1697,7 @@ function hhDay(w, c) {
     H.yb = []; H.y = 0; H.yc = 0; H.yd = 0; H.lo = null;
   }
   if (H.dl) hhLend(w, c);
+  if (H.zk !== undefined) balkDay(w, c);
 }
 
 // at the harvest: the wives who waited on a thin bin this year while the granaries as a whole would have done, and
@@ -1962,6 +2083,8 @@ function hhYearRow(H) {
   if (H.br) o.fullBirths = H.br;
   if (H.sv >= 1) o.sheaves = Math.round(H.sv);
   if (H.sd >= 1) o.reapedOff = Math.round(H.sd);
+  if (H.zs) o.fieldSwaps = H.zs;
+  if (H.zg) o.balkGrain = H.zg;
   return o;
 }
 // what a house owes and is owed, for the house panel
@@ -15417,7 +15540,7 @@ function harvestDone(w, p, t, pop) {
     const f = w.fields.find((o) => 'f' + o.id === t.key);
     if (!f || f.stage !== 'ripe') return;
     const base = FIELD_YIELD * w.harvest * (1 - (f.lost || 0)), sl = soilOf(f);
-    const y = Math.round(base * sl / 100 * grubMul(w, f));
+    const y0 = Math.round(base * sl / 100 * grubMul(w, f)), y = y0 + balkGrain(w, f, y0);
     if (f.gb) grubCut(w, p, f, base * sl / 100);
     if (f.mk && w.muck) { const more = Math.min(y, Math.round(base * f.mk / 100)); w.muck.g += more; w.muck.yg += more; }
     w.food += y; w.stats.yh += y; gl(w, 'h', y); hhHarvest(w, f, y, p); f.stage = 'harvested'; f.growth = 0; rustCut(w, f, y); ergotCut(w, p, f, y); f.lost = f.mk = f.wk = undefined;
@@ -17955,6 +18078,9 @@ const MIGRATIONS = {
   },
   // v171 -> v172: the poorest houses glean the cut fields (w.glean). Nothing lies in the stubble until the next cutting.
   171: (w) => { if (w.glean === undefined) w.glean = gleanShape(); },
+  // v172 -> v173: houses swap fields in autumn to draw their ground together (w.hh zs/za swaps, zg/zt grain off the
+  // ploughed-in balks, zk first swap). Told at the first swap.
+  172: (w) => { if (w.hh) hhBalkShape(w.hh); },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
