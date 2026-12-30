@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 175;
+export const SIM_VERSION = 176;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -3006,7 +3006,7 @@ function loreMorning(w, c, was, next) {
     if (next === 'storm') {
       L.h++;
       if (L.h === 1) milestone(w, `Black clouds roll in off the sea at first light, just as ${L.rd} said they would. This time the ripe grain is already in and the roofs are roped down with stones, and everyone is indoors before the first gust. Nobody on ${w.name} laughs at sky-reading now.`);
-      else log(w, `The storm ${L.rd} read in the sky comes in at first light. The village is ready for it.`, 'bad');
+      // later ones say nothing here: the call was told the evening before, and the storm is told when it ends
     } else {
       L.f++;
       log(w, `${L.rd} called a storm, but the morning comes in ${next === 'rain' ? 'grey and drizzling' : next === 'fog' ? 'thick with fog' : 'calm'}. The children laugh at the stones hanging off the roofs.`, 'info');
@@ -3026,6 +3026,7 @@ export const loreTied = (b) => !!b.tie;
 
 function fogComes(w) {
   w.stats.fogs = (w.stats.fogs || 0) + 1;
+  if (w.stats.fogs > 1 && w.lore && w.lore.fl != null && w.lore.fg === clock(w.t).day) return; // called at last night's fire: told already
   if (w.stats.fogs > 1) { log(w, 'Fog rolls in off the sea. The shore goes quiet and the trees fade to grey.', 'info'); return; }
   const who = elder(w);
   milestone(w, `A wall of grey rolls in off the sea and swallows ${w.name}. From the beach ${who ? who.name : 'nobody'} cannot see the water, and from the fields nobody can see the trees. ` +
@@ -6753,6 +6754,34 @@ const DEAR_YEAR = 400;       // most grain out of the granary for salt and axes 
 const DEAR_MISS = 2;         // boats gone home empty while short, before anyone sees it
 const DEAR_SALT_LOW = 2;     // baskets of salt left that count as running short
 const DEAR_FRESH = () => ({ dl: 0, dnm: null, dm: 0, dg: 0, dgy: 0 });
+// ---------- the trading season ----------
+// Boats come every week or two all summer, and most bargains are alike. The first of the season is told in full, and
+// after it only a hard one (BARGAIN_TELL grain either way); the rest are summed up once the boats stop in the autumn.
+// w.land.sn, this season { n bargains, h, s, x, a goods got, g grain, j jars, u jugs given, e boats that sold nothing,
+//   sv grain saved by haggling, bs most saved on one bargain, bn the far-isle trader who gave way,
+//   by who did the haggling ('' nobody yet, null more than one) }
+const BARGAIN_TELL = 20;
+const SEASON_ENDS = [
+  'The sea turns rough with the autumn, and the trading boats stay at home until next summer.',
+  'The jetty stands empty in the autumn wind. No more boats will come over before next summer.',
+  'The lean-to on the beach is swept out and its thatch tied down: the last trading boat of the year has been.',
+  'The far isle hauls its dugouts up for the winter, and the trading is over for the year.',
+];
+const SEASON_FRESH = () => ({ n: 0, h: 0, s: 0, x: 0, a: 0, g: 0, j: 0, u: 0, e: 0, sv: 0, bs: 0, bn: null, by: '' });
+const paidIn = (j, u, g) => {
+  const xs = [j && plural(j, 'jar', 'jars'), u && plural(u, 'jug of ale', 'jugs of ale'), g && `${g.toLocaleString('en-US')} grain`].filter(Boolean);
+  return xs.length > 1 ? xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1] : xs[0] || 'a promise';
+};
+function seasonTold(w) {
+  const N = w.land.sn;
+  if (N.n + N.e < 2) return; // nothing that was not told at the time
+  const no = N.e ? ` ${N.e === 1 ? 'One boat' : `${N.e} boats`} went home with everything still aboard.` : '';
+  const end = SEASON_ENDS[clock(w.t).year % SEASON_ENDS.length];
+  if (!N.n) { log(w, `${end} ${w.name} bought nothing from them this year.`, 'info'); return; }
+  const sharp = N.bs >= 3 && N.n > 1 ? ` The best of the bargains was with ${N.bn}, who came down by ${N.bs} grain.` : '';
+  const all = N.sv >= 5 ? ` All told the haggling saved ${N.sv} grain.` : N.sv <= -5 ? ` All told ${w.name} was talked into paying ${-N.sv} grain too much.` : '';
+  log(w, `${end} ${N.by || w.name} struck ${plural(N.n, 'bargain', 'bargains')} with the far isle this year: ${landGoods(N)} came over, for ${N.j + N.u + N.g ? paidIn(N.j, N.u, N.g) : 'nothing but promises'}.${no}${sharp}${all}`, 'good');
+}
 const needGood = (k) => k === 's' || k === 'x';
 const landBuilt = (w) => !!(w.land && w.land.b >= LAND_WORK);
 export const landWord = (q) => ['thin', 'poor', 'fair', 'good'][q];
@@ -6776,7 +6805,7 @@ function learnLanding(w, c) {
   const who = elder(w), I = w.isle;
   w.timber = Math.round((w.timber - LAND_COST) * 100) / 100;
   w.land = { bx: A.bx, by: A.by, dx, dy, len, sx: A.sx, sy: A.sy, b: 0, nm: who ? who.name : null, at: w.t, n: 0, y: 0, g: 0, yg: 0, j: 0, a: 0,
-    got: { h: 0, s: 0, x: 0, a: 0 }, s: 0, x: 0, am: 0, ask: null, wy: -1, wd: 0, fy: c.year, fq: w.raid && w.raid.lean === c.year ? 0 : 2, nd: 0, fed: -1, cur: null, last: null, hp: 0, yh: 0, ...TRADE_FRESH(), ...DEAR_FRESH() };
+    got: { h: 0, s: 0, x: 0, a: 0 }, s: 0, x: 0, am: 0, ask: null, wy: -1, wd: 0, fy: c.year, fq: w.raid && w.raid.lean === c.year ? 0 : 2, nd: 0, fed: -1, cur: null, last: null, hp: 0, yh: 0, ...TRADE_FRESH(), ...DEAR_FRESH(), sn: SEASON_FRESH() };
   w.techs.push('landing');
   milestone(w, `${who ? who.name : 'The eldest'} stands on the beach below the hearth and counts on ${who ? poss(who) : 'their'} fingers: the far isle has come over to the midsummer fire ${I.n} times now, and every time it trades ${I.hides ? 'hides' : 'what it has'} for grain and goes home asking for more. ` +
     `Once a year is not enough. Oak posts are sharpened and hammered into the sand at low tide, out into the water, and a thatch lean-to goes up on the beach to keep the goods dry. ${w.name} builds a jetty for the boats of the far isle.`);
@@ -6789,7 +6818,8 @@ function landDay(w, c) {
     return;
   }
   const L = w.land;
-  if (c.doy === 0) { L.y = 0; L.yg = 0; L.ys = 0; L.yh = 0; L.dgy = 0; }
+  if (c.doy === 0) { L.y = 0; L.yg = 0; L.ys = 0; L.yh = 0; L.dgy = 0; L.sn = SEASON_FRESH(); }
+  if (c.doy === LAND_TO + 1) seasonTold(w);
   if (L.fy !== c.year && c.doy >= LAND_FROM - 5) { // word of the far isle's own harvest comes with the first boat of the summer
     const r = rnd(w), F = w.isle && w.isle.fo;
     L.fy = c.year; L.fq = F && F.y === c.year ? F.q : w.raid && w.raid.lean === c.year ? 0 : r < 0.2 ? 1 : r < 0.75 ? 2 : 3;
@@ -6966,7 +6996,7 @@ function landTrade(w, p) {
   if (!cost) {
     tradePractise(w, p, head, 0.5); // looking the goods over and saying no teaches a little too
     L.last = { t: w.t, nm: who, txt: 'nothing traded' };
-    log(w, `${who} goes down to the jetty and looks over the ${landGoods(B.br)} under the lean-to, but ${want.h + want.x + want.s + want.a ? `${w.name} has no grain, jars or ale to spare for them` : `${w.name} has all of it it needs`}. ${head} shrugs and starts to pack up.`, 'info');
+    if (++L.sn.e === 1) log(w, `${who} goes down to the jetty and looks over the ${landGoods(B.br)} under the lean-to, but ${want.h + want.x + want.s + want.a ? `${w.name} has no grain, jars or ale to spare for them` : `${w.name} has all of it it needs`}. ${head} shrugs and starts to pack up.`, 'info');
     return;
   }
   // jars and jugs first, up to half the deal, then grain at the going rate
@@ -6995,8 +7025,11 @@ function landTrade(w, p) {
     L.fed = y; foMood(w, 1);
     if (w.raid && w.raid.n) log(w, `${w.name} has sent ${L.yg} grain over to the far isle this summer at the jetty. Nobody there will need to come for the granary by night this year.`, 'good');
   }
-  const paid = [nj && plural(nj, 'jar', 'jars'), nu && plural(nu, 'jug of ale', 'jugs of ale'), ng && `${ng} grain`].filter(Boolean);
-  const pay = paid.length > 1 ? paid.slice(0, -1).join(', ') + ' and ' + paid[paid.length - 1] : paid[0] || 'a promise';
+  const pay = paidIn(nj, nu, ng), N = L.sn;
+  N.n++; N.g += ng; N.j += nj; N.u += nu; N.sv += saved;
+  for (const k of ['h', 's', 'x', 'a']) N[k] += got[k];
+  if (saved > N.bs) { N.bs = saved; N.bn = head; }
+  N.by = N.by === '' || N.by === who ? who : null;
   const dearTxt = dg > 0 ? ` There is ${free ? 'not grain enough' : 'no grain'} to spare over the keep, so ${[got.s && 'the salt', got.x && (got.x > 1 ? 'the axe heads' : 'the axe head')].filter(Boolean).join(' and ')} ${got.s && got.x ? 'are' : got.x > 1 ? 'are' : 'is'} paid for out of the granary.` : L.fq === 0 ? ` It is a thin year over there and grain is dear: ${head} keeps looking up at the granaries.` : L.fq === 3 ? ' The far isle has had a good harvest, and its grain-sacks are full; it drives a hard bargain.' : '';
   L.last = { t: w.t, nm: who, txt: `${landGoods(got)} for ${pay}` };
   if (B.mk && w.mkt) w.mkt.ft = `${who} got ${L.last.txt}`;
@@ -7006,7 +7039,7 @@ function landTrade(w, p) {
   const F = w.isle && w.isle.fo;
   if (F && L.fq === 0 && saved >= 3 && F.hb !== y) { F.hb = y; foMood(w, -1, `the hungry summer ${who} beat their traders down at the jetty`); } // a hard bargain is remembered in a hungry year
   const heapy = hg > 0 && L.hp > hg ? ` ${hg === ng ? 'All of the grain' : `${hg} of the grain`} comes off the open heap${musty ? ', and the musty smell knocks the price down' : ''}.` : '';
-  log(w, `${who} haggles with ${head} ${B.mk ? 'at the far-isle trestle on the green and carries home' : 'under the lean-to at the jetty and comes back up the beach with'} ${landGoods(got)}, for ${pay}.${dearTxt}${heapy}${feel}`, 'good');
+  if (N.n === 1 || Math.abs(saved) >= BARGAIN_TELL) log(w, `${who} haggles with ${head} ${B.mk ? 'at the far-isle trestle on the green and carries home' : 'under the lean-to at the jetty and comes back up the beach with'} ${landGoods(got)}, for ${pay}.${dearTxt}${heapy}${feel}`, 'good');
   if (got.x && L.got.x === got.x) { log(w, `The new axe head is lashed to a handle the same evening. It is a hard, fine-grained grey stone that the island does not have, and it bites twice as deep as the old flints.`, 'good'); }
   if (got.s && L.got.s === got.s) log(w, 'The salt is rubbed into the meat and the split fish and they are packed down in the jars. Salted, they keep twice as long.', 'good');
 }
@@ -7042,6 +7075,7 @@ export function landSummary(w) {
     salt: Math.round(L.s * 10) / 10, axes: Math.round(L.x * 100) / 100, amber: L.am, worn: w.people.filter((p) => !p.dead && p.am).length,
     year: landWord(L.fq), rate, prices: pr, fed: L.fed === clock(w.t).year, last: L.last, nm: L.nm,
     trader: T ? T.name : null, traderId: T ? T.id : null, traderSkill: tsk, traderNo: L.tk, haggled: Math.round(L.sv), haggledYear: Math.round(L.ys),
+    season: L.sn.n ? { n: L.sn.n, goods: landGoods(L.sn), pay: paidIn(L.sn.j, L.sn.u, L.sn.g) } : null,
     heapSold: L.hp || 0, heapYear: L.yh || 0, pan: w.pan ? panSummary(w) : null,
     dearKnown: !!L.dl, dearBy: L.dnm || null, dearYear: L.dgy || 0, dearAll: L.dg || 0,
   };
@@ -8373,10 +8407,11 @@ function fever(w, c, fx) {
 // follows p.lh) until the outbreak is over; if the fever reaches the house they were carried to, they are moved on.
 // A child who falls sick anyway is carried home to its own bed.
 // w.lodge { at tick learned, nm by whom, on carried out now, n ever, k came home well ever, c caught it anyway ever,
-//   y/yk this year } | null until learned
+//   y/yk this year, hl houses emptied of their little ones in this outbreak, mo times a child was moved on in it }
+//   | null until learned. The first house of an outbreak and the first move are told; the rest wait for lodgeHome.
 const LODGE_AGE = 6;                 // children under this (and past their first year) are carried out
 const LODGE_ROOM = HOUSE_CAP + 2;    // a small child squeezes in at the foot of a bed
-const LODGE_SHAPE = (L) => ({ at: L.at, nm: L.nm, on: L.on || 0, n: L.n || 0, k: L.k || 0, c: L.c || 0, y: L.y || 0, yk: L.yk || 0 });
+const LODGE_SHAPE = (L) => ({ at: L.at, nm: L.nm, on: L.on || 0, n: L.n || 0, k: L.k || 0, c: L.c || 0, y: L.y || 0, yk: L.yk || 0, hl: L.hl || [], mo: L.mo || 0 });
 // did the fever go through p's house: someone else under the roof is down with it, or got up from it this month
 function feverHouse(w, p) {
   if (p.home == null) return false;
@@ -8455,8 +8490,11 @@ function lodgeDay(w, at) {
     }
     told.set(key, T);
   }
-  for (const [, T] of told) {
+  for (const [key, T] of told) {
     if (!T.kids.length) continue;
+    const first = T.mv ? L.mo === 0 : L.hl.length === 0;
+    if (T.mv) L.mo += T.kids.length; else if (!L.hl.includes(key)) L.hl.push(key);
+    if (!first) continue;
     const head = T.g || houseHead(w, T.to);
     const host = !head ? 'a house the fever has not reached'
       : T.g ? `${T.kids.length > 1 ? 'their' : poss(T.k0)} ${T.g.sex === 'f' ? 'grandmother' : 'grandfather'} ${T.g.name}'s house`
@@ -8469,12 +8507,15 @@ function lodgeDay(w, at) {
 }
 // the outbreak is over: the little ones go home
 function lodgeHome(w) {
-  const L = w.lodge;
+  const L = w.lodge, hs = L.hl.length, mo = L.mo;
+  if (hs || mo) { L.hl = []; L.mo = 0; }
   if (!L.on) return;
   let n = 0;
   for (const p of w.people) if (p.lh != null) { p.lh = undefined; if (!p.dead) n++; }
   L.on = 0; L.k += n; L.yk += n;
-  if (n) log(w, `The fever has gone, and ${n === 1 ? 'the child carried out of a fever house is' : `the ${n} children carried out of fever houses are`} brought home again${n === 1 ? ', well' : ', none of them sick'}.`, 'good');
+  if (!n) return;
+  const all = [hs > 1 && `the little ones were carried out of ${hs} houses`, mo > 1 && `${mo === 2 ? 'twice' : `${mo} times`} the fever reached the bed a child had been lent and the child was carried on to another`].filter(Boolean).join(', and ');
+  log(w, `The fever has gone, and ${n === 1 ? 'the child carried out of a fever house is' : `the ${n} children carried out of fever houses are`} brought home again${n === 1 ? ', well' : ', none of them sick'}.${all ? ` In all, ${all}.` : ''}`, 'good');
 }
 
 // ---------- whooping cough ----------
@@ -18240,6 +18281,12 @@ const MIGRATIONS = {
   // v174 -> v175: the first house with its grain in hangs a sheaf over its door, and hands lent at the harvest are
   // remembered (w.hh fs, fk, hn, hp; p.dd.hl). Told at the first sheaf.
   174: (w) => { if (w.hh) hhFirstShape(w.hh); },
+  // v175 -> v176: the trading season and the children carried out of fever houses are summed up at their end instead
+  // of told boat by boat and house by house (w.land.sn; w.lodge hl, mo)
+  175: (w) => {
+    if (w.land && w.land.sn === undefined) w.land.sn = SEASON_FRESH();
+    if (w.lodge) w.lodge = LODGE_SHAPE(w.lodge);
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {

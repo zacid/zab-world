@@ -1737,6 +1737,14 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A house first in three years running could sell its seed at the market, or be asked by the others when to cut.
   - The old sheaf could go to the hens, or be ploughed into the first furrow in spring, instead of just coming down.
   - Help is spread thin: most pairs are one field, because a hand goes to the nearest neighbour. Hands could go first to a house that helped theirs.
+- The trading season and the fever lodging are summed up (SIM_VERSION 176; w.land.sn, SEASON_FRESH/seasonTold/BARGAIN_TELL 20 in sim.js;
+  w.lodge hl, mo). First boat, first empty boat, hard bargains and the first house of an outbreak are told; the rest comes in one line at
+  the end. A called storm or fog that comes true is no longer told twice. Text only: the island lives the same life as before. Still open:
+  - Most repeated lines a year on Hais: "Fog by morning" (~16, storm calls look alike), market day ends (~7, mostly 0-2 things sold),
+    snowmen, hard frost and heat starts (~5 each), hedges laid (~4), bitter nights in the hall (~4), "goes away with nothing but a promise" (~3).
+  - Bug: when there is no spare grain and jars or jugs alone pay, the goods can cost less than they should, down to nothing ("for a
+    promise"; seed 777 got 10 baskets of salt free in Y16). landTrade counts all the jars in the purse but pays at most half in them.
+  - The season line could say how the year compares with the last ("twice the salt of last summer"), or name a year with no boats.
 - Speed: a shortcut in act() for people asleep in bed, hourly lists for layTask and a cheaper balkDay were tried again and gave nothing that
   could be measured, so they were left out. About a third of the time goes to recompiling, not to the simulation. Cost follows the number of people
   (~10.7 ms a person a year on the live world), so the 1,500 ms limit will be met as Hais grows past ~140 on average.
