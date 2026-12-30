@@ -953,5 +953,10 @@
   "at": "2026-12-30T20:57:36.687Z",
   "title": "Sum up the trading season and fever lodging in the log",
   "body": "- The log told nearly every trading boat and every child carried out of a fever house, so routine lines crowded out the rest\n- Tell the first boat, the first unsold boat and bargains of 20+ grain; in autumn one line sums up goods, price and haggling (SIM_VERSION 176)\n- Tell the first house of a fever outbreak and the first move; the line at its end counts the houses and the moves\n- Do not repeat a storm or fog that was called the evening before; the jetty tooltip now lists what came over this year\n- Text only: the simulated island is identical to before; watch for the first season line in autumn of year 47"
+ },
+ {
+  "at": "2026-12-30T22:32:59.420Z",
+  "title": "Let the beach watch grow lax after long quiet years",
+  "body": "- Refine, SIM_VERSION 177 (w.watch dz/nod/off/ck/go; watchWeigh, watchDoze and watchElder in sim.js). No new tech. On Hais the last raid was in year 6, yet somebody has sat by the beach fire on about 2,180 nights\n- Fix: watchers left at 19:00 and reached the beach around 01:00, but raiders land at about 21:00, so the watch could hardly ever see a boat. They now set out from noon on, earlier for a farther beach. About two thirds arrive by 21:00\n- After 5 quiet years watchers start to nod off, less often if they remember the raids. After 12, once 3 have been found asleep and the far isle is friendly, the village gives the watch up\n- If the far isle later turns hungry and unfriendly, an islander who remembers the raids gets the fire lit again. With nobody left who remembers, the next boat finds an empty beach. A raid always brings the watch back\n- Visible: a sleeping figure by a dying fire, then a cold ring of stones on the beach with a tooltip; the Watch row shows the quiet years. The fire now burns only when somebody is there\n- Watch the autumn of Y47 for the first sleeper and the autumn of Y48, when the live probe gives the watch up. Emser is the only one who remembers the raids. The live check runs at about 1,420 ms a year, close to the 1,500 limit"
  }
 ]

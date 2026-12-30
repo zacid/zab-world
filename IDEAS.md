@@ -1748,3 +1748,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
 - Speed: a shortcut in act() for people asleep in bed, hourly lists for layTask and a cheaper balkDay were tried again and gave nothing that
   could be measured, so they were left out. About a third of the time goes to recompiling, not to the simulation. Cost follows the number of people
   (~10.7 ms a person a year on the live world), so the 1,500 ms limit will be met as Hais grows past ~140 on average.
+- The lax beach watch is done (SIM_VERSION 177; w.watch dz tonight's watcher sleeps, nod found asleep since the last boat, off year given up, ck year last
+  weighed, go hour to set out; WATCH_* and watchWeigh/watchKnew in sim.js, watchDoze/watchElder/watchQuiet exported; quiet years count from w.raid.y).
+  Watchers used to leave at 19:00 and arrive hours after the raiders had landed, so nearly no boat was ever turned back; now they leave from noon on.
+  About a third still arrive after 21:00, because they start from far fields. With a friendly far isle no raid ever comes, so the relit fire and the
+  raid on an empty beach are rare. Answers it invites:
+  - The one who remembers could tell the raid on the longest night. Children who heard it would count as remembering, so the watch lives on in a tale.
+  - Children could play raiders round the cold ring of stones, or a pair of lovers could light it.
+  - The horn and the bear fire could grow lax the same way after quiet years; the next fog or bear then finds nobody ready.
+  - A watcher who slept through a raid could lose standing (p.dd) or carry a mocking name.
+  - The watcher could be picked from those already near the beach (fishers), so fewer arrive late.

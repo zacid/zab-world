@@ -171,6 +171,7 @@ function doingNow(p) {
   if (p.task && p.task.k === 'tend' && p.task.mw) { const o = w.people.find((q) => q.id === p.task.o); return o ? (p.x === p.px && p.y === p.py ? `looking in on the baby ${o.name}` : `going to look in on the baby ${o.name}`) : 'looking in on a newborn'; }
   if (p.task && p.task.k === 'tend') { const o = w.people.find((q) => q.id === p.task.o); return o ? `tending ${o.name}` : 'tending the sick'; }
   if (p.task && p.task.k === 'herb') return "gathering herbs at the wood's edge";
+  if (p.task && p.task.k === 'watch' && S.watchDoze(w, p)) return `asleep by the beach fire, ${S.watchQuiet(w)} years after the last raiders came`;
   if (p.task && p.task.k === 'watch') return p.x === p.px && p.y === p.py ? 'keeping watch on the beach by a driftwood fire' : 'going down to keep the beach watch';
   if (p.task && p.task.k === 'smudge') return p.x === p.px && p.y === p.py ? 'keeping a smudge fire going between the frosty rows' : 'carrying damp straw out to the young grain';
   if (p.task && p.task.k === 'rogue') return p.x === p.px && p.y === p.py ? 'pulling rusted plants out of the grain' : 'going out to pull the rusted grain';
@@ -2689,8 +2690,17 @@ function frame() {
     }
   }
   // the beach watch: a small driftwood fire above the tide line, banked low
-  const wat = S.watchOn(w) ? { x: w.watch.x * TILE + 6, y: w.watch.y * TILE + 3 } : null;
-  if (wat) {
+  const wat = S.watchOn(w) && w.people.some((p) => p.id === w.watch.hid && Math.hypot(p.px - w.watch.x - 0.5, p.py - w.watch.y - 0.5) < 2) ? { x: w.watch.x * TILE + 6, y: w.watch.y * TILE + 3 } : null;
+  const watLow = wat && w.people.some((p) => S.watchDoze(w, p)); // the watcher has nodded off and nobody feeds it
+  if (w.watch && w.watch.off != null) { // the watch was given up: a ring of stones round old ash
+    const X = w.watch.x * TILE + 6, Y = w.watch.y * TILE + 3;
+    px(sc, X, Y, '#8f8f8a', 2, 1); px(sc, X - 1, Y + 1, '#74746f', 1, 2); px(sc, X + 2, Y + 1, '#8f8f8a', 1, 2); px(sc, X, Y + 3, '#74746f', 2, 1);
+    px(sc, X, Y + 1, '#2b2926', 2, 2); px(sc, X + 1, Y + 2, '#4a4742');
+  }
+  if (watLow) {
+    px(sc, wat.x - 1, wat.y + 3, '#8a7a62', 4, 1);
+    px(sc, wat.x, wat.y + 2, '#3a2a22', 2, 1); px(sc, wat.x + (Math.floor(now / 900) & 1), wat.y + 2, '#a83a18'); // the last ember
+  } else if (wat) {
     const f2 = Math.floor(now / 170 + 1) % 3;
     px(sc, wat.x - 1, wat.y + 3, '#8a7a62', 4, 1); // bleached driftwood
     px(sc, wat.x, wat.y + 1, '#e0521f', 2, 2); px(sc, wat.x + (f2 === 1 ? 1 : 0), wat.y - (f2 === 2 ? 1 : 0), '#ffc23d', 1, 2);
@@ -2830,6 +2840,13 @@ function frame() {
       px(sc, X, Y + 2, col, 2, 1); px(sc, X + 2, Y + 2, '#f1c9a5'); px(sc, X + 1, Y + 3, '#f1c9a5');
       px(sc, X - 1, Y + 3, MIND_STOOL); px(sc, X + 2, Y + 3, MIND_STOOL, 2, 1); px(sc, X - 1, Y + 4, MIND_STOOL); px(sc, X + 3, Y + 4, MIND_STOOL);
       px(sc, X + 3 + g, Y - g, 'rgba(255,255,255,0.65)'); if (g) px(sc, X + 2 + g, Y + 1 - g, 'rgba(255,255,255,0.3)');
+      shown.push({ p, x, y });
+      continue;
+    }
+    if (p.task && p.task.k === 'watch' && !moving && S.watchDoze(w, p)) { // the watcher curled up on the sand, a z or two going up
+      const g = Math.floor(now / 650 + p.id) % 3;
+      px(sc, X - 1, Y + 3, '#f1c9a5'); px(sc, X, Y + 3, col, 2, 1); px(sc, X + 2, Y + 3, '#5a4a3a', 2, 1); px(sc, X, Y + 2, col, 2, 1);
+      px(sc, X + 1 + g, Y - g, 'rgba(255,255,255,0.65)'); if (g) px(sc, X + g, Y + 1 - g, 'rgba(255,255,255,0.3)');
       shown.push({ p, x, y });
       continue;
     }
@@ -3117,7 +3134,7 @@ function frame() {
     if (fest) glow(sc, fx0 + 4, fy0, 14, `rgba(255,220,120,${(dark * 0.6).toFixed(3)})`);
     if (kiln) glow(sc, kiln.x, kiln.y, kiln.firing ? 10 + Math.sin(now / 170) : 5, `rgba(255,120,40,${(dark * (kiln.firing ? 0.6 : 0.3)).toFixed(3)})`);
     for (let k = 0, st = Math.ceil(flames.length / 60); k < flames.length; k += st) { const o = flames[k]; glow(sc, o.x, o.y, (o.big ? 12 : 7) + Math.sin(now / 150 + o.x) * 1.2, `rgba(255,110,40,${(dark * (o.big ? 0.5 : 0.35)).toFixed(3)})`); }
-    if (wat) glow(sc, wat.x + 1, wat.y + 2, 13 + Math.sin(now / 230) * 1.2, `rgba(255,140,50,${(dark * 0.55).toFixed(3)})`);
+    if (wat) glow(sc, wat.x + 1, wat.y + 2, watLow ? 5 : 13 + Math.sin(now / 230) * 1.2, `rgba(255,140,50,${(dark * 0.55).toFixed(3)})`);
     if (vig) glow(sc, vig.x + 1, vig.y + 1, 16 + Math.sin(now / 250) * 1.4, `rgba(255,140,50,${(dark * 0.5).toFixed(3)})`); // just reaches the stones
     for (const o of smudges) glow(sc, o.x + 1, o.y + 1, 6 + Math.sin(now / 260 + o.id) * 0.8, `rgba(255,120,40,${(dark * 0.4).toFixed(3)})`);
     // wolf eyes catch the firelight at the treeline
@@ -3384,6 +3401,11 @@ function frame() {
     } else if (foldAt(mx, my)) {
       const s = S.summary(w);
       tip.innerHTML = `<b>Sick fold</b><br>hurdles and dry straw for goats with pared hooves · ${s.folded ? `<span class="bad">${s.folded} lame inside</span>` : 'empty'}${s.paringNow ? ` · ${s.paringNow} paring a hoof` : ''}<br><span class="m">${s.pared} ${s.pared === 1 ? 'hoof' : 'hooves'} pared since ${esc(w.pare.nm || 'the herder')} put it up ${when(w.pare.at)} · ${s.rotHeld} ${s.rotHeld === 1 ? 'outbreak' : 'outbreaks'} stopped at 3 goats or fewer</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if (w.watch && w.watch.off != null && Math.hypot(w.watch.x + 0.6 - mx, w.watch.y + 0.4 - my) < 0.45) {
+      const s = S.summary(w);
+      tip.innerHTML = `<b>Cold watch fire</b><br>a ring of stones and old ash above the tide line · the beach watch was given up in year ${s.watchOff}` +
+        `<br><span class="m">${s.watchNights.toLocaleString()} nights were sat out here · the last raiders came ${s.watchQuiet} years ago · ${s.watchKnows ? `${esc(s.watchKnows)} still remembers them` : 'nobody living remembers them'}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (vaneAt(mx, my)) {
       const wx = wxNow(), wd = (w.wx && w.wx.wd) || 0, torn = w.buildings.filter((b) => b.dmg >= 2 && !b.burnt);
@@ -4509,7 +4531,7 @@ function updatePanels() {
     ...(s.horn ? [['horn', 'Horn', `<span class="m">${esc(s.horn)} blows it at the hearth${s.hornFound ? ` · ${s.hornFound} lost ${s.hornFound === 1 ? 'one' : 'ones'} walked home to it` : ''}</span>`]] : []),
     ...(s.isleVisits ? [['isle', 'Far isle', `${isleFoText(s.isleFo)}${s.guests ? `<span class="fest">${s.guests} guests here</span> · ` : ''}<span class="m">${s.isleVisits} ${s.isleVisits === 1 ? 'visit' : 'visits'} · ${s.isleWed} stayed to marry${s.wordWed ? ` (${s.wordWed} sent for)` : ''}${s.isleGone ? ` · ${s.isleGone} sailed away` : ''}${s.ranAway ? `, ${s.ranAway === 1 ? 'a pair' : `${s.ranAway} pairs`} ran off together${s.cameBack ? ` (${s.cameBack} came home)` : ''}` : ''}${s.awayNow ? `, ${esc(s.awayNow)} over there` : ''}${s.away && s.away.words ? ` · word of them ${s.away.words}×${s.away.tokens ? `, ${s.away.tokens} ${s.away.tokens === 1 ? 'token' : 'tokens'} from home over there` : ''}` : ''}</span>${s.away && s.away.ask ? ` · <span class="fest">${esc(s.away.ask.nm)} at the boat asking after ${esc(s.away.ask.of)}</span>` : ''}${s.wordFor ? ` · <span class="fest">word gone over for ${esc(s.wordFor)}</span>` : ''}${s.feud ? ' · <span class="bad">no boat welcome this summer</span>' : ''}`]] : []),
     ...(s.raids ? [['raid', 'Raiders', `${s.raids} <span class="m">${s.raids === 1 ? 'night' : 'nights'} · ${s.raidGrain.toLocaleString()} grain carried off · ${s.raidsDriven} driven off${s.gifts ? ` · ${s.gifts} ${s.gifts === 1 ? 'gift' : 'gifts'} of grain sent home (${s.giftGrain.toLocaleString()})` : ''}</span>${s.gifted ? ' · <span class="herb">at peace this year</span>' : ''}`]] : []),
-    ...(s.watch ? [['watch', 'Watch', `${s.watcher ? `<span class="fest">${esc(s.watcher)} by the beach fire</span> · ` : ''}<span class="m">${s.watchNights} ${s.watchNights === 1 ? 'night' : 'nights'} kept · ${s.watchTurned} ${s.watchTurned === 1 ? 'boat' : 'boats'} turned back${s.moonLore ? ` · ${s.moonRested} bright ${s.moonRested === 1 ? 'night' : 'nights'} slept` : ''}</span>`]] : []),
+    ...(s.watch ? [['watch', 'Watch', `${s.watcher ? `<span class="fest">${esc(s.watcher)} by the beach fire</span> · ` : ''}<span class="m">${s.watchOff != null ? `given up in year ${s.watchOff} · ` : ''}${s.watchQuiet > 5 ? `${s.watchQuiet} quiet years · ` : ''}${s.watchNods ? `found asleep ${s.watchNods}× · ` : ''}${s.watchNights}${s.watchNights === 1 ? 'night' : 'nights'} kept · ${s.watchTurned} ${s.watchTurned === 1 ? 'boat' : 'boats'} turned back${s.moonLore ? ` · ${s.moonRested} bright ${s.moonRested === 1 ? 'night' : 'nights'} slept` : ''}</span>`]] : []),
     ...(s.moonLore ? [['moon', 'Moon', `<span class="m">${S.moonName(c.day)} · ${S.moonDark(c.day) ? 'dark enough for a boat to creep in' : 'too bright to row in unseen'} · counted since ${esc(w.moon.nm)} saw it ${when(w.moon.at)}</span>`]] : []),
     ...(s.wading ? [['wade', 'Shallows', `${s.iceNow ? `<span class="bad">iced ${s.iceNow === 1 ? 'along the rocks' : `${s.iceNow} tiles out`}, ${s.iceFishKnown ? (s.iceFishers ? `</span> <span class="fest">${s.iceFishers} fishing through the ice` : ', fishing through holes') : 'no fishing off the beach'}</span>${s.sliders ? ` <span class="fest">${s.sliders} sliding</span>` : ''} · ` : ''}${s.waders ? `<span class="fest">${s.waders} ${s.waders === 1 ? 'child' : 'children'} paddling</span> · ` : ''}<span class="m">${s.cocklesYear.toLocaleString()} cockles this year · ${s.cockles.toLocaleString()} in all${s.wadeScares ? ` · ${s.wadeScares} pulled out of the sea` : ''}${s.iceThrough ? ` · ${s.iceThrough} through the ice` : ''}${s.iceFishAll ? ` · ${s.iceFishYear ? `${s.iceFishYear.toLocaleString()} fish through the ice this winter, ` : 'fish through the ice: '}${s.iceFishAll.toLocaleString()} in all` : ''}</span>`]] : []),
     ...(s.whales ? [['whale', 'Whales', `${s.whaleLeft != null ? `<span class="fest">a whale on the beach · ${s.whaleCutting} cutting</span> · ` : ''}<span class="m">${s.whales} stranded · ${s.whaleMeat.toLocaleString()} meat cut${w.whale.last ? ` · last ${when(w.whale.last)}` : ''}</span>`]] : []),

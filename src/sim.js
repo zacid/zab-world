@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 176;
+export const SIM_VERSION = 177;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -603,13 +603,21 @@ const RAID_WAKE = 0.15;      // chance per hour they are at the granary door tha
 const RAID_HURT = 0.25;      // chance the first one out is struck down in the scuffle
 const RAID_CHASE = 3;        // islanders who run after them with brands
 const WATCH_RAIDS = 2;       // raids it takes before the village sets a watch on the beach
-const WATCH_FROM = 19;       // hour the watcher goes down to the beach fire
+const WATCH_THERE = 20;      // hour the watcher should be at the beach fire, before the boat (RAID_SAIL) can land
+const WATCH_NOON = 12;       // when the night is planned: the farther the beach, the earlier the watcher sets out
 const WATCH_TO = 6;          // and comes home at first light
 const WATCH_REST = 11;       // sleeping until this hour the morning after
 const WATCH_WOOD = 1;        // timber burnt on the beach each night
 const WATCH_SEE = 0.8;       // chance the watcher sees a dugout come in on a clear night
 const WATCH_DIM = { fog: 0.25, rain: 0.5, cold: 0.9 }; // and in worse weather
 const WATCH_AT = 4;          // (squared) the watcher must be this close to the fire to see anything
+const WATCH_KEEN = 5;        // quiet years before the watchers start to nod off
+const WATCH_NOD = [0.06, 0.6]; // chance a night to nod off: more for every quiet year past that, and the most
+const WATCH_KNEW = 0.25;     // x this for a watcher who remembers the raids
+const WATCH_WARY = 0.3;      // and x this in a year the far isle is hungry and unfriendly
+const WATCH_QUIET = 12;      // quiet years before the village will give the watch up
+const WATCH_NODS = 3;        // and watchers found asleep by then
+const WATCH_CHILD = 6;       // a child this old in the year of a raid remembers it for life
 export const MOON_DAYS = 30;    // new moon to new moon; day 0 of the world was a new moon
 export const MOON_DARK = 6;     // a night with this much light or less (0 new .. 15 full) is dark enough to row in unseen
 const MOON_WATCH = 20;          // nights at the beach fire before the watchers see the pattern
@@ -7784,6 +7792,12 @@ function raidTold(w, C) {
     text += ` Shapes ${C.take || C.drop ? 'with sacks on their backs ' : ''}scatter for the beach${C.drop ? `, flinging down half of what they carry` : ''}, and a dugout slides off into the night.`;
     text += C.take ? ` ${C.take} grain are gone.` : ' They get away with nothing.';
   }
+  const W = w.watch;
+  if (C.slept) text += ` ${C.slept}, whose night it was to watch, slept through it all by the beach fire.`;
+  if (W) {
+    if (W.off != null) text += ` No fire has burned on the beach since the watch was given up in year ${W.off}. That evening the driftwood is piled up again, and from now on somebody sits there.`;
+    W.off = null; W.nod = 0;
+  }
   if (R.n === 1) milestone(w, `${text} The far isle has had a thin year, and its people have not forgotten the granaries they saw at midsummer. Next summer nobody on ${w.name} will look for their boat.`);
   else log(w, text, 'bad');
   if (C.woke == null) foMood(w, -1, 'the night their raiders emptied the granary');
@@ -7796,6 +7810,44 @@ function raidTold(w, C) {
 // A dugout seen creeping in is shouted at and turns back before it lands; nothing is taken and no feud follows.
 // w.watch: hid tonight's watcher, last the one sleeping it off, x/y the beach, n nights kept, s boats turned back,
 // k turn (whose night it is next).
+// The longer no boat comes, the less anyone believes in it. After some quiet years watchers nod off by the fire (dz
+// tonight's does, nod mornings one was found asleep), and in the end, if the far isle is friendly, the village gives the
+// watch up (off the year). If the far isle turns hungry and sour later, only somebody who remembers the raids thinks to
+// light the fire again; with nobody left who does, the next boat lands on an empty beach. ck year this was last weighed,
+// go the hour today's watcher sets out.
+const watchLaxShape = (W) => Object.assign(W, { dz: 0, nod: 0, off: null, ck: 0, go: WATCH_THERE });
+export const watchQuiet = (w) => (w.raid ? clock(w.t).year - w.raid.y : 0);
+// were they on the island, and old enough, the year the last raiders came?
+const watchKnew = (w, p) => (p.fi != null ? p.fi < w.raid.y : p.mother != null || p.id <= 8)
+  && (w.raid.y - 0.5) * TICKS_PER_YEAR - p.born >= WATCH_CHILD * TICKS_PER_YEAR;
+export function watchElder(w) { // the oldest who remembers
+  let o = null;
+  if (w.raid) for (const p of w.people) if (!p.dead && watchKnew(w, p) && (!o || p.born < o.born)) o = p;
+  return o;
+}
+const watchFoe = (w) => !(w.isle && w.isle.fo && w.isle.fo.m > FO_RAID);
+const watchHungry = (w, y) => w.raid.lean === y && w.raid.gift !== y && !(w.land && w.land.fed === y);
+export function watchDoze(w, p) {
+  const W = w.watch;
+  return !!(W && W.dz && W.hid === p.id && d2(p.x, p.y, W.x + 0.5, W.y + 0.5) < WATCH_AT);
+}
+// the first noon of the raiders' season: is it still worth anyone's sleep?
+function watchWeigh(w, c) {
+  const W = w.watch, R = w.raid, q = watchQuiet(w), foe = watchFoe(w), old = watchElder(w), el = elder(w);
+  W.ck = c.year;
+  if (W.off != null) {
+    if (!foe || !watchHungry(w, c.year)) return;
+    if (!old) { log(w, `The far isle is hungry and has no love for ${w.name}, and the ring of stones on the beach lies cold. Nobody living remembers what it was for.`, 'bad'); return; }
+    W.off = null; W.nod = 0;
+    log(w, `The far isle is hungry and has no love for ${w.name}. ${old.name}, who remembers the raiders of year ${R.y}, stands up at the hearth and tells the young ones what the ring of stones on the beach is for. Before dark there is driftwood in it again: the beach watch is kept once more.`, 'good');
+    return;
+  }
+  if (q < WATCH_QUIET || W.nod < WATCH_NODS || foe || !el) return;
+  W.off = c.year;
+  milestone(w, `The harvest season is here, and somebody should go down at dusk and light the beach fire. But it is ${q} years since a raider's boat came to ${w.name}. ${W.n.toLocaleString('en-US')} nights have been sat out by that fire, and ${W.nod} times now the watcher has been found asleep beside it. ` +
+    `The far isle comes by day${w.land ? ', to dance and to trade' : ', to dance'}. ${el.name}${old === el ? ", who still remembers the raids," : ""} looks round the hearth, and nobody gets up. ` +
+    `${old && old !== el ? `Only ${old.name}, who remembers the raids, walks down alone and stands a while by the cold stones. ` : ''}${w.name} gives up the beach watch.`);
+}
 const raidSeason = (c) => c.season >= 2 && c.doy < DAYS_PER_SEASON * 3 + 45;
 export const watchOn = (w) => !!(w.watch && w.watch.hid != null);
 function watchable(w, p) {
@@ -7804,26 +7856,40 @@ function watchable(w, p) {
   if (a < 16 || a >= 56) return false;
   if ((w.goats && w.goats.hid === p.id) || (w.heal && w.heal.id === p.id) || (w.horn && w.horn.hid === p.id)) return false;
   if (w.vigil && w.vigil.cur && w.vigil.cur.on.some((o) => o.id === p.id)) return false; // out at the stones tonight
-  return !(p.haul || (p.task && (p.task.k === 'hunt' || p.task.k === 'haul')));
+  return !(p.haul || (p.task && (p.task.sea || p.task.k === 'hunt' || p.task.k === 'haul')));
 }
 function learnWatch(w) {
   const g = raidTarget(w), L = g && landAt(w, g.x, g.y, RAID_OUT);
   const who = elder(w);
   if (!L || !who) return;
   w.techs.push('watch');
-  w.watch = { hid: null, last: null, x: L.bx, y: L.by, n: 0, s: 0, k: 0 };
+  w.watch = watchLaxShape({ hid: null, last: null, x: L.bx, y: L.by, n: 0, s: 0, k: 0 });
   milestone(w, `${w.raid.n === 2 ? 'Twice' : 'Again and again'} now raiders from the far isle have come for the granary in the night. ${who.name} walks down to the beach where their dugout ran ashore, ` +
     `piles up driftwood above the tide line and says that from now on, from the harvest to midwinter, somebody will sit up there by a fire and watch the sea. ${w.name} keeps a beach watch.`);
 }
 function watchHour(w, c) {
   const W = w.watch, h = c.hour;
-  if (h === WATCH_TO && W.hid != null) { W.last = W.hid; W.hid = null; }
+  if (h === WATCH_TO && W.hid != null) {
+    const p = aliveId(w, W.hid);
+    if (p && watchDoze(w, p)) { // slept the night through: no lying in this morning
+      if (++W.nod === 1) {
+        const old = watchElder(w);
+        log(w, `The first one down to the beach this morning finds ${p.name} asleep by the ashes of the watch fire, with the tide nearly at ${poss(p)} feet. No raider has come for ${watchQuiet(w)} years. "What was I watching for?" says ${p.name}, and everybody laughs${old && old !== p ? ` except ${old.name}, who remembers` : ''}.`, 'info');
+      }
+    } else W.last = W.hid;
+    W.hid = null; W.dz = 0;
+  }
   if (h === WATCH_REST) W.last = null;
   if (W.hid != null) {
     const p = aliveId(w, W.hid);
     if (!p || p.sick || p.hurt || isLost(w, p)) { if (p && p.task && p.task.k === 'watch') release(w, p); W.hid = null; }
   }
-  if (h !== WATCH_FROM || !raidSeason(c)) return;
+  if (h < WATCH_NOON || !raidSeason(c)) return;
+  if (h === WATCH_NOON) {
+    if (W.ck !== c.year) watchWeigh(w, c);
+    if (W.off == null) W.go = Math.max(WATCH_NOON, WATCH_THERE - Math.ceil(Math.sqrt(d2(W.x, W.y, w.fire.x, w.fire.y)) / SPEED));
+  }
+  if (W.off != null || W.hid != null || h !== W.go) return;
   const wx = w.wx && w.wx.k;
   if (wx === 'storm' || wx === 'snow' || fuelOf(w) < WATCH_WOOD || (w.tale && w.tale.on === c.day)) return;
   const g = raidTarget(w), L = g && landAt(w, g.x, g.y, RAID_OUT);
@@ -7836,6 +7902,8 @@ function watchHour(w, c) {
   W.k = (W.k + 1) % 9973;
   W.x = L.bx; W.y = L.by; W.hid = p.id; W.n++;
   burnFuel(w, WATCH_WOOD);
+  const q = watchQuiet(w) - WATCH_KEEN;
+  W.dz = q > 0 && rnd(w) < Math.min(WATCH_NOD[1], WATCH_NOD[0] * q) * (watchKnew(w, p) ? WATCH_KNEW : 1) * (watchFoe(w) && watchHungry(w, c.year) ? WATCH_WARY : 1) ? 1 : 0;
 }
 // ---------- moon lore ----------
 // Twenty nights and more at the beach fire, and the watchers see what the far isle has always known: a dugout
@@ -7858,9 +7926,10 @@ function watchSees(w, C) {
   if (!W || W.hid == null || C.bx !== W.x || C.by !== W.y) return false;
   const p = aliveId(w, W.hid);
   if (!p || d2(p.x, p.y, W.x + 0.5, W.y + 0.5) >= WATCH_AT) return false;
+  if (W.dz) { C.slept = p.name; return false; }
   if (rnd(w) >= WATCH_SEE * (WATCH_DIM[w.wx && w.wx.k] || 1)) return false;
   C.st = 'out'; C.ch = []; C.seen = p.id;
-  W.s++;
+  W.s++; W.nod = 0;
   const fog = w.wx && w.wx.k === 'fog';
   const text = `${fog ? 'Through the fog' : 'Out of the dark'} ${p.name}, sitting up by the beach fire, sees a dugout creeping in, low in the water and full of hooded shapes. ` +
     `${p.name} snatches a burning branch from the fire, runs down to the water's edge and shouts. The paddles stop; the boat swings round and slides back into the night. Not a grain is lost.`;
@@ -18287,6 +18356,9 @@ const MIGRATIONS = {
     if (w.land && w.land.sn === undefined) w.land.sn = SEASON_FRESH();
     if (w.lodge) w.lodge = LODGE_SHAPE(w.lodge);
   },
+  // v176 -> v177: after long quiet years the beach watch grows lax and may be given up (w.watch dz, nod, off, ck).
+  // Nobody has nodded off yet; told the first morning a watcher is found asleep.
+  176: (w) => { if (w.watch) watchLaxShape(w.watch); },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -18399,6 +18471,7 @@ export function summary(w) {
     tales: (w.tale && w.tale.n) || 0, teller: (taleNow(w, c) && (aliveId(w, w.tale.id) || {}).name) || null,
     raids: w.raid ? w.raid.n : 0, raidGrain: w.raid ? w.raid.g : 0, raidsDriven: w.raid ? w.raid.d : 0, raidLean: !!(w.raid && w.raid.lean === c.year),
     watch: !!w.watch, watcher: (watchOn(w) && (aliveId(w, w.watch.hid) || {}).name) || null, watchNights: w.watch ? w.watch.n : 0, watchTurned: w.watch ? w.watch.s : 0,
+    watchOff: w.watch ? w.watch.off : null, watchNods: w.watch ? w.watch.nod : 0, watchQuiet: w.watch ? watchQuiet(w) : 0, watchKnows: (w.watch && (watchElder(w) || {}).name) || null,
     moon: moonName(c.day), moonLight: moonLight(c.day), moonLore: !!w.moon, moonRested: w.moon ? w.moon.s : 0,
     parch: parchSummary(w), damp: !!w.damp, dampNow: dampWet(w) && w.wx.n >= DAMP_SPELL && w.food - sealed(w) >= DAMP_TELL, rotYear: w.damp ? Math.round(w.damp.y) : 0,
     ration: w.ration && w.ration.s < 1 ? w.ration.s : 1, rationDays: w.ration ? w.ration.d : 0, rationEver: w.ration ? w.ration.n : 0,
