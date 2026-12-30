@@ -928,5 +928,10 @@
   "at": "2026-12-30T00:43:05.351Z",
   "title": "Let children and the old of poor houses glean cut fields",
   "body": "- Refine, SIM_VERSION 172 (w.glean; GLEAN_* and gleanLeft/gleanDay/gleanTask/gleanDone in sim.js). No new tech. Until now the children and the old of a short house could do nothing to fill its bin\n- Each cut field leaves 1.5-7% of its grain in the stubble: an even-tempered owner leaves most, a quick-tempered one least. Birds and rain take it within about two weeks\n- Children of 6-13 and the old (65+) from houses with under 240 days of grain a mouth, standing grain included, pick it up for their own bin. Nobody gleans the field of a house they have a feud or bad blood with\n- Visible: bright ears in the cut rows, stooping figures, the follow card names whose stubble it is, the Grain row counts the gleaners. A chronicle line at the first gleaning, a summary at the first frost and yearly `gleaned` in the history\n- Live probe (6 years): 125-1,270 grain a year to 4-9 poor houses. Watch the harvest of Y46 for the first gleaner, and whether fewer houses go bare (8 last year, 4 so far this year)"
+ },
+ {
+  "at": "2026-12-30T01:05:09.673Z",
+  "title": "Ring a house's fields when you point at it",
+  "body": "- Refine, display only: no change to the simulation or the saved world. Since each house got its own fields, nothing on the map showed which fields belong to which house\n- Point at a house or one of its fields: all its ground is ringed in white, with dashed lines from the door to each piece. Works on the pixel map and in the diorama\n- Click or tap a house or field to keep the ring and open a card with its fields by stage, days of grain in the bin, and the people under its roof (click a name to follow them). Click again, click open ground or press Escape to clear it\n- The ground of a followed islander's house is ringed faintly. Every field tooltip now says whose field it is, and house names in the diorama match the map\n- Watch: holdings on Hais are very scattered (9-10 fields in 8-10 pieces). A later visit could let houses swap fields at the New Year to draw them together"
  }
 ]

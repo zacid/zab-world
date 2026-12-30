@@ -576,7 +576,7 @@ function isoFrame(now, c, frac, hf, dark, moonL) {
     ctx.fillText(q.text, isoX(q.x, q.y), isoY(q.x, q.y, 0.9) - k * 18 * dpr);
   }
   ctx.globalAlpha = 1;
-  isoHover(shown, beasts);
+  drawLand(isoHover(shown, beasts));
 }
 
 // which islander is under the pointer (screen px of the canvas)
@@ -588,27 +588,30 @@ function isoPick(sx, sy, reach = 1) {
   }
   return best;
 }
-function isoHover(shown, beasts) {
-  if (!mouse) return;
+function isoHover(shown, beasts) { // returns the house whose ground is pointed at, if any
+  if (!mouse) return null;
   const tip = $('tip'), sx = mouse.x * dpr, sy = mouse.y * dpr;
   const near = (x, y, z, r) => Math.hypot(isoX(x, y) - sx, isoY(x, y, z) - sy) < ISO.a * r;
   let html = '';
   const p = isoPick(sx, sy);
   if (p) html = `<b>${esc(p.name)}</b> · ${Math.floor(S.ageY(w, p))}<br>${esc(doing(p))}<br><span class="m">click to follow</span>`;
   if (!html) { const b = beasts.find((o) => near(o.x, o.y, 0.3, 0.45)); if (b) html = `<b>${b.b.k === 'wolf' ? 'Wolf' : b.b.k === 'boar' ? 'Wild boar' : 'Deer'}</b>`; }
+  const over = html ? null : landAt(sx, sy);
   if (!html) {
     const b = w.buildings.find((o) => near(o.x + 0.5, o.y + 0.5, 0.45, 0.7));
     if (b) {
       const folk = w.people.filter((q) => q.home === b.id);
-      html = b.kind === 'granary' ? '<b>Granary</b>' : `<b>House</b>${folk.length ? `<br>${folk.map((q) => esc(q.name)).join(', ')}` : '<br><span class="m">empty</span>'}`;
+      html = b.kind === 'granary' ? '<b>Granary</b>' : `<b>${esc(houseTitle(b))}</b>${folk.length ? `<br>${folk.map((q) => esc(q.name)).join(', ')}` : '<br><span class="m">empty</span>'}`;
     }
   }
   if (!html) {
-    const f = w.fields.find((o) => near(o.x + 0.5, o.y + 0.5, 0, 0.6));
-    if (f) html = `<b>Field</b><br>${f.stage === 'planted' ? `growing · ${Math.round((f.growth || 0) * 100)}%` : f.stage}`;
+    const u = (sx - ISO.ox) / ISO.a, v = ((sy - ISO.oy) * 2) / ISO.a, tx = Math.floor((u + v) / 2), ty = Math.floor((v - u) / 2); // the tile under the pointer, as landAt reads it
+    const f = w.fields.find((o) => o.x === tx && o.y === ty);
+    if (f) html = `<b>Field</b><br>${f.stage === 'planted' ? `growing · ${Math.round((f.growth || 0) * 100)}%` : f.stage}${landTip(f)}`;
   }
-  if (!html) { tip.hidden = true; return; }
+  if (!html) { tip.hidden = true; return over; }
   tip.innerHTML = html; tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+  return over;
 }
 
 function setLook(diorama) {

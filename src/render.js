@@ -100,6 +100,7 @@ const known = new Map(); // id -> { name, sex }, so the dead keep their names on
 function startFollow(id) {
   cam = { x: (cv.width / 2 - view.ox) / view.s, y: (cv.height / 2 - view.oy) / view.s }; // glide from where we are
   follow = id; track = true; returning = false; gone = null;
+  pinLand(null); // the two cards share a corner
   const p = w.people.find((q) => q.id === id);
   if (p) known.set(id, { name: p.name, sex: p.sex });
   pan = { x: 0, y: 0 };
@@ -999,6 +1000,106 @@ function houseWealth(b, e, pal) {
     for (let k = 0; k < 3; k++) { const [hx, hy] = sp[(k + b.id) % sp.length]; px(tc, X + hx, Y + hy, PATCH[k]); }
     px(tc, X, Y + 3, PATCH[0]); // the eave sags at one end
   }
+}
+// ---------- whose ground is whose ----------
+// Every field belongs to a house. Point at a house or at one of its fields and all its ground is ringed in white, with
+// a dashed line from the door to each piece of it; click and it stays ringed, with a card that says who lives there.
+// The ground of whoever is followed is ringed faintly too. Works in both looks; nothing here is saved.
+let landPin = null, landOf = new Map(), landW = null, landT = -1;
+function land(id) { // a house's fields, their outer edges (tile corners) and where the line to each block ends
+  if (landW !== w || landT !== w.t) { landW = w; landT = w.t; landOf = new Map(); }
+  if (landOf.has(id)) return landOf.get(id);
+  const b = w.buildings.find((o) => o.id === id), fs = b && w.hh ? w.fields.filter((f) => f.ho === id) : [];
+  let L = null;
+  if (b) {
+    const left = new Map(fs.map((f) => [f.y * N + f.x, f])), own = new Set(left.keys()), edges = [], ties = [];
+    const has = (x, y) => x >= 0 && y >= 0 && x < N && y < N && own.has(y * N + x);
+    for (const { x, y } of fs) {
+      if (!has(x, y - 1)) edges.push([x, y, x + 1, y]);
+      if (!has(x, y + 1)) edges.push([x, y + 1, x + 1, y + 1]);
+      if (!has(x - 1, y)) edges.push([x, y, x, y + 1]);
+      if (!has(x + 1, y)) edges.push([x + 1, y, x + 1, y + 1]);
+    }
+    for (const f of fs) { // one line to each block of touching fields, to the field in it nearest the door
+      if (!left.delete(f.y * N + f.x)) continue;
+      const todo = [f];
+      let near = f, nd = Infinity;
+      while (todo.length) {
+        const o = todo.pop(), d = (o.x - b.x) ** 2 + (o.y - b.y) ** 2;
+        if (d < nd) { nd = d; near = o; }
+        for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const k = (o.y + c) * N + o.x + a;
+          if (has(o.x + a, o.y + c) && left.has(k)) { todo.push(left.get(k)); left.delete(k); }
+        }
+      }
+      if (nd > 1) ties.push([near.x + 0.5, near.y + 0.5]);
+    }
+    L = { b, fs, edges, ties };
+  }
+  landOf.set(id, L);
+  return L;
+}
+// the house whose roof or field lies under a point of the canvas, in whichever look is up
+function landAt(sx, sy) {
+  if (!w.hh || thenOn) return null;
+  let x, y, b;
+  if (isoOn) {
+    b = w.buildings.find((o) => Math.hypot(isoX(o.x + 0.5, o.y + 0.5) - sx, isoY(o.x + 0.5, o.y + 0.5, 0.45) - sy) < ISO.a * 0.7);
+    const u = (sx - ISO.ox) / ISO.a, v = ((sy - ISO.oy) * 2) / ISO.a;
+    x = Math.floor((u + v) / 2); y = Math.floor((v - u) / 2);
+  } else {
+    x = Math.floor((sx - view.ox) / (TILE * view.s)); y = Math.floor((sy - view.oy) / (TILE * view.s));
+    b = w.buildings.find((o) => o.x === x && o.y === y);
+  }
+  if (b) return b.kind !== 'granary' && b.progress >= 1 ? b.id : null;
+  const f = w.fields.find((o) => o.x === x && o.y === y);
+  return f && f.ho != null && land(f.ho) ? f.ho : null;
+}
+function ringLand(id, al) {
+  const L = id != null && land(id);
+  if (!L) return;
+  const { x, y } = L.b, door = screenOf(x + 0.5, y + 0.5);
+  const roof = [[x, y, x + 1, y], [x + 1, y, x + 1, y + 1], [x + 1, y + 1, x, y + 1], [x, y + 1, x, y]];
+  const trace = (es) => { ctx.beginPath(); for (const [x0, y0, x1, y1] of es) { ctx.moveTo(...screenOf(x0, y0)); ctx.lineTo(...screenOf(x1, y1)); } };
+  ctx.save(); ctx.lineCap = 'round';
+  trace([...L.edges, ...roof]); // a dark line under the white one, so it shows on ripe grain and on snow
+  ctx.strokeStyle = `rgba(4,7,13,${(al * 0.6).toFixed(3)})`; ctx.lineWidth = 3.5 * dpr; ctx.stroke();
+  ctx.strokeStyle = `rgba(240,240,240,${al.toFixed(3)})`; ctx.lineWidth = 1.5 * dpr; ctx.stroke();
+  ctx.beginPath();
+  for (const [tx, ty] of L.ties) { ctx.moveTo(...door); ctx.lineTo(...screenOf(tx, ty)); }
+  ctx.setLineDash([2 * dpr, 4 * dpr]); ctx.strokeStyle = `rgba(240,240,240,${(al * 0.7).toFixed(3)})`; ctx.lineWidth = dpr; ctx.stroke();
+  ctx.restore();
+}
+function drawLand(over) { // over: the house pointed at, if any
+  if (!w.hh || thenOn) return;
+  const p = follow != null && w.people.find((q) => q.id === follow), home = p && p.home;
+  if (home != null && home !== over) ringLand(home, 0.35);
+  if (landPin != null && landPin !== over) ringLand(landPin, 0.9);
+  if (over != null) ringLand(over, over === landPin ? 0.9 : 0.7);
+}
+function houseTitle(b) { // plain text: by its trade, or by the eldest under the roof
+  const ht = S.houseTrade(w, b), eld = w.people.filter((p) => p.home === b.id).sort((x, y) => x.born - y.born || x.id - y.id)[0];
+  return ht ? `The ${ht.now ? '' : 'old '}${ht.n >= 2 ? ht.T.house + "'" : ht.T.who + "'s"} house` : eld ? `${eld.name}'s house` : 'Empty house';
+}
+const midTitle = (b) => houseTitle(b).replace(/^(The|Empty) /, (m) => (m === 'The ' ? 'the ' : 'an empty '));
+function landTip(f) { // the last line of a field's words: whose it is
+  const L = w.hh && f.ho != null && land(f.ho);
+  if (!L) return w.hh ? '<br><span class="m">no house holds this field yet</span>' : '';
+  return `<br><span class="m">${L.fs.length === 1 ? 'the only field' : `one of the ${L.fs.length} fields`} of</span> ${esc(midTitle(L.b))}`;
+}
+function pinLand(id) { landPin = id; drawLandCard(); }
+function drawLandCard() {
+  const el = $('land'), L = landPin != null && land(landPin);
+  if (!L) { landPin = null; el.hidden = true; return; }
+  const b = L.b, folk = w.people.filter((p) => p.home === b.id).sort((x, y) => x.born - y.born || x.id - y.id);
+  const n = (k) => L.fs.filter((f) => f.stage === k).length, days = folk.length ? Math.floor((b.gp || 0) / folk.length) : 0;
+  const rest = L.fs.filter((f) => f.rs != null && f.stage === 'fallow').length;
+  const say = [n('planted') && `${n('planted')} growing`, n('ripe') && `${n('ripe')} ripe`, rest && `${rest} resting`, n('harvested') && `${n('harvested')} cut`, n('fallow') - rest && `${n('fallow') - rest} bare`].filter(Boolean);
+  el.innerHTML = `<div class="hd">Ground of <span class="x" data-close>✕</span></div><b>${esc(houseTitle(b))}</b>` +
+    `<div class="do">${L.fs.length ? `${L.fs.length} ${L.fs.length === 1 ? 'field' : 'fields'}${say.length ? ` <span class="m">· ${say.join(', ')}</span>` : ''}` : 'no fields of its own'}` +
+    `${folk.length ? `<br>${days < 1 ? '<span class="bad">the grain bin is bare</span>' : `<span class="${days < 30 ? 'bad' : ''}">${days.toLocaleString()} ${days === 1 ? 'day' : 'days'} of grain in the bin</span>`}` : ''}</div>` +
+    (folk.length ? `<div class="kin"><span class="m">under this roof</span> ${folk.map((p) => `<a data-id="${p.id}">${esc(p.name)}</a> <span class="m">${Math.floor(S.ageY(w, p))}</span>`).join(', ')}</div>` : '<div class="kin m">nobody lives here now</div>');
+  el.hidden = false;
 }
 // the potter's shed: a lean-to of thatch on two posts against the potter's wall, sloping away from it, with a plank
 // shelf underneath where the coiled jars stand to stiffen before the firing
@@ -3043,6 +3144,7 @@ function frame() {
   ctx.globalAlpha = 1;
 
   // hover
+  let over = null; // the house whose ground is pointed at
   if (mouse) {
     const mx = (mouse.x * dpr - view.ox) / (TILE * view.s), my = (mouse.y * dpr - view.oy) / (TILE * view.s);
     let best = null, bd = 0.6;
@@ -3057,7 +3159,8 @@ function frame() {
     for (const o of guests) { const d = Math.hypot(o.x - mx, o.y - 0.2 - my); if (d < bd) { bd = d; guest = o; dog = null; goat = null; beast = null; best = null; } }
     let boat = null;
     if (canoe && Math.hypot(canoe.x - mx, canoe.y - my) < bd) { boat = canoe; guest = null; dog = null; goat = null; beast = null; best = null; }
-    const tip = $('tip');
+    const tip = $('tip'), ground = !(boat || guest || dog || goat || beast || best);
+    if (ground) over = landAt(mouse.x * dpr, mouse.y * dpr);
     if (boat) {
       const K = w.canoe;
       tip.innerHTML = K.ok ? `<b>Dugout</b><br>pulled up on the landing beach<br><span class="m">hollowed by ${esc(K.nm)} · ${K.t} ${K.t === 1 ? 'trip' : 'trips'} · ${K.f.toLocaleString()} fish from the deep</span>`
@@ -3364,8 +3467,7 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = houseAt(mx, my))) {
       const b = best, ht = S.houseTrade(w, b), in_ = w.people.filter((p) => p.home === b.id);
-      const eld = in_.slice().sort((x, y) => x.born - y.born || x.id - y.id)[0];
-      const name = ht ? `The ${ht.now ? '' : 'old '}${ht.n >= 2 ? ht.T.house + "'" : ht.T.who + "'s"} house` : eld ? `${esc(eld.name)}'s house` : 'Empty house';
+      const name = esc(houseTitle(b));
       const cr = ht && ht.now && S.summary(w).crafts[ht.T.k];
       const g = b.gd, has = w.swap ? [g && g.c ? `${g.c} ${g.c === 1 ? 'blanket' : 'blankets'}` : 'no blanket', g && g.j ? 'a crock' : null, g && g.a ? `${g.a === 1 ? 'a jug' : g.a + ' jugs'} of ale` : null,
         b.gp >= 1 && !w.hh ? `${Math.floor(b.gp)} grain put by` : null, b.gq ? `${b.gq} ${b.gq === 1 ? 'cheese' : 'cheeses'} put by` : null].filter(Boolean) : [];
@@ -3393,7 +3495,13 @@ function frame() {
         `<span class="m">only the bold paddle this far · found by ${esc(F.fn)} · ${F.fw} ${F.fw === 1 ? 'islander has' : 'islanders have'} fished it · ${F.fy.toLocaleString()} fish this year · ${F.ff.toLocaleString()} in ${F.ft} ${F.ft === 1 ? 'trip' : 'trips'} in all${F.rn ? ` · rested ${F.rn} ${F.rn === 1 ? 'time' : 'times'}` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else tip.hidden = true;
+    const tf = ground && !thenOn && w.fields.find((f) => f.x === Math.floor(mx) && f.y === Math.floor(my));
+    if (tf) { // whatever else is said about a field, say whose it is
+      if (tip.hidden) { tip.innerHTML = `<b>Field</b><br>${tf.stage === 'planted' ? `growing · ${Math.round((tf.growth || 0) * 100)}%` : tf.stage === 'ripe' ? 'ripe, ready to cut' : tf.stage === 'harvested' ? 'cut to stubble' : 'bare earth'}`; tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false; }
+      tip.innerHTML += landTip(tf);
+    }
   }
+  drawLand(over);
   if (!thenOn) spiritMarks(now);
   requestAnimationFrame(frame);
 }
@@ -4389,6 +4497,7 @@ function updatePanels() {
   for (const p of w.people) if (!known.has(p.id)) known.set(p.id, { name: p.name, sex: p.sex });
   for (const g of w.graves || []) if (!known.has(g.id)) known.set(g.id, { name: g.n, sex: g.x });
   drawWho();
+  drawLandCard();
   drawSpark();
   if (!$('sky').hidden) drawSky();
 }
@@ -5118,12 +5227,18 @@ async function boot() {
     let best = null, bd = e.pointerType === 'mouse' ? 0.6 : 1.2;
     if (isoOn && !thenOn) best = isoPick((e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr, e.pointerType === 'mouse' ? 1 : 2);
     else for (const o of lastShown) { const dd = Math.hypot(o.x - mx, o.y - 0.2 - my); if (dd < bd) { bd = dd; best = o.p; } }
-    if (best) startFollow(best.id);
-    else if (follow != null) stopFollow();
+    if (best) return startFollow(best.id);
+    if (follow != null) stopFollow();
+    const id = landAt((e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr); // a house or a field: keep its ground ringed
+    pinLand(id === landPin ? null : id);
   });
   cv.addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.max(0.35, Math.min(4, zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); computeView(); }, { passive: false });
   cv.addEventListener('dblclick', () => { zoom = 1; pan = { x: 0, y: 0 }; if (follow != null) stopFollow(); cam = null; returning = false; computeView(); });
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && thenOn) return showThen(false); if (e.key === 'Escape' && !$('kin').hidden) return showFamilies(false); if (e.key === 'Escape' && !$('hist').hidden) return showHistory(false); if (e.key === 'Escape' && follow != null) stopFollow(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && thenOn) return showThen(false); if (e.key === 'Escape' && !$('kin').hidden) return showFamilies(false); if (e.key === 'Escape' && !$('hist').hidden) return showHistory(false); if (e.key === 'Escape' && follow != null) return stopFollow(); if (e.key === 'Escape' && landPin != null) pinLand(null); });
+  $('land').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-id],[data-close]');
+    if (a) { if (a.hasAttribute('data-close')) pinLand(null); else startFollow(+a.dataset.id); }
+  });
   $('who').addEventListener('click', (e) => {
     const a = e.target.closest('[data-id],[data-close],[data-tree]');
     if (!a) return;

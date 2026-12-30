@@ -1706,3 +1706,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - An owner with a quick temper could chase a child off the stubble (bad blood), or one who leaves the edges ragged could gain standing.
   - Rooks and gulls on the fresh stubble take the ears first, so the children scare them off before they glean.
   - A child who gleans the most for years could earn a byname, or lean to the farm trade at 14.
+- Whose ground is whose is done (render.js only: land/landAt/ringLand/drawLand/drawLandCard/houseTitle/landTip, landPin; diorama.js isoHover
+  returns the house pointed at; card #land shares its corner and styles with #who). Answers it invites:
+  - It shows how scattered the holdings are: on Hais nearly every field of a house lies apart from its others (9-10 fields in 8-10
+    pieces). At the New Year two houses could swap fields so that each holding draws together, which would also shorten the walks.
+  - Reapers go to the nearest ripe field, not their own house's. With the ground ringed this is now visible, and a house's hands could
+    lean to its own fields first.
+  - A Ground view that colours every field by rich, middling or poor house at once, or boundary stones drawn between holdings.
+  - The card could show the house's debts and rank (now only in the hover words), and what it reaped last year.
