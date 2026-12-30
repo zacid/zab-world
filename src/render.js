@@ -267,17 +267,18 @@ function doingNow(p) {
   }
   if (p.task && p.task.k === 'tale') {
     const at = S.hallBuilt(w) ? 'in the hall' : 'by the hearth';
-    if (w.tale && w.tale.id === p.id) return `telling a tale on the longest night${S.hallBuilt(w) ? ', in the hall' : ''}`;
+    if (w.tale && w.tale.id === p.id) return w.tale.rd ? `telling how the raiders came, ${at}` : `telling a tale on the longest night${S.hallBuilt(w) ? ', in the hall' : ''}`;
     const t = w.tale && w.people.find((q) => q.id === w.tale.id);
-    return t ? `listening to ${t.name}'s tale ${at}` : `sitting ${at} on the longest night`;
+    return t ? `listening to ${t.name}'s tale${w.tale.rd ? ' of the raiders' : ''} ${at}` : `sitting ${at} on the longest night`;
   }
   if (p.task && p.task.k === 'search') { const o = w.lost && w.lost.cur && w.people.find((q) => q.id === w.lost.cur.id); return o ? `searching for ${o.name}` : 'searching the fog'; }
   if (S.quarrelBruised(w, p)) return 'nursing a black eye from the feud';
   const fh = S.quarrelHouses(w);
   if (fh && a >= 14 && fh.includes(p.home) && (!p.task || p.task.k === 'idle' || p.task.k === 'gather')) { const C = w.quarrel.cur; return `muttering about ${p.home === C.a ? C.bn : C.an}'s house`; }
-  return p.task && p.task.k === 'fest' ? 'dancing at the midsummer fire' : a < 14 ? 'playing' : p.hurt ? 'nursing a wolf bite' : a >= 65 ? 'resting' : ({ harvest: 'harvesting', plant: 'sowing', clear: 'clearing a field', fence: 'weaving a fence', hedge: 'planting a hawthorn hedge', lay: 'laying an old hedge', chop: 'felling trees', build: 'building', forage: 'foraging', fish: 'fishing', idle: 'idling', gather: 'at the fire',
+  return p.task && p.task.k === 'fest' ? 'dancing at the midsummer fire' : a < 14 ? (idleKid(p) && S.raidPlay(w, p) ? `playing raiders, as ${S.raidPlay(w, p) === 1 ? 'a raider with a sack' : 'the watcher with a stick'}` : 'playing') : p.hurt ? 'nursing a wolf bite' : a >= 65 ? 'resting' : ({ harvest: 'harvesting', plant: 'sowing', clear: 'clearing a field', fence: 'weaving a fence', hedge: 'planting a hawthorn hedge', lay: 'laying an old hedge', chop: 'felling trees', build: 'building', forage: 'foraging', fish: 'fishing', idle: 'idling', gather: 'at the fire',
     hunt: p.task && p.task.q === 'lone' ? `tracking ${(w.lone && w.lone.cur && w.lone.cur.nm) || 'the lone wolf'}` : p.task && p.task.q === 'wolf' ? 'hunting wolves' : p.task && p.task.q === 'deer' ? 'stalking deer' : 'hunting boar', haul: `carrying a ${(p.task && p.task.q) || 'boar'} home` })[p.task ? p.task.k : 'idle'] || 'idling';
 }
+const idleKid = (p) => !p.task || p.task.k === 'idle' || p.task.k === 'gather';
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 function link(id) {
   const o = w.people.find((q) => q.id === id), k = known.get(id);
@@ -2933,6 +2934,12 @@ function frame() {
     }
     if (age < 14) {
       px(sc, X + 1, Y + 1, '#f1c9a5'); px(sc, X, Y + 2, col, 3, 1); px(sc, X + step, Y + 3, '#555', 1, 1); px(sc, X + 2 - step, Y + 3, '#555', 1, 1);
+      const rp = idleKid(p) ? S.raidPlay(w, p) : null;
+      if (rp === 1) { px(sc, X - 1, Y + 1, '#b49a6a', 1, 2); px(sc, X + 1, Y, '#5a4a3a', 2, 1); } // the raider: a hood, and a stolen sack on the back
+      else if (rp === 2) { // the watcher: a stick for a brand, waved overhead
+        const g = Math.floor(now / 260 + p.id) % 3;
+        px(sc, X + 3, Y + 1 - (g ? 1 : 0), '#f1c9a5'); px(sc, X + 3 + (g === 2 ? 1 : 0), Y - (g ? 2 : 1), '#8a5a32', 1, 2); if (g) px(sc, X + 3 + (g === 2 ? 1 : 0), Y - 3, '#e0521f');
+      }
       if (p.task && p.task.k === 'scare') { // the clapper swung over the head, both arms up; a white tick when it claps
         const g = Math.floor(now / 200 + p.id) % 4, sx = g < 2 ? X - 1 : X + 3;
         px(sc, X - 1, Y + 1, '#f1c9a5'); px(sc, X + 3, Y + 1, '#f1c9a5');
@@ -3405,7 +3412,7 @@ function frame() {
     } else if (w.watch && w.watch.off != null && Math.hypot(w.watch.x + 0.6 - mx, w.watch.y + 0.4 - my) < 0.45) {
       const s = S.summary(w);
       tip.innerHTML = `<b>Cold watch fire</b><br>a ring of stones and old ash above the tide line · the beach watch was given up in year ${s.watchOff}` +
-        `<br><span class="m">${s.watchNights.toLocaleString()} nights were sat out here · the last raiders came ${s.watchQuiet} years ago · ${s.watchKnows ? `${esc(s.watchKnows)} still remembers them` : 'nobody living remembers them'}</span>`;
+        `<br><span class="m">${s.watchNights.toLocaleString()} nights were sat out here · the last raiders came ${s.watchQuiet} years ago · ${s.watchKnows ? `${esc(s.watchKnows)} still remembers them` : 'nobody living remembers them'}${s.watchHeard ? ` · ${s.watchHeard} ${s.watchHeard === 1 ? 'has' : 'have'} heard the tale` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (vaneAt(mx, my)) {
       const wx = wxNow(), wd = (w.wx && w.wx.wd) || 0, torn = w.buildings.filter((b) => b.dmg >= 2 && !b.burnt);
@@ -4531,7 +4538,7 @@ function updatePanels() {
     ...(s.horn ? [['horn', 'Horn', `<span class="m">${esc(s.horn)} blows it at the hearth${s.hornFound ? ` · ${s.hornFound} lost ${s.hornFound === 1 ? 'one' : 'ones'} walked home to it` : ''}</span>`]] : []),
     ...(s.isleVisits ? [['isle', 'Far isle', `${isleFoText(s.isleFo)}${s.guests ? `<span class="fest">${s.guests} guests here</span> · ` : ''}<span class="m">${s.isleVisits} ${s.isleVisits === 1 ? 'visit' : 'visits'} · ${s.isleWed} stayed to marry${s.wordWed ? ` (${s.wordWed} sent for)` : ''}${s.isleGone ? ` · ${s.isleGone} sailed away` : ''}${s.ranAway ? `, ${s.ranAway === 1 ? 'a pair' : `${s.ranAway} pairs`} ran off together${s.cameBack ? ` (${s.cameBack} came home)` : ''}` : ''}${s.awayNow ? `, ${esc(s.awayNow)} over there` : ''}${s.away && s.away.words ? ` · word of them ${s.away.words}×${s.away.tokens ? `, ${s.away.tokens} ${s.away.tokens === 1 ? 'token' : 'tokens'} from home over there` : ''}` : ''}</span>${s.away && s.away.ask ? ` · <span class="fest">${esc(s.away.ask.nm)} at the boat asking after ${esc(s.away.ask.of)}</span>` : ''}${s.wordFor ? ` · <span class="fest">word gone over for ${esc(s.wordFor)}</span>` : ''}${s.feud ? ' · <span class="bad">no boat welcome this summer</span>' : ''}`]] : []),
     ...(s.raids ? [['raid', 'Raiders', `${s.raids} <span class="m">${s.raids === 1 ? 'night' : 'nights'} · ${s.raidGrain.toLocaleString()} grain carried off · ${s.raidsDriven} driven off${s.gifts ? ` · ${s.gifts} ${s.gifts === 1 ? 'gift' : 'gifts'} of grain sent home (${s.giftGrain.toLocaleString()})` : ''}</span>${s.gifted ? ' · <span class="herb">at peace this year</span>' : ''}`]] : []),
-    ...(s.watch ? [['watch', 'Watch', `${s.watcher ? `<span class="fest">${esc(s.watcher)} by the beach fire</span> · ` : ''}<span class="m">${s.watchOff != null ? `given up in year ${s.watchOff} · ` : ''}${s.watchQuiet > 5 ? `${s.watchQuiet} quiet years · ` : ''}${s.watchNods ? `found asleep ${s.watchNods}× · ` : ''}${s.watchNights}${s.watchNights === 1 ? 'night' : 'nights'} kept · ${s.watchTurned} ${s.watchTurned === 1 ? 'boat' : 'boats'} turned back${s.moonLore ? ` · ${s.moonRested} bright ${s.moonRested === 1 ? 'night' : 'nights'} slept` : ''}</span>`]] : []),
+    ...(s.watch ? [['watch', 'Watch', `${s.watcher ? `<span class="fest">${esc(s.watcher)} by the beach fire</span> · ` : ''}<span class="m">${s.watchOff != null ? `given up in year ${s.watchOff} · ` : ''}${s.watchQuiet > 5 ? `${s.watchQuiet} quiet years · ` : ''}${s.watchNods ? `found asleep ${s.watchNods}× · ` : ''}${s.watchToldY ? `raids told of in year ${s.watchToldY}, ${s.watchHeard} know the tale · ` : ''}${s.watchNights} ${s.watchNights === 1 ? 'night' : 'nights'} kept · ${s.watchTurned} ${s.watchTurned === 1 ? 'boat' : 'boats'} turned back${s.moonLore ? ` · ${s.moonRested} bright ${s.moonRested === 1 ? 'night' : 'nights'} slept` : ''}</span>`]] : []),
     ...(s.moonLore ? [['moon', 'Moon', `<span class="m">${S.moonName(c.day)} · ${S.moonDark(c.day) ? 'dark enough for a boat to creep in' : 'too bright to row in unseen'} · counted since ${esc(w.moon.nm)} saw it ${when(w.moon.at)}</span>`]] : []),
     ...(s.wading ? [['wade', 'Shallows', `${s.iceNow ? `<span class="bad">iced ${s.iceNow === 1 ? 'along the rocks' : `${s.iceNow} tiles out`}, ${s.iceFishKnown ? (s.iceFishers ? `</span> <span class="fest">${s.iceFishers} fishing through the ice` : ', fishing through holes') : 'no fishing off the beach'}</span>${s.sliders ? ` <span class="fest">${s.sliders} sliding</span>` : ''} · ` : ''}${s.waders ? `<span class="fest">${s.waders} ${s.waders === 1 ? 'child' : 'children'} paddling</span> · ` : ''}<span class="m">${s.cocklesYear.toLocaleString()} cockles this year · ${s.cockles.toLocaleString()} in all${s.wadeScares ? ` · ${s.wadeScares} pulled out of the sea` : ''}${s.iceThrough ? ` · ${s.iceThrough} through the ice` : ''}${s.iceFishAll ? ` · ${s.iceFishYear ? `${s.iceFishYear.toLocaleString()} fish through the ice this winter, ` : 'fish through the ice: '}${s.iceFishAll.toLocaleString()} in all` : ''}</span>`]] : []),
     ...(s.whales ? [['whale', 'Whales', `${s.whaleLeft != null ? `<span class="fest">a whale on the beach · ${s.whaleCutting} cutting</span> · ` : ''}<span class="m">${s.whales} stranded · ${s.whaleMeat.toLocaleString()} meat cut${w.whale.last ? ` · last ${when(w.whale.last)}` : ''}</span>`]] : []),

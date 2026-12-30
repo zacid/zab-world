@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 177;
+export const SIM_VERSION = 178;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -617,7 +617,11 @@ const WATCH_KNEW = 0.25;     // x this for a watcher who remembers the raids
 const WATCH_WARY = 0.3;      // and x this in a year the far isle is hungry and unfriendly
 const WATCH_QUIET = 12;      // quiet years before the village will give the watch up
 const WATCH_NODS = 3;        // and watchers found asleep by then
-const WATCH_CHILD = 6;       // a child this old in the year of a raid remembers it for life
+const WATCH_HEARD = 0.5;     // x this for one who only had the raids told to them on the longest night
+const WATCH_FRESH = 0.1;     // and x this instead the first autumn after the telling
+const RAID_TALE_GAP = 12;    // years before the tale of the raiders is told again, to children who have not heard it
+const RAID_PLAY = 40;        // days after it that the children play at raiders
+const WATCH_CHILD = 6;      // a child this old in the year of a raid remembers it for life
 export const MOON_DAYS = 30;    // new moon to new moon; day 0 of the world was a new moon
 export const MOON_DARK = 6;     // a night with this much light or less (0 new .. 15 full) is dark enough to row in unseen
 const MOON_WATCH = 20;          // nights at the beach fire before the watchers see the pattern
@@ -6229,14 +6233,15 @@ function taleDay(w, c) {
   if (c.year < TALE_YEAR || c.doy < TALE_DAY || c.doy > TALE_LAST || w.people.length < 2) return;
   if (!w.tale) {
     if (!w.yard) return; // nobody has died yet: there is nothing to remember
-    w.tale = { y: 0, on: -1, n: 0, k: 0, j: 0, id: null, told: [], lore: 0, at: null, nd: 0 };
+    w.tale = { y: 0, on: -1, n: 0, k: 0, j: 0, id: null, told: [], lore: 0, at: null, nd: 0, rd: 0 };
   }
   const F = w.tale, wx = w.wx ? w.wx.k : 'clear';
   if (F.y >= c.year || (!hallBuilt(w) && (wx === 'storm' || (wx === 'snow' && c.doy < TALE_LAST)))) return; // under the hall roof the weather does not matter
   F.y = c.year; F.on = c.day;
 }
+const canTell = (w, p, a) => !p.dead && !p.sick && ageY(w, p) >= a && !(w.horn && w.horn.hid === p.id) && !isLost(w, p);
 function teller(w) {
-  const L = w.lost && w.lost.cur, ok = (p, a) => !p.dead && !p.sick && ageY(w, p) >= a && !(w.horn && w.horn.hid === p.id) && !(L && L.id === p.id);
+  const ok = (p, a) => canTell(w, p, a);
   let best = null;
   for (const p of w.people) if (ok(p, 30) && (!best || p.born < best.born || (p.born === best.born && p.id < best.id))) best = p;
   if (!best) for (const p of w.people) if (ok(p, 14) && (!best || p.born < best.born || (p.born === best.born && p.id < best.id))) best = p;
@@ -6267,8 +6272,8 @@ function longNight(w, c, fx) {
   const F = w.tale, h = c.hour;
   if (h === TALE_FROM) {
     F.k = 0; F.j = 0;
-    const t = teller(w);
-    F.id = t ? t.id : null;
+    const rt = raidTeller(w, c), t = rt || teller(w);
+    F.id = t ? t.id : null; F.rd = rt ? 1 : 0;
     F.kids = w.people.filter((p) => !p.dead && !p.sick && ageY(w, p) < 14).length;
     const hall = hallBuilt(w), wood = Math.min(TALE_WOOD * (hall ? HALL_WOOD : 1), Math.floor(fuelOf(w) / 6));
     burnFuel(w, wood);
@@ -6283,7 +6288,7 @@ function longNight(w, c, fx) {
       if (hallBuilt(w) && w.quarrel.m > m) w.street.nc++;
     }
   } else if (h === TALE_TO) {
-    F.id = null; F.k = 0; F.j = 0;
+    F.id = null; F.k = 0; F.j = 0; F.rd = 0;
     F.kids = undefined;
   }
 }
@@ -6354,6 +6359,11 @@ function tellTale(w, t) {
   const at = hallBuilt(w) ? 'in the hall round the long fire' : 'round the hearth';
   const dead = taleDead(w, F), named = dead.length ? taleNames(w, t, dead) : '';
   F.n++; F.at = w.t; F.nd = (F.nd || 0) + dead.length;
+  if (F.rd) {
+    raidTale(w, t, who, at, named);
+    if (dead.length) taleEase(w, dead);
+    return;
+  }
   if (!fresh.length) {
     log(w, `On the longest night ${w.name} sits close ${at}.${named ? ' ' + named : ''} Then ${who} tells the old tales again. The children know every word and say them along with ${t.sex === 'f' ? 'her' : 'him'}.`, 'good');
     if (dead.length) taleEase(w, dead);
@@ -6371,6 +6381,53 @@ function tellTale(w, t) {
   if (first) { w.techs.push('tales'); text += ' From now on a tale is told every year on the longest night.'; }
   milestone(w, text);
   if (dead.length) taleEase(w, dead);
+}
+
+// The tale of the raiders. Once a watcher has been found asleep by the beach fire (or the watch is given up), the oldest
+// who saw the raids takes the eldest's place on the longest night and tells what the fire is for. Everyone who sits
+// through it knows from then on: they nod off less, and can get the watch lit again when nobody who saw it is left.
+// Every RAID_TALE_GAP years it is told again, later by those who only heard it, and it grows in the telling.
+// w.watch.tl { y year last told, at tick, g hands it has passed through, n tellings, nm who saw it, ids who heard it }.
+const raidTaleShape = () => ({ y: 0, at: null, g: 0, n: 0, nm: null, ids: [] });
+function raidTeller(w, c) {
+  const W = w.watch, L = W && W.tl;
+  if (!L || !w.raid || !w.techs.includes('tales') || (!W.nod && W.off == null) || (L.y && c.year - L.y < RAID_TALE_GAP)) return null;
+  let saw = null, heard = null;
+  for (const p of w.people) {
+    if (!canTell(w, p, 16)) continue;
+    if (watchKnew(w, p)) { if (!saw || p.born < saw.born) saw = p; }
+    else if (L.ids.includes(p.id) && (!heard || p.born < heard.born)) heard = p;
+  }
+  return saw || heard;
+}
+function raidTale(w, t, who, at, named) {
+  const W = w.watch, L = W.tl, R = w.raid, saw = watchKnew(w, t), old = teller(w), g = Math.round(R.g);
+  L.g = saw ? 0 : L.g + 1;
+  if (saw) L.nm = t.name;
+  const come = R.n === 1 ? 'came once' : R.n === 2 ? 'came twice' : `came ${R.n} times`;
+  const place = old && old !== t ? `Then ${old.name} makes room by the fire, and it is ${who} who stands up tonight` : `Then ${who} stands up`;
+  const what = saw
+    ? `${Cap(pron(t))} was ${Math.floor(R.y - 0.5 - t.born / TICKS_PER_YEAR)} years old the year the last raiders landed, and tells of the far isle's dugout: how it ${come} in the night, how nobody heard the paddles, and how ${g > 0 ? `${thou(g)} grain went down to the beach on strangers' backs` : 'the strangers were run off with burning brands and got nothing'}.`
+    : `${Cap(pron(t))} never saw the raiders, and tells it as it was told to ${t.sex === 'f' ? 'her' : 'him'}${L.nm ? `, the way ${L.nm} had it` : ''}. It has grown on the way: the one dugout is ${['two', 'three', 'four', 'five'][L.g - 1] || 'a whole fleet'}${L.g < 5 ? ' dugouts' : ''} now, and ${g > 0 ? `the ${thou(g)} grain they took has become ${thou(g * (L.g + 1))}` : 'every man in it is a giant'}.`;
+  let kids = 0, one = null;
+  for (const p of w.people) {
+    if (p.dead || p === t || ageY(w, p) < WATCH_CHILD || !p.task || p.task.k !== 'tale' || L.ids.includes(p.id) || watchKnew(w, p)) continue;
+    L.ids.push(p.id);
+    if (ageY(w, p) < 14) { kids++; one = p; }
+  }
+  const end = W.off != null ? (L.y <= W.off ? ' So that is what the cold ring of stones on the beach was for.' : '')
+    : W.nod === 1 ? ' The one who was found asleep by the watch fire looks at the floor.' : ' Those who were found asleep by the watch fire look at the floor.';
+  const play = kids ? ` ${kids === 1 ? `${one.name} hears` : `${kids} children hear`} it for the first time, and for weeks afterwards the game on the green is raiders and watchers.` : '';
+  L.y = clock(w.t).year; L.at = w.t; L.n++; W.nod = 0;
+  const text = `On the longest night all of ${w.name} sits close ${at}, the children in front.${named ? ' ' + named : ''} ${place}. ${what}${end}${play}`;
+  if (L.n === 1 || !saw) milestone(w, text); else log(w, text, 'good');
+}
+const raidHeard = (w, p) => !!w.watch && w.watch.tl.ids.includes(p.id);
+// a child who has just heard it plays at raiders (for show); null, or 1 the raider with a sack, 2 the watcher with a stick
+export function raidPlay(w, p) {
+  const L = w.watch && w.watch.tl;
+  if (!L || L.at == null || w.t - L.at >= RAID_PLAY * TICKS_PER_DAY || ageY(w, p) >= 14 || !L.ids.includes(p.id)) return null;
+  return (p.id & 1) + 1;
 }
 
 // ---------- the far isle ----------
@@ -7796,7 +7853,7 @@ function raidTold(w, C) {
   if (C.slept) text += ` ${C.slept}, whose night it was to watch, slept through it all by the beach fire.`;
   if (W) {
     if (W.off != null) text += ` No fire has burned on the beach since the watch was given up in year ${W.off}. That evening the driftwood is piled up again, and from now on somebody sits there.`;
-    W.off = null; W.nod = 0;
+    W.off = null; W.nod = 0; W.tl = raidTaleShape(); // everyone here saw this one, so the old tale is done with
   }
   if (R.n === 1) milestone(w, `${text} The far isle has had a thin year, and its people have not forgotten the granaries they saw at midsummer. Next summer nobody on ${w.name} will look for their boat.`);
   else log(w, text, 'bad');
@@ -7815,7 +7872,7 @@ function raidTold(w, C) {
 // watch up (off the year). If the far isle turns hungry and sour later, only somebody who remembers the raids thinks to
 // light the fire again; with nobody left who does, the next boat lands on an empty beach. ck year this was last weighed,
 // go the hour today's watcher sets out.
-const watchLaxShape = (W) => Object.assign(W, { dz: 0, nod: 0, off: null, ck: 0, go: WATCH_THERE });
+const watchLaxShape = (W) => Object.assign(W, { dz: 0, nod: 0, off: null, ck: 0, go: WATCH_THERE, tl: raidTaleShape() });
 export const watchQuiet = (w) => (w.raid ? clock(w.t).year - w.raid.y : 0);
 // were they on the island, and old enough, the year the last raiders came?
 const watchKnew = (w, p) => (p.fi != null ? p.fi < w.raid.y : p.mother != null || p.id <= 8)
@@ -7823,6 +7880,11 @@ const watchKnew = (w, p) => (p.fi != null ? p.fi < w.raid.y : p.mother != null |
 export function watchElder(w) { // the oldest who remembers
   let o = null;
   if (w.raid) for (const p of w.people) if (!p.dead && watchKnew(w, p) && (!o || p.born < o.born)) o = p;
+  return o;
+}
+function watchHearer(w) { // the oldest who was only told of it
+  let o = null;
+  for (const p of w.people) if (!p.dead && ageY(w, p) >= 16 && raidHeard(w, p) && (!o || p.born < o.born)) o = p;
   return o;
 }
 const watchFoe = (w) => !(w.isle && w.isle.fo && w.isle.fo.m > FO_RAID);
@@ -7835,8 +7897,15 @@ export function watchDoze(w, p) {
 function watchWeigh(w, c) {
   const W = w.watch, R = w.raid, q = watchQuiet(w), foe = watchFoe(w), old = watchElder(w), el = elder(w);
   W.ck = c.year;
+  if (W.tl.ids.length) W.tl.ids = W.tl.ids.filter((id) => aliveId(w, id));
   if (W.off != null) {
     if (!foe || !watchHungry(w, c.year)) return;
+    const told = old ? null : watchHearer(w);
+    if (told) {
+      W.off = null; W.nod = 0;
+      milestone(w, `The far isle is hungry and has no love for ${w.name}. Nobody living saw the raiders of year ${R.y}, but ${told.name} heard of them by the fire on a longest night and has not forgotten. ${Cap(pron(told))} goes down to the ring of stones on the beach with an armful of driftwood, and others follow. The beach watch is kept once more, for the sake of a tale.`);
+      return;
+    }
     if (!old) { log(w, `The far isle is hungry and has no love for ${w.name}, and the ring of stones on the beach lies cold. Nobody living remembers what it was for.`, 'bad'); return; }
     W.off = null; W.nod = 0;
     log(w, `The far isle is hungry and has no love for ${w.name}. ${old.name}, who remembers the raiders of year ${R.y}, stands up at the hearth and tells the young ones what the ring of stones on the beach is for. Before dark there is driftwood in it again: the beach watch is kept once more.`, 'good');
@@ -7903,7 +7972,7 @@ function watchHour(w, c) {
   W.x = L.bx; W.y = L.by; W.hid = p.id; W.n++;
   burnFuel(w, WATCH_WOOD);
   const q = watchQuiet(w) - WATCH_KEEN;
-  W.dz = q > 0 && rnd(w) < Math.min(WATCH_NOD[1], WATCH_NOD[0] * q) * (watchKnew(w, p) ? WATCH_KNEW : 1) * (watchFoe(w) && watchHungry(w, c.year) ? WATCH_WARY : 1) ? 1 : 0;
+  W.dz = q > 0 && rnd(w) < Math.min(WATCH_NOD[1], WATCH_NOD[0] * q) * (watchKnew(w, p) ? WATCH_KNEW : raidHeard(w, p) ? (c.year - W.tl.y <= 1 ? WATCH_FRESH : WATCH_HEARD) : 1) * (watchFoe(w) && watchHungry(w, c.year) ? WATCH_WARY : 1) ? 1 : 0;
 }
 // ---------- moon lore ----------
 // Twenty nights and more at the beach fire, and the watchers see what the far isle has always known: a dugout
@@ -18359,6 +18428,9 @@ const MIGRATIONS = {
   // v176 -> v177: after long quiet years the beach watch grows lax and may be given up (w.watch dz, nod, off, ck).
   // Nobody has nodded off yet; told the first morning a watcher is found asleep.
   176: (w) => { if (w.watch) watchLaxShape(w.watch); },
+  // v177 -> v178: the raids are told on the longest night, so the reason for the beach watch outlives those who saw
+  // them (w.watch.tl; w.tale.rd tonight's tale is that one). Told the first winter after a watcher is found asleep.
+  177: (w) => { if (w.watch && w.watch.tl === undefined) w.watch.tl = raidTaleShape(); if (w.tale && w.tale.rd === undefined) w.tale.rd = 0; },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -18472,6 +18544,7 @@ export function summary(w) {
     raids: w.raid ? w.raid.n : 0, raidGrain: w.raid ? w.raid.g : 0, raidsDriven: w.raid ? w.raid.d : 0, raidLean: !!(w.raid && w.raid.lean === c.year),
     watch: !!w.watch, watcher: (watchOn(w) && (aliveId(w, w.watch.hid) || {}).name) || null, watchNights: w.watch ? w.watch.n : 0, watchTurned: w.watch ? w.watch.s : 0,
     watchOff: w.watch ? w.watch.off : null, watchNods: w.watch ? w.watch.nod : 0, watchQuiet: w.watch ? watchQuiet(w) : 0, watchKnows: (w.watch && (watchElder(w) || {}).name) || null,
+    watchHeard: w.watch ? w.people.filter((p) => !p.dead && raidHeard(w, p)).length : 0, watchToldY: w.watch ? w.watch.tl.y : 0,
     moon: moonName(c.day), moonLight: moonLight(c.day), moonLore: !!w.moon, moonRested: w.moon ? w.moon.s : 0,
     parch: parchSummary(w), damp: !!w.damp, dampNow: dampWet(w) && w.wx.n >= DAMP_SPELL && w.food - sealed(w) >= DAMP_TELL, rotYear: w.damp ? Math.round(w.damp.y) : 0,
     ration: w.ration && w.ration.s < 1 ? w.ration.s : 1, rationDays: w.ration ? w.ration.d : 0, rationEver: w.ration ? w.ration.n : 0,

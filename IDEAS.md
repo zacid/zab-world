@@ -1753,8 +1753,17 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   Watchers used to leave at 19:00 and arrive hours after the raiders had landed, so nearly no boat was ever turned back; now they leave from noon on.
   About a third still arrive after 21:00, because they start from far fields. With a friendly far isle no raid ever comes, so the relit fire and the
   raid on an empty beach are rare. Answers it invites:
-  - The one who remembers could tell the raid on the longest night. Children who heard it would count as remembering, so the watch lives on in a tale.
-  - Children could play raiders round the cold ring of stones, or a pair of lovers could light it.
+  - (done in v178, see the end of this file) The one who remembers tells the raid on the longest night.
+  - A pair of lovers could light the cold ring of stones.
   - The horn and the bear fire could grow lax the same way after quiet years; the next fog or bear then finds nobody ready.
   - A watcher who slept through a raid could lose standing (p.dd) or carry a mocking name.
   - The watcher could be picked from those already near the beach (fishers), so fewer arrive late.
+- The tale of the raiders is done (SIM_VERSION 178; w.watch.tl {y, at, g hands it passed through, n, nm, ids who heard it}, w.tale.rd tonight's tale is this
+  one; WATCH_HEARD/WATCH_FRESH/RAID_TALE_GAP/RAID_PLAY, raidTeller/raidTale/watchHearer in sim.js, raidPlay exported). Told once a watcher has been found
+  asleep or the watch is given up, then every 12 years. In a forced probe with no witness left and a hungry, unfriendly far isle, a hearer got the
+  watch lit again. The hearers do not keep the watch going long on Hais: 41 quiet years make even them nod off. Answers it invites:
+  - The other lessons could be handed down the same way: the fog tale (w.tale.lore) never fades now, although nobody alive may have seen a fog death.
+  - A tale that has grown too far (four dugouts, 2,240 grain) could make the young distrust the far isle: a lower mood at midsummer, or a refused match.
+  - The far isle could have its own tale of the raids; a guest at midsummer tells it from the other side (the hunger, the empty bins).
+  - The witness could die before telling it. Then the watch has no reason left at all; the log could say so at the wake.
+  - The children who play the watcher could be the ones picked for the beach at 16, and nod off least.
