@@ -41,6 +41,9 @@ function snowRank(x, y) {
 function snowAt(cover, x, y) { return cover >= 1 || (cover > 0 && snowRank(x, y) < cover); }
 function tilePal(season, cover, x, y) { return snowAt(cover, x, y) ? PAL[3] : season === 3 ? BARE : PAL[season]; }
 const ROLE = { harvest: '#f2cd4c', plant: '#f2cd4c', clear: '#f2cd4c', chop: '#e07b45', build: '#5fb4f0', forage: '#c08ae8', fish: '#5fd0c8', icefish: '#5fd0c8', paddle: '#5fd0c8', dig: '#5fb4f0', hunt: '#d0574a', haul: '#d0574a', seal: '#d0574a', fest: '#e889b8', race: '#f0f0a0', mourn: '#7f86a8', idle: '#d9d9d9', gather: '#d9d9d9', tend: '#8fcf7e', herb: '#8fcf7e', herd: '#e3d6b0', horn: '#e9dcc0', tale: '#c9a77a', rogue: '#e08a2c', muck: '#f2cd4c', cheese: '#e3d6b0', shore: '#5fd0c8', honey: '#f2b52c', clay: '#c08a5a', shape: '#c08a5a', fire: '#c08a5a', blaze: '#ff8a3c', stone: '#b9b4aa', weave: '#c9bfa8', brew: '#d9a650', learn: '#c9a77a', vigil: '#b9b4aa', mind: '#d9c9a8' };
+// the plant dyes, fresh and faded (S.DYES: weld, madder, woad, and the three mixed ones)
+const DYE_COL = [null, '#e8c53a', '#c23b34', '#3f6fc4', '#4f9a48', '#e08234', '#8a4fa8'], DYE_OLD = [null, '#c9ba80', '#b07c74', '#7f92b4', '#8aa283', '#c4a07c', '#9a84a6'];
+const dyeCol = (id) => { const d = id != null && w.dye ? S.houseDye(w, id) : null; return d ? (d.faded ? DYE_OLD : DYE_COL)[d.c] : null; };
 const FX = { food: '#f2cd4c', wood: '#e07b45', build: '#5fb4f0', fish: '#5fd0c8', meat: '#e8796b', muted: '#9aa', sick: '#b7c98a', herb: '#8fcf7e', pot: '#d08a5a' };
 // the kiln: a dome of turf and clay, the stoking mouth at the front; jars drying beside it
 const KILN = ['..kkkk..', '.kKKKKk.', 'kKKKKKKk', 'kKKKKKKk', 'kKKmmKKk', 'kKmmmmKk', 'kkmmmmkk', '........'];
@@ -204,6 +207,7 @@ function doingNow(p) {
   if (p.task && p.task.k === 'blaze') return p.x === p.px && p.y === p.py ? 'beating at the flames with a green branch' : 'running to the fire';
   if (p.task && p.task.k === 'honey') return p.x === p.px && p.y === p.py ? 'smoking the bees and cutting out the comb' : 'going to take the honey with a smoking brand';
   if (p.task && p.task.k === 'weave') return p.x === p.px && p.y === p.py ? 'weaving at the loom against the house wall' : 'going to the loom';
+  if (p.task && p.task.k === 'dye') return p.task.q ? (p.x === p.px && p.y === p.py ? `steeping cloth in ${S.DYES[p.task.q].of}` : 'going to the dye pot by the loom') : p.x === p.px && p.y === p.py ? 'pulling dye plants on the field edge' : 'going out for dye plants';
   if (p.task && p.task.k === 'brew') return p.x === p.px && p.y === p.py ? 'stirring a sack of sprouted grain into the ale vat' : 'going to the ale vat';
   if (redK > 0 && p.task && p.task.k === 'gather') return w.ecl.fr ? (p.id % 3 ? 'beating a pot to drive the dark off the moon' : 'staring up at the red moon, afraid') : 'out by the fire, watching the moon go red';
   if (p.task && p.task.k === 'gather' && w.ecl.hush === S.clock(w.t).day && S.clock(w.t).hour < 11) return 'keeping by the fire until the sun is well up, after the red moon';
@@ -342,6 +346,8 @@ function drawWho() {
   const dog = w.dogs && w.dogs.d.find((d) => d.own === p.id && w.t - d.b >= S.TICKS_PER_YEAR);
   if (dog) kin.push(['dog', esc(dog.nm)]);
   if (p.fi) kin.push(['came', `over from the far isle in year ${p.fi}`]);
+  const dyd = p.home != null && w.dye && S.houseDye(w, p.home);
+  if (dyd) kin.push(['wears', `<span style="color:${dyeCol(p.home)}">■</span> ${dyd.faded ? 'faded ' : ''}${dyd.n}, the colour of the house <span class="m">· ${dyd.of}, dyed in year ${dyd.y}</span>`]);
   if (p.am) kin.push(['wears', 'a string of amber from the far isle, given at her joining or handed down by her mother']);
   if (p.cw) { const fr = S.wreckFrom(p); kin.push(['came', `out of the sea in a wreck, ${when(p.cw)}${fr ? `, from ${esc(fr)}` : ' · has few island words yet'}`]); }
   const tw = a >= 3 && S.temperWord(p), tc = a >= 3 && S.temperWas(p);
@@ -478,6 +484,14 @@ function work(k, id, X, Y, now) {
     const f = ph(380) % 4;
     px(sc, X + (f < 2 ? -1 : 3), Y + 1, '#f1c9a5');
     if (f === 1 || f === 2) px(sc, X + (f === 1 ? 0 : 2), Y + 1, '#c9bfa8'); // the ball of yarn going through
+  } else if (k === 'dye') { // over the pot: the cloth pushed under with a stick and lifted out dripping; or bent to pull weld
+    const t = w.people.find((o) => o.id === id), q = t && t.task && t.task.q, f = ph(420) % 4, col = DYE_COL[q || 1];
+    if (!q) { px(sc, X + 3, Y + 2 + (f < 2 ? 1 : 0), '#f1c9a5'); px(sc, X + 3, Y + (f < 2 ? 0 : -1), '#6f9a3e', 1, 2); px(sc, X + 3, Y - (f < 2 ? 1 : 2), col); }
+    else {
+      px(sc, X + 3, Y + 2, '#7a4a30', 4, 2); px(sc, X + 4, Y + 2, col, 2, 1); px(sc, X + 4, Y + 4, f % 2 ? '#f0742b' : '#ffc23d', 2, 1);
+      px(sc, X + 4, Y - (f === 2 ? 2 : 0), WOOD, 1, 2); if (f === 2) px(sc, X + 4, Y, col, 2, 2);
+      if (f === 0) px(sc, X + 5, Y - 1, 'rgba(230,225,210,0.45)');
+    }
   } else if (k === 'tie') { // a stone on a rope swung up and over the eaves
     const f = ph(300) % 3;
     px(sc, X + 3, Y - f, '#4a3826', 1, 1 + f); px(sc, X + 3, Y - 1 - f, '#8f8b82', 2, 1);
@@ -989,6 +1003,7 @@ function drawTerrain() {
       }
     }
     if (first && first.h === b.id && b.progress >= 1) firstSheaf(b.x * TILE, b.y * TILE);
+    if (b.progress >= 1 && !b.dmg && w.dye) { const dc = dyeCol(b.id); if (dc) px(tc, b.x * TILE + 1, b.y * TILE + 4, dc, 1, 2); } // a strip of the house's dyed cloth on the wall
     if (b.progress >= 1 && b.tr) tradeSign(b, b.x * TILE, b.y * TILE, pal);
     if (b.progress >= 1 && b.gd && b.gd.j && b.id !== herbHome) { px(tc, b.x * TILE + 6, b.y * TILE + 6, JAR, 1, 2); px(tc, b.x * TILE + 6, b.y * TILE + 6, JAR_HI); } // the house's own crock by the door
   }
@@ -2911,6 +2926,7 @@ function frame() {
   const shown = [];
   let horner = null;
   const fcx = w.fire.x + 0.5, fcy = w.fire.y + 0.5, WC = S.wreckNow(w);
+  const dyeOf = new Map(w.dye ? w.dye.h.map((e) => [e[0], dyeCol(e[0])]) : []); // each house in its own colour
   for (const p of w.people) {
     if (p.asleep) continue;
     if (hall && hall.full && p.task && (p.task.k === 'tale' || p.task.k === 'wake') && p.x >= w.street.hx && p.x <= w.street.hx + 2 && p.y >= w.street.hy && p.y <= w.street.hy + 1) continue; // indoors
@@ -3102,7 +3118,7 @@ function frame() {
       continue;
     }
     if (age < 14) {
-      px(sc, X + 1, Y + 1, '#f1c9a5'); px(sc, X, Y + 2, col, 3, 1); px(sc, X + step, Y + 3, '#555', 1, 1); px(sc, X + 2 - step, Y + 3, '#555', 1, 1);
+      px(sc, X + 1, Y + 1, '#f1c9a5'); px(sc, X, Y + 2, (!p.sick && dyeOf.get(p.home)) || col, 3, 1); px(sc, X + step, Y + 3, '#555', 1, 1); px(sc, X + 2 - step, Y + 3, '#555', 1, 1);
       const rp = idleKid(p) ? S.raidPlay(w, p) : null;
       if (rp === 1) { px(sc, X - 1, Y + 1, '#b49a6a', 1, 2); px(sc, X + 1, Y, '#5a4a3a', 2, 1); } // the raider: a hood, and a stolen sack on the back
       else if (rp === 2) { // the watcher: a stick for a brand, waved overhead
@@ -3140,7 +3156,7 @@ function frame() {
         }
       }
     } else {
-      px(sc, X + 1, Y, '#f1c9a5'); px(sc, X, Y + 1, col, 3, 2); px(sc, X + step * 2, Y + 3, '#3a3a3a', 1, 1); px(sc, X + 2 - step * 2, Y + 3, '#3a3a3a', 1, 1);
+      px(sc, X + 1, Y, '#f1c9a5'); px(sc, X, Y + 1, col, 3, 2); if (dyeOf.has(p.home)) px(sc, X, Y + 2, dyeOf.get(p.home), 3, 1); px(sc, X + step * 2, Y + 3, '#3a3a3a', 1, 1); px(sc, X + 2 - step * 2, Y + 3, '#3a3a3a', 1, 1);
       if (p.task && !moving) work(p.task.k === 'well' && p.task.key === 'wl1' ? 'haul' : p.task.k === 'split' ? 'chop' : p.task.k === 'shed' ? 'build' : p.task.k, p.id, X, Y, now);
       if (p.lg > 0 && moving) { px(sc, X - 2, Y - 1, '#7a4e2a', 7, 2); px(sc, X + 4, Y - 1, '#c09060', 1, 2); px(sc, X - 2, Y - 1, '#c09060'); } // logs on the shoulder
       if (p.task && p.task.k === 'fish' && !moving) { // rod held out toward the water, line bobbing
@@ -3687,6 +3703,7 @@ function frame() {
       const doubt = b.dmg ? '' : S.roofBare(w, b.id) ? `<br><span class="bad">no stones on the thatch: this house does not believe ${esc(w.lore.rd)}'s call</span>` : b.tie ? `<br><span class="fest">roped and weighted with stones against the storm</span>` : shame ? `<br><span class="m">would not rope the roof in year ${shame} and lost it</span>` : '';
       tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : 'nobody lives here now'}${b.dmg ? ` · <span class="bad">${b.dmg >= 2 && !b.burnt ? `roof torn off by a ${WIND_FROM[b.dmg - 2]} gale` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? 'the roof is burning' : b.burnt === 2 ? 'thatch dragged off with the fire hook; the rafters stand' : b.burnt ? 'roof burnt' : 'roof down'}</span>` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? ' · <span class="bad">the thatch is alight</span>' : S.hfOn(w) && w.hf.cur.wt.some((e) => e[0] === b.id) ? ' · <span class="fest">the thatch is soaked against the sparks</span>' : ''}${roof}${doubt}${firstLine}${bin}${stand}${debt}` +
         (has.length && in_.length ? `<br><span class="m">${has.join(' · ')}</span>` : '') +
+        (in_.length && w.dye && S.houseDye(w, b.id) ? ((d) => `<br><span style="color:${dyeCol(b.id)}">■</span> <span class="m">goes about in ${d.faded ? 'faded ' : ''}${d.n} · ${d.of}, dyed in year ${d.y}</span>`)(S.houseDye(w, b.id)) : '') +
         (ht ? `<br><span class="m">${cr ? `${esc(cr.nm)} is the ${ht.T.who}, ${cr.word}${cr.ap ? ` · ${esc(cr.ap)} learning beside them` : ''} · ` : ''}${ht.n >= 2 ? `${ht.n} ${ht.T.who}s in the family line${ht.now ? '' : ', who worked from here once'}` : ht.now ? `the trade came to this house with ${cr ? esc(cr.nm) : 'the last master'}` : ''}</span>` : '');
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = farAt(mx, my))) {
@@ -4674,7 +4691,7 @@ function updatePanels() {
       if (K.on) return `<span class="fest">market on the green · ${K.stalls.length} ${K.stalls.length === 1 ? 'trestle' : 'trestles'}${K.far ? ' with the far isle' : ''} · ${K.houses}/${K.homes} houses been${sold(K.tk) ? ` · ${sold(K.tk)} sold` : ''}</span>`;
       return `${K.y} <span class="m">this year · ${K.ys} bought there for ${K.yg} grain · ${K.put ? 'put off to tomorrow' : K.next === 1 ? 'next tomorrow, at the full moon' : `next at the full moon, in ${K.next} days`}${K.last ? ` · last: ${K.last.h} houses came${sold(K.last.tk) ? `, ${sold(K.last.tk)} sold` : ''}` : ''}${shelf}</span>`;
     })()]] : []),
-    ...(s.loom ? [['loom', 'Blankets', `${s.weaving ? '<span class="fest">at the loom</span> · ' : ''}${s.blankets} <span class="m">· ${Math.round(s.blanketCover * 100)}% of beds · ${s.weaverAlive ? esc(s.weaver) + ' weaves' + craftBit(s, 'loom') : 'nobody weaves'} · ${s.yarn} yarn · ${s.hair} hair${s.wovenYear ? ` · ${s.wovenYear} woven this year` : ''}</span>`]] : []),
+    ...(s.loom ? [['loom', 'Blankets', `${s.weaving ? '<span class="fest">at the loom</span> · ' : ''}${s.blankets} <span class="m">· ${Math.round(s.blanketCover * 100)}% of beds · ${s.weaverAlive ? esc(s.weaver) + ' weaves' + craftBit(s, 'loom') : 'nobody weaves'} · ${s.yarn} yarn · ${s.hair} hair${s.wovenYear ? ` · ${s.wovenYear} woven this year` : ''}</span>${s.dyes ? ` · ${s.dyes.now ? '<span class="fest">dyeing cloth</span> · ' : ''}${s.dyes.by.map((o) => `<span style="color:${DYE_COL[o.c]}">■</span>${o.n}`).join(' ')} <span class="m">${s.dyes.dyed} of ${s.dyes.homes} houses dyed${s.dyes.faded ? `, ${s.dyes.faded} faded` : ''}</span>` : ''}`]] : []),
     ...(s.land ? [['jetty', 'Jetty', (() => {
       const J = s.land;
       if (!J.built) return `${J.building ? `<span class="fest">${J.building} building it</span> · ` : ''}${J.work}% <span class="m">built · posts and planks for the far isle's boats</span>`;
@@ -4808,7 +4825,7 @@ function yearText(h, now) {
       n(h.cheese, 'cheese pressed', 'cheeses pressed') + of(h.cheese, g(h.cheeseEaten, 'eaten')), h.hay && `${h.hay.toLocaleString()} hay made${of(h.hay, g(h.hayFed, 'fed'))}${h.hayAfter ? `, ${h.hayAfter.toLocaleString()} of it the second cut` : ''}${h.hayBurnt ? `, ${h.hayBurnt.toLocaleString()} burnt in the stack` : ''}${h.haySalt ? `, ${h.haySalt} salt strewn on the damp` : ''}`,
       n(h.saltMade, 'basket of salt raked off the pan', 'baskets of salt raked off the pan'),
       h.honey && `${h.honey} honey from ${n(h.hives, 'hive', 'hives') || 'the hives'}`, h.pork && `${h.pork.toLocaleString()} pork from ${n(h.pigs, 'pig', 'pigs') || 'the pigs'}`, h.pannage && `${n(h.pannage, 'day', 'days')} the pigs were out under the oaks${h.mast === 2 ? ' in a mast year' : h.mast === 0 ? ' in a poor acorn year' : ''}`, n(h.pigWoods, 'pig lost in the woods', 'pigs lost in the woods'),
-      g(h.brewed, 'grain brewed into ale'), n(h.woven, 'blanket woven', 'blankets woven'), n(h.jars, 'jar in the stores', 'jars in the stores'), !now && g(h.keptDry, 'grain kept dry in jars'), // the sim only closes this count at New Year
+      g(h.brewed, 'grain brewed into ale'), n(h.woven, 'blanket woven', 'blankets woven'), n(h.dyed, 'house had its cloth dyed', 'houses had their cloth dyed'), n(h.jars, 'jar in the stores', 'jars in the stores'), !now && g(h.keptDry, 'grain kept dry in jars'), // the sim only closes this count at New Year
       bad(n(h.rationed, 'day on measured bowls', 'days on measured bowls')),
     ]],
     ['trade', [

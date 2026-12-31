@@ -196,6 +196,8 @@ function isoHouse(b, pal, snow, burning) {
   const roof = snow ? '#eef3f7' : ['#c2553c', '#b98a3e', '#a8473a', '#c9a24e'][(b.id >> 1) % 4];
   isoRoof(x, y, 0.47, 0.42, z, 0.4 + tall * 0.1, burning ? '#3a2a22' : roof);
   isoBox(x + 0.2, y - 0.14, 0.06, 0.06, z + 0.1, z + 0.55, '#8d8478', '#5a534b');
+  const dye = dyeCol(b.id);
+  if (dye && !burning) wall(x - 0.36, x - 0.3, 0.08, 0.42, dye); // a strip of dyed cloth on the wall
   if (b.tie) isoRoped(b, 0.47, 0.42, z, 0.4 + tall * 0.1);
 }
 
@@ -273,7 +275,7 @@ function isoFolk(p, x, y, hop, moving, now) {
   const a = ISO.a, age = S.ageY(w, p), k = age < 6 ? 0.62 : age < 14 ? 0.78 : 1;
   const sx = isoX(x, y), sy = isoY(x, y, hop);
   const u = a * 0.5 * k; // half the body's height
-  const tunic = (p.task && ROLE[p.task.k]) || (p.sex === 'f' ? '#d9826f' : '#5f86b5');
+  const dye = p.sick ? null : dyeCol(p.home), tunic = (age < 14 && dye) || (p.task && ROLE[p.task.k]) || (p.sex === 'f' ? '#d9826f' : '#5f86b5');
   isoShadow(x, y, 0.16 * k);
   if (p.sick && !moving) { // laid up under a blanket
     isoOval(ctx, sx, sy - u * 0.25, u * 0.95, u * 0.36, '#8a7860'); isoOval(ctx, sx - u * 0.85, sy - u * 0.4, u * 0.3, u * 0.3, '#cfd6b0');
@@ -281,6 +283,7 @@ function isoFolk(p, x, y, hop, moving, now) {
   }
   const step = moving ? Math.sin(now / 90 + p.id) * u * 0.28 : 0;
   isoBody(sx, sy, u, step, tunic, age >= 58 ? '#e4e4de' : ['#3a2a1c', '#7a4a24', '#1f1a18', '#b58440'][p.id % 4]);
+  if (dye && age >= 14) isoPoly(ctx, [[sx - u * 0.48, sy - u * 0.45], [sx + u * 0.48, sy - u * 0.45], [sx + u * 0.37, sy - u * 0.95], [sx - u * 0.37, sy - u * 0.95]], dye); // the skirt of the tunic in the colour of the house
   if (redK > 0 && !moving && p.task && p.task.k === 'gather' && w.ecl.fr && p.id % 3) { // beating a pot at the red moon
     const g = Math.sin(now / 90 + p.id) * u * 0.15;
     ctx.strokeStyle = '#8a5a32'; ctx.lineWidth = Math.max(1, u * 0.24); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sx + u * 0.3, sy - u * 1.3); ctx.lineTo(sx + u * 0.5, sy - u * 2.2 + g); ctx.stroke();

@@ -1839,3 +1839,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
 - Speed: stirring(w) and calledOut() in sim.js hold the rare calls that take people out of the day (lost ones, fires, wrecks, the watch, the vigil). Add a
   new one to BOTH, or nobody answers it. step() skips people who lay asleep and still in the last hour, 01:00-05:00, unless something is stirring. Verify
   pays for person-years: a lucky, bigger Hais fails the limit at the same cost per head, so compare ms per person-year (~10) before blaming a change.
+- Dyes are done (SIM_VERSION 186; w.dye {nm, at, k colours known 1..3, kt, pl bundles, nx, n, y, m, c, h [[house id, colour 1..6, tick]]}; DYE_* and
+  dyeDay/dyeNext/dyePick/dyeTask/dyeDone in sim.js, DYES/houseDye/dyeSummary exported; task 'dye' key dy, q 0 while picking, else the colour; DYE_COL/dyeCol in
+  render.js; yearly `dyed`; probe scripts/_dye.mjs [years]). The colour belongs to the house, so whoever marries in changes theirs. Answers it invites:
+  - The blanket on the loom, the blankets carried home from a swap, the wind vane and the sail are still drawn undyed.
+  - Dyed cloth for the far isle: guests at midsummer who ask for a red shawl, or a dyed blanket as a dearer thing at the jetty.
+  - A ribbon of the mother's colour kept by a daughter who marries out, and laid in the grave with her (grave gifts).
+  - Woad and madder could be sown in a small plot by the weaver's house. Rain could spoil cloth hung on the wall; a bad batch could come out brown.
+  - Two houses both sure that red was theirs first: a cause for a feud. Now they only avoid each other's colour once there is bad blood.
+  - A rich house could wear a dearer colour to show off, and a poor one go without when the weaver wants something for the work.
