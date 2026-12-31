@@ -391,6 +391,13 @@ function isoFolk(p, x, y, hop, moving, now) {
     isoOval(ctx, sx, sy - u * 0.25, u * 0.95, u * 0.36, '#8a7860'); isoOval(ctx, sx - u * 0.85, sy - u * 0.4, u * 0.3, u * 0.3, '#cfd6b0');
     return;
   }
+  if (p.task && p.task.k === 'vigil' && !moving && !p.task.ld) { // sat hunched by a standing stone, the cloak round the knees; now and then a look over the shoulder
+    const look = Math.floor(now / 2300 + p.id * 7) % 5 === 0 ? (p.id & 1 ? -1 : 1) * u * 0.14 : 0;
+    isoPoly(ctx, [[sx - u * 0.58, sy], [sx + u * 0.58, sy], [sx + u * 0.26, sy - u * 0.85], [sx - u * 0.26, sy - u * 0.85]], dye || '#6e5a44');
+    isoOval(ctx, sx + look, sy - u * 1.08, u * 0.34, u * 0.34, '#f1c9a5');
+    ctx.beginPath(); ctx.arc(sx + look * 0.7, sy - u * 1.13, u * 0.37, Math.PI, 0); ctx.fillStyle = '#4e4034'; ctx.fill(); // the hood of it
+    return;
+  }
   const step = moving ? Math.sin(now / 90 + p.id) * u * 0.28 : 0;
   isoBody(sx, sy, u, step, tunic, age >= 58 ? '#e4e4de' : ['#3a2a1c', '#7a4a24', '#1f1a18', '#b58440'][p.id % 4]);
   if (dye && age >= 14) isoPoly(ctx, [[sx - u * 0.48, sy - u * 0.45], [sx + u * 0.48, sy - u * 0.45], [sx + u * 0.37, sy - u * 0.95], [sx - u * 0.37, sy - u * 0.95]], dye); // the skirt of the tunic in the colour of the house

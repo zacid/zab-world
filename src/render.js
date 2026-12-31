@@ -249,6 +249,9 @@ function doingNow(p) {
   }
   if (p.task && p.task.k === 'vigil') {
     const C = w.vigil && w.vigil.cur, o = C && C.on.find((q) => q.id === p.id), still = p.x === p.px && p.y === p.py;
+    const co = C && !o && C.on.find((q) => q.w === p.id), nm = (id) => (w.people.find((r) => r.id === id) || {}).name || 'a friend';
+    if (co) return still ? `sitting by the stone for ${co.nm} beside ${nm(co.id)}, without a word` : `walking out to the standing stones beside ${nm(co.id)}`;
+    if (o && o.w != null) return still ? `sitting the night out by the stone for ${o.nm}, with ${nm(o.w)} beside ${p.sex === 'f' ? 'her' : 'him'}` : `walking out to the standing stones for the night, with ${nm(o.w)}`;
     if (!o) return `walking ${C && C.on.length ? C.on.map((q) => (w.people.find((r) => r.id === q.id) || {}).name).filter(Boolean).join(' and ') : 'the young ones'} out to the standing stones`;
     return still ? `sitting the night out alone by the stone for ${o.nm}` : 'walking out to the standing stones for the night, a cloak over one arm';
   }
@@ -375,8 +378,8 @@ function drawWho() {
   const tw = a >= 3 && S.temperWord(p), tc = a >= 3 && S.temperWas(p);
   if (tc) kin.push(['temper', `${tw || 'nothing to speak of now'} <span class="m">was ${esc(tc.was)} until year ${tc.y}: ${esc(tc.why)}</span>`]);
   else if (tw) { const lk = S.temperLike(w, p); kin.push(['temper', `${tw}${lk ? ` <span class="m">like ${p.sex === 'f' ? 'her' : 'his'} ${lk.id === p.mother ? 'mother' : 'father'}, ${link(lk.id)}</span>` : ''}`]); }
-  const vg = a >= 13 && S.vigilWas(p);
-  if (vg) kin.push(['the stones', p.vg ? esc(vg) : `<span class="bad">${esc(vg)}</span>`]);
+  const vg = a >= 13 && S.vigilWas(p), vb = vg && S.besideWords(w, p);
+  if (vg) kin.push(['the stones', (p.vg ? esc(vg) : `<span class="bad">${esc(vg)}</span>${p.vr > 1 && !(p.task && p.task.k === 'vigil') ? ' <span class="m">· somebody will go with ' + (p.sex === 'f' ? 'her' : 'him') + '</span>' : ''}`) + (vb ? ` <span class="m">· ${esc(vb)}</span>` : '')]);
   for (const T of S.TRADES) {
     const o = T.of(w);
     if (!o) continue;
@@ -3599,7 +3602,7 @@ function frame() {
     } else if ((haul && Math.abs(haul.x - mx) < 0.7 && Math.abs(haul.y - 0.1 - my) < 0.45) || (best = stoneAt(mx, my))) {
       const R = w.stones, C = R.cur, s = S.summary(w), left = S.STONE_RING.length - R.s.length;
       const ring = `${R.s.length} of ${S.STONE_RING.length} stones up · ring marked by ${esc(R.nm)} ${when(R.at)}${R.hurt ? ` · ${R.hurt} ${R.hurt === 1 ? 'foot' : 'feet'} crushed` : ''}` +
-        (s.vigilNow ? `<br><span class="fest">${esc(s.vigilNow)} sitting the night out by the little fire</span>` : s.vigil ? `<br>${s.vigilSat} sat a night here and came home grown${s.vigilRan ? ` · ${s.vigilRan} ran home in the dark` : ''}` : '');
+        (s.vigilNow ? `<br><span class="fest">${esc(s.vigilNow)} sitting the night out by the little fire${s.vigilBeside ? `, ${esc(s.vigilBeside)}` : ''}</span>` : s.vigil ? `<br>${s.vigilSat} sat a night here and came home grown${s.vigilRan ? ` · ${s.vigilRan} ran home in the dark` : ''}${s.besideGrown ? ` · ${s.besideGrown} with somebody beside them` : ''}` : '');
       if (!best || (!best.o && !best.shore && !best.ring)) { // the stone on the move
         const [tx, ty] = S.stoneSlot(R, C.k), d = Math.hypot(tx - C.x, ty - C.y);
         const what = C.w < S.STONE_LEVER ? (C.w ? 'being levered onto the rollers' : 'lying on the shore') : d > 0.01 ? `on the rollers, ${d < 1 ? 'nearly there' : `${Math.ceil(d)} tiles from the ring`}` : 'tipped into its pit, coming upright';
@@ -4804,7 +4807,7 @@ function updatePanels() {
     ...(s.race || s.racing ? [['race', 'Race', `${s.racing ? `<span class="fest">${s.racing} out to the stake and back</span> · ` : s.raceWin ? `<span class="fest">${esc(s.raceWin)} in the oak wreath</span> · ` : ''}<span class="m">${s.races} run at midsummer${s.raceLast ? ` · last won by ${esc(s.raceLast.nm)}, ${s.raceLast.a}, in year ${s.raceLast.y}` : ''}</span>`]] : []),
     ...(s.climbs ? [['climb', 'Trees', `${s.climbing ? `<span class="fest">${s.climbing} ${s.climbing === 1 ? 'child' : 'children'} up the trees</span> · ` : ''}${s.climbLast && w.t - s.climbLast.t < 3 * S.TICKS_PER_DAY ? `<span class="bad">${esc(s.climbLast.nm)} ${['fell', 'broke an arm', 'was killed in a fall'][s.climbLast.k]}</span> · ` : ''}<span class="m">${s.climbYear} ${s.climbYear === 1 ? 'fall' : 'falls'} this year · ${s.climbFalls} in all${s.climbBroken ? ` · ${s.climbBroken} broken ${s.climbBroken === 1 ? 'arm' : 'arms'}` : ''}${s.climbLost ? ` · ${s.climbLost} killed` : ''}</span>`]] : []),
     ...(s.tales ? [['tale', 'Tales', `${s.tales} <span class="m">told on the longest night${w.tale.lore ? ' · the children heed the fog' : ''}</span>`]] : []),
-    ...(s.stones ? [['stones', 'Stones', `${s.stoneHauling ? `<span class="fest">${s.stoneHauling} on the ropes, the stone for ${esc(s.stoneHaul)}</span> · ` : ''}${s.vigilNow ? `<span class="fest">${esc(s.vigilNow)} sitting the night out</span> · ` : ''}${s.stonesUp} <span class="m">of ${S.STONE_RING.length} standing${s.stoneHaul && !s.stoneHauling ? ` · the stone for ${esc(s.stoneHaul)} is on its way` : ''}${s.stoneFeet ? ` · ${s.stoneFeet} ${s.stoneFeet === 1 ? 'foot' : 'feet'} crushed` : ''}${s.vigil ? ` · ${s.vigilSat} grown by a night there${s.vigilRan ? `, ${s.vigilRan} ran home` : ''}` : ''}</span>${s.vigilShy.length ? ` <span class="m">·</span> ${esc(s.vigilShy.join(', '))} <span class="m">must sit it again</span>` : ''}`]] : []),
+    ...(s.stones ? [['stones', 'Stones', `${s.stoneHauling ? `<span class="fest">${s.stoneHauling} on the ropes, the stone for ${esc(s.stoneHaul)}</span> · ` : ''}${s.vigilNow ? `<span class="fest">${esc(s.vigilNow)} sitting the night out${s.vigilBeside ? `, ${esc(s.vigilBeside)}` : ''}</span> · ` : ''}${s.stonesUp} <span class="m">of ${S.STONE_RING.length} standing${s.stoneHaul && !s.stoneHauling ? ` · the stone for ${esc(s.stoneHaul)} is on its way` : ''}${s.stoneFeet ? ` · ${s.stoneFeet} ${s.stoneFeet === 1 ? 'foot' : 'feet'} crushed` : ''}${s.vigil ? ` · ${s.vigilSat} grown by a night there${s.vigilRan ? `, ${s.vigilRan} ran home` : ''}` : ''}</span>${s.vigilShy.length ? ` <span class="m">·</span> ${esc(s.vigilShy.join(', '))} <span class="m">must sit it again${s.vigilTwice.length ? `, ${s.vigilTwice.length === s.vigilShy.length ? '' : `${esc(s.vigilTwice.join(' and '))} `}not alone this time` : ''}</span>` : ''}`]] : []),
     ...(w.yard ? [['grave', 'Graves', `${s.lying} <span class="m">in ${s.grounds > 1 ? `${s.grounds} burying grounds` : 'the burying ground'}${s.graveGifts ? ` · ${s.graveGifts} with something laid in` : ''}</span>`]] : []),
     ...(s.hunting ? [['hunt', 'Hunt', `${s.trackWarnNow ? '<span class="bad">wolf prints by the houses: everyone in early</span> · ' : s.tracks && s.trackPrints ? '<span class="fest">fresh tracks in the snow</span> · ' : ''}${s.huntShaken ? `<span class="bad">${esc(s.huntShaken)} too timid for the den</span>${s.huntStepped ? ' <span class="m">(the bold go instead)</span>' : ''} · ` : ''}${s.boarsTaken} boars · ${s.wolvesTaken} wolves <span class="m">(${s.hides} ${s.hides === 1 ? 'hide' : 'hides'})${s.tracks && (s.trackWarns || s.trackHunts) ? ` · tracks read: ${s.trackWarns} ${s.trackWarns === 1 ? 'warning' : 'warnings'}, ${s.trackTaken} of ${s.trackHunts} ${s.trackHunts === 1 ? 'hunt' : 'hunts'} on a trail` : ''}${s.huntBold ? ` · ${s.huntBold} taken by a bold spear` : ''}</span>`]] : []),
   ]);

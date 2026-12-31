@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 187;
+export const SIM_VERSION = 188;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -8218,7 +8218,7 @@ function watchable(w, p) {
   const a = ageY(w, p);
   if (a < 16 || a >= 56) return false;
   if ((w.goats && w.goats.hid === p.id) || (w.heal && w.heal.id === p.id) || (w.horn && w.horn.hid === p.id)) return false;
-  if (w.vigil && w.vigil.cur && w.vigil.cur.on.some((o) => o.id === p.id)) return false; // out at the stones tonight
+  if (w.vigil && w.vigil.cur && w.vigil.cur.on.some((o) => o.id === p.id || o.w === p.id)) return false; // out at the stones tonight
   return !(p.haul || (p.task && (p.task.sea || p.task.k === 'hunt' || p.task.k === 'haul')));
 }
 function learnWatch(w) {
@@ -9277,7 +9277,7 @@ const TEMPER_OLD = 0.08;     // a year, quick temper past TEMPER_OLD_AGE
 const TEMPER_OLD_AGE = 50;
 const TEMPER_HEAL = 0.1;     // a year, chance a temper soured by grief comes back to what it was (from the 2nd year on)
 const TEMPER_HEAL_KIN = 2.5; // x that with a partner under the same roof, or a child born since the loss
-const TEMPER_WHY = { f: 'mauled by a beast', r: 'the fright wore off', g: 'soured by grief', n: 'earned a name', m: 'years beside a calmer partner', a: 'mellowed with age', e: 'the grief eased', l: 'a bad fall from a tree' };
+const TEMPER_WHY = { f: 'mauled by a beast', r: 'the fright wore off', g: 'soured by grief', n: 'earned a name', m: 'years beside a calmer partner', a: 'mellowed with age', e: 'the grief eased', l: 'a bad fall from a tree', s: 'sat out the night at the stones at last' };
 function temperShift(w, p, to, why, text) {
   const T = w.temper || (w.temper = { n: 0, y: 0, k: [] });
   p.tw = [p.tm || 0, clock(w.t).year, why];
@@ -17424,6 +17424,11 @@ function stoneRope(w, p, c) {
 // w.vigil { n sat it out ever, r ran ever, k nights ever, d day of the last, y its year, nm first to sit it,
 //   at tick learned, cur null | { d day it began, on [{ id, x, y, nm stone for }], ld eldest id, ln eldest name,
 //   ran [names] } }; p.vg year they sat it out, p.vr times they ran home
+// Whoever has run home twice does not go out alone again: a friend, a brother or sister, or somebody who once ran too and
+// has sat it out since, sits by the same stone all night and says nothing. A noise that would have sent them running mostly
+// does not now, and a timid one who gets through it so may lose the fear for good.
+// w.vigil.sb { n nights somebody sat beside another, h frights they held fast through, nm first to do it, at tick or null,
+//   l [[sitter id, companion id, sitter name, companion name, year]] who came home grown that way }; on cur.on: w companion id
 const VIGIL_AGE = 13, VIGIL_TO = 18; // ages who sit it the first time
 const VIGIL_LATE = 30;       // one who ran home keeps trying until this age
 const VIGIL_MOON = 13;       // moonlight it needs (15 = full)
@@ -17432,6 +17437,11 @@ const VIGIL_GAP = 20;        // days between nights at the stones (one each moon
 const VIGIL_OUT = 19;        // after supper they walk out; the eldest turns home at 21
 export const VIGIL_HOME = 6; // first light: home to the hearth
 const VIGIL_FEAR = 0.012;   // chance an hour (22:00 to 05:00) that a noise in the dark sends one running
+const BESIDE_FROM = 2;       // times someone has run before another goes out with them
+const BESIDE_FEAR = 0.35;    // x the chance of running, with somebody by the same stone
+const BESIDE_TO = 40;        // nobody older than this sits the cold night a second time
+const BESIDE_BRAVE = 0.5;    // chance a timid one who sat it out so is not timid any more
+const besideShape = () => ({ n: 0, h: 0, nm: null, at: null, l: [] });
 const VIGIL_SOUNDS = ['an owl shrieks right over the ring', 'the fire spits and sinks, and the stones stand up black all round', 'something moves out in the long grass and stops when they stop breathing',
   'a stone seems to lean in when the fire flickers', 'the wind gets up and moans round the stones like a voice'];
 export const vigilOn = (w) => !!(w.vigil && w.vigil.cur && w.vigil.cur.on.length);
@@ -17441,6 +17451,52 @@ export const vigilFire = (w, c) => { // the small fire in the middle of the ring
   return (c.day === C.d && c.hour >= VIGIL_OUT + 1) || (c.day === C.d + 1 && c.hour < VIGIL_HOME) ? { x: w.stones.cx + 0.5, y: w.stones.cy + 0.5 } : null;
 };
 export const vigilWas = (p) => (p.vg ? `sat the night out at the standing stones in year ${p.vg}` : p.vr ? `ran home from the stones in the dark${p.vr > 1 ? ` ${p.vr} times` : ''}; must sit it again` : null);
+// for the follow card: whose company they had at the stones, or whom they kept company
+export function besideWords(w, p) {
+  const L = w.vigil ? w.vigil.sb.l : [], me = L.find((e) => e[0] === p.id), them = L.filter((e) => e[1] === p.id);
+  return [me ? `${me[3]} sat beside ${p.sex === 'f' ? 'her' : 'him'}` : null, them.length ? `sat beside ${andJoin(them.map((e) => `${e[2]} in year ${e[4]}`).join('; '))}` : null].filter(Boolean).join(' · ');
+}
+// who goes out to the stones with one who has run home twice: a friend first, then whoever ran once themselves, a brother
+// or sister, a housemate, and the nearest in age of them. null if nobody can
+function besideWho(w, C, p) {
+  let best = null, top = -1e9;
+  const fr = friendOf(w, p), gone = new Set();
+  for (const o of C.on) { gone.add(o.id); if (o.w != null) gone.add(o.w); }
+  for (const q of w.people) {
+    if (q.dead || !q.vg || q.sick || q.hurt || q.cg || q.home == null || q.id === C.ld || gone.has(q.id) || isLost(w, q)) continue;
+    const a = ageY(w, q);
+    if (a >= BESIDE_TO || (q.task && q.task.sea) || (q.sex === 'f' && w.t - q.lastBirth < TICKS_PER_YEAR)) continue; // out at sea, or a baby at the breast
+    if ((w.watch && w.watch.hid === q.id) || (w.heal && w.heal.id === q.id) || (w.horn && w.horn.hid === q.id)) continue;
+    const s = (q === fr ? 100 : 0) + (q.vr ? 40 : 0) + (sibling(p, q) ? 25 : 0) + (q.home === p.home ? 10 : 0) - Math.abs(a - ageY(w, p));
+    if (s > top) { top = s; best = q; }
+  }
+  return best;
+}
+function besideGoes(w, C, o, p) {
+  const q = besideWho(w, C, p), S = w.vigil.sb;
+  if (!q) return null;
+  o.w = q.id; S.n++;
+  const once = q.vr ? ` ${Cap(pron(q))} ran home from there once too.` : '';
+  if (S.at != null) return [p, q, once]; // told together with the others of the night
+  S.at = w.t; S.nm = q.name;
+  const ld = elder(w);
+  milestone(w, `${p.name} has walked out to the standing stones and run home in the dark ${p.vr === 2 ? 'twice' : `${p.vr} times`}. This evening ${pron(p)} stands in the door with ${poss(p)} cloak on and cannot take the first step. ` +
+    `${q.name} lifts a second cloak off the peg. "I will not say a word," ${pron(q)} says. "I will only sit there."${once} ` +
+    `${ld && ld !== q ? `${ld.name} thinks about it for a while, and says the night still belongs to ${p.name}, however many are cold in it. ` : ''}From now on nobody on ${w.name} who has run home from the stones twice has to go out there alone again.`);
+  return null;
+}
+function besideTold(w, L) {
+  const [p, q, once] = L[0];
+  log(w, L.length === 1
+    ? `${q.name} takes a second cloak and goes out with ${p.name}, who has run home from the stones ${p.vr === 2 ? 'twice' : `${p.vr} times`}, to sit beside ${p.sex === 'f' ? 'her' : 'him'}.${once}`
+    : `Those who have run home more than once do not go alone: ${andJoin(L.map(([a, b]) => `${b.name} will sit beside ${a.name}`).join('; '))}.`, 'info');
+}
+// the one keeping them company goes home, or to bed
+function besideHome(w, o) {
+  const q = o.w != null ? aliveId(w, o.w) : null;
+  o.w = null;
+  if (q && q.task && q.task.k === 'vigil') release(w, q);
+}
 const vigilShy = (p) => !!p.vr && !p.vg; // ran from the stones, and not sat it out since: nobody is pledged to them
 function vigilFit(w, p) {
   if (p.dead || p.vg || p.sick || p.hurt || p.cg || p.home == null || isLost(w, p)) return false;
@@ -17466,7 +17522,7 @@ function vigilDay(w, c) {
     return { id: p.id, x: Math.round((R.cx + 0.5 + ox * 0.62) * 1000) / 1000, y: Math.round((R.cy + 0.5 + oy * 0.62 + 0.3) * 1000) / 1000, nm: o.nm };
   });
   if (!V) {
-    w.vigil = { n: 0, r: 0, k: 0, d: c.day, y: c.year, nm: take[0].name, at: w.t, cur: null };
+    w.vigil = { n: 0, r: 0, k: 0, d: c.day, y: c.year, nm: take[0].name, at: w.t, cur: null, sb: besideShape() };
     w.techs.push('vigil');
     const p = take[0], he = ld ? pron(ld) : 'they', His = p.sex === 'f' ? 'Her' : 'His';
     milestone(w, `${ld ? ld.name : 'The eldest'} watches ${p.name} carry a full skin of water up from the spring without stopping, and says ${he} has seen ${p.sex === 'f' ? 'her' : 'him'} grow a hand taller since the spring. ` +
@@ -17481,16 +17537,25 @@ const vigilNames = (w, ids) => { const n = ids.map((id) => { const p = aliveId(w
 function vigilBroken(w) {
   const C = w.vigil.cur, ids = C.on.map((o) => o.id);
   for (const id of ids) { const p = aliveId(w, id); if (p && p.task && p.task.k === 'vigil') release(w, p); }
+  for (const o of C.on) besideHome(w, o);
   w.vigil.cur = null;
   if (ids.length) log(w, `${w.wx.k === 'snow' ? 'Snow comes on' : 'A storm gets up'} in the middle of the night, and ${vigilNames(w, ids)} ${ids.length === 1 ? 'is' : 'are'} fetched home from the stones by torchlight. It does not count either way; there will be another moon.`, 'info');
 }
 function vigilHour(w, c, fx) {
   const V = w.vigil, C = V.cur, h = c.hour;
-  C.on = C.on.filter((o) => { const p = aliveId(w, o.id); return p && !p.sick && !p.hurt && !p.cg && !isLost(w, p); });
+  C.on = C.on.filter((o) => {
+    const p = aliveId(w, o.id), q = o.w != null ? aliveId(w, o.w) : null;
+    if (o.w != null && (!q || q.sick || q.hurt || isLost(w, q))) besideHome(w, o);
+    if (p && !p.sick && !p.hurt && !p.cg && !isLost(w, p)) return true;
+    besideHome(w, o);
+    return false;
+  });
   if (!C.on.length) { V.cur = null; return; }
   if (c.day === C.d && h === VIGIL_OUT) {
     const n = C.on.length, ids = C.on.map((o) => o.id), lead = C.ld != null && aliveId(w, C.ld);
     if (V.k > 1) log(w, `After supper ${vigilNames(w, ids)} ${n === 1 ? 'walks' : 'walk'} out to the standing stones${lead ? ` with ${lead.name}` : ''} under a ${moonLight(c.day) >= 15 ? 'full' : 'fat'} moon, ${n === 1 ? 'a cloak' : 'cloaks'} over ${n === 1 ? 'one arm' : 'their arms'}, to sit the night out by ${n === 1 ? `the stone for ${C.on[0].nm}` : 'the stones of the dead'}.`, 'info');
+    const with_ = C.on.map((o) => { const p = aliveId(w, o.id); return p.vr >= BESIDE_FROM ? besideGoes(w, C, o, p) : null; }).filter(Boolean);
+    if (with_.length) besideTold(w, with_);
     return;
   }
   if (c.day === C.d + 1 && h === VIGIL_HOME) { vigilDawn(w, c, fx); return; }
@@ -17499,40 +17564,60 @@ function vigilHour(w, c, fx) {
   const odds = VIGIL_FEAR * (wolves ? 1.6 : 1) * (big ? 2 : 1) * (w.wx && w.wx.k === 'cold' ? 1.3 : 1);
   for (const o of [...C.on]) {
     const p = aliveId(w, o.id);
-    if (d2(p.x, p.y, o.x, o.y) > 1 || rnd(w) >= odds * (ageY(w, p) < 15 ? 1.5 : 1) * (TEMPER_FEAR[p.tm] || 1)) continue; // still walking out, or holding fast
+    if (d2(p.x, p.y, o.x, o.y) > 1) continue; // still walking out
+    const roll = rnd(w), lim = odds * (ageY(w, p) < 15 ? 1.5 : 1) * (TEMPER_FEAR[p.tm] || 1);
+    if (roll >= lim) continue; // holding fast
+    const q = o.w != null ? aliveId(w, o.w) : null, by = q && d2(q.x, q.y, o.x, o.y) <= 2 ? q : null, him = p.sex === 'f' ? 'her' : 'him';
     const sound = big && w.bear && w.bear.cur ? 'something big crashes through the bracken at the edge of the trees' : big ? `${w.lone.cur.nm || 'the lone wolf'} howls close by, out past the ring` :
       wolves && rnd(w) < 0.5 ? 'a wolf howls in the woods behind the ring' : VIGIL_SOUNDS[(c.day + o.id) % VIGIL_SOUNDS.length];
-    C.on = C.on.filter((q) => q !== o);
+    if (by && roll >= lim * BESIDE_FEAR) { // on their feet, and sat down again
+      w.vigil.sb.h++;
+      if (fx) fx.push({ x: p.x, y: p.y - 0.5, text: 'holds fast', color: 'food' });
+      if (!o.hs) log(w, `In the dead of the night ${sound}, and ${p.name} is on ${poss(p)} feet with ${poss(p)} face to the village. ${by.name} says nothing, only takes hold of the hem of ${poss(p)} cloak and keeps hold of it until ${pron(p)} sits down again.`, 'good');
+      o.hs = 1;
+      continue;
+    }
+    C.on = C.on.filter((e) => e !== o);
+    besideHome(w, o);
     C.ran.push(p.name);
     p.vr = (p.vr || 0) + 1; V.r++;
     release(w, p);
     if (fx) fx.push({ x: p.x, y: p.y - 0.5, text: 'runs home', color: 'sick' });
-    log(w, `In the dead of the night ${sound}, and ${p.name} runs all the way home through the dark${p.vr > 1 ? ' again' : ''}.${p.tm === 't' ? ` ${Cap(pron(p))} was always the first to jump at a noise.` : p.tm === 'b' ? ` Nobody thought anything could shift ${p.sex === 'f' ? 'her' : 'him'}.` : ''} ${Cap(pron(p))} will have to sit it again; until then nobody will be pledged to ${p.sex === 'f' ? 'her' : 'him'}.`, 'bad');
+    log(w, `In the dead of the night ${sound}, and ${p.name} runs all the way home through the dark${p.vr > 1 ? ' again' : ''}.${by ? ` ${by.name} had hold of ${poss(p)} sleeve, and could not keep ${him} there.` : ''}${p.tm === 't' ? ` ${Cap(pron(p))} was always the first to jump at a noise.` : p.tm === 'b' ? ` Nobody thought anything could shift ${p.sex === 'f' ? 'her' : 'him'}.` : ''} ${Cap(pron(p))} will have to sit it again; until then nobody will be pledged to ${p.sex === 'f' ? 'her' : 'him'}.`, 'bad');
     if (!C.on.length) { V.cur = null; return; }
   }
 }
 function vigilDawn(w, c, fx) {
-  const V = w.vigil, C = V.cur, ids = C.on.map((o) => o.id), n = ids.length, ld = elder(w);
+  const V = w.vigil, C = V.cur, ids = C.on.map((o) => o.id), n = ids.length, ld = elder(w), pairs = [];
   for (const id of ids) {
     const p = aliveId(w, id);
     p.vg = c.year; V.n++;
     if (p.task && p.task.k === 'vigil') p.task = null;
     if (fx) fx.push({ x: p.x, y: p.y - 0.5, text: 'grown', color: 'food' });
   }
+  for (const o of C.on) {
+    const p = aliveId(w, o.id), q = o.w != null ? aliveId(w, o.w) : null;
+    besideHome(w, o);
+    if (q) { pairs.push([p, q]); V.sb.l.push([p.id, q.id, p.name, q.name, c.year]); }
+  }
+  if (pairs.length) V.sb.l = V.sb.l.filter((e) => aliveId(w, e[0]) || aliveId(w, e[1])); // as long as one of them is here to remember
   V.cur = null;
   const names = vigilNames(w, ids), again = ids.filter((id) => { const p = aliveId(w, id); return p && p.vr; });
+  const beside = pairs.length === 1 ? ` ${pairs[0][1].name} walks a step behind ${pairs[0][0].name}, asleep on ${poss(pairs[0][1])} feet.` : pairs.length ? ` ${andJoin(pairs.map((e) => e[1].name).join('; '))}, who sat beside them, walk behind, asleep on their feet.` : '';
   const text = `At first light ${names} ${n === 1 ? 'walks' : 'walk'} home from the standing stones, stiff with cold and grey with ash, and ${ld ? ld.name : 'the eldest'} hands ${n === 1 ? (aliveId(w, ids[0]).sex === 'f' ? 'her' : 'him') : 'them'} the first bowl at the hearth. ` +
-    `${n === 1 ? `${names} is` : 'They are'} counted among the grown now${again.length ? `, and nobody says a word about the night ${vigilNames(w, again)} ran` : ''}.` +
-    (C.ran.length ? ` ${C.ran.join(' and ')} ${C.ran.length === 1 ? 'keeps' : 'keep'} to the house all day.` : '');
+    `${n === 1 ? `${names} is` : 'They are'} counted among the grown now${again.length ? `, and nobody says a word about the ${again.some((id) => aliveId(w, id).vr > 1) ? 'nights' : 'night'} ${vigilNames(w, again)} ran` : ''}.` +
+    (C.ran.length ? ` ${andJoin(C.ran.join('; '))} ${C.ran.length === 1 ? 'keeps' : 'keep'} to the house all day.` : '') + beside;
   if (V.n === n) milestone(w, text);
   else log(w, text, 'good');
+  for (const [p, q] of pairs) if (p.tm === 't' && rnd(w) < BESIDE_BRAVE)
+    temperShift(w, p, null, 's', `${p.name} used to jump at every noise. Since the night ${q.name} sat with ${p.sex === 'f' ? 'her' : 'him'} at the stones ${pron(p)} goes out to the woodpile in the dark on ${poss(p)} own, and does not hurry back.`);
   if (w.jobs) for (const id of ids) { const p = aliveId(w, id); if (p && !p.tr && ageY(w, p) >= 14) takeTrade(w, p, false); } // and with the first bowl, a trade
 }
 // sitting the night out: by a stone, cloak round the shoulders. The eldest walks them out and turns home at 21:00
 function vigilAct(w, p, c) {
   const C = w.vigil.cur, h = c.hour, R = w.stones;
   if (!((c.day === C.d && h >= VIGIL_OUT) || (c.day === C.d + 1 && h < VIGIL_HOME))) return false;
-  const o = C.on.find((q) => q.id === p.id);
+  const o = C.on.find((q) => q.id === p.id || q.w === p.id);
   if (!o) {
     if (p.id !== C.ld || c.day !== C.d || h >= VIGIL_OUT + 2 || p.sick || p.hurt) return false;
     if (!p.task || p.task.k !== 'vigil') { release(w, p); p.task = { k: 'vigil', x: R.cx, y: R.cy + 1, h: 99, ld: 1 }; }
@@ -17542,7 +17627,7 @@ function vigilAct(w, p, c) {
   }
   if (!p.task || p.task.k !== 'vigil') { release(w, p); p.task = { k: 'vigil', x: Math.floor(o.x), y: Math.floor(o.y), h: 99 }; }
   p.asleep = false;
-  walk(w, p, o.x, o.y);
+  walk(w, p, o.w === p.id ? o.x + 0.55 : o.x, o.y);
   return true;
 }
 
@@ -19391,6 +19476,9 @@ const MIGRATIONS = {
       if (ga[0] === gb[0] && a.home !== b.home && !sibling(a, b) && Math.abs(a.born - b.born) < 3 * TICKS_PER_YEAR) F.pg.push([a.id, b.id, Math.min(ga[3], gb[3])]);
     }
   },
+  // v187 -> v188: whoever has run home from the standing stones twice has somebody beside them the next time (w.vigil.sb;
+  // w on w.vigil.cur.on). Told the first time.
+  187: (w) => { if (w.vigil && w.vigil.sb === undefined) w.vigil.sb = besideShape(); },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -19664,6 +19752,9 @@ export function summary(w) {
     vigil: !!w.vigil, vigilSat: w.vigil ? w.vigil.n : 0, vigilRan: w.vigil ? w.vigil.r : 0, vigilNights: w.vigil ? w.vigil.k : 0,
     vigilNow: vigilFire(w, c) ? vigilNames(w, w.vigil.cur.on.map((o) => o.id)) : null,
     vigilShy: w.people.filter((p) => vigilShy(p)).map((p) => p.name),
+    vigilTwice: w.people.filter((p) => vigilShy(p) && p.vr >= BESIDE_FROM).map((p) => p.name),
+    vigilBeside: vigilFire(w, c) ? w.vigil.cur.on.filter((o) => o.w != null && aliveId(w, o.w)).map((o) => `${aliveId(w, o.w).name} beside ${aliveId(w, o.id).name}`).join(', ') : '',
+    besideNights: w.vigil ? w.vigil.sb.n : 0, besideHeld: w.vigil ? w.vigil.sb.h : 0, besideGrown: w.vigil ? w.vigil.sb.l.length : 0,
     thorn: !!w.thorn, thornFull: w.thorn ? Math.round(thornShare(w) * 100) : 0, thornTurned: w.thorn ? w.thorn.k : 0, thornYear: w.thorn ? w.thorn.y : 0,
     thornLoads: w.thorn ? w.thorn.n : 0, thornCutting: w.thorn ? w.people.filter((p) => !p.dead && p.task && p.task.k === 'thorn').length : 0,
     land: w.land ? landSummary(w) : null,

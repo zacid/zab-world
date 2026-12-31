@@ -1865,3 +1865,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Hover words for graves, stones, scarecrows, snowmen, wildfire, scrub, the cheese rack, haystack, sty, well, kiln, vat and loom; most are still inline in frame().
   - A field in the diorama gives only its stage; the words on soil, muck and rest are in the muckAt branch of frame() and could be lifted out too.
   - Hedges could shelter birds in both looks: a wren or two flitting along a grown hedge in spring.
+- Company at the stones is done (SIM_VERSION 188; w.vigil.sb {n, h frights held, nm, at, l [[sitter, companion, names, year]]}, w companion id on w.vigil.cur.on; BESIDE_* and
+  besideWho/besideGoes/besideHome in sim.js, besideWords exported; sitters now sit in the diorama too; probe scripts/_beside.mjs [years] [seed|live]). Whoever has run twice gets a
+  companion: a friend first, then somebody who once ran too. Live probe, 25 years: 11 such nights, 9 came home grown, 2 ran again, 2 lost their timid temper. Answers it invites:
+  - The two could stay close afterwards: help first at each other's harvest, a place at the wake, a word at the grave ("she sat with me at the stones").
+  - A companion from a house with bad blood could cool it, as a bearer at a burying does; now the houses are not looked at.
+  - (from the friends' list) Friends could go to the stones on the same night even when neither has run.
+  - A whole row of children running on one night (4 of 5 in one probe year, with a wolf about) could make the village wait for a quieter moon.
+  - An old one on the longest night could tell of the night they ran, so the young know they are not the first.
