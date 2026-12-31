@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 180;
+export const SIM_VERSION = 181;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -1065,6 +1065,7 @@ export function step(w, fx) {
   if (w.stones && w.stones.cur) stoneHour(w, c, fx);
   if (w.vigil && w.vigil.cur) vigilHour(w, c, fx);
   if (w.street && w.street.wk) wakeHour(w, c, fx);
+  if (w.street && w.street.bi) bierHour(w, c, fx);
   if (c.hour === BENCH_FROM && w.street) benchHour(w, c);
   if (w.wreck && w.wreck.cur) wreckHour(w, c);
   if (w.wy && w.wy.sk === w.t) { if (w.wy.fi || BLAZE_DOUSE[w.wx ? w.wx.k : 'clear']) w.wy.sk = null; else yardLight(w, 0); }
@@ -6033,7 +6034,7 @@ function learnStreet(w) {
   const P = streetPlan(w);
   if (!P) return;
   const who = elder(w);
-  w.street = { x0: P.x0, y0: P.y0, dx: P.dx, dy: P.dy, len: P.len, n: 0, hx: P.hx, hy: P.hy, hp: 0, hb: 0, nm: who ? who.name : null, at: w.t, ext: 0, nt: 0, nc: 0, wk: null, nw: 0, wl: null };
+  w.street = { x0: P.x0, y0: P.y0, dx: P.dx, dy: P.dy, len: P.len, n: 0, hx: P.hx, hy: P.hy, hp: 0, hb: 0, nm: who ? who.name : null, at: w.t, ext: 0, nt: 0, nc: 0, wk: null, nw: 0, wl: null, bi: null, nb: 0 };
   for (const x of [P.hx, P.hx + 1]) { const i = idx(x, P.hy); logsIn(w, w.wood[i]); w.wood[i] = 0; setTile(w, i, T.BUILD); }
   w.techs.push('street');
   let houses = 0;
@@ -6117,7 +6118,7 @@ export function streetSummary(w) {
     building: w.people.filter((p) => !p.dead && p.task && (p.task.k === 'street' || p.task.k === 'hall')).length,
     nt: S.nt, nc: S.nc, inHall: hallBuilt(w) && taleNow(w, c) ? w.people.filter((p) => !p.dead && p.task && p.task.k === 'tale').length : 0,
     nw: S.nw || 0, wake: wakeNow(w, c) ? { nm: S.wk.dead.map((o) => o.nm), n: w.people.filter((p) => !p.dead && p.task && p.task.k === 'wake').length } : null,
-    wl: S.wl || null,
+    wl: S.wl || null, nb: S.nb || 0, bier: bierNow(w, c) ? { nm: S.bi.dead.map((o) => o.nm), carry: S.bi.be.length, walk: S.bi.ids.length, st: S.bi.st } : null,
     bed: benchTonight(w, c) ? w.bench.ids.length : 0, bn: w.bench ? w.bench.n : 0,
   };
 }
@@ -6204,7 +6205,7 @@ function benchHour(w, c) {
 // Once the hall stands, the night after a death is kept in it. The family, the eldest and the neighbours (the whole
 // island for one who was old or had a name) sit up along the benches round the long fire with the dead, someone
 // who knew them best gets up and speaks of them, and a jug goes round if the brewer has one. At 23:00 they go home;
-// the burial at the graveside is next morning, as before.
+// next morning the dead are carried to the burying ground (see the carrying, below).
 // w.street.wk null | { d day, dead [{ id, nm, by, dd deeds, a age, x sex, pt partner, why }], ids [who comes],
 //   k seats taken, lit, said }; w.street.nw wakes kept ever, wl { nm, n, y } the last one
 const WAKE_FROM = 19, WAKE_SPEAK = 20, WAKE_TO = 23; // hours in the hall; a death after 20:00 is sat with at home
@@ -6216,7 +6217,7 @@ function wakeCall(w, p, why, kin) {
   const S = w.street, c = clock(w.t);
   if (!hallBuilt(w) || c.hour >= WAKE_SPEAK + 1) return;
   if ((w.tale && w.tale.on === c.day) || (w.fest && w.fest.on === c.day)) return; // the whole island is together already
-  const a = ageY(w, p), me = { id: p.id, nm: p.name, by: byname(p), dd: p.dd ? deedsText(p.dd) : '', a, x: p.sex, pt: p.partner, m: p.mother, f: p.father, why };
+  const a = ageY(w, p), me = { id: p.id, nm: p.name, by: byname(p), dd: p.dd ? deedsText(p.dd) : '', a, x: p.sex, pt: p.partner, m: p.mother, f: p.father, why, h: p.home };
   let W = S.wk;
   if (W && W.d === c.day) W.dead.push(me); // a second death the same day: one wake for both
   else W = S.wk = { d: c.day, dead: [me], ids: [], k: 0, lit: 0, said: 0 };
@@ -6251,7 +6252,7 @@ function wakeSpeaker(w, W) {
 }
 function wakeHour(w, c, fx) {
   const S = w.street, W = S.wk;
-  if (W.d !== c.day || c.hour >= WAKE_TO) { S.wk = null; return; }
+  if (W.d !== c.day || c.hour >= WAKE_TO) { if (W.lit) bierCall(w, W, c); S.wk = null; return; }
   if (c.hour < WAKE_FROM) return;
   if (!W.lit) {
     W.lit = 1;
@@ -6295,6 +6296,139 @@ function wakeText(w, W, sp, n, c) {
   t += [' When the fire is low they walk home along the street, quieter than they came.', ' Somebody starts one of the old songs, and the rest take it up.', ' Outside, the street is dark and still.'][(D.id + c.day) % 3];
   if (first) t += ` From now on nobody on ${w.name} is left alone the night before the burying.`;
   return t;
+}
+
+// ---------- the carrying ----------
+// The morning after a wake the dead are carried out of the hall on a hurdle, down to the hearth and on to the burying
+// ground. Four carry a grown islander, two a child; a baby goes in its mother's or father's arms. The family, the eldest
+// and a few neighbours walk behind, two by two, and stand by the grave while it is filled. In a storm or fog they wait,
+// up to BIER_WAIT days. Someone whose house has bad blood with the house of the dead may take a corner, and that cools
+// it. A death without a wake (no hall yet, or late at night) is still only met at the graveside.
+// w.street.bi null | { d day, wt days waited, dead [{ id, nm, by, a, s grave slot, h house, pt, m, f }], st 0 in the hall |
+//   1 to the hearth | 2 to the grave | 3 at the grave, x/y/px/py, ux/uy heading, be [[person, which dead, along, side]],
+//   ids [walkers in order], bb null | [who came in spite of bad blood, house of the dead], at hour laid }
+// w.street.nb: buryings walked ever
+const BIER_GATHER = 6, BIER_GO = 8, BIER_HOLD = 9; // hours: to the hall door, before the day's work scatters them; out; no more waiting for a late bearer
+const BIER_LATE = 16;       // whatever held them up, the grave is filled by this hour
+const BIER_WAIT = 2;        // days a storm or fog can hold them in the hall
+const BIER_WALK = 14;       // neighbours join until this many walk behind (the family always all come)
+const BIER_COOL = 3;        // bad blood cooled by taking a corner
+const BIER_GAP = 1.1;       // tiles between two biers
+const BIER_SEATS = { 1: [[0, 0]], 2: [[0.42, 0], [-0.42, 0]], 4: [[0.4, 0.3], [-0.4, -0.3], [0.4, -0.3], [-0.4, 0.3]] };
+const bierR = (v) => Math.round(v * 1000) / 1000;
+export const bierNow = (w, c) => !!(w.street && w.street.bi && w.street.bi.d === c.day && w.street.bi.be.length);
+// a grave dug but not filled: its dead still lies in the hall or is on the way
+export function graveOpen(w, g) {
+  const S = w.street;
+  return !!S && ((!!S.wk && S.wk.dead.some((o) => o.id === g.id)) || (!!S.bi && S.bi.dead.some((o) => o.id === g.id)));
+}
+const bierKin = (B, p) => !!p.mourn && B.dead.some((D) => D.s === p.mourn[1]);
+function bierCall(w, W, c) {
+  const S = w.street, dead = [];
+  for (const o of W.dead) {
+    const g = w.graves.find((q) => q.id === o.id);
+    if (g) dead.push({ id: o.id, nm: o.nm, by: o.by, a: Math.floor(o.a), s: g.s, h: o.h, pt: o.pt, m: o.m, f: o.f });
+  }
+  if (!dead.length) return;
+  if (S.bi) { S.bi.dead.push(...dead); S.bi.d = c.day + 1; return; } // others still held in the hall by the weather: they go together
+  const x = S.hx + 1, y = S.hy + 1.6;
+  S.bi = { d: c.day + 1, wt: 0, dead, st: 0, x, y, px: x, py: y, ux: 0, uy: 1, be: [], ids: [], bb: null, at: 0 };
+}
+// who carries and who walks behind
+function bierCrew(w, c) {
+  const B = w.street.bi, used = new Set(), Q = quarrelHouses(w), ld = elder(w);
+  const free = w.people.filter((p) => !p.dead && !p.sick && !p.hurt && !p.cg && !isLost(w, p) && !(w.horn && w.horn.hid === p.id) &&
+    !(p.task && (p.task.sea || p.task.k === 'hunt' || p.task.k === 'haul')));
+  const able = free.filter((p) => ageY(w, p) >= 16 && ageY(w, p) < 60 && (bierKin(B, p) || !(w.goats && w.goats.hid === p.id)));
+  B.dead.forEach((D, i) => {
+    const n = D.a < 2 ? 1 : D.a < 12 ? 2 : 4;
+    const sc = (p) => (D.a < 12 && p.id === D.m ? 201 : D.a < 12 && p.id === D.f ? 200 : 0) + (p.mourn && p.mourn[1] === D.s ? 60 : 0) - (p.id === D.pt ? 300 : 0) - Math.abs(ageY(w, p) - 30);
+    const list = able.filter((p) => !used.has(p.id)).map((p) => [sc(p), p]).sort((a, b) => b[0] - a[0] || a[1].id - b[1].id).slice(0, n).map((e) => e[1]);
+    if (list.length === 4 && !B.bb) { // somebody from a house on bad terms with theirs comes up and takes a corner
+      const r = able.find((p) => !used.has(p.id) && !bierKin(B, p) && badBlood(w, p.home, D.h) && !(Q && Q.includes(p.home) && Q.includes(D.h)));
+      if (r) { if (!list.includes(r)) list[3] = r; B.bb = [r.id, D.h]; }
+    }
+    const at = BIER_SEATS[list.length] || BIER_SEATS[4]; // three left to carry: one corner stays empty
+    list.forEach((p, k) => { used.add(p.id); B.be.push([p.id, i, at[k][0], at[k][1]]); });
+  });
+  const rank = (p) => (B.dead.some((D) => p.id === D.pt || p.id === D.m || p.id === D.f) ? 0 : bierKin(B, p) ? 1 : 2);
+  B.ids = free.filter((p) => !used.has(p.id) && (p === ld || bierKin(B, p))).map((p) => [rank(p), p.id]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((e) => e[1]);
+  for (const p of able) {
+    if (B.ids.length >= BIER_WALK) break;
+    if ((p.id + c.day) % 4 === 0 && !used.has(p.id) && !B.ids.includes(p.id)) B.ids.push(p.id);
+  }
+}
+function bierHour(w, c, fx) {
+  const S = w.street, B = S.bi, h = c.hour, wx = w.wx ? w.wx.k : 'clear';
+  B.px = B.x; B.py = B.y;
+  if (c.day < B.d) return;
+  if (B.st === 3 && c.day === B.d && h <= B.at + 1) return; // standing by while the grave is filled
+  if (B.st === 3 || c.day > B.d) { bierEnd(w); return; }
+  if (h < BIER_GATHER) return;
+  if (h === BIER_GATHER) {
+    if ((wx === 'storm' || wx === 'fog') && B.wt < BIER_WAIT) { // nobody can be carried out in this
+      B.wt++; B.d++;
+      for (const p of w.people) if (bierKin(B, p)) p.mourn = [B.d, p.mourn[1]];
+      return;
+    }
+    bierCrew(w, c);
+    if (!B.be.length) S.bi = null; // nobody on their feet to carry: the family goes to the graveside as before
+    return;
+  }
+  const g = gravePos(w.yard, B.dead[0].s), gx = bierR(g.x), gy = bierR(g.y);
+  if (h >= BIER_LATE) { B.x = gx; B.y = gy; bierLaid(w, fx, h); return; }
+  const by = (e) => { const p = aliveId(w, e[0]); return !!p && !!p.task && p.task.k === 'bier' && d2(p.x, p.y, B.x, B.y) < 4; };
+  if (h < BIER_GO || (B.st === 0 && h < BIER_HOLD && !B.be.every(by)) || !B.be.some(by)) return; // called away (a fire): it is set down till they are back
+  if (B.st === 0) B.st = 1;
+  const there = moveToward(B, B.st === 1 ? w.fire.x + 0.5 : gx, B.st === 1 ? w.fire.y - 0.6 : gy, wx === 'fog' ? FOG_SPEED : SPEED);
+  const dx = B.x - B.px, dy = B.y - B.py, dd = Math.sqrt(dx * dx + dy * dy);
+  if (dd > 0.05) { B.ux = bierR(dx / dd); B.uy = bierR(dy / dd); }
+  if (!there) return;
+  if (B.st === 2) bierLaid(w, fx, h); else B.st = 2;
+}
+function bierLaid(w, fx, h) {
+  const S = w.street, B = S.bi, D = B.dead[0], many = B.dead.length > 1, are = many ? 'are' : 'is';
+  B.st = 3; B.at = h; S.nb++;
+  const who = andJoin(B.dead.map((o) => (o.a < 6 ? 'little ' : '') + o.nm + (o.by ? ' ' + o.by : '')).join('; '));
+  const crew = B.be.map((e) => aliveId(w, e[0])).filter(Boolean), n = B.ids.length;
+  const how = !crew.length ? '' : !many && D.a < 2 ? ` in ${crew[0].name}'s arms` : `, carried by ${andJoin(crew.map((p) => p.name).join('; '))}`;
+  let tail = B.wt ? ` The weather had held up the burying for ${B.wt === 1 ? 'a day' : 'two days'}.` : '';
+  const r = B.bb ? aliveId(w, B.bb[0]) : null;
+  if (r) {
+    tail += ` Nobody had asked ${r.name}, with the bad blood there is between the two houses, but ${pron(r)} came and took a corner. It is not forgotten.`;
+    rvHeat(w, r.home, B.bb[1], -BIER_COOL);
+  }
+  if (S.nb === 1) milestone(w, `In the morning the door of the hall is opened and ${who} ${are} brought out into the light${how}. They go slowly down to the hearth, where the work stops and nobody speaks, and then on to the burying ground${n ? `, with ${n} walking behind` : ''}.${tail} ` +
+    `Until now the grave was filled before the day began, and the family went out to it on their own. From now on ${w.name} walks its dead to the grave together.`);
+  else log(w, `${Cap(who)} ${are} brought from the hall to the burying ground${how}.${n ? ` ${n} ${n === 1 ? 'walks' : 'walk'} behind.` : ''}${tail}`, 'death');
+  if (fx) fx.push({ x: B.x, y: B.y - 1, text: `farewell, ${D.nm}`, color: 'muted' });
+}
+function bierEnd(w) {
+  const B = w.street.bi;
+  for (const p of w.people) if (bierKin(B, p)) p.mourn = undefined;
+  w.street.bi = null;
+}
+// at a corner of the bier, or behind it two by two. true if p is spoken for
+function bierAct(w, p, c) {
+  const B = w.street.bi;
+  if (B.d !== c.day || c.hour < BIER_GATHER || c.hour >= 18 || p.sick || p.hurt) return false;
+  const k = B.be.findIndex((o) => o[0] === p.id), j = k < 0 ? B.ids.indexOf(p.id) : -1;
+  if (k < 0 && j < 0) return false;
+  if (!p.task || p.task.k !== 'bier') { release(w, p); p.task = newTask('bier', 0, 0, 99); }
+  let x, y;
+  if (B.st === 3) { // in rows at the foot of the grave
+    const g = gravePos(w.yard, B.dead[0].s), q = k < 0 ? B.be.length + j : k;
+    x = g.x + ((q % 7) - 3) * 0.36; y = g.y + 0.6 + Math.floor(q / 7) * 0.4;
+  } else if (k < 0 && B.st === 0) { // either side of the hall door
+    x = B.x + (j & 1 ? 1 : -1) * (0.8 + (j >> 1) * 0.36); y = B.y + 0.1;
+  } else {
+    const e = k < 0 ? null : B.be[k], al = e ? e[2] - e[1] * BIER_GAP : -(B.dead.length * BIER_GAP + (j >> 1) * 0.5), sd = e ? e[3] : j & 1 ? 0.24 : -0.24;
+    x = B.x + B.ux * al - B.uy * sd; y = B.y + B.uy * al + B.ux * sd;
+  }
+  p.asleep = false;
+  p.task.x = bierR(x - 0.5); p.task.y = bierR(y - 0.5);
+  walk(w, p, bierR(x), bierR(y));
+  return true;
 }
 
 // ---------- the longest night ----------
@@ -15405,7 +15539,7 @@ function moveToward(p, tx, ty, sp = SPEED) {
 }
 
 // night, gathering and alarm tasks dropped (without a reservation) when the day's work resumes
-const DAY_DROP = new Set(['shore', 'gather', 'home', 'fest', 'race', 'tale', 'wake', 'mourn', 'search', 'lost', 'horn', 'watch', 'smudge', 'blaze', 'yfire', 'hfire', 'hwet', 'stone', 'vigil', 'wreck', 'kinword']);
+const DAY_DROP = new Set(['shore', 'gather', 'home', 'fest', 'race', 'tale', 'wake', 'mourn', 'search', 'lost', 'horn', 'watch', 'smudge', 'blaze', 'yfire', 'hfire', 'hwet', 'stone', 'vigil', 'wreck', 'kinword', 'bier']);
 function act(w, p, c, fx) {
   const a = ageY(w, p), h = c.hour;
   if (p.task && p.task.sea) { paddle(w, p, p.task, c, fx); return; } // out past the surf, nothing on land can call them
@@ -15441,7 +15575,7 @@ function act(w, p, c, fx) {
   const night = (h >= late && !warned) || h < (afraid ? 7 : 6) || (w.watch && w.watch.last === p.id && h < WATCH_REST) || (w.smudge && h < SMUDGE_REST && w.smudge.last.includes(p.id)); // the night's watcher sleeps late, and so do the smudgers
   const evening = (h >= (afraid ? 16 : 18) && h < late) || (w.ecl.hush === c.day && h < ECL_HUSH); // the morning after a red moon nobody understood, they stay by the fire
   const storm = w.wx && w.wx.k === 'storm';
-  if (((w.fest && w.fest.on === c.day) || (w.tale && w.tale.on === c.day) || (w.street && w.street.wk)) && gatherAct(w, p, c, h)) return;
+  if (((w.fest && w.fest.on === c.day) || (w.tale && w.tale.on === c.day) || (w.street && (w.street.wk || w.street.bi))) && gatherAct(w, p, c, h)) return;
   const kept = (w.cough != null && coughKept(w, p)) || (p.ag != null && agueFit(w, p, c)); // a whooping child, or the parent sitting with a small one; an ague fit
   if (night || storm || p.sick || kept) { // in a storm nobody works outdoors: they wait it out at home. The sick keep to their beds
     if (p.task && p.task.k !== 'home') release(w, p);
@@ -15558,7 +15692,7 @@ function gatherAct(w, p, c, h) {
     walk(w, p, p.task.x + 0.5, p.task.y + 0.5);
     return true;
   }
-  return false;
+  return !!(w.street && w.street.bi) && bierAct(w, p, c); // carrying the dead to the burying ground, or walking behind
 }
 // a storm is called: the evening's work by firelight. true if p is spoken for
 function warnedAct(w, p, c, fx, h) {
@@ -18615,6 +18749,9 @@ const MIGRATIONS = {
   178: (w) => { if (w.hh) hhReshareShape(w.hh); },
   // v179 -> v180: once in 83 moons the full moon goes red (w.ecl). Nobody on the island has seen it happen yet.
   179: (w) => { if (w.ecl === undefined) w.ecl = eclShape(); },
+  // v180 -> v181: the morning after a wake the dead are carried from the hall to the burying ground (w.street.bi, nb).
+  // Told at the first one.
+  180: (w) => { if (w.street && w.street.bi === undefined) { w.street.bi = null; w.street.nb = 0; } },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {

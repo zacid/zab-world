@@ -517,6 +517,11 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
     else if (seen(x, y)) isoPush(x, y, () => isoFolk(p, x, y, hop, moving, now), 0.05);
   }
   lastShown = shown;
+  for (const o of bierSpots(frac)) isoPush(o.x, o.y, () => { // the dead on the bearers' shoulders; a baby in someone's arms
+    const baby = o.bier.a < 2, L = baby ? 0.14 : o.bier.a < 12 ? 0.32 : 0.46, z = baby ? 0.34 : 0.62, hw = o.flat ? L : 0.13, hd = o.flat ? 0.13 : L;
+    if (!baby) isoBox(o.x, o.y, hw + 0.05, hd + 0.05, z, z + 0.05, '#7a5a36', '#8f6c42');
+    isoBox(o.x, o.y, hw, hd, z + 0.05, z + 0.19, SHROUD_DK, SHROUD);
+  }, 0.1);
 
   const moved = (o) => ({ x: o.px + (o.x - o.px) * frac, y: o.py + (o.y - o.py) * frac, moving: o.px !== o.x || o.py !== o.y, face: o.x - o.y >= o.px - o.py ? 1 : -1 });
   const beasts = [], COAT = { wolf: '#8a8d93', deer: '#b07c48', boar: '#5a3f30' };

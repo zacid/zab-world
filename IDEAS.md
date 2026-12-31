@@ -1784,3 +1784,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The proved count could be cut into a stone of the ring, so it outlives the granary doorpost.
   - The sun could go dark once in a century or so: a far bigger fright, by day, with the birds going quiet.
   - The diorama has no moon on ordinary nights; drawMoon works there, so it could be shown on every clear night.
+- The carrying is done (SIM_VERSION 181; w.street.bi, nb; BIER_* and bierCall/bierCrew/bierHour/bierLaid/bierEnd/bierAct in sim.js, bierNow and
+  graveOpen exported; bierSpots/drawBier in render.js; fw() keeps task 'bier' in step for the whole hour). Only deaths with a wake get it.
+  The crew is called at 6:00, before the day's work scatters people: called at 8:00, one burying in four waited hours for a mother out in the
+  fields. Live probe: 47 buryings in 12 years, filled between 12:00 and 15:00, 1 held up by weather, 3 with a bearer from a house on bad terms.
+  Answers it invites:
+  - The dead's own dog could follow the bier and lie by the grave for some days.
+  - The people working near the path could stop and stand while the bier goes by; now only the walkers leave their work.
+  - Something laid in the grave: a hunter's spear, a potter's jar, a string of amber. It would show in the grave's hover text.
+  - The burying ground is full (50 places) and the oldest graves are used again after ~20 years: a second ground, or a cairn for the oldest names.
+  - Anyone who took a corner across bad blood could be spoken of in the hall at the next choosing of the eldest (standing() reads p.dd only).

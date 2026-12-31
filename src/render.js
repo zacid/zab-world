@@ -164,6 +164,13 @@ function doingNow(p) {
     const nm = kids.length === 1 ? kids[0].name : kids.length === 2 ? `${kids[0].name} and ${kids[1].name}` : kids.length ? `${kids[0].name} and ${kids.length - 1} other little ones` : 'the little ones';
     return `minding ${nm} by the door${own ? ', the grandchildren' : ''}${more ? `, and ${more === 1 ? 'one' : more} from next door` : ''}`;
   }
+  if (p.task && p.task.k === 'bier' && w.street && w.street.bi) {
+    const B = w.street.bi, e = B.be.find((o) => o[0] === p.id), D = e && B.dead[e[1]], nm = D ? D.nm : B.dead.map((o) => o.nm).join(' and ');
+    if (B.st === 3) return `standing by while the grave of ${nm} is filled`;
+    if (B.st === 0) return D ? `at the hall door, to carry ${nm} to the burying ground` : `waiting by the hall door to walk behind ${nm}`;
+    const more = D ? B.be.filter((o) => o[1] === e[1]).length - 1 : 0;
+    return D ? `carrying ${D.a < 6 ? 'little ' : ''}${nm} to the burying ground${more ? ` with ${more === 1 ? 'one other' : `${more} others`}` : ''}` : `walking behind ${nm} to the burying ground`;
+  }
   if (p.task && p.task.k === 'mourn') {
     const g = w.yard && p.mourn && w.graves.find((o) => o.s === p.mourn[1]);
     return g ? `mourning at ${g.n}'s grave` : 'mourning at a graveside';
@@ -405,6 +412,7 @@ const sub = (v) => Math.round(v * SUB_K) / SUB_K;
 // Walkers keep a steady pace: a short last leg is walked at that pace and they then stand, instead of
 // creeping across the whole hour. ref = tiles per hour.
 function fw(o, frac, ref = 3) {
+  if (o.task && o.task.k === 'bier') return frac; // in step with the bier all the hour
   const d = Math.hypot(o.x - o.px, o.y - o.py);
   return d > 0 && d < ref ? Math.min(1, (frac * ref) / d) : frac;
 }
@@ -1523,7 +1531,9 @@ function drawYard(pal) {
   for (const g of w.graves) {
     const p = S.gravePos(Y, g.s), cx = Math.round(p.x * TILE), cy = Math.round(p.y * TILE);
     const age = w.t - g.d;
-    if (age < S.TICKS_PER_YEAR) {
+    if (S.graveOpen(w, g)) { // dug, and waiting: a dark pit, the spoil heaped beside it
+      px(tc, cx - 1, cy - 1, '#1c130c', 2, 2); px(tc, cx + 1, cy - 1, '#7a5636', 1, 2); px(tc, cx + 1, cy - 2, '#8f6a44');
+    } else if (age < S.TICKS_PER_YEAR) {
       px(tc, cx - 1, cy - 1, pal.snow ? '#d9dde2' : '#6e4b2c', 2, 1); px(tc, cx - 1, cy, '#5a3d24', 2, 1);
       px(tc, cx - 1, cy - 2, '#9a6a3c', 1, 1); // a stake until the stone is cut
       if (age < 20 * S.TICKS_PER_DAY && !pal.snow) px(tc, cx, cy - 1, (g.id & 1) ? '#f28ab0' : '#f7d34a');
@@ -2314,6 +2324,30 @@ function drawHaul(frac) {
   }
   return { x, y };
 }
+// the dead on the way to the burying ground: a woven hurdle on the bearers' shoulders and a figure wrapped in pale
+// cloth on it, a sprig laid on top in the green months. A baby is a small bundle in someone's arms.
+const SHROUD = '#e6dcc6', SHROUD_DK = '#b8ab90';
+function bierSpots(frac) { // where each of the dead is now, in tiles
+  const B = w.street && w.street.bi;
+  if (!B || !B.be.length || B.st === 3 && B.x === B.px && B.y === B.py) return [];
+  const x = B.px + (B.x - B.px) * frac, y = B.py + (B.y - B.py) * frac;
+  return B.dead.map((D, i) => ({ bier: D, x: x - B.ux * i * 1.1, y: y - B.uy * i * 1.1, flat: Math.abs(B.ux) > Math.abs(B.uy) }));
+}
+function drawBier(frac) {
+  const spots = bierSpots(frac), green = clockNow().season < 2;
+  for (const o of spots) {
+    if (o.bier.a < 2) continue; // drawn over the one who carries it
+    const X = sub(o.x * TILE), Y = sub(o.y * TILE) - 1, L = o.bier.a < 12 ? 2 : 3;
+    if (o.flat) {
+      px(sc, X - L - 1, Y, '#7a5a36', L * 2 + 2, 2); px(sc, X - L, Y - 1, SHROUD, L * 2, 1); px(sc, X - L, Y, SHROUD_DK, L * 2, 1);
+      if (green) px(sc, X, Y - 1, '#7fb45a');
+    } else {
+      px(sc, X - 1, Y - L - 1, '#7a5a36', 2, L * 2 + 2); px(sc, X - 1, Y - L, SHROUD, 1, L * 2); px(sc, X, Y - L, SHROUD_DK, 1, L * 2);
+      if (green) px(sc, X - 1, Y, '#7fb45a');
+    }
+  }
+  return spots;
+}
 // lovers across the thorn branch: out after dark (21:00 to midnight) while both houses sleep, sat close under one
 // cloak among the standing stones or on the beach; now and then one head comes down on the other's shoulder
 function trystNow() {
@@ -2762,6 +2796,7 @@ function frame() {
   const hall = drawHall(now);
   const seals = drawSeals(hf, now);
   const haul = drawHaul(frac);
+  const biers = drawBier(frac);
   // people
   const shown = [];
   let horner = null;
@@ -3112,6 +3147,7 @@ function frame() {
     if (p.task && p.task.k === 'lost' && !moving && Math.floor(now / 900 + p.id) % 2) px(sc, X - 1, Y + 3, '#f4f4f4', 5, 1); // sat down, arms round the knees
     shown.push({ p, x, y });
   }
+  for (const o of biers) if (o.bier.a < 2) { px(sc, sub(o.x * TILE) - 1, sub(o.y * TILE) - 1, SHROUD, 3, 1); px(sc, sub(o.x * TILE) - 1, sub(o.y * TILE), SHROUD_DK, 2, 1); }
   drawTryst(shown, now);
   lastShown = shown;
   // keep the followed islander in the middle of the screen (at home while they sleep)
@@ -3132,7 +3168,7 @@ function frame() {
   drawBees(hf, now);
   drawMidges(hf, now);
   drawVatFroth(now);
-  const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now), jetty ? [jetty] : [], pan ? [pan] : [], dryKiln ? [dryKiln] : [], market, hall ? [hall] : []);
+  const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now), jetty ? [jetty] : [], pan ? [pan] : [], dryKiln ? [dryKiln] : [], market, hall ? [hall] : [], biers);
   const beasts = drawBeasts(frac, now);
   const goats = drawGoats(frac, now);
   drawPigs(now);
@@ -3260,10 +3296,15 @@ function frame() {
       tip.innerHTML = `<b>${s.k === 'f' ? 'Far-isle trestle' : `${esc(m ? m.name : 'A')}'s trestle`}</b><br>${what}${pr ? ` · ${pr} grain each${s.k === 'q' ? '' : ', a fifth off the price at the door'}` : ''}<br>` +
         `<span class="m">market day on the green · ${M.houses} of ${M.homes} houses been so far${nT ? ` · ${nT} sold` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if (guest && guest.bier) {
+      const D = guest.bier, B = w.street.bi, before = w.street.nb - (B.st === 3 ? 1 : 0);
+      tip.innerHTML = `<b>${esc(D.nm)}</b>${D.by ? ` <span class="by">${esc(D.by)}</span>` : ''}<br>${B.st === 0 ? 'about to be carried from the hall to the burying ground' : 'on the way to the burying ground'}<br>` +
+        `<span class="m">aged ${D.a} · ${B.be.length} carrying, ${B.ids.length} walking behind${B.wt ? ` · kept in the hall ${B.wt === 1 ? 'a day' : 'two days'} by the weather` : ''}${before ? ` · ${before} ${before === 1 ? 'burying' : 'buryings'} walked like this before` : ''}</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.hall) {
       const H = S.streetSummary(w);
       tip.innerHTML = H.hall ? `<b>The hall</b><br>${H.inHall ? `<span class="fest">the longest night: ${H.inHall} inside round the long fire</span>` : H.wake ? `<span class="bad">the wake for ${esc(H.wake.nm.join(' and '))}: ${H.wake.n} sitting up</span>` : H.bed ? `<span class="fest">a bitter night: ${H.bed} of the small and the old asleep by the banked fire</span>` : 'room for the whole island under one roof'}<br>` +
-          `<span class="m">${H.nt} longest ${H.nt === 1 ? 'night' : 'nights'} kept here${H.bn ? ` · ${H.bn} bitter ${H.bn === 1 ? 'night' : 'nights'} the frail slept here` : ''}${H.nc ? ` · ${H.nc} ${H.nc === 1 ? 'quarrel' : 'quarrels'} ended at its fire` : ''}${H.nw ? ` · ${H.nw} ${H.nw === 1 ? 'wake' : 'wakes'}${H.wl && !H.wake ? `, the last for ${esc(H.wl.nm)} in year ${H.wl.y}` : ''}` : ''} · ${H.houses} houses along the street${H.nm ? ` · paced out by ${esc(H.nm)}` : ''}</span>`
+          `<span class="m">${H.nt} longest ${H.nt === 1 ? 'night' : 'nights'} kept here${H.bn ? ` · ${H.bn} bitter ${H.bn === 1 ? 'night' : 'nights'} the frail slept here` : ''}${H.nc ? ` · ${H.nc} ${H.nc === 1 ? 'quarrel' : 'quarrels'} ended at its fire` : ''}${H.nw ? ` · ${H.nw} ${H.nw === 1 ? 'wake' : 'wakes'}${H.wl && !H.wake ? `, the last for ${esc(H.wl.nm)} in year ${H.wl.y}` : ''}` : ''}${H.nb ? ` · ${H.nb} carried from here to the grave` : ''} · ${H.houses} houses along the street${H.nm ? ` · paced out by ${esc(H.nm)}` : ''}</span>`
         : `<b>Hall plot</b><br>${H.hp ? `going up · ${H.work}% done` : 'staked out; waiting for timber'}<br><span class="m">a long hall for the longest night · street ${H.n}/${H.len} laid</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.pan) {
@@ -3524,7 +3565,7 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = graveAt(mx, my))) {
       const kin = [best.m, best.f].map((id) => id != null && known.get(id)).filter(Boolean).map((k) => k.name);
-      tip.innerHTML = `<b>${esc(best.n)}</b>${best.by ? ` <span class="by">${esc(best.by)}</span>` : ''}<br>${esc(best.why)}, aged ${Math.floor((best.d - best.b) / S.TICKS_PER_YEAR)}<br><span class="m">laid to rest ${when(best.d)}${kin.length ? `<br>child of ${kin.map(esc).join(' &amp; ')}` : ''}</span>`;
+      tip.innerHTML = `<b>${esc(best.n)}</b>${best.by ? ` <span class="by">${esc(best.by)}</span>` : ''}<br>${esc(best.why)}, aged ${Math.floor((best.d - best.b) / S.TICKS_PER_YEAR)}<br><span class="m">${S.graveOpen(w, best) ? 'the grave is dug; not buried yet' : `laid to rest ${when(best.d)}`}${kin.length ? `<br>child of ${kin.map(esc).join(' &amp; ')}` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = woodyardAt(mx, my))) {
       const s = S.summary(w), Yd = s.yard, c = clockNow(), Y = w.wy;
