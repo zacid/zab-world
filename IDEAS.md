@@ -1827,3 +1827,15 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A dog killed by a wolf or a bear is not buried anywhere yet; it could get the same small stone.
   - A dog on a grave at night could bark at a wolf near the wall and wake the houses on that side.
   - The diorama has no hover words for dogs, so the watch can only be read there from the grave and the Dogs row.
+- Doubt in the storm calls is done (SIM_VERSION 185; w.lore dt doubt 0..6, db houses that leave the roof bare tonight, dn/dy roofs lost that way, dk, sh [[head id, year]];
+  DOUBT_* and doubters/doubtTorn in sim.js, roofBare/roofShame exported; yearly doubtTorn; ropes and stones on roofs now in the diorama too, isoRoped; probe
+  scripts/_doubt.mjs [years]). A false alarm adds 2 doubt, a right call takes 1 away 4 times in 10. Live probe, 25 years: 269 calls, somebody leaves a
+  roof bare on 114 of them (3 houses on average), 9 roofs lost. The bold and the quick-tempered doubt most, the timid never. Answers it invites:
+  - The reader could grow careful after being laughed at: fewer false alarms, but more storms that come unwarned.
+  - Fog and frost calls have no doubters yet: a house that lets its little ones out on a called fog day, or a smudger who lights the straw anyway.
+  - A neighbour or a grown child could climb up at 22:00 and rope the doubter's roof for them (good blood), or refuse to help mend it afterwards.
+  - Two people who both read the sky (reader and apprentice) could disagree in front of the fire, and the houses pick a side.
+  - The far isle's traders could be asked what they make of the sky on a day a boat is in.
+- Speed: stirring(w) and calledOut() in sim.js hold the rare calls that take people out of the day (lost ones, fires, wrecks, the watch, the vigil). Add a
+  new one to BOTH, or nobody answers it. step() skips people who lay asleep and still in the last hour, 01:00-05:00, unless something is stirring. Verify
+  pays for person-years: a lucky, bigger Hais fails the limit at the same cost per head, so compare ms per person-year (~10) before blaming a change.

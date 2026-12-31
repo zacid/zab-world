@@ -196,6 +196,19 @@ function isoHouse(b, pal, snow, burning) {
   const roof = snow ? '#eef3f7' : ['#c2553c', '#b98a3e', '#a8473a', '#c9a24e'][(b.id >> 1) % 4];
   isoRoof(x, y, 0.47, 0.42, z, 0.4 + tall * 0.1, burning ? '#3a2a22' : roof);
   isoBox(x + 0.2, y - 0.14, 0.06, 0.06, z + 0.1, z + 0.55, '#8d8478', '#5a534b');
+  if (b.tie) isoRoped(b, 0.47, 0.42, z, 0.4 + tall * 0.1);
+}
+
+// a storm is called: two ropes over the thatch, a stone hanging from each below the eaves
+function isoRoped(b, hw, hd, z, rise) {
+  const x = b.x + 0.5, y = b.y + 0.5, a = ISO.a;
+  ctx.strokeStyle = '#3e2e1e'; ctx.lineWidth = Math.max(1, a * 0.06);
+  for (const dx of [-0.55 * hw, 0.55 * hw]) {
+    const top = isoPt(x + dx, y, z + rise), eave = isoPt(x + dx, y + hd, z), end = isoPt(x + dx, y + hd, z - 0.16);
+    ctx.beginPath(); ctx.moveTo(top[0], top[1]); ctx.lineTo(eave[0], eave[1]); ctx.lineTo(end[0], end[1]); ctx.stroke();
+    isoOval(ctx, end[0], end[1], a * 0.08, a * 0.07, '#6a675f');
+    isoOval(ctx, end[0] - a * 0.02, end[1] - a * 0.02, a * 0.05, a * 0.04, '#a5a198');
+  }
 }
 
 // the first sheaf of the harvest, hung ears down over the door
@@ -795,7 +808,7 @@ function isoHover({ beasts, visitors, rooks }) { // returns the house whose grou
     const b = w.buildings.find((o) => near(o.x + 0.5, o.y + 0.5, 0.45, 0.7));
     if (b) {
       const folk = w.people.filter((q) => q.home === b.id);
-      html = b.kind === 'granary' ? '<b>Granary</b>' : `<b>${esc(houseTitle(b))}</b>${folk.length ? `<br>${folk.map((q) => esc(q.name)).join(', ')}` : '<br><span class="m">empty</span>'}`;
+      html = b.kind === 'granary' ? '<b>Granary</b>' : `<b>${esc(houseTitle(b))}</b>${folk.length ? `<br>${folk.map((q) => esc(q.name)).join(', ')}` : '<br><span class="m">empty</span>'}${S.roofBare(w, b.id) ? `<br><span class="bad">no stones on the thatch: this house does not believe the storm call</span>` : ''}`;
     }
   }
   if (!html) {
