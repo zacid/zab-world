@@ -2796,6 +2796,123 @@ function watchFire() { // the beach watch: 2 burning, 1 down to an ember because
   return w.people.some((p) => S.watchDoze(w, p)) ? 1 : 2;
 }
 
+// ---- hover words that both looks share ----
+function canoeTip() {
+  const K = w.canoe;
+  return K.ok ? `<b>Dugout</b><br>pulled up on the landing beach<br><span class="m">hollowed by ${esc(K.nm)} · ${K.t} ${K.t === 1 ? 'trip' : 'trips'} · ${K.f.toLocaleString()} fish from the deep</span>`
+    : `<b>Dugout</b><br>an oak log being burnt hollow · ${Math.round((K.wk / 40) * 100)}% done<br><span class="m">a little each dry day${K.lost ? ` · ${K.lost} ${K.lost === 1 ? 'boat' : 'boats'} lost before it` : ''}</span>`;
+}
+function dogTip(dog) {
+  const d = dog.d, o = d.own != null && w.people.find((q) => q.id === d.own);
+  const yrs = Math.floor((w.t - d.b) / S.TICKS_PER_YEAR);
+  const Z = w.mind && w.mind.dz && w.mind.dz.cur, kid = Z && Z.dg === d.id && w.people.find((q) => q.id === Z.id);
+  const old = yrs >= S.DOG_DOOR, mind = old && d.lie && o && !o.asleep && w.mind && w.mind.on.length
+    ? w.people.find((q) => q.task && q.task.k === 'mind' && Math.hypot(q.x - d.x, q.y - d.y) < 2) : null;
+  const what = kid ? `<span class="bad">barking at ${esc(kid.name)}'s heels</span>`
+    : d.vg != null ? dogWatchText(d) || 'lying by the hearth'
+    : mind ? `<span class="fest">lying by ${esc(mind.name)}'s stool, an eye on the little ones</span>`
+    : dog.pup ? (o ? `tumbling after ${esc(o.name)}` : 'tumbling about the hearth') : !o ? 'lying by the hearth' : d.lie ? `asleep across ${esc(o.name)}'s doorway` : `at ${esc(o.name)}'s heels`;
+  const bk = w.mind && w.mind.dz && w.mind.dz.db && old ? `<br><span class="m">the old dogs by the doors have barked ${w.mind.dz.db === 1 ? 'once' : `${w.mind.dz.db} times`} when a little one slipped off</span>` : '';
+  return `<b>${esc(d.nm)}</b><br>${dog.pup ? 'pup' : `${old ? 'old dog, grey about the muzzle' : 'dog'} · ${yrs} yrs`} · ${what}${bk}`;
+}
+function stallTip(guest) {
+  const s = guest.s, m = s.id != null && w.people.find((q) => q.id === s.id), M = S.mktSummary(w);
+  const what = { j: 'jars', c: 'blankets', a: 'jugs of ale', q: 'rounds of cheese off the rack by the pen, for houses with little ones or old ones', f: 'hides, salt, axe stone and amber' }[s.k];
+  const pr = { j: 12, c: 32, a: 5, q: 8 }[s.k], nT = M.tk ? M.tk.j + M.tk.c + M.tk.a + (M.tk.q || 0) : 0;
+  return `<b>${s.k === 'f' ? 'Far-isle trestle' : `${esc(m ? m.name : 'A')}'s trestle`}</b><br>${what}${pr ? ` · ${pr} grain each${s.k === 'q' ? '' : ', a fifth off the price at the door'}` : ''}<br>` +
+    `<span class="m">market day on the green · ${M.houses} of ${M.homes} houses been so far${nT ? ` · ${nT} sold` : ''}</span>`;
+}
+function bierTip(guest) {
+  const D = guest.bier, B = w.street.bi, before = w.street.nb - (B.st === 3 ? 1 : 0);
+  return `<b>${esc(D.nm)}</b>${D.by ? ` <span class="by">${esc(D.by)}</span>` : ''}<br>${B.st === 0 ? 'about to be carried from the hall to the burying ground' : 'on the way to the burying ground'}<br>` +
+    `<span class="m">aged ${D.a} · ${B.be.length} carrying, ${B.ids.length} walking behind${B.wt ? ` · kept in the hall ${B.wt === 1 ? 'a day' : 'two days'} by the weather` : ''}${before ? ` · ${before} ${before === 1 ? 'burying' : 'buryings'} walked like this before` : ''}</span>`;
+}
+function hallTip() {
+  const H = S.streetSummary(w);
+  return H.hall ? `<b>The hall</b><br>${H.inHall ? `<span class="fest">the longest night: ${H.inHall} inside round the long fire</span>` : H.wake ? `<span class="bad">the wake for ${esc(H.wake.nm.join(' and '))}: ${H.wake.n} sitting up</span>` : H.bed ? `<span class="fest">a bitter night: ${H.bed} of the small and the old asleep by the banked fire</span>` : 'room for the whole island under one roof'}<br>` +
+      `<span class="m">${H.nt} longest ${H.nt === 1 ? 'night' : 'nights'} kept here${H.bn ? ` · ${H.bn} bitter ${H.bn === 1 ? 'night' : 'nights'} the frail slept here` : ''}${H.nc ? ` · ${H.nc} ${H.nc === 1 ? 'quarrel' : 'quarrels'} ended at its fire` : ''}${H.nw ? ` · ${H.nw} ${H.nw === 1 ? 'wake' : 'wakes'}${H.wl && !H.wake ? `, the last for ${esc(H.wl.nm)} in year ${H.wl.y}` : ''}` : ''}${H.nb ? ` · ${H.nb} carried from here to the grave` : ''} · ${H.houses} houses along the street${H.nm ? ` · paced out by ${esc(H.nm)}` : ''}</span>`
+    : `<b>Hall plot</b><br>${H.hp ? `going up · ${H.work}% done` : 'staked out; waiting for timber'}<br><span class="m">a long hall for the longest night · street ${H.n}/${H.len} laid</span>`;
+}
+function panTip() {
+  const P = S.panSummary(w), wd = panWord(P);
+  return `<b>Salt pan</b><br>${P.at ? `<span class="fest">${esc(P.at)} ${P.raking ? 'raking up the crust' : 'digging it out'}</span> · ` : ''}${wd}<br>` +
+    `<span class="m">${P.n} ${P.n === 1 ? 'basket' : 'baskets'} of salt raked${P.y ? ` (${P.y} this year)` : ''}${P.lost ? ` · ${P.lost} lost to the rain` : ''}${P.sc ? ` · sanded by ${P.sc} storm ${P.sc === 1 ? 'tide' : 'tides'}` : ''}${P.nm ? ` · thought of by ${esc(P.nm)}` : ''}<br>filled by the spring tides at new and full moon</span>`;
+}
+function parchTip() {
+  const K = S.parchSummary(w);
+  return !K.built ? `<b>Drying kiln</b><br>${K.at ? `<span class="fest">${esc(K.at)} laying stones</span> · ` : ''}going up beside the granary · ${K.work}% done<br><span class="m">thought of by ${esc(K.nm || 'the eldest')}</span>`
+    : `<b>Drying kiln</b><br>${K.bf ? `<span class="bad">the straw floor burnt out</span>${K.at ? ` · ${esc(K.at)} laying a new one` : ' · cold until it is laid again'}` : K.firing ? `<span class="fest">${esc(K.at)} parching a batch over a low fire</span>` : K.low ? '<span class="bad">cold: the firewood is too low to spare</span>' : K.raw >= 400 ? `${K.raw.toLocaleString()} loose grain still to parch` : 'all the loose grain is parched'}<br>` +
+      `<span class="m">${K.g.toLocaleString()} parched grain in the stores · ${K.yy.toLocaleString()} parched this year${K.s ? `, ${K.s.toLocaleString()} kept from the damp` : ''} · ${K.sa.toLocaleString()} kept ever · ${K.n} ${K.n === 1 ? 'firing' : 'firings'}${K.fr ? ` · the floor has caught ${K.fr === 1 ? 'once' : `${K.fr} times`}, ${K.fg.toLocaleString()} grain scorched${K.fc ? `, ${K.fc === 1 ? 'a granary' : `${K.fc} granaries`} set alight` : ''}` : ''} · built by ${esc(K.nm || 'the eldest')}</span>`;
+}
+function goatTip(goat, hf) {
+  const g = goat.g, still = g.x === g.px && g.y === g.py;
+  const cx = Math.floor(g.x), cy = Math.floor(g.y), onField = w.tiles[cy * S.MAP + cx] === S.T.FIELD;
+  const what = g.lm != null && g.pf != null ? '<span class="bad">lame with foot rot</span>, hoof pared, mending in the dry fold'
+    : g.lm != null ? '<span class="bad">lame with foot rot</span>, lying in the straw' : !g.out ? (darkness(hf) > 0.4 ? 'asleep in the pen' : S.fogKept(w) ? 'kept in the pen out of the fog' : 'shut in the pen') : onField ? 'in the young grain' : still ? 'grazing' : 'trotting after the herd';
+  const yrs = Math.floor((w.t - g.b) / S.TICKS_PER_YEAR);
+  return `<b>${goat.kid ? 'Kid' : 'Goat'}</b><br><span class="m">${what}${goat.kid ? '' : ` · ${yrs} yrs`}</span>`;
+}
+function sealTip(best) {
+  const s = S.summary(w), W = w.seal;
+  return `<b>Grey seals</b><br>${s.seals} ${best.wet ? 'in the water off the beach' : 'hauled out on the sand'}${s.sealPups ? ` · ${s.sealPups} white ${s.sealPups === 1 ? 'pup' : 'pups'}` : ''}${s.sealer ? ` · <span class="bad">${esc(s.sealer)} coming with a club</span>` : ''}` +
+    `<br><span class="m">${s.sealFishYear.toLocaleString()} deep-water fish eaten this year · ${s.sealing ? `${s.sealsTaken} taken since ${esc(W.hn)} cut the first club` : 'nobody has gone after them yet'} · first seen by ${esc(W.nm || 'the paddler')} ${when(W.at)}</span>`;
+}
+function wreckTip(best) {
+  const o = best.o;
+  return best.old
+    ? `<b>Wreck</b><br>the keel and ribs of a plank boat, half sunk in the sand<br><span class="m">washed up ${when(o.t)} · ${o.nm ? `${esc(o.nm)} came in on it` : 'nobody on it lived'}</span>`
+    : `<b>Wreck</b><br>split planks of a boat from no shore anyone knows${o.id == null && o.st === 'lie' ? ` · <span class="bad">${o.sex === 'f' ? 'a woman' : 'a man'} lying in the surf</span>` : ''}<br><span class="m">${o.fnd ? `found by ${esc(o.fnd)}` : 'washed up'} ${when(o.at)} · ${o.wood} timber in the planks</span>`;
+}
+function wrackTip(best) {
+  const s = S.summary(w), R = best;
+  return `<b>Storm weed</b><br>wrack cast up on the strand · ${s.wrackOn ? `enough for ${s.wrackOn} ${s.wrackOn === 1 ? 'field' : 'fields'}` : 'the last of it, rotting'}${s.wracking ? ` · <span class="fest">${s.wracking} carrying it up</span>` : ''}<br><span class="m">${s.wrackYear} ${s.wrackYear === 1 ? 'basket' : 'baskets'} forked into the worn fields this year, ${s.wrackEver} since ${esc(R.nm)} first saw it ${when(R.at)} · it rots if it lies</span>`;
+}
+function whaleTip(best) {
+  const o = best.o, s = S.summary(w);
+  return best.bone
+    ? `<b>Whale bones</b><br>ribs bleaching on the sand<br><span class="m">stranded ${when(o.t)} · ${o.g.toLocaleString()} meat cut by ${o.n} ${o.n === 1 ? 'islander' : 'islanders'}</span>`
+    : `<b>Stranded whale</b><br>${o.rot ? 'starting to stink' : 'fresh from the storm'} · ${s.whaleCutting ? `${s.whaleCutting} cutting` : 'nobody at it'}<br><span class="m">${o.g.toLocaleString()} meat carried up · ${o.nm ? `found by ${esc(o.nm)}` : 'washed up'} ${when(o.at)}</span>`;
+}
+function hedgeTip(best) {
+  const a = (w.t - best.hg) / S.HEDGE_GROW, s = S.summary(w);
+  return `<b>Hawthorn hedge</b><br>${a < 1 / 3 ? 'slips just heeled in' : a < 1 ? `young thorn, ${Math.ceil((1 - a) * 3)} ${Math.ceil((1 - a) * 3) === 1 ? 'summer' : 'summers'} from holding` : best.gp != null ? '<span class="bad">grown old and thin at the foot: a boar can get through</span>' : best.ly != null && w.t - best.ly < S.HEDGE_GROW / 3 ? 'newly laid: bent stems staked and bound, the boars turn back' : w.t - (best.ly != null ? best.ly : best.hg) >= S.HEDGE_OLD ? 'old thorn, tall and thinning at the foot' : 'a wall of thorn: the boars turn back'}<br><span class="m">planted ${when(best.hg)}${best.ly != null ? ` · laid ${when(best.ly)}` : ''}${best.gp != null ? ` · gappy since ${when(best.gp)}` : ''} · ${s.hedgesGrown} of ${s.hedges} hedges grown${s.hedgesGappy ? `, ${s.hedgesGappy} gappy` : ''}${s.hedgeTurned ? ` · ${s.hedgeTurned} boars turned` : ''}${s.hedgeGapRaids ? ` · ${s.hedgeGapRaids} fields rooted through holes` : ''}${s.hedgesLaid ? ` · ${s.hedgesLaid} laid` : ''}</span>`;
+}
+function rustTip(best) {
+  const s = S.summary(w), dry = w.wx && w.wx.k === 'heat';
+  return best.rg != null ? `<b>Rogued grain</b><br>the spotted plants pulled up and burnt · ${Math.round((best.rl || 0) * 100)}% of the ears lost to rust first<br><span class="m">the rust goes no further from here · pulled ${when(best.rg)}${s.rusted ? ` · ${s.rusted} rusted ${s.rusted === 1 ? 'field' : 'fields'} still to pull` : ''}</span>`
+    : `<b>Rusted grain</b><br>orange flecks on the leaves · ${Math.round((best.rl || 0) * 100)}% of the ears lost so far<br><span class="m">${dry ? 'the heat has stopped it for now' : 'wet days carry it to the fields beside it'} · ${s.rusted} ${s.rusted === 1 ? 'field' : 'fields'} rusted · spotted ${when(best.ru)}${s.rogue ? (w.t - best.ru < S.ROGUE_SEEN ? ' · not noticed yet' : ' · waiting to be pulled') : ''}</span>`;
+}
+function saltTip(best) {
+  const s = S.summary(w), wet = w.t - best.sw < 30;
+  return `<b>${wet ? 'Flooded field' : 'Salted ground'}</b><br>${wet ? 'sea water lying in the furrows after a storm tide' : 'grey earth crusted white where the sea came over'} · nothing will be sown here until the rain washes it out<br><span class="m">about ${best.sa} wet ${best.sa === 1 ? 'day' : 'days'} to go · ${s.saltNow} ${s.saltNow === 1 ? 'field' : 'fields'} like it · drowned ${when(best.sw)}</span>`;
+}
+function ditchTip(best) {
+  const s = S.summary(w), age = w.t - best.dt, silt = age >= S.DITCH_SILT, yrs = Math.floor(age / (S.TICKS_PER_DAY * 360));
+  return `<b>Drainage ditch</b><br>cut along the low side of the field so the rain runs off instead of standing in the furrows · ${silt ? '<span class="bad">silting up: it drains half as well and wants cleaning out</span>' : s.wetSoak >= 10 ? '<span class="fest">running brown and full</span>' : 'dry at the bottom for now'}<br><span class="m">dug ${yrs < 1 ? 'this year' : `${yrs} ${yrs === 1 ? 'year' : 'years'} ago`} · ${s.ditches} ${s.ditches === 1 ? 'field' : 'fields'} ditched${s.ditchesSilted ? `, ${s.ditchesSilted} silting` : ''}${s.ditchHeld ? ` · ${s.ditchHeld.toLocaleString()} field-days kept dry` : ''}</span>`;
+}
+function wetTip(best) {
+  const s = S.summary(w), sown = best.stage === 'planted' || best.stage === 'ripe', young = best.stage === 'planted' && best.growth < 0.3;
+  const harm = !sown ? 'nobody can sow it until the water goes down' : young ? (best.wl >= S.WET_DROWN ? '<span class="bad">the young shoots are drowning</span>' : 'the young shoots drown if it stands much longer') : best.wl >= S.WET_DROWN ? '<span class="bad">the grain is yellowing at the root</span>' : 'the grain is tall enough to stand it a few days';
+  const stale = best.wl >= S.AGUE_BREEDS && S.agueSeason(S.clock(w.t)) ? '<br><span class="bad">gone stale: midges rise off it at dusk, and the houses near it can take the ague</span>' + (s.agueSmokeKnown ? '<br><span class="m">the houses near it burn damp straw in their doorways at dusk</span>' : '') : '';
+  return `<b>Standing water</b><br>rain with nowhere to run, lying on low, flat ground · nothing grows while it stands · ${harm}${stale}<br><span class="m">${best.wl} ${best.wl === 1 ? 'day' : 'days'} under water · ${s.wetNow} ${s.wetNow === 1 ? 'field' : 'fields'} like it${s.wetDrowned ? ` · ${s.wetDrowned.toLocaleString()} fields of young grain drowned so far` : ''}</span>`;
+}
+function frostTip(best) {
+  const s = S.summary(w), cold = w.wx && w.wx.k === 'cold';
+  return `<b>Frost-killed grain</b><br>the young shoots went black in a late frost<br><span class="m">${cold ? 'too cold to sow again yet' : 'waiting to be dug over and sown again'} · ${s.frostBlack} ${s.frostBlack === 1 ? 'field' : 'fields'} like it · frosted ${when(best.fr)}</span>`;
+}
+function vaneTip() {
+  const wx = wxNow(), wd = (w.wx && w.wx.wd) || 0, torn = w.buildings.filter((b) => b.dmg >= 2 && !b.burnt);
+  const how = wx === 'storm' ? '<span class="bad">a gale</span>' : wx === 'fog' ? 'hardly a breath of air' : wx === 'rain' || wx === 'snow' ? 'a fresh wind' : 'a breeze';
+  const sides = [...new Set(torn.map((b) => WIND_FROM[b.dmg - 2]))];
+  return `<b>Wind vane</b><br>${how} from the ${WIND_FROM[wd]}${wx === 'fog' ? '' : ` · smoke and sparks go ${WIND_FROM[(wd + 2) % 4]}`}` +
+    `${torn.length ? `<br><span class="bad">${torn.length} ${torn.length === 1 ? 'roof' : 'roofs'} down, the thatch strewn downwind of a ${sides.join(' and ')} gale</span>` : ''}` +
+    `<br><span class="m">a strip of ${w.loom ? 'goat-hair cloth' : 'hide'} on a hazel pole by the hearth${w.lee && w.lee.n ? ` · ${w.lee.n} ${w.lee.n === 1 ? 'roof' : 'roofs'} kept in the lee in storms` : ''}</span>`;
+}
+function muckHeapTip() {
+  const s = S.summary(w);
+  return `<b>Muck heap</b><br>dung from the pen, hearth ash and scraps · enough for ${s.muckHeap} ${s.muckHeap === 1 ? 'field' : 'fields'}${s.mucking ? ` · ${s.mucking} carrying it out` : ''}<br><span class="m">${s.muckYear} ${s.muckYear === 1 ? 'field' : 'fields'} mucked this year · ${s.muckGrain.toLocaleString()} more grain since ${esc(w.muck.nm)} saw it ${when(w.muck.at)}</span>`;
+}
+
 function frame() {
   if (!w) return requestAnimationFrame(frame);
   // The island is worked out one hour ahead of the clock, so there is always a 'from' and a 'to' for every walker:
@@ -3422,62 +3539,31 @@ function frame() {
     const tip = $('tip'), ground = !(boat || guest || dog || goat || beast || best);
     if (ground) over = landAt(mouse.x * dpr, mouse.y * dpr);
     if (boat) {
-      const K = w.canoe;
-      tip.innerHTML = K.ok ? `<b>Dugout</b><br>pulled up on the landing beach<br><span class="m">hollowed by ${esc(K.nm)} · ${K.t} ${K.t === 1 ? 'trip' : 'trips'} · ${K.f.toLocaleString()} fish from the deep</span>`
-        : `<b>Dugout</b><br>an oak log being burnt hollow · ${Math.round((K.wk / 40) * 100)}% done<br><span class="m">a little each dry day${K.lost ? ` · ${K.lost} ${K.lost === 1 ? 'boat' : 'boats'} lost before it` : ''}</span>`;
+      tip.innerHTML = canoeTip();
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (dog) {
-      const d = dog.d, o = d.own != null && w.people.find((q) => q.id === d.own);
-      const yrs = Math.floor((w.t - d.b) / S.TICKS_PER_YEAR);
-      const Z = w.mind && w.mind.dz && w.mind.dz.cur, kid = Z && Z.dg === d.id && w.people.find((q) => q.id === Z.id);
-      const old = yrs >= S.DOG_DOOR, mind = old && d.lie && o && !o.asleep && w.mind && w.mind.on.length
-        ? w.people.find((q) => q.task && q.task.k === 'mind' && Math.hypot(q.x - d.x, q.y - d.y) < 2) : null;
-      const what = kid ? `<span class="bad">barking at ${esc(kid.name)}'s heels</span>`
-        : d.vg != null ? dogWatchText(d) || 'lying by the hearth'
-        : mind ? `<span class="fest">lying by ${esc(mind.name)}'s stool, an eye on the little ones</span>`
-        : dog.pup ? (o ? `tumbling after ${esc(o.name)}` : 'tumbling about the hearth') : !o ? 'lying by the hearth' : d.lie ? `asleep across ${esc(o.name)}'s doorway` : `at ${esc(o.name)}'s heels`;
-      const bk = w.mind && w.mind.dz && w.mind.dz.db && old ? `<br><span class="m">the old dogs by the doors have barked ${w.mind.dz.db === 1 ? 'once' : `${w.mind.dz.db} times`} when a little one slipped off</span>` : '';
-      tip.innerHTML = `<b>${esc(d.nm)}</b><br>${dog.pup ? 'pup' : `${old ? 'old dog, grey about the muzzle' : 'dog'} · ${yrs} yrs`} · ${what}${bk}`;
+      tip.innerHTML = dogTip(dog);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.mkt) {
-      const s = guest.s, m = s.id != null && w.people.find((q) => q.id === s.id), M = S.mktSummary(w);
-      const what = { j: 'jars', c: 'blankets', a: 'jugs of ale', q: 'rounds of cheese off the rack by the pen, for houses with little ones or old ones', f: 'hides, salt, axe stone and amber' }[s.k];
-      const pr = { j: 12, c: 32, a: 5, q: 8 }[s.k], nT = M.tk ? M.tk.j + M.tk.c + M.tk.a + (M.tk.q || 0) : 0;
-      tip.innerHTML = `<b>${s.k === 'f' ? 'Far-isle trestle' : `${esc(m ? m.name : 'A')}'s trestle`}</b><br>${what}${pr ? ` · ${pr} grain each${s.k === 'q' ? '' : ', a fifth off the price at the door'}` : ''}<br>` +
-        `<span class="m">market day on the green · ${M.houses} of ${M.homes} houses been so far${nT ? ` · ${nT} sold` : ''}</span>`;
+      tip.innerHTML = stallTip(guest);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.bier) {
-      const D = guest.bier, B = w.street.bi, before = w.street.nb - (B.st === 3 ? 1 : 0);
-      tip.innerHTML = `<b>${esc(D.nm)}</b>${D.by ? ` <span class="by">${esc(D.by)}</span>` : ''}<br>${B.st === 0 ? 'about to be carried from the hall to the burying ground' : 'on the way to the burying ground'}<br>` +
-        `<span class="m">aged ${D.a} · ${B.be.length} carrying, ${B.ids.length} walking behind${B.wt ? ` · kept in the hall ${B.wt === 1 ? 'a day' : 'two days'} by the weather` : ''}${before ? ` · ${before} ${before === 1 ? 'burying' : 'buryings'} walked like this before` : ''}</span>`;
+      tip.innerHTML = bierTip(guest);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.hall) {
-      const H = S.streetSummary(w);
-      tip.innerHTML = H.hall ? `<b>The hall</b><br>${H.inHall ? `<span class="fest">the longest night: ${H.inHall} inside round the long fire</span>` : H.wake ? `<span class="bad">the wake for ${esc(H.wake.nm.join(' and '))}: ${H.wake.n} sitting up</span>` : H.bed ? `<span class="fest">a bitter night: ${H.bed} of the small and the old asleep by the banked fire</span>` : 'room for the whole island under one roof'}<br>` +
-          `<span class="m">${H.nt} longest ${H.nt === 1 ? 'night' : 'nights'} kept here${H.bn ? ` · ${H.bn} bitter ${H.bn === 1 ? 'night' : 'nights'} the frail slept here` : ''}${H.nc ? ` · ${H.nc} ${H.nc === 1 ? 'quarrel' : 'quarrels'} ended at its fire` : ''}${H.nw ? ` · ${H.nw} ${H.nw === 1 ? 'wake' : 'wakes'}${H.wl && !H.wake ? `, the last for ${esc(H.wl.nm)} in year ${H.wl.y}` : ''}` : ''}${H.nb ? ` · ${H.nb} carried from here to the grave` : ''} · ${H.houses} houses along the street${H.nm ? ` · paced out by ${esc(H.nm)}` : ''}</span>`
-        : `<b>Hall plot</b><br>${H.hp ? `going up · ${H.work}% done` : 'staked out; waiting for timber'}<br><span class="m">a long hall for the longest night · street ${H.n}/${H.len} laid</span>`;
+      tip.innerHTML = hallTip();
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.pan) {
-      const P = S.panSummary(w), wd = panWord(P);
-      tip.innerHTML = `<b>Salt pan</b><br>${P.at ? `<span class="fest">${esc(P.at)} ${P.raking ? 'raking up the crust' : 'digging it out'}</span> · ` : ''}${wd}<br>` +
-        `<span class="m">${P.n} ${P.n === 1 ? 'basket' : 'baskets'} of salt raked${P.y ? ` (${P.y} this year)` : ''}${P.lost ? ` · ${P.lost} lost to the rain` : ''}${P.sc ? ` · sanded by ${P.sc} storm ${P.sc === 1 ? 'tide' : 'tides'}` : ''}${P.nm ? ` · thought of by ${esc(P.nm)}` : ''}<br>filled by the spring tides at new and full moon</span>`;
+      tip.innerHTML = panTip();
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.kiln) {
-      const K = S.parchSummary(w);
-      tip.innerHTML = !K.built ? `<b>Drying kiln</b><br>${K.at ? `<span class="fest">${esc(K.at)} laying stones</span> · ` : ''}going up beside the granary · ${K.work}% done<br><span class="m">thought of by ${esc(K.nm || 'the eldest')}</span>`
-        : `<b>Drying kiln</b><br>${K.bf ? `<span class="bad">the straw floor burnt out</span>${K.at ? ` · ${esc(K.at)} laying a new one` : ' · cold until it is laid again'}` : K.firing ? `<span class="fest">${esc(K.at)} parching a batch over a low fire</span>` : K.low ? '<span class="bad">cold: the firewood is too low to spare</span>' : K.raw >= 400 ? `${K.raw.toLocaleString()} loose grain still to parch` : 'all the loose grain is parched'}<br>` +
-          `<span class="m">${K.g.toLocaleString()} parched grain in the stores · ${K.yy.toLocaleString()} parched this year${K.s ? `, ${K.s.toLocaleString()} kept from the damp` : ''} · ${K.sa.toLocaleString()} kept ever · ${K.n} ${K.n === 1 ? 'firing' : 'firings'}${K.fr ? ` · the floor has caught ${K.fr === 1 ? 'once' : `${K.fr} times`}, ${K.fg.toLocaleString()} grain scorched${K.fc ? `, ${K.fc === 1 ? 'a granary' : `${K.fc} granaries`} set alight` : ''}` : ''} · built by ${esc(K.nm || 'the eldest')}</span>`;
+      tip.innerHTML = parchTip();
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest) {
       tip.innerHTML = visitorTip(guest);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (goat) {
-      const g = goat.g, still = g.x === g.px && g.y === g.py;
-      const cx = Math.floor(g.x), cy = Math.floor(g.y), onField = w.tiles[cy * S.MAP + cx] === S.T.FIELD;
-      const what = g.lm != null && g.pf != null ? '<span class="bad">lame with foot rot</span>, hoof pared, mending in the dry fold'
-        : g.lm != null ? '<span class="bad">lame with foot rot</span>, lying in the straw' : !g.out ? (darkness(hf) > 0.4 ? 'asleep in the pen' : S.fogKept(w) ? 'kept in the pen out of the fog' : 'shut in the pen') : onField ? 'in the young grain' : still ? 'grazing' : 'trotting after the herd';
-      const yrs = Math.floor((w.t - g.b) / S.TICKS_PER_YEAR);
-      tip.innerHTML = `<b>${goat.kid ? 'Kid' : 'Goat'}</b><br><span class="m">${what}${goat.kid ? '' : ` · ${yrs} yrs`}</span>`;
+      tip.innerHTML = goatTip(goat, hf);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (beast) {
       tip.innerHTML = beastTip(beast);
@@ -3499,25 +3585,16 @@ function frame() {
         `<br><span class="m">${R.robbing ? `${R.season ? `${R.robbedYear} of ${R.reach} nests in reach robbed this spring · ` : ''}${R.robbed} robbed since ${esc(R.by || 'a child')} first went up ${when(R.at)} · ${R.food} food in eggs and young birds` : 'nobody has thought to go up after the eggs yet'}${R.moved ? ` · moved ${R.moved}x when its trees came down` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = seals.find((o) => Math.hypot(o.x + 0.25 - mx, o.y + 0.15 - my) < 0.5))) {
-      const s = S.summary(w), W = w.seal;
-      tip.innerHTML = `<b>Grey seals</b><br>${s.seals} ${best.wet ? 'in the water off the beach' : 'hauled out on the sand'}${s.sealPups ? ` · ${s.sealPups} white ${s.sealPups === 1 ? 'pup' : 'pups'}` : ''}${s.sealer ? ` · <span class="bad">${esc(s.sealer)} coming with a club</span>` : ''}` +
-        `<br><span class="m">${s.sealFishYear.toLocaleString()} deep-water fish eaten this year · ${s.sealing ? `${s.sealsTaken} taken since ${esc(W.hn)} cut the first club` : 'nobody has gone after them yet'} · first seen by ${esc(W.nm || 'the paddler')} ${when(W.at)}</span>`;
+      tip.innerHTML = sealTip(best);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = wreckAt(mx, my))) {
-      const o = best.o;
-      tip.innerHTML = best.old
-        ? `<b>Wreck</b><br>the keel and ribs of a plank boat, half sunk in the sand<br><span class="m">washed up ${when(o.t)} · ${o.nm ? `${esc(o.nm)} came in on it` : 'nobody on it lived'}</span>`
-        : `<b>Wreck</b><br>split planks of a boat from no shore anyone knows${o.id == null && o.st === 'lie' ? ` · <span class="bad">${o.sex === 'f' ? 'a woman' : 'a man'} lying in the surf</span>` : ''}<br><span class="m">${o.fnd ? `found by ${esc(o.fnd)}` : 'washed up'} ${when(o.at)} · ${o.wood} timber in the planks</span>`;
+      tip.innerHTML = wreckTip(best);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = wrackAt(mx, my))) {
-      const s = S.summary(w), R = best;
-      tip.innerHTML = `<b>Storm weed</b><br>wrack cast up on the strand · ${s.wrackOn ? `enough for ${s.wrackOn} ${s.wrackOn === 1 ? 'field' : 'fields'}` : 'the last of it, rotting'}${s.wracking ? ` · <span class="fest">${s.wracking} carrying it up</span>` : ''}<br><span class="m">${s.wrackYear} ${s.wrackYear === 1 ? 'basket' : 'baskets'} forked into the worn fields this year, ${s.wrackEver} since ${esc(R.nm)} first saw it ${when(R.at)} · it rots if it lies</span>`;
+      tip.innerHTML = wrackTip(best);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = whaleAt(mx, my))) {
-      const o = best.o, s = S.summary(w);
-      tip.innerHTML = best.bone
-        ? `<b>Whale bones</b><br>ribs bleaching on the sand<br><span class="m">stranded ${when(o.t)} · ${o.g.toLocaleString()} meat cut by ${o.n} ${o.n === 1 ? 'islander' : 'islanders'}</span>`
-        : `<b>Stranded whale</b><br>${o.rot ? 'starting to stink' : 'fresh from the storm'} · ${s.whaleCutting ? `${s.whaleCutting} cutting` : 'nobody at it'}<br><span class="m">${o.g.toLocaleString()} meat carried up · ${o.nm ? `found by ${esc(o.nm)}` : 'washed up'} ${when(o.at)}</span>`;
+      tip.innerHTML = whaleTip(best);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((haul && Math.abs(haul.x - mx) < 0.7 && Math.abs(haul.y - 0.1 - my) < 0.45) || (best = stoneAt(mx, my))) {
       const R = w.stones, C = R.cur, s = S.summary(w), left = S.STONE_RING.length - R.s.length;
@@ -3556,31 +3633,22 @@ function frame() {
         `<br><span class="m">a path trodden over it, a scythe or a plough would keep it open · ${best.n} ${best.n === 1 ? 'patch' : 'patches'} on ${esc(w.name)}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = hedgeAt(mx, my))) {
-      const a = (w.t - best.hg) / S.HEDGE_GROW, s = S.summary(w);
-      tip.innerHTML = `<b>Hawthorn hedge</b><br>${a < 1 / 3 ? 'slips just heeled in' : a < 1 ? `young thorn, ${Math.ceil((1 - a) * 3)} ${Math.ceil((1 - a) * 3) === 1 ? 'summer' : 'summers'} from holding` : best.gp != null ? '<span class="bad">grown old and thin at the foot: a boar can get through</span>' : best.ly != null && w.t - best.ly < S.HEDGE_GROW / 3 ? 'newly laid: bent stems staked and bound, the boars turn back' : w.t - (best.ly != null ? best.ly : best.hg) >= S.HEDGE_OLD ? 'old thorn, tall and thinning at the foot' : 'a wall of thorn: the boars turn back'}<br><span class="m">planted ${when(best.hg)}${best.ly != null ? ` · laid ${when(best.ly)}` : ''}${best.gp != null ? ` · gappy since ${when(best.gp)}` : ''} · ${s.hedgesGrown} of ${s.hedges} hedges grown${s.hedgesGappy ? `, ${s.hedgesGappy} gappy` : ''}${s.hedgeTurned ? ` · ${s.hedgeTurned} boars turned` : ''}${s.hedgeGapRaids ? ` · ${s.hedgeGapRaids} fields rooted through holes` : ''}${s.hedgesLaid ? ` · ${s.hedgesLaid} laid` : ''}</span>`;
+      tip.innerHTML = hedgeTip(best);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = rustAt(mx, my))) {
-      const s = S.summary(w), dry = w.wx && w.wx.k === 'heat';
-      tip.innerHTML = best.rg != null ? `<b>Rogued grain</b><br>the spotted plants pulled up and burnt · ${Math.round((best.rl || 0) * 100)}% of the ears lost to rust first<br><span class="m">the rust goes no further from here · pulled ${when(best.rg)}${s.rusted ? ` · ${s.rusted} rusted ${s.rusted === 1 ? 'field' : 'fields'} still to pull` : ''}</span>`
-        : `<b>Rusted grain</b><br>orange flecks on the leaves · ${Math.round((best.rl || 0) * 100)}% of the ears lost so far<br><span class="m">${dry ? 'the heat has stopped it for now' : 'wet days carry it to the fields beside it'} · ${s.rusted} ${s.rusted === 1 ? 'field' : 'fields'} rusted · spotted ${when(best.ru)}${s.rogue ? (w.t - best.ru < S.ROGUE_SEEN ? ' · not noticed yet' : ' · waiting to be pulled') : ''}</span>`;
+      tip.innerHTML = rustTip(best);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = saltAt(mx, my))) {
-      const s = S.summary(w), wet = w.t - best.sw < 30;
-      tip.innerHTML = `<b>${wet ? 'Flooded field' : 'Salted ground'}</b><br>${wet ? 'sea water lying in the furrows after a storm tide' : 'grey earth crusted white where the sea came over'} · nothing will be sown here until the rain washes it out<br><span class="m">about ${best.sa} wet ${best.sa === 1 ? 'day' : 'days'} to go · ${s.saltNow} ${s.saltNow === 1 ? 'field' : 'fields'} like it · drowned ${when(best.sw)}</span>`;
+      tip.innerHTML = saltTip(best);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = ditchAt(mx, my))) {
-      const s = S.summary(w), age = w.t - best.dt, silt = age >= S.DITCH_SILT, yrs = Math.floor(age / (S.TICKS_PER_DAY * 360));
-      tip.innerHTML = `<b>Drainage ditch</b><br>cut along the low side of the field so the rain runs off instead of standing in the furrows · ${silt ? '<span class="bad">silting up: it drains half as well and wants cleaning out</span>' : s.wetSoak >= 10 ? '<span class="fest">running brown and full</span>' : 'dry at the bottom for now'}<br><span class="m">dug ${yrs < 1 ? 'this year' : `${yrs} ${yrs === 1 ? 'year' : 'years'} ago`} · ${s.ditches} ${s.ditches === 1 ? 'field' : 'fields'} ditched${s.ditchesSilted ? `, ${s.ditchesSilted} silting` : ''}${s.ditchHeld ? ` · ${s.ditchHeld.toLocaleString()} field-days kept dry` : ''}</span>`;
+      tip.innerHTML = ditchTip(best);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = wetAt(mx, my))) {
-      const s = S.summary(w), sown = best.stage === 'planted' || best.stage === 'ripe', young = best.stage === 'planted' && best.growth < 0.3;
-      const harm = !sown ? 'nobody can sow it until the water goes down' : young ? (best.wl >= S.WET_DROWN ? '<span class="bad">the young shoots are drowning</span>' : 'the young shoots drown if it stands much longer') : best.wl >= S.WET_DROWN ? '<span class="bad">the grain is yellowing at the root</span>' : 'the grain is tall enough to stand it a few days';
-      const stale = best.wl >= S.AGUE_BREEDS && S.agueSeason(S.clock(w.t)) ? '<br><span class="bad">gone stale: midges rise off it at dusk, and the houses near it can take the ague</span>' + (s.agueSmokeKnown ? '<br><span class="m">the houses near it burn damp straw in their doorways at dusk</span>' : '') : '';
-      tip.innerHTML = `<b>Standing water</b><br>rain with nowhere to run, lying on low, flat ground · nothing grows while it stands · ${harm}${stale}<br><span class="m">${best.wl} ${best.wl === 1 ? 'day' : 'days'} under water · ${s.wetNow} ${s.wetNow === 1 ? 'field' : 'fields'} like it${s.wetDrowned ? ` · ${s.wetDrowned.toLocaleString()} fields of young grain drowned so far` : ''}</span>`;
+      tip.innerHTML = wetTip(best);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = frostAt(mx, my))) {
-      const s = S.summary(w), cold = w.wx && w.wx.k === 'cold';
-      tip.innerHTML = `<b>Frost-killed grain</b><br>the young shoots went black in a late frost<br><span class="m">${cold ? 'too cold to sow again yet' : 'waiting to be dug over and sown again'} · ${s.frostBlack} ${s.frostBlack === 1 ? 'field' : 'fields'} like it · frosted ${when(best.fr)}</span>`;
+      tip.innerHTML = frostTip(best);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (foldAt(mx, my)) {
       const s = S.summary(w);
@@ -3592,12 +3660,7 @@ function frame() {
         `<br><span class="m">${s.watchNights.toLocaleString()} nights were sat out here · the last raiders came ${s.watchQuiet} years ago · ${s.watchKnows ? `${esc(s.watchKnows)} still remembers them` : 'nobody living remembers them'}${s.watchHeard ? ` · ${s.watchHeard} ${s.watchHeard === 1 ? 'has' : 'have'} heard the tale` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (vaneAt(mx, my)) {
-      const wx = wxNow(), wd = (w.wx && w.wx.wd) || 0, torn = w.buildings.filter((b) => b.dmg >= 2 && !b.burnt);
-      const how = wx === 'storm' ? '<span class="bad">a gale</span>' : wx === 'fog' ? 'hardly a breath of air' : wx === 'rain' || wx === 'snow' ? 'a fresh wind' : 'a breeze';
-      const sides = [...new Set(torn.map((b) => WIND_FROM[b.dmg - 2]))];
-      tip.innerHTML = `<b>Wind vane</b><br>${how} from the ${WIND_FROM[wd]}${wx === 'fog' ? '' : ` · smoke and sparks go ${WIND_FROM[(wd + 2) % 4]}`}` +
-        `${torn.length ? `<br><span class="bad">${torn.length} ${torn.length === 1 ? 'roof' : 'roofs'} down, the thatch strewn downwind of a ${sides.join(' and ')} gale</span>` : ''}` +
-        `<br><span class="m">a strip of ${w.loom ? 'goat-hair cloth' : 'hide'} on a hazel pole by the hearth${w.lee && w.lee.n ? ` · ${w.lee.n} ${w.lee.n === 1 ? 'roof' : 'roofs'} kept in the lee in storms` : ''}</span>`;
+      tip.innerHTML = vaneTip();
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (vatAt(mx, my)) {
       const s = S.summary(w);
@@ -3632,8 +3695,7 @@ function frame() {
       tip.innerHTML = `<b>Open heap</b><br><span class="bad">${(s.food - s.safe).toLocaleString()} grain the granaries cannot hold</span>, under sacking on the grass · it rots ${s.food - s.safe >= 2500 && s.safe < s.pop * 360 ? '2 in every 1,000 a day until another granary goes up' : '2 in every 1,000 a day'}<br><span class="m">${s.granaries} granaries keep ${s.safe.toLocaleString()} dry${s.heapGranaries ? ` · ${s.heapGranaries} raised for the heap since ${esc(s.heapBy)} looked under the sacking ${when(s.heapAt)}` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (heapAt(mx, my)) {
-      const s = S.summary(w);
-      tip.innerHTML = `<b>Muck heap</b><br>dung from the pen, hearth ash and scraps · enough for ${s.muckHeap} ${s.muckHeap === 1 ? 'field' : 'fields'}${s.mucking ? ` · ${s.mucking} carrying it out` : ''}<br><span class="m">${s.muckYear} ${s.muckYear === 1 ? 'field' : 'fields'} mucked this year · ${s.muckGrain.toLocaleString()} more grain since ${esc(w.muck.nm)} saw it ${when(w.muck.at)}</span>`;
+      tip.innerHTML = muckHeapTip();
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = muckAt(mx, my))) {
       const sl = Math.round(S.soilOf(best)), worn = sl < S.SOIL_TIRED;
@@ -3830,7 +3892,7 @@ function drawSeals(hf, now) {
     const s = spots[(spots.length - 1 - k) % spots.length], h = S.hash(k, W.x, 71);
     const X = s.x * TILE + 1 + Math.floor(h * 4), Y = s.y * TILE + 2 + Math.floor(S.hash(k, W.y, 73) * 4);
     px(sc, X, Y, '#f2efe6', 3, 2); px(sc, X + (k & 1 ? 2 : 0), Y, '#2a2a2a');
-    out.push({ x: X / TILE, y: Y / TILE });
+    out.push({ x: X / TILE, y: Y / TILE, pup: true, face: k & 1 ? 1 : -1, k });
   }
   if (ashore) {
     for (let k = 0; k < Math.min(adults, 10); k++) {
@@ -3842,7 +3904,7 @@ function drawSeals(hf, now) {
       px(sc, X + 2 - (face > 0 ? 0 : 1), Y + 1, '#a3a29c', 3, 1); // light on the back
       px(sc, hx, Y - lift, col, 1, 2); px(sc, hx, Y - lift, '#1c1c1c'); // the head, lifted now and then
       px(sc, tx, Y + 2 - (Math.floor(now / 900 + k) % 4 === 0 ? 1 : 0), '#4a4c50'); // a tail flipper
-      out.push({ x: X / TILE + 0.3, y: Y / TILE + 0.1 });
+      out.push({ x: X / TILE + 0.3, y: Y / TILE + 0.1, face: -face, up: lift, k });
     }
     return out;
   }
@@ -3855,7 +3917,7 @@ function drawSeals(hf, now) {
     const X = Math.round(x * TILE), Y = Math.round(y * TILE) + (Math.floor(now / 500 + k) % 2);
     px(sc, X - 1, Y + 2, 'rgba(220,235,250,0.4)', 4, 1); // the ring round it
     px(sc, X, Y, '#4f5155', 2, 2); px(sc, X, Y, '#1c1c1c');
-    out.push({ x: x, y: y, wet: true });
+    out.push({ x: x, y: y, wet: true, face: 1, k });
   }
   return out;
 }

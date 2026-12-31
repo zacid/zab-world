@@ -1813,10 +1813,9 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The oldest ground slowly empties of memory: a year when nobody visits it any more could let the goats in to graze between the stones.
 - The diorama's nights, weather and visitors are done (diorama.js and render.js only, same world; isoVisitors/isoGreen/isoFires/isoFog in diorama.js;
   visitorTip/beastTip/potFire/watchFire/bowNow/moonSpot in render.js serve both looks). isoVisitors calls drawIsle, drawRaid, drawInc and drawLandBoat
-  for the places, so a new boat only has to be added there. Anything drawn only on sc or tc in render.js is still missing from the diorama. Still missing:
-  - Seals, whales, wrecks and storm weed on the beach; rats, bees and midges; the rookery's nests and the birds in flight; footprints in the snow.
-  - Muck, hedges, field fences and ditches, the bear pit's cover, the wind vane, the stone being hauled, the race stake, torn and roped roofs.
-  - Hover words for the stalls, salt pan, drying kiln, hall, goats, dogs and biers; the pixel map has them inline in frame(), to be lifted out the same way.
+  for the places, so a new boat only has to be added there. Anything drawn only on sc or tc in render.js is still missing from the diorama. Still missing
+  (the beach, hedges, fences, ditches, muck, vane, torn roofs, hauled stone and most hover words came later, see the end of this file):
+  - Rats, bees and midges; the rookery's nests and the birds in flight; footprints in the snow; the bear pit's cover; the race stake.
   - People stand taller than a house door when the village is seen close; 0.8 of the size would sit better beside the houses.
 - The dog at the grave is done (SIM_VERSION 184; vg/vu/vt/vl/vh on each dog, w.dogs.gv {n, b, nm}, g.dg; DOG_VIGIL/DOG_NIGHTS/DOG_PINE and
   dogMourns/dogWatch/dogFetcher/dogRise/dogBuried in sim.js; dogWatchText/graveDogText in render.js; lying dogs in the diorama). Live probe: 7 watches
@@ -1857,3 +1856,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Two friends who want the same match, or a friend who sails to the far isle and sends word back at the jetty.
   - A big child with no friend could find one at the scaring, the wading or the ice; now only a shared door makes them.
   - When nobody feuds between friends' houses for decades, the friendship could instead stop a feud from starting (skip such a pair in quarrelBegin).
+- The diorama's hedges, fields and beach are done (diorama.js and render.js only, same world; isoFieldState paints the cached ground, isoEdges/isoHedge/isoRail the
+  edges of closed blocks, isoBeach the seals, whales, wrecks and weed, isoTorn/isoStraw the roofs, isoYardThings the muck heap and vane, isoHaul the stone). The hover words
+  of the pixel map were lifted out of frame() into functions (hedgeTip, sealTip, whaleTip, wreckTip, dogTip, goatTip, hallTip and so on) that isoHover and isoThingTip call.
+  Add new hover words as such a function, not inline. Still missing from the diorama:
+  - Rats, bees and midges, the rookery and birds in flight, footprints in the snow, scrub and thickets, sand dunes and marram, hay swaths, sea ice, the woodyard,
+    the thorn fold, the sick fold, the bear pit, trade signs, jars under the granaries, the feud's thorn branch, ropes on granaries.
+  - Hover words for graves, stones, scarecrows, snowmen, wildfire, scrub, the cheese rack, haystack, sty, well, kiln, vat and loom; most are still inline in frame().
+  - A field in the diorama gives only its stage; the words on soil, muck and rest are in the muckAt branch of frame() and could be lifted out too.
+  - Hedges could shelter birds in both looks: a wren or two flitting along a grown hedge in spring.

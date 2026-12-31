@@ -116,9 +116,44 @@ function isoBuildGround(res) {
       quad(x + lx, y + 0.06, x + 0.94, y + 0.94, sn ? '#b7b0a6' : bare ? '#a98c5e' : '#96704a');
       if (ly < 0) quad(x + 0.06, y + ly, x + 0.94, y + 0.08, sn ? '#b7b0a6' : bare ? '#a98c5e' : '#96704a');
       for (let r = 0; r < 4; r++) quad(x + (lx < 0 ? -0.1 : 0.1), y + 0.12 + r * 0.21, x + 0.9, y + 0.2 + r * 0.21, sn ? '#d9d6cf' : f.stage === 'harvested' ? '#dcc27c' : bare ? '#96784e' : '#7c5636');
+      isoFieldState(g, f, sn, c.season, quad);
     }
   }
   Object.assign(ISO, keep);
+}
+
+// what lies on a field: clover on resting ground, muck, frost, fire, boar holes, rain, the sea, and a ditch along its low side
+function isoFieldState(g, f, sn, season, quad) {
+  const x = f.x, y = f.y, sown = f.stage === 'planted' || f.stage === 'ripe', open = !sown && !sn;
+  const dots = (n, seed, r, colOf) => {
+    for (let k = 0; k < n; k++) {
+      const px_ = x + 0.12 + 0.76 * S.hash(x * 9 + k, y * 9 + seed, 67), py_ = y + 0.12 + 0.76 * S.hash(x * 9 + seed, y * 9 + k, 71);
+      isoOval(g, isoX(px_, py_), isoY(px_, py_), ISO.a * r, ISO.a * r * 0.55, colOf(k));
+    }
+  };
+  if (f.rs != null && f.stage === 'fallow' && !sn) {
+    quad(x + 0.07, y + 0.07, x + 0.93, y + 0.93, season === 2 ? '#6f8f45' : '#77a24d');
+    dots(9, 1, 0.09, (k) => (k % 2 ? '#5f8f43' : '#8ab55a'));
+    if (season === 1) dots(7, 2, 0.04, (k) => (k % 3 ? '#eef0e2' : '#dba6bc')); // the clover in flower
+  }
+  if (f.mk && open && f.rs == null) dots(8, 3, 0.055, (k) => (f.wk ? (k % 2 ? '#4e5a26' : '#6a7434') : k % 2 ? '#3a2818' : '#4c3420'));
+  if (f.root) dots(6, 4, 0.1, (k) => (k % 2 ? '#2e1e12' : '#8a6440'));
+  if (f.burnt && f.stage === 'fallow') { quad(x + 0.07, y + 0.07, x + 0.93, y + 0.93, '#2c2420'); dots(8, 5, 0.06, () => '#4a3c32'); }
+  if (f.fr != null && f.stage === 'fallow') dots(14, 6, 0.05, (k) => (k % 3 ? '#2a2620' : '#dde6ea')); // shoots killed by a late frost
+  if (f.sa != null) { // the sea came over: water for a day, then a crust of salt
+    const wet = w.t - f.sw < 30;
+    quad(x + 0.04, y + 0.04, x + 0.96, y + 0.96, wet ? '#3c6c84' : '#8a8172');
+    dots(10, 7, 0.07, (k) => (wet ? '#5d8ca2' : k % 4 ? '#eceae2' : '#4a5a34'));
+  } else if (f.wl != null) { // rain standing in the furrows
+    quad(x + 0.07, y + 0.07, x + 0.93, y + 0.93, f.wl >= S.WET_DROWN ? '#566a72' : '#64808a');
+    dots(4, 8, 0.09, () => '#9db8c2');
+  }
+  if (f.dt != null && f.sa == null && w.t - f.dt < S.DITCH_GONE) {
+    const sd = S.ditchSide(w, f), silt = w.t - f.dt >= S.DITCH_SILT, full = w.wet && w.wet.r >= 10 && !sn;
+    const band = (m0, m1, col) => (sd === 0 ? quad(x + 1 - m1, y, x + 1 - m0, y + 1, col) : sd === 1 ? quad(x + m0, y, x + m1, y + 1, col) : sd === 2 ? quad(x, y + 1 - m1, x + 1, y + 1 - m0, col) : quad(x, y + m0, x + 1, y + m1, col));
+    if (!silt) band(0.14, 0.24, sn ? '#cfc8be' : '#a57c52'); // the spoil thrown up on the inside
+    band(0, 0.14, full ? (silt ? '#6b7a68' : '#5b7f90') : sn ? '#5a544c' : silt ? '#5c4a32' : '#33241a');
+  }
 }
 
 // ---- things that stand up ----
@@ -188,6 +223,7 @@ function isoHouse(b, pal, snow, burning) {
     return;
   }
   const z = 0.5 + tall * 0.12;
+  if (b.dmg) return isoTorn(b, x, y, z, walls);
   isoBox(x, y, 0.38, 0.31, 0, z, walls);
   const wall = (x0, x1, z0, z1, col) => isoPoly(ctx, [isoPt(x0, y + 0.312, z0), isoPt(x1, y + 0.312, z0), isoPt(x1, y + 0.312, z1), isoPt(x0, y + 0.312, z1)], col);
   wall(x - 0.06, x + 0.1, 0, 0.32, '#6a4427');
@@ -199,6 +235,27 @@ function isoHouse(b, pal, snow, burning) {
   const dye = dyeCol(b.id);
   if (dye && !burning) wall(x - 0.36, x - 0.3, 0.08, 0.42, dye); // a strip of dyed cloth on the wall
   if (b.tie) isoRoped(b, 0.47, 0.42, z, 0.4 + tall * 0.1);
+}
+
+// the thatch went with a gale or a fire: bare rafters over an open house, dark inside
+function isoTorn(b, x, y, z, walls) {
+  isoBox(x, y, 0.38, 0.31, 0, z, b.burnt ? isoShade(walls, 0.62) : walls, '#33261c');
+  isoPoly(ctx, [isoPt(x - 0.06, y + 0.312, 0), isoPt(x + 0.1, y + 0.312, 0), isoPt(x + 0.1, y + 0.312, 0.32), isoPt(x - 0.06, y + 0.312, 0.32)], '#6a4427');
+  const line = (...pts) => pts.forEach(([px_, py_, pz], i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, isoX(px_, py_), isoY(px_, py_, pz)));
+  ctx.strokeStyle = b.burnt ? '#1f1814' : '#9a6a3c'; ctx.lineWidth = Math.max(1, ISO.a * 0.07);
+  ctx.beginPath();
+  for (const dx of [-0.38, -0.13, 0.13, 0.38]) line([x + dx, y - 0.31, z], [x + dx, y, z + 0.4], [x + dx, y + 0.31, z]);
+  line([x - 0.38, y, z + 0.4], [x + 0.38, y, z + 0.4]);
+  ctx.stroke();
+  if (b.burnt === 2) isoOval(ctx, isoX(x, y + 0.62), isoY(x, y + 0.62), ISO.a * 0.42, ISO.a * 0.17, '#2a2420'); // the burning thatch, dragged off with the hook
+}
+function isoStraw(b) { // wisps of it strewn down the wind from the walls
+  if (!(b.dmg >= 2) || b.burnt) return;
+  const [vx, vy] = WIND_V[b.dmg - 2];
+  for (let k = 0; k < 9; k++) {
+    const d = 0.7 + k * 0.24, j = (S.hash(b.id, k, 83) - 0.5) * (0.5 + k * 0.12), x = b.x + 0.5 + vx * d + (vy ? j : 0), y = b.y + 0.5 + vy * d + (vx ? j : 0);
+    if (!isoWet(x, y)) isoPush(x, y, () => isoOval(ctx, isoX(x, y), isoY(x, y, 0.02), ISO.a * (0.15 - k * 0.008), ISO.a * 0.05, k % 3 ? '#d9bd6c' : '#b59a52'), -0.4);
+  }
 }
 
 // a storm is called: two ropes over the thatch, a stone hanging from each below the eaves
@@ -247,17 +304,70 @@ function isoCrop(f, snow, now) {
   if (!ripe && f.stage !== 'planted') return;
   const g = ripe ? 1 : Math.max(0.15, f.growth || 0), a = ISO.a;
   ctx.lineWidth = Math.max(1, a * 0.07);
-  ctx.strokeStyle = ripe ? '#e2b73e' : g > 0.7 ? '#a9c23f' : '#62a84a';
+  const sl = S.soilOf(f), gap = sl < S.SOIL_TIRED ? (S.SOIL_TIRED + 5 - sl) / 40 : 0, thin = (r, k) => gap > 0 && S.hash(f.x * 4 + k, f.y * 4 + r, 59) < gap; // tired soil: gaps in the rows
+  ctx.strokeStyle = ripe ? '#e2b73e' : f.mk ? (g > 0.7 ? '#8fb032' : '#459a40') : g > 0.7 ? '#a9c23f' : '#62a84a';
   const lean = f.flat ? a * 0.2 : Math.sin(now / 700 + f.x + f.y) * a * 0.04, tall = a * (f.flat ? 0.06 : 0.34 * g);
   ctx.beginPath();
   for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) {
+    if (thin(r, k)) continue;
     const gx = isoX(f.x + 0.14 + k * 0.24, f.y + 0.16 + r * 0.21), gy = isoY(f.x + 0.14 + k * 0.24, f.y + 0.16 + r * 0.21);
     ctx.moveTo(gx, gy); ctx.lineTo(gx + lean, gy - tall);
   }
   ctx.stroke();
   if (ripe) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) {
+    if (thin(r, k)) continue;
     const x = f.x + 0.14 + k * 0.24, y = f.y + 0.16 + r * 0.21;
     isoOval(ctx, isoX(x, y) + lean, isoY(x, y) - tall, a * 0.05, a * 0.08, '#f7d96c');
+  }
+  if (f.ru != null && f.rg == null) for (let k = 0; k < 5 + Math.round((f.rl || 0) * 20); k++) { // orange flecks of rust
+    const x = f.x + 0.1 + 0.8 * S.hash(f.x * 16 + k, f.y, 57), y = f.y + 0.1 + 0.8 * S.hash(f.x, f.y * 16 + k, 57);
+    isoOval(ctx, isoX(x, y) + lean, isoY(x, y) - tall * 0.7, a * 0.05, a * 0.05, k % 2 ? '#c8641e' : '#e08a2c');
+  }
+}
+
+// one length of post-and-rail
+function isoRail(x1, y1, x2, y2, h, bias) {
+  isoPush((x1 + x2) / 2, (y1 + y2) / 2, () => {
+    ctx.strokeStyle = '#7a5232'; ctx.lineWidth = Math.max(1, ISO.a * 0.08);
+    ctx.beginPath(); ctx.moveTo(isoX(x1, y1), isoY(x1, y1)); ctx.lineTo(isoX(x1, y1), isoY(x1, y1, h));
+    for (const z of [h * 0.47, h * 0.85]) { ctx.moveTo(isoX(x1, y1), isoY(x1, y1, z)); ctx.lineTo(isoX(x2, y2), isoY(x2, y2, z)); }
+    ctx.stroke();
+  }, bias);
+}
+// hawthorn hedges and wattle fences on the outer edges of each closed block of fields
+function isoEdges(season, cover, seen) {
+  const at = (key) => new Set(w.fields.filter((f) => (key === 'hg' ? f.hg != null : f.fence)).map((f) => f.y * N + f.x));
+  const hedged = at('hg'), fenced = at('fence'), doy = S.clock(w.t).doy;
+  const sides = (f, set, m) => { // the back edges first in the order of depth, so the grain stands in front of them
+    const { x, y } = f, i = y * N + x, out = [];
+    if (y === 0 || !set.has(i - N)) out.push([x, y + m, x + 1, y + m, -0.25]);
+    if (x === 0 || !set.has(i - 1)) out.push([x + m, y, x + m, y + 1, -0.25]);
+    if (!set.has(i + N)) out.push([x, y + 1 - m, x + 1, y + 1 - m, -0.15]);
+    if (x === N - 1 || !set.has(i + 1)) out.push([x + 1 - m, y, x + 1 - m, y + 1, -0.15]);
+    return out;
+  };
+  for (const f of w.fields) {
+    if (!seen(f.x, f.y)) continue;
+    if (f.hg != null) for (const e of sides(f, hedged, 0.05)) isoPush((e[0] + e[2]) / 2, (e[1] + e[3]) / 2, () => isoHedge(f, e, season, doy, snowAt(cover, f.x, f.y)), e[4]);
+    if (f.fence) for (const [x1, y1, x2, y2, bias] of sides(f, fenced, 0.02)) { const mx = (x1 + x2) / 2, my = (y1 + y2) / 2; isoRail(x1, y1, mx, my, 0.26, bias); isoRail(mx, my, x2, y2, 0.26, bias); }
+  }
+}
+function isoHedge(f, [x1, y1, x2, y2], season, doy, snow) {
+  const a = ISO.a, age = (w.t - f.hg) / S.HEDGE_GROW, holey = f.gp != null && w.t >= f.gp, laid = f.ly != null && w.t - f.ly < S.HEDGE_GROW / 3;
+  const bare = season === 3, leaf = bare ? '#6b5757' : age < 1 ? '#6f9a48' : season === 2 ? '#5f7a38' : '#44743a', dark = bare ? '#4a3a3e' : '#2f5630', n = age < 1 ? 4 : 5;
+  const stick = (x, y, z, col, dx = 0) => { ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, a * 0.06); ctx.beginPath(); ctx.moveTo(isoX(x, y), isoY(x, y)); ctx.lineTo(isoX(x, y) + dx * a, isoY(x, y, z)); ctx.stroke(); };
+  if (age >= 1 && !holey && !laid) { ctx.strokeStyle = dark; ctx.lineWidth = Math.max(1, a * 0.2); ctx.beginPath(); ctx.moveTo(isoX(x1, y1), isoY(x1, y1, 0.09)); ctx.lineTo(isoX(x2, y2), isoY(x2, y2, 0.09)); ctx.stroke(); } // the thick foot of it
+  for (let k = 0; k < n; k++) {
+    const t = (k + 0.5) / n, x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t, h = S.hash(Math.round(x * 20), Math.round(y * 20), 41);
+    if (age < 1 / 3) { stick(x, y, 0.12, '#7a6644'); continue; } // slips heeled in a row
+    if (laid) { stick(x, y, 0.24, '#9a7a4e'); stick(x, y, 0.14, bare ? '#6b5757' : '#5d8a40', x2 > x1 ? 0.22 : -0.22); continue; } // staked, the stems bent over
+    if (holey && h < 0.45) { stick(x, y, 0.2, '#8a7e74'); continue; }
+    const r = age < 1 ? 0.07 + age * 0.04 : 0.13 + h * 0.03, sx = isoX(x, y), sy = isoY(x, y, r * 1.1);
+    isoOval(ctx, sx, sy, a * r, a * r * 1.05, dark);
+    isoOval(ctx, sx - a * r * 0.15, sy - a * r * 0.25, a * r * 0.78, a * r * 0.75, leaf);
+    if (snow) isoOval(ctx, sx, sy - a * r * 0.6, a * r * 0.75, a * r * 0.42, '#f1f5f8');
+    else if (age >= 1 && season === 0 && doy >= 55) for (const [dx, dy] of [[-0.4, -0.4], [0.3, -0.6], [0.2, 0]]) isoOval(ctx, sx + dx * a * r, sy + dy * a * r, a * 0.035, a * 0.03, '#f6f3e8'); // may blossom
+    else if (age >= 1 && season === 2) for (const [dx, dy] of [[-0.45, -0.1], [0.35, -0.45]]) isoOval(ctx, sx + dx * a * r, sy + dy * a * r, a * 0.03, a * 0.03, '#c23a2c'); // haws
   }
 }
 
@@ -438,12 +548,7 @@ function isoProps(pal, snow, now) {
       const n = Math.round(Math.hypot(bx - ax, by - ay) * 2);
       for (let j = 0; j < n; j++) {
         const x1 = ax + ((bx - ax) * j) / n, y1 = ay + ((by - ay) * j) / n, x2 = ax + ((bx - ax) * (j + 1)) / n, y2 = ay + ((by - ay) * (j + 1)) / n;
-        isoPush((x1 + x2) / 2, (y1 + y2) / 2, () => {
-          ctx.strokeStyle = '#7a5232'; ctx.lineWidth = Math.max(1, ISO.a * 0.08);
-          ctx.beginPath(); ctx.moveTo(isoX(x1, y1), isoY(x1, y1)); ctx.lineTo(isoX(x1, y1), isoY(x1, y1, 0.34));
-          for (const z of [0.16, 0.29]) { ctx.moveTo(isoX(x1, y1), isoY(x1, y1, z)); ctx.lineTo(isoX(x2, y2), isoY(x2, y2, z)); }
-          ctx.stroke();
-        });
+        isoRail(x1, y1, x2, y2, 0.34, 0);
       }
     }
   };
@@ -455,6 +560,135 @@ function isoProps(pal, snow, now) {
       isoPush(x, y, () => isoBeast(x, y, 0.85, '#c99488', '#d9a89c', k % 2 ? -1 : 1, false, k, now));
     }
   }
+}
+
+// ---- what the sea leaves on the beach, and the seals ----
+const isoLay = (o, reach) => { // something long lying along the shore: a point t tiles along it and s to the side
+  const cx = o.x + 0.5 + o.dx * reach, cy = o.y + 0.5 + o.dy * reach;
+  return (t, s = 0) => (o.dx !== 0 ? [cx + s, cy + t] : [cx + t, cy + s]);
+};
+function isoRibs(at, L, n, hw, rise, col) { // a keel or a spine with pairs of ribs curving up from it
+  const a = ISO.a;
+  ctx.lineCap = 'round';
+  for (const [c, wide, z] of [['rgba(70,52,34,0.5)', 0.07, -ISO_SAND - 0.03], [col, 0, -ISO_SAND]]) { // a dark edge first, or pale bone is lost on pale sand
+    ctx.strokeStyle = c; ctx.lineWidth = Math.max(1, a * (0.1 + wide));
+    ctx.beginPath(); ctx.moveTo(...isoPt(...at(-L), z)); ctx.lineTo(...isoPt(...at(L), z)); ctx.stroke();
+    ctx.lineWidth = Math.max(1, a * (0.06 + wide)); ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const t = (((i + 0.5) / n) * 2 - 1) * L * 0.8, k = 1 - (t / L) ** 2 * 0.7;
+      for (const s of [-1, 1]) {
+        ctx.moveTo(...isoPt(...at(t), z));
+        ctx.quadraticCurveTo(...isoPt(...at(t, s * hw * 1.3 * k), z + rise * 0.35 * k), ...isoPt(...at(t, s * hw * 0.75 * k), z + rise * k));
+      }
+    }
+    ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+}
+function isoBeach(seals, now) {
+  const a = ISO.a;
+  for (const s of whaleSpots()) {
+    const o = s.o, at = isoLay(o, o.dx ? 0.375 : 0.25), head = (o.x + o.y) & 1 ? 1 : -1, [cx, cy] = at(0);
+    isoPush(cx, cy, () => {
+      if (s.bone) {
+        const old = (w.t - o.t) / S.TICKS_PER_YEAR, col = old > 20 ? '#a9a596' : old > 6 ? '#cdc7b4' : '#eee7d4', [hx, hy] = isoPt(...at(head * 0.88), -ISO_SAND);
+        isoRibs(at, 0.8, 6, 0.24, 0.42, col);
+        isoOval(ctx, hx, hy - a * 0.06, a * 0.17, a * 0.1, col); isoOval(ctx, hx, hy - a * 0.04, a * 0.05, a * 0.035, '#5c5648'); // the skull
+        return;
+      }
+      const back = o.rot ? '#5a644a' : '#4f5a67', belly = o.rot ? '#8e9478' : '#9aa5b0', cut = 1 - o.m / o.m0;
+      isoShadow(cx, cy, 0.8, -ISO_SAND);
+      for (const low of [false, true]) for (let i = 0; i <= 16; i++) { // the back from one end to the other, then the belly under it
+        const t = i / 8 - 1, u = (t * head + 1) / 2, r = 0.31 * Math.sqrt(Math.max(0.04, 1 - ((u - 0.62) / 0.72) ** 2)), flesh = 1 - u < cut; // u 1 at the head, cut up from there
+        const [sx, sy] = isoPt(...at(t * 0.85), -ISO_SAND);
+        if (!low) isoOval(ctx, sx, sy - a * r * 0.7, a * r, a * r * 0.85, flesh ? (o.rot ? '#6e4a36' : '#a5443a') : back);
+        else isoOval(ctx, sx, sy - a * r * 0.28, a * r * 0.85, a * r * 0.34, flesh ? '#e2d8c2' : belly);
+      }
+      const [tx, ty] = isoPt(...at(-head * 1.02), -ISO_SAND + 0.05); // the fluke
+      for (const d of [-1, 1]) isoOval(ctx, tx + d * a * 0.13, ty - a * 0.08, a * 0.17, a * 0.06, o.rot ? '#3c4636' : '#39434f');
+    }, 0.2);
+  }
+  for (const s of wreckSpots()) {
+    const o = s.o, at = isoLay(o, 0.25), [cx, cy] = at(0);
+    isoPush(cx, cy, () => {
+      if (s.old) { const yrs = (w.t - o.t) / S.TICKS_PER_YEAR; return isoRibs(at, 0.66, 5, 0.22, 0.3, yrs > 12 ? '#8f8a80' : yrs > 4 ? '#85715a' : '#7c5c3a'); } // only the keel and the ribs, greying
+      const rim = [], z = -ISO_SAND, lie = (k) => (k / 8) * 2 - 1;
+      isoShadow(cx, cy, 0.6, z);
+      for (let k = 0; k <= 8; k++) rim.push(isoPt(...at(lie(k) * 0.72, 0.24 * (1 - lie(k) ** 2)), z + 0.22 + 0.1 * lie(k) ** 2));
+      const far = [];
+      for (let k = 8; k >= 0; k--) far.push(isoPt(...at(lie(k) * 0.72, -0.24 * (1 - lie(k) ** 2)), z + 0.22 + 0.1 * lie(k) ** 2));
+      isoPoly(ctx, [...rim, ...far], '#3a281a');
+      isoPoly(ctx, [...rim, isoPt(...at(0.5, 0.1), z), isoPt(...at(-0.5, 0.1), z)], '#7a5634'); // the near side, stove in amidships
+      isoPoly(ctx, [rim[3], rim[4], isoPt(...at(-0.06, 0.16), z + 0.05)], '#2a1c12');
+      const foot = isoPt(...at(0.2), z + 0.1), top = isoPt(...at(0.62, -0.2), z + 0.75);
+      ctx.strokeStyle = '#5a3e26'; ctx.lineWidth = Math.max(1, a * 0.08); ctx.beginPath(); ctx.moveTo(...foot); ctx.lineTo(...top); ctx.stroke(); // the snapped mast and a rag of sail
+      isoPoly(ctx, [top, [top[0] + a * 0.3, top[1] + a * (0.2 + 0.04 * Math.sin(now / 200))], [top[0] - a * 0.02, top[1] + a * 0.42]], '#c9bfa4');
+    }, 0.1);
+    if (!s.old && o.id == null && o.st !== 'done') isoPush(o.cx, o.cy, () => { // someone face down at the edge of the surf
+      const sx = isoX(o.cx, o.cy), sy = isoY(o.cx, o.cy, -ISO_SAND), skin = o.live ? '#d9b89a' : '#b8b4a8';
+      isoOval(ctx, sx + a * 0.06, sy + a * 0.02, a * 0.42, a * 0.17, 'rgba(235,242,250,0.5)');
+      isoOval(ctx, sx + a * 0.08, sy - a * 0.05, a * 0.26, a * 0.09, '#3e5566');
+      isoOval(ctx, sx - a * 0.2, sy - a * 0.06, a * 0.09, a * 0.08, '#2e2620'); isoOval(ctx, sx - a * 0.26, sy + a * 0.03, a * 0.1, a * 0.03, skin);
+    }, 0.4);
+  }
+  const weed = wrackTiles();
+  if (weed) for (let k = 0; k < Math.min(36, Math.ceil(weed.R.a * 3)); k++) {
+    const [tx, ty] = weed.out[k % weed.out.length], x = tx + 0.1 + 0.8 * S.hash(tx * 5 + k, ty * 3 + k, 97), y = ty + 0.1 + 0.8 * S.hash(ty * 5 + k, tx * 3 + k, 97);
+    isoPush(x, y, () => { isoOval(ctx, isoX(x, y), isoY(x, y, -ISO_SAND), a * 0.17, a * 0.07, '#3b4420'); isoOval(ctx, isoX(x, y) - a * 0.03, isoY(x, y, -ISO_SAND) - a * 0.03, a * 0.1, a * 0.04, k % 3 ? '#5c6a2c' : '#7d8a3e'); }, -0.4);
+  }
+  for (const s of seals) isoPush(s.x, s.y, () => {
+    const col = SEAL_COLS[s.k % SEAL_COLS.length], f = s.face, sx = isoX(s.x, s.y);
+    if (s.wet) { // a head in the swell, a ring round it
+      const sy = isoY(s.x, s.y, -ISO_DEPTH) + Math.sin(now / 400 + s.k) * a * 0.03;
+      isoOval(ctx, sx, sy + a * 0.02, a * 0.22, a * 0.08, 'rgba(225,240,245,0.35)'); isoOval(ctx, sx, sy - a * 0.06, a * 0.1, a * 0.11, '#55585c'); isoOval(ctx, sx + a * 0.05, sy - a * 0.07, a * 0.025, a * 0.025, '#1c1c1c');
+      return;
+    }
+    const sy = isoY(s.x, s.y, -ISO_SAND), k = s.pup ? 0.62 : 1, u = a * k, up = s.up ? u * 0.1 : 0, coat = s.pup ? '#f2efe6' : col;
+    isoOval(ctx, sx + u * 0.05, sy + u * 0.02, u * 0.36, u * 0.12, 'rgba(20,35,30,0.22)');
+    isoOval(ctx, sx - f * u * 0.36, sy - u * 0.06, u * 0.1, u * 0.05, s.pup ? '#d8d4c8' : '#4a4c50'); // the tail flipper
+    isoOval(ctx, sx, sy - u * 0.12, u * 0.33, u * 0.14, coat);
+    isoOval(ctx, sx - f * u * 0.02, sy - u * 0.17, u * 0.2, u * 0.06, s.pup ? '#ffffff' : isoShade(col, 1.2));
+    isoOval(ctx, sx + f * u * 0.29, sy - u * 0.22 - up, u * 0.11, u * 0.11, coat);
+    isoOval(ctx, sx + f * u * 0.35, sy - u * 0.23 - up, u * 0.03, u * 0.03, '#1c1c1c');
+  });
+}
+// the muck heap by the pen, steaming in the cold, and the wind vane by the hearth
+const isoHeapSpot = () => { const r = heapRect(); return r ? { x: (r.x + r.mw / 2) / TILE, y: (r.y + r.mh / 2) / TILE + 0.1, r } : null; };
+const isoVaneSpot = () => { const r = vaneRect(); return r ? { x: r.x / TILE, y: (r.y + 14) / TILE } : null; };
+function isoYardThings(snow, now, wx) {
+  const a = ISO.a, H = isoHeapSpot(), V = isoVaneSpot();
+  if (H) isoPush(H.x, H.y, () => {
+    const sx = isoX(H.x, H.y), sy = isoY(H.x, H.y), r = (H.r.mw / TILE) * 0.55;
+    isoOval(ctx, sx, sy, a * r, a * r * 0.5, '#3a2818'); isoOval(ctx, sx, sy - a * r * 0.3, a * r * 0.75, a * r * 0.42, snow ? '#e4e8ec' : '#4f3823');
+    if (!snow) for (const [dx, dy] of [[-0.4, -0.1], [0.3, -0.4], [0.1, 0.1]]) isoOval(ctx, sx + dx * a * r, sy + dy * a * r, a * 0.06, a * 0.02, '#8a6a3c'); // straw in it
+    if (S.clock(w.t).season >= 2 || wx === 'cold') isoSmoke(H.x, H.y, 0.2, now, 23, 0.16);
+  }, 0.1);
+  if (V) isoPush(V.x, V.y, () => {
+    const [vx, vy] = windV(), top = 1.45, len = wx === 'storm' ? 0.85 : wx === 'fog' ? 0 : wx === 'rain' || wx === 'snow' ? 0.65 : 0.5, sp = wx === 'storm' ? 70 : 240;
+    ctx.strokeStyle = '#6e4a2a'; ctx.lineWidth = Math.max(1, a * 0.07); ctx.beginPath(); ctx.moveTo(...isoPt(V.x, V.y, 0)); ctx.lineTo(...isoPt(V.x, V.y, top)); ctx.stroke();
+    ctx.strokeStyle = w.loom ? '#efe8d4' : '#b08c60'; ctx.lineWidth = Math.max(1.5, a * 0.13); ctx.beginPath(); ctx.moveTo(...isoPt(V.x, V.y, top - 0.06));
+    if (!len) ctx.lineTo(...isoPt(V.x, V.y, top - 0.45)); // no wind: it hangs straight down
+    else for (let k = 1; k <= 6; k++) { const t = (k / 6) * len; ctx.lineTo(...isoPt(V.x + vx * t, V.y + vy * t, top - 0.06 - (wx === 'storm' ? 0 : t * t * 0.5) + Math.sin(now / sp - k * 1.1) * 0.035 * k ** 0.7)); }
+    ctx.stroke();
+  }, 0.1);
+}
+// a standing stone on its way up from the shore: on two rollers, or tipped into its pit and coming upright, with ropes out to the haulers
+function isoHaul(frac) {
+  const C = w.stones && w.stones.cur;
+  if (!C) return;
+  const x = C.px + (C.x - C.px) * frac, y = C.py + (C.y - C.py) * frac, [tx, ty] = S.stoneSlot(w.stones, C.k), rising = C.x === tx && C.y === ty && C.up > 0;
+  isoPush(x, y, () => {
+    isoShadow(x, y, 0.35);
+    if (rising) isoBox(x, y, 0.13, 0.09, 0, 0.12 + 0.5 * Math.min(1, C.up / S.STONE_UP), '#b4afa4', '#d3cec2');
+    else { for (const dx of [-0.2, 0.2]) isoBox(x + dx, y, 0.05, 0.2, 0, 0.09, '#6e4a2a', '#8a6038'); isoBox(x, y, 0.36, 0.11, 0.09, 0.3, '#b4afa4', '#d3cec2'); }
+    ctx.strokeStyle = 'rgba(214,196,150,0.85)'; ctx.lineWidth = Math.max(1, ISO.a * 0.04); ctx.beginPath();
+    for (const p of w.people) {
+      if (!p.task || p.task.k !== 'stone' || !p.task.pull || p.asleep) continue;
+      const f = Math.min(1, Math.max(0, fw(p, frac)));
+      ctx.moveTo(...isoPt(x, y, 0.2)); ctx.lineTo(...isoPt(p.px + (p.x - p.px) * f, p.py + (p.y - p.py) * f, 0.4));
+    }
+    ctx.stroke();
+  });
 }
 
 // ---- boats and people from over the water ----
@@ -621,16 +855,22 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
     if (b.kind === 'granary') { isoPush(x, y, () => isoGranary(b, snow)); continue; }
     isoPush(x, y, () => {
       isoHouse(b, pal, snow, burning.has(b.id));
-      if (first && first.h === b.id && b.progress >= 1) isoSheaf(b);
+      if (first && first.h === b.id && b.progress >= 1 && !b.dmg) isoSheaf(b);
       if (burning.has(b.id)) for (let j = 0; j < 4; j++) isoFlame(x - 0.3 + j * 0.2, y + 0.1, 0.55 + (j % 2) * 0.2, 0.8, now, b.id + j);
-      else if (homes.has(b.id) && b.progress >= 1 && (c.season === 3 || hf < 8 || hf > 17)) isoSmoke(x + 0.2, y - 0.14, 1.15, now, b.id, 0.5);
+      else if (homes.has(b.id) && b.progress >= 1 && !b.dmg && (c.season === 3 || hf < 8 || hf > 17)) isoSmoke(x + 0.2, y - 0.14, 1.15, now, b.id, 0.5);
     });
+    isoStraw(b);
   }
   const St = w.street;
   if (St && St.hx != null) isoPush(St.hx + 1.5, St.hy + 1, () => isoHall(St, snow), 0.4);
   for (const f of w.fields) if (seen(f.x, f.y)) isoPush(f.x + 0.5, f.y + 0.5, () => isoCrop(f, snowAt(cover, f.x, f.y), now), -0.6);
+  isoEdges(c.season, cover, seen);
   isoProps(pal, snow, now);
   isoShore(snow, now, c);
+  const seals = drawSeals(hf, now); // the pixel map's own function says where they lie
+  isoBeach(seals, now);
+  isoYardThings(snow, now, wx);
+  isoHaul(frac);
 
   // the hearth
   const hx = w.fire.x + 0.5, hy = w.fire.y + 0.5, fest = festNow(c);
@@ -669,7 +909,8 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
     if (fr && p.id < fr.id && stands(p, frac) && stands(fr, frac) && seen(x, y)) { const b = ballAt(p, fr, now); isoPush(b.x, b.y, () => isoOval(ctx, isoX(b.x, b.y), isoY(b.x, b.y, b.z), Math.max(1.2, ISO.a * 0.09), Math.max(1.2, ISO.a * 0.09), BALL), 0.06); }
   }
   lastShown = shown;
-  for (const o of bierSpots(frac)) isoPush(o.x, o.y, () => { // the dead on the bearers' shoulders; a baby in someone's arms
+  const biers = bierSpots(frac);
+  for (const o of biers) isoPush(o.x, o.y, () => { // the dead on the bearers' shoulders; a baby in someone's arms
     const baby = o.bier.a < 2, L = baby ? 0.14 : o.bier.a < 12 ? 0.32 : 0.46, z = baby ? 0.34 : 0.62, hw = o.flat ? L : 0.13, hd = o.flat ? 0.13 : L;
     if (!baby) isoBox(o.x, o.y, hw + 0.05, hd + 0.05, z, z + 0.05, '#7a5a36', '#8f6c42');
     isoBox(o.x, o.y, hw, hd, z + 0.05, z + 0.19, SHROUD_DK, SHROUD);
@@ -694,13 +935,16 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
     isoPush(m.x, m.y, () => isoBeast(m.x, m.y, size, COAT[b.k] || '#777', COAT[b.k] || '#777', m.face, m.moving, b.id, now,
       b.k === 'deer' ? (sx, sy, u) => { ctx.strokeStyle = '#6e4a2a'; ctx.lineWidth = Math.max(1, u * 0.04); ctx.beginPath(); ctx.moveTo(sx, sy - u * 0.08); ctx.lineTo(sx - u * 0.08, sy - u * 0.26); ctx.moveTo(sx, sy - u * 0.08); ctx.lineTo(sx + u * 0.08, sy - u * 0.26); ctx.stroke(); } : null));
   }
+  const goats = [], dogs = [];
   for (const g of (w.goats && w.goats.herd) || []) {
-    const m = moved(g), coat = ['#efe9da', '#9a7856', '#4a443e'][g.id % 3];
-    isoPush(m.x, m.y, () => isoBeast(m.x, m.y, 0.85, coat, coat, m.face, m.moving, g.id, now));
+    const kid = w.t - g.b < S.TICKS_PER_YEAR, m = moved(g), coat = kid ? '#efe9da' : ['#efe9da', '#9a7856', '#4a443e'][g.id % 3];
+    goats.push({ g, x: m.x, y: m.y, kid });
+    isoPush(m.x, m.y, () => isoBeast(m.x, m.y, kid ? 0.6 : 0.85, coat, coat, m.face, m.moving, g.id, now));
   }
   for (const d of (w.dogs && w.dogs.d) || []) {
-    const m = moved(d), coat = ['#9aa0a8', '#b8874c', '#5a504a'][d.id % 3];
-    isoPush(m.x, m.y, () => isoBeast(m.x, m.y, 0.72, coat, coat, m.face, m.moving, d.id, now, null, d.lie && !m.moving), 0.04);
+    const m = moved(d), coat = ['#9aa0a8', '#b8874c', '#5a504a'][d.id % 3], pup = w.t - d.b < S.TICKS_PER_YEAR, old = w.t - d.b >= S.DOG_DOOR * S.TICKS_PER_YEAR;
+    dogs.push({ d, x: m.x, y: m.y, pup });
+    isoPush(m.x, m.y, () => isoBeast(m.x, m.y, pup ? 0.48 : 0.72, coat, old ? '#d2d0ca' : coat, m.face, m.moving, d.id, now, null, d.lie && !m.moving), 0.04);
   }
   isoList.sort((p, q) => p.d - q.d);
   for (const o of isoList) o.draw();
@@ -721,7 +965,7 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
     ctx.fillRect(0, 0, W, H);
     if (redK > 0) { ctx.fillStyle = `rgba(120,24,8,${(0.2 * redK).toFixed(3)})`; ctx.fillRect(0, 0, W, H); } // the land under a red moon
     ctx.globalCompositeOperation = 'lighter';
-    for (const b of w.buildings) if (b.kind === 'house' && b.progress >= 1 && homes.has(b.id) && S.hash(b.id, Math.floor(w.t / 6), 1) < 0.85) {
+    for (const b of w.buildings) if (b.kind === 'house' && b.progress >= 1 && !b.dmg && homes.has(b.id) && S.hash(b.id, Math.floor(w.t / 6), 1) < 0.85) {
       const x = b.x + 0.5, y = b.y + 0.82;
       for (const dx of [-0.22, 0.26]) isoPoly(ctx, [isoPt(x + dx - 0.06, y, 0.18), isoPt(x + dx + 0.06, y, 0.18), isoPt(x + dx + 0.06, y, 0.34), isoPt(x + dx - 0.06, y, 0.34)], `rgba(255,205,110,${Math.min(1, dark * 1.6).toFixed(3)})`);
       isoGlow(x, y + 0.1, 0.2, 1.3, '255,180,80', dark * 0.4);
@@ -758,7 +1002,7 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
       isoOval(ctx, x, y, 1.6 * dpr, 1.6 * dpr, 'rgba(255,255,255,0.85)');
     }
   }
-  return { shown, beasts, visitors, rooks };
+  return { shown, beasts, visitors, rooks, goats, dogs, seals, biers, hf };
 }
 
 // the camera, the marker over whoever is followed, floating numbers and hover words for the diorama
@@ -797,7 +1041,22 @@ function isoPick(sx, sy, reach = 1) {
   }
   return best;
 }
-function isoHover({ beasts, visitors, rooks }) { // returns the house whose ground is pointed at, if any
+// the words for what stands or lies about: the same as on the pixel map
+function isoThingTip(near) {
+  const K = w.canoe, P = w.pan, D = w.dk, St = w.street, H = isoHeapSpot(), V = isoVaneSpot(), lc = S.clock(Math.max(0, w.t - 1));
+  if (K && (K.ok ? K.at == null : K.wk >= 0) && near(K.bx + 0.5, K.by + 0.6, 0, 0.5)) return canoeTip();
+  if (V && near(V.x, V.y, 1.3, 0.35)) return vaneTip();
+  if (w.mkt && w.mkt.st && w.mkt.d === lc.day && lc.hour >= 8 && lc.hour < 16) { const s = w.mkt.st.find((m) => near(m.x + 0.5, m.y + 0.5, 0.5, 0.5)); if (s) return stallTip({ s }); }
+  if (P && near(P.x + 0.5, P.y + 0.5, 0, 0.5)) return panTip();
+  if (D && near(D.x + 0.5, D.y + 0.5, 0.2, 0.45)) return parchTip();
+  if (St && St.hx != null && near(St.hx + 1.5, St.hy + 1, 0.6, 1.2)) return hallTip();
+  const wr = wreckSpots().reverse().find((s) => near(...isoLay(s.o, 0.25)(0), 0, 0.6));
+  if (wr) return wreckTip(wr);
+  const wh = whaleSpots().reverse().find((s) => near(...isoLay(s.o, s.o.dx ? 0.375 : 0.25)(0), 0, 0.75));
+  if (wh) return whaleTip(wh);
+  return H && near(H.x, H.y, 0.1, 0.35) ? muckHeapTip() : '';
+}
+function isoHover({ beasts, visitors, rooks, goats, dogs, seals, biers, hf }) { // returns the house whose ground is pointed at, if any
   if (!mouse) return null;
   const tip = $('tip'), sx = mouse.x * dpr, sy = mouse.y * dpr;
   const near = (x, y, z, r) => Math.hypot(isoX(x, y) - sx, isoY(x, y, z) - sy) < ISO.a * r;
@@ -806,6 +1065,11 @@ function isoHover({ beasts, visitors, rooks }) { // returns the house whose grou
   if (p) html = `<b>${esc(p.name)}</b> · ${Math.floor(S.ageY(w, p))}<br>${esc(doing(p))}<br><span class="m">click to follow</span>`;
   if (!html) { const o = visitors.find((q) => (q.boat ? near(q.x, q.y, -0.2, 0.7) : near(q.x, q.y, 0.4, 0.45))); if (o) html = visitorTip(o); }
   if (!html) { const o = beasts.find((q) => near(q.x, q.y, 0.3 * q.size, 0.45 * Math.max(1, q.size))); if (o) html = beastTip(o.b); }
+  if (!html) { const o = dogs.find((q) => near(q.x, q.y, 0.2, 0.32)); if (o) html = dogTip(o); }
+  if (!html) { const o = goats.find((q) => near(q.x, q.y, 0.25, 0.35)); if (o) html = goatTip(o, hf); }
+  if (!html) { const o = biers.find((q) => near(q.x, q.y, 0.65, 0.4)); if (o) html = bierTip(o); }
+  if (!html) { const o = seals.find((q) => near(q.x, q.y, q.wet ? -ISO_DEPTH : 0, 0.4)); if (o) html = sealTip(o); }
+  if (!html) html = isoThingTip(near);
   if (!html && rooks.some((q) => near(q.x, q.y, 0.1, 0.3))) html = '<b>Rooks</b><br>walking the rows';
   if (!html && w.land) { const st = S.landStall(w.land); if (near(st.x, st.y, 0, 0.6)) html = visitorTip({ land: true, jetty: true }); }
   const over = html ? null : landAt(sx, sy);
@@ -813,13 +1077,21 @@ function isoHover({ beasts, visitors, rooks }) { // returns the house whose grou
     const b = w.buildings.find((o) => near(o.x + 0.5, o.y + 0.5, 0.45, 0.7));
     if (b) {
       const folk = w.people.filter((q) => q.home === b.id);
-      html = b.kind === 'granary' ? '<b>Granary</b>' : `<b>${esc(houseTitle(b))}</b>${folk.length ? `<br>${folk.map((q) => esc(q.name)).join(', ')}` : '<br><span class="m">empty</span>'}${S.roofBare(w, b.id) ? `<br><span class="bad">no stones on the thatch: this house does not believe the storm call</span>` : ''}`;
+      html = b.kind === 'granary' ? '<b>Granary</b>' : `<b>${esc(houseTitle(b))}</b>${folk.length ? `<br>${folk.map((q) => esc(q.name)).join(', ')}` : '<br><span class="m">empty</span>'}${b.dmg ? `<br><span class="bad">${b.burnt ? 'the roof burnt off' : 'the roof torn off by a gale'}, waiting to be thatched again</span>` : ''}${S.roofBare(w, b.id) ? `<br><span class="bad">no stones on the thatch: this house does not believe the storm call</span>` : ''}`;
     }
   }
   if (!html) {
-    const u = (sx - ISO.ox) / ISO.a, v = ((sy - ISO.oy) * 2) / ISO.a, tx = Math.floor((u + v) / 2), ty = Math.floor((v - u) / 2); // the tile under the pointer, as landAt reads it
+    const u = (sx - ISO.ox) / ISO.a, v = ((sy - ISO.oy) * 2) / ISO.a, mx = (u + v) / 2, my = (v - u) / 2, tx = Math.floor(mx), ty = Math.floor(my); // the tile under the pointer, as landAt reads it
     const f = w.fields.find((o) => o.x === tx && o.y === ty);
-    if (f) html = `<b>Field</b><br>${f.stage === 'planted' ? `growing · ${Math.round((f.growth || 0) * 100)}%` : f.stage}${landTip(f)}`;
+    let q = null;
+    if ((q = wrackAt(mx, my))) html = wrackTip(q);
+    else if ((q = hedgeAt(mx, my))) html = hedgeTip(q);
+    else if ((q = rustAt(mx, my))) html = rustTip(q);
+    else if ((q = saltAt(mx, my))) html = saltTip(q);
+    else if ((q = ditchAt(mx, my))) html = ditchTip(q);
+    else if ((q = wetAt(mx, my))) html = wetTip(q);
+    else if ((q = frostAt(mx, my))) html = frostTip(q);
+    else if (f) html = `<b>Field</b><br>${f.stage === 'planted' ? `growing · ${Math.round((f.growth || 0) * 100)}%` : f.rs != null && f.stage === 'fallow' ? 'resting this year under clover and grass' : f.stage}${laidTip(f)}${landTip(f)}`;
   }
   if (!html) { tip.hidden = true; return over; }
   tip.innerHTML = html; tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
