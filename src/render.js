@@ -342,7 +342,7 @@ function drawWho() {
   const dog = w.dogs && w.dogs.d.find((d) => d.own === p.id && w.t - d.b >= S.TICKS_PER_YEAR);
   if (dog) kin.push(['dog', esc(dog.nm)]);
   if (p.fi) kin.push(['came', `over from the far isle in year ${p.fi}`]);
-  if (p.am) kin.push(['wears', 'a string of amber from the far isle, given at her joining']);
+  if (p.am) kin.push(['wears', 'a string of amber from the far isle, given at her joining or handed down by her mother']);
   if (p.cw) { const fr = S.wreckFrom(p); kin.push(['came', `out of the sea in a wreck, ${when(p.cw)}${fr ? `, from ${esc(fr)}` : ' · has few island words yet'}`]); }
   const tw = a >= 3 && S.temperWord(p), tc = a >= 3 && S.temperWas(p);
   if (tc) kin.push(['temper', `${tw || 'nothing to speak of now'} <span class="m">was ${esc(tc.was)} until year ${tc.y}: ${esc(tc.why)}</span>`]);
@@ -1541,6 +1541,8 @@ function drawYard(pal) {
       px(tc, cx - 1, cy - 1, pal.snow ? '#eef3f7' : pal.grass[2], 2, 2);
       px(tc, cx - 1, cy - 2, age > 20 * S.TICKS_PER_YEAR ? '#7d7a72' : '#b8b8b0', 2, 1);
     }
+    const gv = giftIn(g); // what was laid in with them: in the open pit, then its sign on the marker
+    if (gv) { if (S.graveOpen(w, g)) px(tc, cx - 1, cy, gv.c); else px(tc, cx, cy - 2, gv.c); }
   }
 }
 // the goat pen: trodden earth and straw inside a wattle fence, a gap toward the village, and a
@@ -2501,7 +2503,8 @@ function graveAt(mx, my) {
 const when = (t) => { const c = S.clock(t); return `Y${c.year} ${S.SEASONS[c.season]}`; };
 // pelt colours of the lone wolves (sim.js LONE_NAMES)
 const CLOAK_FUR = { 'One-Ear': '#8a8d93', Greyback: '#a9abaf', 'Pale-Eye': '#d2d4d8', Longshank: '#9c8a70', 'Scar-Muzzle': '#77797e' };
-const graveText = (g) => `${g.n}${g.by ? ' ' + g.by : ''} ${g.why}, aged ${Math.floor((g.d - g.b) / S.TICKS_PER_YEAR)}${g.cl ? `, buried in the pelt of ${g.cl}` : ''}`;
+const graveText = (g) => `${g.n}${g.by ? ' ' + g.by : ''} ${g.why}, aged ${Math.floor((g.d - g.b) / S.TICKS_PER_YEAR)}${g.cl ? `, buried in the pelt of ${g.cl}` : ''}${giftIn(g) ? `, with ${giftIn(g).t} laid in by ${g.gv.by}` : ''}`;
+const giftIn = (g) => (g.gv && g.gv.by ? S.GRAVE_GIFTS[g.gv.k] : null);
 
 // ---------- time ----------
 function nowTickF() { return (Date.now() - w.epoch) / S.TICK_MS; }
@@ -3565,7 +3568,7 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = graveAt(mx, my))) {
       const kin = [best.m, best.f].map((id) => id != null && known.get(id)).filter(Boolean).map((k) => k.name);
-      tip.innerHTML = `<b>${esc(best.n)}</b>${best.by ? ` <span class="by">${esc(best.by)}</span>` : ''}<br>${esc(best.why)}, aged ${Math.floor((best.d - best.b) / S.TICKS_PER_YEAR)}<br><span class="m">${S.graveOpen(w, best) ? 'the grave is dug; not buried yet' : `laid to rest ${when(best.d)}`}${kin.length ? `<br>child of ${kin.map(esc).join(' &amp; ')}` : ''}</span>`;
+      tip.innerHTML = `<b>${esc(best.n)}</b>${best.by ? ` <span class="by">${esc(best.by)}</span>` : ''}<br>${esc(best.why)}, aged ${Math.floor((best.d - best.b) / S.TICKS_PER_YEAR)}<br><span class="m">${S.graveOpen(w, best) ? 'the grave is dug; not buried yet' : `laid to rest ${when(best.d)}`}${giftIn(best) ? `<br><span style="color:${giftIn(best).c}">▪</span> ${esc(giftIn(best).t)}, laid in by ${esc(best.gv.by)}` : ''}${kin.length ? `<br>child of ${kin.map(esc).join(' &amp; ')}` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = woodyardAt(mx, my))) {
       const s = S.summary(w), Yd = s.yard, c = clockNow(), Y = w.wy;
@@ -4619,7 +4622,7 @@ function updatePanels() {
     ...(s.climbs ? [['climb', 'Trees', `${s.climbing ? `<span class="fest">${s.climbing} ${s.climbing === 1 ? 'child' : 'children'} up the trees</span> · ` : ''}${s.climbLast && w.t - s.climbLast.t < 3 * S.TICKS_PER_DAY ? `<span class="bad">${esc(s.climbLast.nm)} ${['fell', 'broke an arm', 'was killed in a fall'][s.climbLast.k]}</span> · ` : ''}<span class="m">${s.climbYear} ${s.climbYear === 1 ? 'fall' : 'falls'} this year · ${s.climbFalls} in all${s.climbBroken ? ` · ${s.climbBroken} broken ${s.climbBroken === 1 ? 'arm' : 'arms'}` : ''}${s.climbLost ? ` · ${s.climbLost} killed` : ''}</span>`]] : []),
     ...(s.tales ? [['tale', 'Tales', `${s.tales} <span class="m">told on the longest night${w.tale.lore ? ' · the children heed the fog' : ''}</span>`]] : []),
     ...(s.stones ? [['stones', 'Stones', `${s.stoneHauling ? `<span class="fest">${s.stoneHauling} on the ropes, the stone for ${esc(s.stoneHaul)}</span> · ` : ''}${s.vigilNow ? `<span class="fest">${esc(s.vigilNow)} sitting the night out</span> · ` : ''}${s.stonesUp} <span class="m">of ${S.STONE_RING.length} standing${s.stoneHaul && !s.stoneHauling ? ` · the stone for ${esc(s.stoneHaul)} is on its way` : ''}${s.stoneFeet ? ` · ${s.stoneFeet} ${s.stoneFeet === 1 ? 'foot' : 'feet'} crushed` : ''}${s.vigil ? ` · ${s.vigilSat} grown by a night there${s.vigilRan ? `, ${s.vigilRan} ran home` : ''}` : ''}</span>${s.vigilShy.length ? ` <span class="m">·</span> ${esc(s.vigilShy.join(', '))} <span class="m">must sit it again</span>` : ''}`]] : []),
-    ...(w.yard ? [['grave', 'Graves', `${s.lying} <span class="m">in the burying ground</span>`]] : []),
+    ...(w.yard ? [['grave', 'Graves', `${s.lying} <span class="m">in the burying ground${s.graveGifts ? ` · ${s.graveGifts} with something laid in` : ''}</span>`]] : []),
     ...(s.hunting ? [['hunt', 'Hunt', `${s.trackWarnNow ? '<span class="bad">wolf prints by the houses: everyone in early</span> · ' : s.tracks && s.trackPrints ? '<span class="fest">fresh tracks in the snow</span> · ' : ''}${s.huntShaken ? `<span class="bad">${esc(s.huntShaken)} too timid for the den</span>${s.huntStepped ? ' <span class="m">(the bold go instead)</span>' : ''} · ` : ''}${s.boarsTaken} boars · ${s.wolvesTaken} wolves <span class="m">(${s.hides} ${s.hides === 1 ? 'hide' : 'hides'})${s.tracks && (s.trackWarns || s.trackHunts) ? ` · tracks read: ${s.trackWarns} ${s.trackWarns === 1 ? 'warning' : 'warnings'}, ${s.trackTaken} of ${s.trackHunts} ${s.trackHunts === 1 ? 'hunt' : 'hunts'} on a trail` : ''}${s.huntBold ? ` · ${s.huntBold} taken by a bold spear` : ''}</span>`]] : []),
   ]);
   const kinds = { major: 'maj', bad: 'bad', good: 'good', birth: 'good', death: 'm', love: 'love', year: 'm', info: '' };

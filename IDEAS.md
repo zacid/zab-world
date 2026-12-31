@@ -1791,6 +1791,16 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   Answers it invites:
   - The dead's own dog could follow the bier and lie by the grave for some days.
   - The people working near the path could stop and stand while the bier goes by; now only the walkers leave their work.
-  - Something laid in the grave: a hunter's spear, a potter's jar, a string of amber. It would show in the grave's hover text.
+  - (done in v182, see below) Something laid in the grave: a hunter's spear, a potter's jar, a string of amber.
   - The burying ground is full (50 places) and the oldest graves are used again after ~20 years: a second ground, or a cairn for the oldest names.
   - Anyone who took a corner across bad blood could be spoken of in the hall at the next choosing of the eldest (standing() reads p.dd only).
+- Grave gifts are done (SIM_VERSION 182; g.gv {k, by} on each grave, w.yard gn laid and gf dug up again; GRAVE_GIFTS (exported, text and colour), giftKind/
+  giftGiver/layGift/giftFound/amberHeir in sim.js; giftIn in render.js). The gift follows craft, then byname, then trade; children get toys. It starts at
+  the second burying walked from the hall, so islands without a hall never have it. Live probe: 114 gifts in 25 years. Amber now goes to a grown daughter
+  who has none, or is laid in the grave (~1 in 7 gifts), and a daughter can still take it when the place is dug again. Answers it invites:
+  - The burying ground is now the weak spot: from ~Y60 a place is dug again after only 7-15 years, while the children of the dead still visit. A second
+    ground, or a wider wall, would let the stones stand for a lifetime. The line "the oldest stone has sunk into the grass" is no longer true by then.
+  - That line is logged at every death once the ground is full, and the carrying is logged next day: two lines a death, ~10 deaths a year late on.
+  - The eldest could name a gift on the longest night ("the spear with the snapped point"), or a child could ask what lies under a sign on a stone.
+  - A robbed grave: an empty bin, a string of amber in the ground, and bad blood when it is seen round somebody's neck.
+  - The tools cost nothing. An axe or a spear in the ground could mean one less in the store (w.land.x), so a poor year brings poorer gifts.

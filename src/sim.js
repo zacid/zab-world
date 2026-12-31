@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 181;
+export const SIM_VERSION = 182;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -6398,9 +6398,16 @@ function bierLaid(w, fx, h) {
     tail += ` Nobody had asked ${r.name}, with the bad blood there is between the two houses, but ${pron(r)} came and took a corner. It is not forgotten.`;
     rvHeat(w, r.home, B.bb[1], -BIER_COOL);
   }
+  const first = !w.yard.gn; // the first thing ever laid in a grave: from the second burying on
+  let laid = '';
+  if (S.nb > 1) for (const o of B.dead) { const g = w.graves.find((q) => q.id === o.id); if (g) laid += layGift(w, g); }
   if (S.nb === 1) milestone(w, `In the morning the door of the hall is opened and ${who} ${are} brought out into the light${how}. They go slowly down to the hearth, where the work stops and nobody speaks, and then on to the burying ground${n ? `, with ${n} walking behind` : ''}.${tail} ` +
     `Until now the grave was filled before the day began, and the family went out to it on their own. From now on ${w.name} walks its dead to the grave together.`);
-  else log(w, `${Cap(who)} ${are} brought from the hall to the burying ground${how}.${n ? ` ${n} ${n === 1 ? 'walks' : 'walk'} behind.` : ''}${tail}`, 'death');
+  else {
+    const text = `${Cap(who)} ${are} brought from the hall to the burying ground${how}.${n ? ` ${n} ${n === 1 ? 'walks' : 'walk'} behind.` : ''}${laid}${tail}`;
+    if (first && laid) milestone(w, `${text} Nobody has done that before, and nobody asks why. When the earth is back, the sign of it is scratched on the marker. From now on nobody on ${w.name} goes into the ground empty-handed.`);
+    else log(w, text, 'death');
+  }
   if (fx) fx.push({ x: B.x, y: B.y - 1, text: `farewell, ${D.nm}`, color: 'muted' });
 }
 function bierEnd(w) {
@@ -6995,7 +7002,7 @@ function isleHour(w, c) {
 //   am amber, fy year of the far isle's harvest fq (0 thin .. 3 good), nd first day the next boat may come, fed year a
 //   thin far isle bought enough grain, cur boat {x, y, px, py, st 'in'|'moored'|'out', gs [{nm, sex, a, x, y, px, py, k}],
 //   br cargo {h, s, x, a}, d day, done}, last {t, nm, txt}, hp grain sent off the open heap ever, yh this year };
-//   p.am an amber bead worn for life
+//   p.am an amber bead worn for life, then a grown daughter's (amberHeir) or laid in the grave
 const LAND_VISITS = 2;       // midsummer visits from the far isle before anyone thinks of a landing
 const LAND_ODDS = 0.05;      // daily chance on a calm summer day after that
 const LAND_COST = 30;        // timber in the posts and planks
@@ -13347,6 +13354,92 @@ function findYardSite(w) {
 export function gravePos(yard, s) {
   return { x: yard.x + (2 + (s % GRAVE_COLS) * 3) / 8, y: yard.y + (4 + Math.floor(s / GRAVE_COLS) * 4) / 8 };
 }
+// ---------- laid in with them ----------
+// Once the island has walked one of its dead to the grave, nobody goes into the ground empty-handed: whoever stood
+// closest lays in something from the life that is over, and its sign is scratched on the marker. A craft comes first,
+// then the byname, then the trade; children get a toy, from a brother or sister if there is one. The jar, the jug and
+// the herbs come out of the stores. Amber goes to a grown daughter who has none, and into the grave only without one.
+// g.gv { k GRAVE_GIFTS key, by who laid it in | null not laid }; w.yard gn laid ever, gf turned up when a place was dug again
+export const GRAVE_GIFTS = {
+  spear:   { t: 'a spear with its point snapped', c: '#d0573f', say: (g, d) => `${g} snaps the point off ${d}'s spear, so that nobody else will carry it, and lays it in.` },
+  sickle:  { t: 'a worn sickle', c: '#e6b93c', say: (g, d) => `${g} lays ${d}'s sickle in, the edge worn hollow, with a few ears of grain tied to it.` },
+  axe:     { t: 'an axe handle', c: '#8fb35a', say: (g, d) => `${g} knocks the head off ${d}'s axe and lays the handle in, dark from the grip of one pair of hands.` },
+  mallet:  { t: 'a builder\'s mallet', c: '#b87d42', say: (g, d) => `${g} lays ${d}'s mallet in, and a peg to go with it.` },
+  hook:    { t: 'a bone hook and line', c: '#4fb8b0', say: (g, d) => `${g} winds up ${d}'s line, sticks the bone hook through it and lays it in.` },
+  crook:   { t: 'a herder\'s crook', c: '#d8c9a0', say: (g, d) => `${g} lays ${d}'s crook in, with a tuft of goat hair still caught in the bend.` },
+  jar:     { t: 'a potter\'s jar', c: '#cf6f3c', say: (g, d) => `${g} sets a jar in at ${d}'s head, one of the last out of ${d}'s own kiln.` },
+  spindle: { t: 'a spindle, still wound', c: '#b08ad0', say: (g, d) => `${g} lays ${d}'s spindle in with the yarn still on it.` },
+  jug:     { t: 'a full jug of ale', c: '#e0a45c', say: (g, d) => `${g} stands a full jug of ${d}'s own ale in the corner of the grave.` },
+  herbs:   { t: 'a bundle of herbs', c: '#7fc46a', say: (g, d) => `${g} lays a bundle in from ${d}'s own drying rack, willow bark and feverfew.` },
+  wreath:  { t: 'an oak wreath', c: '#6fae4a', say: (g, d) => `${g} takes ${d}'s old oak wreath down from its peg, dry as paper, and lays it in.` },
+  amber:   { t: 'a string of far-isle amber', c: '#f0a030', say: (g, d) => `Nobody at home is waiting to wear ${d}'s string of amber, and ${g} leaves it where it is, round ${d}'s neck.` },
+  doll:    { t: 'a straw doll', c: '#f28ab0', say: (g, d) => `${g} climbs down and puts a straw doll in beside ${d}.` },
+  shells:  { t: 'a string of cockle shells', c: '#f2e6d0', say: (g, d) => `${g} lays a string of cockle shells in beside ${d}.` },
+  goat:    { t: 'a little clay goat', c: '#cf6f3c', say: (g, d) => `${g} stands a little clay goat in the earth beside ${d}.` },
+  shell:   { t: 'a white shell', c: '#f2e6d0', say: (g, d) => `${g} tucks a white shell into the cloth with ${d}.` },
+  feather: { t: 'a gull\'s feather', c: '#dfe8ee', say: (g, d) => `${g} has brought a gull's feather up from the beach, and lays it on ${d}.` },
+  cap:     { t: 'a little woven cap', c: '#b08ad0', say: (g, d) => `${g} pulls a little woven cap down over ${d}'s ears, as if it were cold out.` },
+  sprig:   { t: 'a sprig of hawthorn', c: '#a8d08a', say: (g, d) => `${g} breaks a sprig off the hawthorn and lays it in beside ${d}.` },
+};
+const GIFT_NAMED = { w: 'spear', k: 'spear', h: 'mallet', f: 'hook', g: 'sickle', r: 'wreath' }; // by byname
+const GIFT_TRADE = { farm: 'sickle', wood: 'axe', build: 'mallet', fish: 'hook', hunt: 'spear', herd: 'crook' };
+function amberHeir(w, p) {
+  if (!p.am) return null;
+  let h = null;
+  for (const o of w.people) if (!o.dead && o.sex === 'f' && !o.am && o.mother === p.id && ageY(w, o) >= 14 && (!h || o.born < h.born)) h = o;
+  if (h) { h.am = 1; p.am = undefined; }
+  return h;
+}
+function giftKind(w, p) {
+  const a = ageY(w, p), id = p.id;
+  if (a < 2) return ['shell', 'feather', w.loom ? 'cap' : 'shell'][id % 3];
+  if (a < 14) { const l = ['doll']; if (w.wade) l.push('shells'); if (w.pot && w.goats) l.push('goat'); return l[id % l.length]; }
+  if (p.am) return 'amber';
+  if (w.pot && w.pot.id === id) return 'jar';
+  if (w.loom && w.loom.id === id) return 'spindle';
+  if (w.ale && w.ale.id === id) return 'jug';
+  if (w.heal && w.heal.id === id) return 'herbs';
+  return (p.dd && GIFT_NAMED[p.dd.by]) || GIFT_TRADE[p.tr] || 'sprig';
+}
+// who lays it in: for a child a brother or sister still small enough to have toys, else a parent; for the grown the
+// widow or widower, the eldest child, a parent; the eldest of the island for one with nobody
+function giftGiver(w, g) {
+  const child = g.d - g.b < 14 * TICKS_PER_YEAR;
+  let best = null, bs = 0;
+  for (const o of w.people) {
+    if (o.dead || o.id === g.id || o.sick || isLost(w, o)) continue;
+    const a = ageY(w, o);
+    if (a < 4) continue;
+    const par = o.id === g.m || o.id === g.f, sib = (g.m != null && o.mother === g.m) || (g.f != null && o.father === g.f);
+    const s = child ? (sib && a < 14 ? 3 : par ? 2 : 0) : o.id === g.pt ? 4 : o.mother === g.id || o.father === g.id ? 3 : par ? 2 : sib ? 1 : 0;
+    if (s > bs || (s && s === bs && o.born < best.born)) { best = o; bs = s; }
+  }
+  return best || elder(w);
+}
+// lays it in, and says how; empty if nobody is there to do it
+function layGift(w, g) {
+  const G = g.gv, o = G && !G.by ? giftGiver(w, g) : null;
+  if (!o) return '';
+  if (G.k === 'jar') { if (w.pot && w.pot.j >= 1) w.pot.j--; else G.k = 'sprig'; }
+  else if (G.k === 'jug') { if (w.ale && w.ale.a >= 1) w.ale.a = Math.round((w.ale.a - 1) * 100) / 100; else G.k = 'sprig'; }
+  else if (G.k === 'herbs') { if (w.heal && w.heal.s >= 1) w.heal.s--; else G.k = 'sprig'; }
+  G.by = o.name;
+  w.yard.gn++;
+  return ' ' + GRAVE_GIFTS[G.k].say(o.name, g.n);
+}
+// an old place dug again: what was laid there comes up on the spade. A child of the old grave is sent for, and it goes
+// back; but a daughter who has grown up since, with no amber of her own, wears her mother's home. Told only if there is
+// a child to send for: late on a place is dug again every few weeks.
+function giftFound(w, old) {
+  if (!old.gv || !old.gv.by) return '';
+  w.yard.gf++;
+  const kids = w.people.filter((o) => !o.dead && (o.mother === old.id || o.father === old.id) && ageY(w, o) >= 6);
+  const up = ` The spade turns up ${GRAVE_GIFTS[old.gv.k].t}, laid there by ${old.gv.by}.`;
+  const d = old.gv.k === 'amber' && kids.find((o) => o.sex === 'f' && !o.am && ageY(w, o) >= 14);
+  if (d) { d.am = 1; return `${up} ${d.name}, ${old.n}'s daughter, has no string of her own. She washes the earth off it at the spring and wears it home.`; }
+  const k = kids[0];
+  return k ? `${up} ${k.name}, ${old.n}'s ${k.sex === 'f' ? 'daughter' : 'son'}, is sent for and holds it a while, and then it goes back into the ground.` : '';
+}
 // the roll of names: everyone whose grave has sunk into the turf, or who sailed away, so the family
 // tree keeps them. Only the Families view reads it; nothing in the step path looks at it.
 function rollCall(w, g) {
@@ -13367,7 +13460,7 @@ function bury(w, p, why) {
       logsIn(w, w.wood[i]); w.wood[i] = 0;
       setTile(w, i, T.BUILD);
     }
-    w.yard = { x: s.x, y: s.y, n: 0, sunk: 0 };
+    w.yard = { x: s.x, y: s.y, n: 0, sunk: 0, gn: 0, gf: 0 };
     first = true;
   }
   const Y = w.yard;
@@ -13379,6 +13472,8 @@ function bury(w, p, why) {
   if (p.partner != null) g.pt = p.partner;
   if (p.dd && p.dd.by) { g.by = byname(p); g.dd = deedsText(p.dd); }
   if (p.cl) g.cl = p.cl.nm; // nobody to hand the wolf-skin cloak to: buried in it
+  const heir = amberHeir(w, p);
+  g.gv = { k: giftKind(w, p), by: null };
   w.graves.push(g);
   Y.n++;
   // the morning after, the family stands at the graveside
@@ -13391,13 +13486,15 @@ function bury(w, p, why) {
       sibling(o, p) || (p.home != null && o.home === p.home)) { o.mourn = [day, s]; kin++; kinIds.add(o.id); }
   }
   if (w.street) wakeCall(w, p, why, kinIds);
+  if (Y.gn && !graveOpen(w, g)) layGift(w, g); // no wake for this one: the family lays it in at the graveside
+  if (heir) log(w, `${heir.name} takes the string of far-isle amber from round ${poss(heir)} mother ${p.name}'s neck and ties it round ${poss(heir)} own.`, 'info');
   if (first) {
     w.techs.push('burial');
     const dx = Y.x + YARD_W / 2 - w.fire.x, dy = Y.y + YARD_H / 2 - w.fire.y;
     const side = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : dy > 0 ? 'south' : 'north';
     const who = elder(w);
     milestone(w, `${who && who !== p ? `${who.name} walks out to a quiet patch of ground ${side} of the village and sets a ring of stones there.` : `The islanders set a ring of stones on a quiet patch of ground ${side} of the village.`} ${p.name} is laid in the earth inside it${kin ? `, and ${kin === 1 ? 'one mourner stands' : `${kin} mourners stand`} at the graveside next morning` : ''}. ${w.name} has a burying ground.`);
-  } else if (old) log(w, `The oldest stone in the burying ground, ${old.n}'s, has sunk into the grass. ${p.name} is laid in the same earth.`, 'death');
+  } else if (old) log(w, `The oldest stone in the burying ground, ${old.n}'s, has sunk into the grass. ${p.name} is laid in the same earth.${giftFound(w, old)}`, 'death');
   else if (Y.n === GRAVE_CAP) log(w, `The last row in the burying ground is filled. ${GRAVE_CAP} lie there now.`, 'info');
 }
 function mournSpot(w, p, s) {
@@ -18752,6 +18849,9 @@ const MIGRATIONS = {
   // v180 -> v181: the morning after a wake the dead are carried from the hall to the burying ground (w.street.bi, nb).
   // Told at the first one.
   180: (w) => { if (w.street && w.street.bi === undefined) { w.street.bi = null; w.street.nb = 0; } },
+  // v181 -> v182: something of their life is laid in the grave with the dead (g.gv; w.yard gn laid, gf turned up again).
+  // The graves already filled have nothing in them. Told at the second burying walked from the hall.
+  181: (w) => { if (w.yard && w.yard.gn === undefined) { w.yard.gn = 0; w.yard.gf = 0; } },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -18844,6 +18944,7 @@ export function summary(w) {
     spurred: w.ergot ? Math.round(w.ergot.t) : 0, spurKnown: !!(w.ergot && w.ergot.pk), spurBy: (w.ergot && w.ergot.pn) || null, spurHeap: w.ergot ? Math.round(w.ergot.p || 0) : 0,
     spurPicked: w.ergot ? Math.round(w.ergot.pg || 0) : 0, spurPickedYear: w.ergot ? Math.round(w.ergot.py || 0) : 0, spurBurnt: w.ergot ? Math.round(w.ergot.pw || 0) : 0, spurMissed: w.ergot ? Math.round(w.ergot.ps || 0) : 0, spurPicking: spurPickers(w),spurFields: w.fields.filter((f) => ergotShare(f) > 0 && (f.stage === 'planted' || f.stage === 'ripe')).length, fevers: (w.fever && w.fever.k) || 0, feverLost: (w.fever && w.fever.lost) || 0,
     paths: w.paths || 0,
+    graveGifts: (w.graves || []).filter((g) => g.gv && g.gv.by).length, graveFound: (w.yard && w.yard.gf) || 0,
     graves: (w.yard && w.yard.n) || 0, lying: (w.graves || []).length,
     herbs: w.heal ? w.heal.s : 0, healer: (w.heal && w.heal.id != null && w.heal.nm) || null, tended: (w.heal && w.heal.n) || 0,
     midwife: !!(w.heal && w.heal.mw), mwHands: midwifeOf(w), mwBirths: (w.heal && w.heal.mw && w.heal.mw.n) || 0, mwVisits: (w.heal && w.heal.mw && w.heal.mw.v) || 0, mwLost: (w.heal && w.heal.mw && w.heal.mw.l) || 0,
