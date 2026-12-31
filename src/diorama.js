@@ -263,6 +263,11 @@ function isoFolk(p, x, y, hop, moving, now) {
   isoPoly(ctx, [[sx - u * 0.48, sy - u * 0.45], [sx + u * 0.48, sy - u * 0.45], [sx + u * 0.26, sy - u * 1.45], [sx - u * 0.26, sy - u * 1.45]], tunic);
   isoOval(ctx, sx, sy - u * 1.75, u * 0.36, u * 0.36, '#f1c9a5');
   ctx.beginPath(); ctx.arc(sx, sy - u * 1.8, u * 0.38, Math.PI, 0); ctx.fillStyle = age >= 58 ? '#e4e4de' : ['#3a2a1c', '#7a4a24', '#1f1a18', '#b58440'][p.id % 4]; ctx.fill();
+  if (redK > 0 && !moving && p.task && p.task.k === 'gather' && w.ecl.fr && p.id % 3) { // beating a pot at the red moon
+    const g = Math.sin(now / 90 + p.id) * u * 0.15;
+    ctx.strokeStyle = '#8a5a32'; ctx.beginPath(); ctx.moveTo(sx + u * 0.3, sy - u * 1.3); ctx.lineTo(sx + u * 0.5, sy - u * 2.2 + g); ctx.stroke();
+    isoOval(ctx, sx - u * 0.2, sy - u * 2.4, u * 0.34, u * 0.28, '#a8643a');
+  }
   ctx.lineCap = 'butt';
 }
 
@@ -538,6 +543,7 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
   if (dark > 0) {
     ctx.fillStyle = `rgba(${Math.round(12 + 14 * moonL)},${Math.round(20 + 20 * moonL)},${Math.round(58 + 26 * moonL)},${(dark * (1 - 0.25 * moonL)).toFixed(3)})`;
     ctx.fillRect(0, 0, W, H);
+    if (redK > 0) { ctx.fillStyle = `rgba(120,24,8,${(0.2 * redK).toFixed(3)})`; ctx.fillRect(0, 0, W, H); } // the land under a red moon
     ctx.globalCompositeOperation = 'lighter';
     for (const b of w.buildings) if (b.kind === 'house' && b.progress >= 1 && homes.has(b.id) && S.hash(b.id, Math.floor(w.t / 6), 1) < 0.85) {
       const x = b.x + 0.5, y = b.y + 0.82;
@@ -578,6 +584,7 @@ function isoFrame(now, c, frac, hf, dark, moonL) {
   if (track && fpos) moveCam(fpos);
   else if (returning) moveCam(null);
   const { shown, beasts } = drawDiorama(now, c, frac, hf, dark, moonL);
+  if (redK > 0) drawMoon(c.day, Math.min(1, Math.max(0, dark - 0.12) * 3)); // the red moon hangs in the corner of the diorama too
   if (fpos) { // a little flag bobbing over them
     const sx = isoX(fpos.x / TILE, fpos.y / TILE), sy = isoY(fpos.x / TILE, fpos.y / TILE, fpos.awake ? 1.15 : 1.7) + Math.sin(now / 260) * 3 * dpr;
     isoPoly(ctx, [[sx - 7 * dpr, sy - 10 * dpr], [sx + 7 * dpr, sy - 10 * dpr], [sx, sy]], '#ffe27a');

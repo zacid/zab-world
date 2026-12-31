@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 179;
+export const SIM_VERSION = 180;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -842,7 +842,7 @@ export function genesis(seed, epoch) {
     beasts: [], fauna: null, fest: { y: 0, on: -1, n: 0, k: 0 }, tale: null,
     fever: { k: 0, n: 0, d: 0, all: 0 }, spirit: null, clim: climShape(), lodge: null, pan: null, dk: null, bench: null, ergot: null, temper: { n: 0, y: 0, k: [] }, glean: gleanShape(),
     wear: new Array(MAP * MAP).fill(0),
-    graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, climb: climbShape(), smudge: null, moon: null, rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, laid: null, cb: cbShape(), rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, surge: null, lee: null, mind: null, hf: HF_FRESH(), ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, mkt: null, street: null, jobs: null, pigs: null, roll: [],
+    graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, climb: climbShape(), smudge: null, moon: null, ecl: eclShape(), rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, laid: null, cb: cbShape(), rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, surge: null, lee: null, mind: null, hf: HF_FRESH(), ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, mkt: null, street: null, jobs: null, pigs: null, roll: [],
   };
   // name the island
   let nm = '';
@@ -1059,6 +1059,7 @@ export function step(w, fx) {
   if (w.lore && c.hour === LORE_READ) { loreRead(w, c); if (w.hay && w.hay.w.length) hayRush(w, c); }
   if (w.fest && w.fest.on === c.day) midsummer(w, c, fx);
   if (w.tale && w.tale.on === c.day) longNight(w, c, fx);
+  if (c.hour >= ECL_EVE && moonRed(c.day)) eclHour(w, c, fx);
   if (w.ale && w.ale.hd === c.day && c.hour === ALE_POUR) harvestHome(w, c, fx);
   if (w.blaze && w.blaze.cur) blazeHour(w, c);
   if (w.stones && w.stones.cur) stoneHour(w, c, fx);
@@ -8065,6 +8066,106 @@ function learnMoon(w, c) {
   milestone(w, `${who.name} sits up by the beach fire under a moon as round as a jar lid, after ${n} nights of watching, and the sea lies bright and empty all the way to the far isle. ` +
     `Counting back on ${poss(who)} fingers, ${pron(who)} sees it: ${by === 2 ? 'both boats' : by > 2 ? `all ${by} boats` : 'the boats'} came in the dark of the moon, or under a fog. ` +
     `${who.name} cuts a notch in the granary doorpost for this night and says they will cut one for every night after, and light the beach fire only when the moon is thin. ${w.name} learns to count the moon.`);
+}
+
+// ---------- the red moon ----------
+// Every ECL_EVERY full moons the moon goes into shadow and turns red, from the day alone; under cloud nobody sees it.
+// The whole village stays up round the hearth until midnight. If nobody there has seen one before (or nobody foretold
+// it) they beat pots to drive the dark off, and will not start work next morning until the sun is well up; two houses
+// with bad blood between them come out of the fright a little closer. With moon lore every sighting is a mark on the
+// granary doorpost: after two the counter names the next, and after three that fit, the island knows it for good.
+// w.ecl { n seen, t tick last seen, y year last seen, on day it is seen, fr they are afraid, hush day the work starts late,
+//   mk [moon numbers seen since the counting began], id/nm who counted, at tick it was proved }
+const ECL_EVERY = 83, ECL_AT = 59;          // moons between them (not quite seven years), and which moon is the first
+const ECL_EVE = 18, ECL_FROM = 20, ECL_FULL = 21, ECL_BACK = 23, ECL_TO = 24; // hours: foretold at the fire, the first bite, all red, coming back, over
+const ECL_HUSH = 10;                        // the morning after a fright, work starts at this hour
+const ECL_CHILD = 5;                        // old enough to remember it
+const ECL_COOL = 3;                         // bad blood taken off between two houses
+const ECL_MARKS = 6;
+const eclShape = () => ({ n: 0, t: -1, y: 0, on: -1, fr: 0, hush: -1, mk: [], id: null, nm: null, at: null });
+const moonNo = (day) => Math.floor(day / MOON_DAYS);
+export const moonRed = (day) => moonAge(day) === 15 && moonNo(day) % ECL_EVERY === ECL_AT;
+export const eclNow = (w, c) => w.ecl.on === c.day && c.hour >= ECL_FROM;
+// how much of the moon is in shadow, 0..1, at a fractional hour of that evening
+export function eclShade(w, day, hf) {
+  if (w.ecl.on !== day || hf < ECL_FROM) return 0;
+  return hf < ECL_FULL ? hf - ECL_FROM : hf < ECL_BACK ? 1 : Math.max(0, ECL_TO - hf);
+}
+// the count as the island has it: the shortest gap between two marks, or 0 before there are two
+function eclGap(w) {
+  const M = w.ecl.mk;
+  let g = 0;
+  for (let i = 1; i < M.length; i++) { const d = M[i] - M[i - 1]; if (!g || d < g) g = d; }
+  return g;
+}
+// moons until the count comes round again; 0 while it is due this moon
+function eclNext(w, day) {
+  const M = w.ecl.mk, g = eclGap(w), d = moonNo(day) - M[M.length - 1];
+  return d > 0 && d % g === 0 && moonAge(day) <= 15 ? 0 : g - (d % g);
+}
+const eclDue = (w, c) => { const M = w.ecl.mk, g = eclGap(w); return g > 0 && moonNo(c.day) > M[M.length - 1] && (moonNo(c.day) - M[M.length - 1]) % g === 0; };
+function eclCounter(w) {
+  return aliveId(w, w.ecl.id) || (w.lore && aliveId(w, w.lore.ri)) || elder(w);
+}
+function eclHour(w, c, fx) {
+  const E = w.ecl, h = c.hour, near = (p) => p && !p.sick && d2(p.x, p.y, w.fire.x + 0.5, w.fire.y + 0.5) < 49;
+  if (h === ECL_EVE) {
+    const wx = w.wx ? w.wx.k : 'clear', open = wx === 'clear' || wx === 'heat' || wx === 'cold', due = eclDue(w, c), who = due ? eclCounter(w) : null;
+    if (open && w.people.length > 1) { E.on = c.day; E.fr = 0; }
+    if (!who) return;
+    const g = eclGap(w);
+    if (!open) log(w, `By the marks on the granary doorpost this is the night for the red moon, and ${who.name} stands out by the hearth with a face turned up to solid cloud. If it comes, it comes where nobody can see it.`, 'info');
+    else if (E.at != null) log(w, `"Tonight," says ${who.name} at the evening fire, with a thumb on the last mark on the granary doorpost. The red moon is due. The children are let stay up, and nobody hides the pots.`, 'good');
+    else log(w, `${who.name} has cut ${g} moons into the granary doorpost since the last red one, and says at the evening fire that it will be tonight. Some laugh. Nobody goes to bed.`, 'info');
+    return;
+  }
+  if (E.on !== c.day) return;
+  if (h === ECL_FULL) {
+    let saw = null;
+    if (E.n) for (const p of w.people) if (!p.dead && p.born <= E.t - ECL_CHILD * TICKS_PER_YEAR && (!saw || p.born < saw.born)) saw = p;
+    const told = eclDue(w, c), first = E.n === 0, last = E.y;
+    E.fr = told || saw ? 0 : 1;
+    E.n++; E.t = w.t; E.y = c.year;
+    const dogs = w.dogs && w.dogs.d.length ? ' The dogs howl.' : '';
+    if (fx) fx.push({ x: w.fire.x + 0.5, y: w.fire.y - 1, text: 'the moon goes red', color: 'bad' });
+    if (told) log(w, `A bite goes out of the edge of the moon, just as it was said, and by full dark it hangs over ${w.name} as red as an ember.${dogs} All the village stands round the hearth with their heads back, and hardly anyone is afraid.`, 'good');
+    else if (saw) log(w, `The full moon goes red over ${w.name}.${dogs} The young ones cry out, but ${saw.name} has stood here before. "It did this in year ${last}," ${pron(saw)} says, "and it came back." They stay out by the fire to see if ${pron(saw)} is right.`, 'info');
+    else {
+      const text = `The full moon comes up round and white over ${w.name}, and after supper something starts to eat it. The bite spreads from the edge until the whole moon is the dull red of a dying coal, with stars showing all round it.${dogs} ${first ? 'Nobody has ever seen such a thing' : `Nobody left on the island is old enough to remember year ${last}`}. Everyone who can stand comes out to the hearth, and somebody starts beating a pot to drive the dark off, and then they all do.`;
+      if (first) milestone(w, text); else log(w, text, 'bad');
+    }
+    return;
+  }
+  if (h !== ECL_BACK) return;
+  if (E.fr) {
+    E.hush = c.day + 1;
+    let two = '';
+    const r = w.amb ? w.amb.rv.filter((o) => o.h > 0).sort((a, b) => b.h - a.h || a.y - b.y)[0] : null;
+    const a = r && houseHead(w, r.a), b = r && houseHead(w, r.b);
+    if (near(a) && near(b)) {
+      rvHeat(w, r.a, r.b, -ECL_COOL);
+      two = ` ${a.name} and ${b.name}, whose houses have had bad blood between them since year ${r.y}, find they have been holding on to each other's sleeves. It takes them a moment to let go.`;
+    }
+    log(w, `A thin white edge shows on the moon, and it slides out of the dark as whole as before. The pots go quiet.${two} But nobody will go out to the fields or the boat in the morning until the sun is well up.`, 'info');
+  }
+  if (!w.moon) return;
+  const M = E.mk, was = E.at != null;
+  M.push(moonNo(c.day));
+  if (M.length > ECL_MARKS) M.shift();
+  const who = eclCounter(w), g = eclGap(w);
+  if (!who || was) return;
+  if (M.length === 1) { log(w, `${who.name} goes to the granary doorpost with a brand and a knife, and cuts a deep mark across the moon notches for this night.`, 'info'); return; }
+  E.id = who.id; E.nm = who.name;
+  if (M.length === 2) {
+    milestone(w, `When the moon is white again ${who.name} takes a brand to the granary doorpost and counts the notches back to the last red moon, twice over, with half the village looking on. ${g} full moons. "Then I will tell you when the next one is," ${pron(who)} says, and cuts a second deep mark. Not everybody believes it.`);
+    return;
+  }
+  let even = true;
+  for (let i = 1; i < M.length; i++) if ((M[i] - M[i - 1]) % g) even = false;
+  if (!even) return;
+  E.at = w.t;
+  const shut = M.some((m, i) => i && m - M[i - 1] > g);
+  milestone(w, `${who.name} counts the notches on the granary doorpost by torchlight, and the count comes out: ${g} full moons from one red moon to the next${shut ? ', and where the gap is longer it is that many over again, for a night when the cloud was down' : ', and the same again'}. Nothing eats the moon. It goes into the dark and comes out by a count, as the tide does. From now on ${w.name} knows when to look up, and nobody needs to beat a pot.`);
 }
 
 // the dugout creeps in toward the beach: does the one at the fire see it?
@@ -15336,9 +15437,9 @@ function act(w, p, c, fx) {
   // after a wolf attack the village keeps in from dusk to full daylight
   const afraid = w.fauna && w.fauna.fear > w.t;
   const warned = !!(w.lore && w.lore.on === c.day + 1) && h >= LORE_READ && h < LORE_LATE && a >= 14 && a < 65 && !p.hurt && !p.sick; // a storm is called: work on by firelight
-  const late = w.ale && w.ale.hd === c.day ? ALE_LATE : 21; // the harvest home: everyone sits up round the hearth
+  const late = w.ecl.on === c.day ? ECL_TO : w.ale && w.ale.hd === c.day ? ALE_LATE : 21; // a red moon, or the harvest home: everyone sits up round the hearth
   const night = (h >= late && !warned) || h < (afraid ? 7 : 6) || (w.watch && w.watch.last === p.id && h < WATCH_REST) || (w.smudge && h < SMUDGE_REST && w.smudge.last.includes(p.id)); // the night's watcher sleeps late, and so do the smudgers
-  const evening = h >= (afraid ? 16 : 18) && h < late;
+  const evening = (h >= (afraid ? 16 : 18) && h < late) || (w.ecl.hush === c.day && h < ECL_HUSH); // the morning after a red moon nobody understood, they stay by the fire
   const storm = w.wx && w.wx.k === 'storm';
   if (((w.fest && w.fest.on === c.day) || (w.tale && w.tale.on === c.day) || (w.street && w.street.wk)) && gatherAct(w, p, c, h)) return;
   const kept = (w.cough != null && coughKept(w, p)) || (p.ag != null && agueFit(w, p, c)); // a whooping child, or the parent sitting with a small one; an ague fit
@@ -18512,6 +18613,8 @@ const MIGRATIONS = {
   // v178 -> v179: the New Year share minds where the fields lie (w.hh.rs). Told the first New Year after the houses
   // have begun to swap ground.
   178: (w) => { if (w.hh) hhReshareShape(w.hh); },
+  // v179 -> v180: once in 83 moons the full moon goes red (w.ecl). Nobody on the island has seen it happen yet.
+  179: (w) => { if (w.ecl === undefined) w.ecl = eclShape(); },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -18627,6 +18730,7 @@ export function summary(w) {
     watchOff: w.watch ? w.watch.off : null, watchNods: w.watch ? w.watch.nod : 0, watchQuiet: w.watch ? watchQuiet(w) : 0, watchKnows: (w.watch && (watchElder(w) || {}).name) || null,
     watchHeard: w.watch ? w.people.filter((p) => !p.dead && raidHeard(w, p)).length : 0, watchToldY: w.watch ? w.watch.tl.y : 0,
     moon: moonName(c.day), moonLight: moonLight(c.day), moonLore: !!w.moon, moonRested: w.moon ? w.moon.s : 0,
+    redMoon: { n: w.ecl.n, last: w.ecl.y, now: eclNow(w, c), foretold: w.ecl.at != null, by: w.ecl.nm, next: eclGap(w) ? eclNext(w, c.day) : null },
     parch: parchSummary(w), damp: !!w.damp, dampNow: dampWet(w) && w.wx.n >= DAMP_SPELL && w.food - sealed(w) >= DAMP_TELL, rotYear: w.damp ? Math.round(w.damp.y) : 0,
     ration: w.ration && w.ration.s < 1 ? w.ration.s : 1, rationDays: w.ration ? w.ration.d : 0, rationEver: w.ration ? w.ration.n : 0,
     rotLast: w.damp ? w.damp.ly : 0, keptDry: w.damp ? Math.round(w.damp.ys) : 0, keptDryLast: w.damp ? w.damp.lys : 0,

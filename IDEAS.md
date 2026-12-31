@@ -390,7 +390,7 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Spring tides at new and full moon: the cockle bed refills faster, or a very low tide uncovers a wreck or a causeway.
   - Wolves at the full moon: a ring of pale eyes at the treeline, bolder pen raids; full-moon deer hunts.
   - Sowing by the moon (weather lore against late frost), midsummer set by a full moon, the moon count shown as a "month" in the top line.
-  - A lunar eclipse once in decades: a red moon, a frightened village, the eldest tells of the last one.
+  - (done in v180, see the end of this file) A lunar eclipse: a red moon, a frightened village.
 - Grain rust is done, as a problem only (SIM_VERSION 40; w.rust {n, k, g grain lost, y, yr, last, cur {at, n, g, d}}, f.ru / f.rl;
   rustDay/rustBegins/rustCut/rustEnds in sim.js, RUST_* constants; yearly `rusted`; rustAt() and orange flecks in render.js;
   `scripts/_rustprobe.mjs [years] [seed|live]`). Spreads only to 4-side neighbour fields, so the big late-game blocks suffer most.
@@ -1774,3 +1774,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A field a house has mucked and ditched for years is hard to give up: a sour New Year (rvHeat), or a gift of grain with the marker stone.
   - Fields are only shared by hands. Weighting mouths a little would help the crowded houses that borrow every winter.
   - New houses could be built beside the family's own ground instead of only along the street.
+- The red moon is done (SIM_VERSION 180; w.ecl {n, t, y, on, fr, hush, mk, id, nm, at}; ECL_* and eclHour/eclGap/eclNext/eclCounter in sim.js, moonRed/eclNow/eclShade
+  exported; redK, redWord and the pots in render.js, the moon also drawn in diorama.js on that night; summary redMoon; probe scripts/_red.mjs [years] [seed|live]).
+  Every 83rd full moon (moon 59, 142, ... from the first day) in the same nights on every island; cloud, rain, snow and fog hide it. The steps are fright, a guess after two
+  marks, proof after three. Marks need moon lore (w.moon), which waits for the beach watch. Answers it invites:
+  - A foretelling under solid cloud could cost the counter some standing, and one that comes true could add to it (standing() reads p.dd only).
+  - The far isle sees the same moon: a guest at midsummer asks what Hais did that night, or the counter's marks go over as a gift.
+  - A child born on the night of a red moon could carry it as a byname, or be watched for luck all their life.
+  - The proved count could be cut into a stone of the ring, so it outlives the granary doorpost.
+  - The sun could go dark once in a century or so: a far bigger fright, by day, with the birds going quiet.
+  - The diorama has no moon on ordinary nights; drawMoon works there, so it could be shown on every clear night.
