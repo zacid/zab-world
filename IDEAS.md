@@ -1783,7 +1783,7 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A child born on the night of a red moon could carry it as a byname, or be watched for luck all their life.
   - The proved count could be cut into a stone of the ring, so it outlives the granary doorpost.
   - The sun could go dark once in a century or so: a far bigger fright, by day, with the birds going quiet.
-  - The diorama has no moon on ordinary nights; drawMoon works there, so it could be shown on every clear night.
+  - (done, see the end of this file) The diorama has no moon on ordinary nights.
 - The carrying is done (SIM_VERSION 181; w.street.bi, nb; BIER_* and bierCall/bierCrew/bierHour/bierLaid/bierEnd/bierAct in sim.js, bierNow and
   graveOpen exported; bierSpots/drawBier in render.js; fw() keeps task 'bier' in step for the whole hour). Only deaths with a wake get it.
   The crew is called at 6:00, before the day's work scatters people: called at 8:00, one burying in four waited hours for a mother out in the
@@ -1804,3 +1804,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The eldest could name a gift on the longest night ("the spear with the snapped point"), or a child could ask what lies under a sign on a stone.
   - A robbed grave: an empty bin, a string of amber in the ground, and bad blood when it is seen round somebody's neck.
   - The tools cost nothing. An axe or a spear in the ground could mean one less in the store (w.land.x), so a poor year brings poorer gifts.
+- The diorama's nights, weather and visitors are done (diorama.js and render.js only, same world; isoVisitors/isoGreen/isoFires/isoFog in diorama.js;
+  visitorTip/beastTip/potFire/watchFire/bowNow/moonSpot in render.js serve both looks). isoVisitors calls drawIsle, drawRaid, drawInc and drawLandBoat
+  for the places, so a new boat only has to be added there. Anything drawn only on sc or tc in render.js is still missing from the diorama. Still missing:
+  - Seals, whales, wrecks and storm weed on the beach; rats, bees and midges; the rookery's nests and the birds in flight; footprints in the snow.
+  - Muck, hedges, field fences and ditches, the bear pit's cover, the wind vane, the stone being hauled, the race stake, torn and roped roofs.
+  - Hover words for the stalls, salt pan, drying kiln, hall, goats, dogs and biers; the pixel map has them inline in frame(), to be lifted out the same way.
+  - People stand taller than a house door when the village is seen close; 0.8 of the size would sit better beside the houses.

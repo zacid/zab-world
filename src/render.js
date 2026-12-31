@@ -2655,6 +2655,66 @@ function farWord(fd, cap, F) {
   return fd >= cap * 0.7 ? 'thick with fish, gulls over it all day' : fd >= cap * 0.35 ? 'fish enough for the bold' : fd >= 12 ? 'fished thin, but worth the paddle' : 'fished down: the bold go out again as soon as the fish come back';
 }
 
+// ---------- hover words shared by the pixel map and the diorama ----------
+// people and boats from over the water: traders and the jetty, incomers, raiders, midsummer guests
+function visitorTip(guest) {
+  if (guest.land) {
+    const s = S.landSummary(w), B = w.land.cur, g = guest.g;
+    const rate = `<span class="m">${s.year} year over there · a hide ${s.prices.h}, salt ${s.prices.s}, an axe head ${s.prices.x}, amber ${s.prices.a} grain</span>`;
+    if (guest.jetty) return !s.built ? `<b>Jetty</b><br>posts going in · ${s.work}% done${s.building ? ` · ${s.building} at work` : ''}<br><span class="m">for the boats of the far isle</span>`
+      : `<b>Jetty and lean-to</b><br>${B && B.st === 'moored' ? `<span class="fest">a trading boat tied up</span>${s.cargo ? ` · ${esc(S.landGoods(s.cargo))} laid out` : ''}` : 'where the far isle ties up to trade'}<br>` +
+        `<span class="m">${s.boats} ${s.boats === 1 ? 'boat' : 'boats'} · ${s.grain.toLocaleString()} grain, ${s.jars} jars, ${s.jugs} jugs sent over${s.last ? ` · last: ${esc(s.last.txt)}` : ''}</span><br>` +
+        (s.season ? `this year: ${esc(s.season.goods)} <span class="m">for ${esc(s.season.pay)}, in ${s.season.n} ${s.season.n === 1 ? 'bargain' : 'bargains'}</span><br>` : '') +
+        (s.trader ? `<span class="m">trader: ${esc(s.trader)}, ${S.skillWord(s.traderSkill)} (${s.traderSkill})${s.traderNo > 1 ? ` · trader no. ${s.traderNo}` : ''}${s.haggled ? ` · haggling has ${s.haggled > 0 ? 'saved' : 'cost'} ${Math.abs(s.haggled).toLocaleString()} grain` : ''}</span><br>` : '') + rate;
+    else if (guest.boat) return `<b>Trading dugout</b><br><span class="m">from the far isle · ${B && B.st === 'in' ? 'coming in to the jetty' : B && B.st === 'out' ? 'going home' : 'tied up at the jetty'}${guest.n ? ` · ${guest.n} aboard` : ''}</span>`;
+    else if (g.wb != null) { const p = w.people.find((o) => o.id === g.wb); return `<b>${esc(g.nm)}</b><br>${g.a} yrs · <span class="fest">come over to meet ${esc(p ? p.name : 'someone')}</span><br><span class="m">from the far isle, sent for by word with the traders</span>`; }
+    else return `<b>${esc(g.nm)}</b><br>${g.a} yrs · ${g.k === 'stall' ? (B && B.done ? 'packing up the goods' : B && B.mk ? 'minding the far-isle trestle at the market' : 'minding the goods under the lean-to') : B && B.mk ? 'carrying bundles up to the market' : 'carrying bundles along the jetty'}<br><span class="m">trader from the far isle</span><br>${rate}`;
+  }
+  if (guest.inc) {
+    const B = guest.inc;
+    return B.st === 'in' ? `<b>Dugout</b><br>a household from the far isle coming over by day<br><span class="m">${B.gs.length} aboard, with bundles and a pot of embers</span>`
+      : `<b>Dugout</b><br>pulled up on the beach<br><span class="m">${esc(B.nm)}'s household came over in it · to be broken up for roof-beams</span>`;
+  }
+  if (guest.raid) {
+    const g = guest.g, C = w.raid.cur;
+    const what = guest.chase ? 'running after the raiders with a brand' : g.k === 'run' ? 'running for the boat' : g.k === 'back' ? 'creeping back to the boat with a sack of grain'
+      : g.k === 'wait' ? 'crouched at the granary door' : 'creeping up from the beach';
+    return guest.boat ? `<b>Dugout</b><br><span class="m">from the far isle · come by night${guest.n ? ` · ${guest.n} aboard` : ' · pulled up on the beach'}${C && C.take ? ` · ${C.take} grain` : ''}</span>`
+      : guest.chase ? `<b>${esc(g.nm)}</b><br>${what}` : `<b>Raider</b><br>${what}<br><span class="m">from the far isle</span>`;
+  }
+  const g = guest.g;
+  const what = g.isl ? 'leaving for the far isle' : g.hm === 1 && g.k !== 'boat' ? `home from the far isle to see ${esc(g.kn)}` : g.k === 'boat' ? 'at the paddle' : g.k === 'fest' ? 'dancing at the midsummer fire'
+    : g.k === 'sleep' ? 'asleep by the embers' : g.k === 'wait' ? 'waiting by the hearth for the fire' : 'walking';
+  return guest.boat ? `<b>Dugout</b><br><span class="m">from the far isle · ${guest.n ? `${guest.n} aboard` : 'pulled up on the beach'}</span>`
+    : `<b>${esc(g.nm)}</b><br>${g.a} yrs · ${what}${g.isl ? '' : g.hm === 1 ? `<br><span class="m">born on ${esc(w.name)}, wed on the far isle</span>`
+      : g.hm === 2 ? `<br><span class="m">came over with ${esc(g.kn)}</span>` : '<br><span class="m">guest from the far isle</span>'}`;
+}
+function beastTip(beast) {
+  const still = beast.x === beast.px && beast.y === beast.py;
+  const L = beast.k === 'lone' && w.lone && w.lone.cur;
+  const what = beast.k === 'wolf' || beast.k === 'lone'
+    ? (beast.prey != null ? 'stalking someone' : beast.goat != null ? 'running at the goats' : still ? 'watching the village' : 'prowling the treeline')
+    : beast.k === 'deer' ? (beast.run ? 'bounding away' : still ? 'grazing' : 'wandering the meadow')
+    : (beast.f != null && still ? 'rooting in the grain' : 'trotting through the dark');
+  const R = beast.k === 'bear' && w.bear && w.bear.cur;
+  return R ? `<b>${esc(R.nm)}</b><br><span class="m">bear · ${beast.pit ? '<span class="fest">down in the bear pit among the stakes; the spears come at first light</span>' : beast.vp ? 'coming out of the trees, past the covered pit' : beast.raid && beast.eat ? `<span class="bad">${beast.raid === 'hive' ? 'tearing the comb out of a bee log' : 'pulling the cheese off the rack'}</span>` : beast.raid ? 'coming out of the trees for the village' : 'going back to the trees'}${R.r ? ` · ${R.r} ${R.r === 1 ? 'night' : 'nights'} in the village this year` : ''}</span>`
+    : L ? `<b>${esc(L.nm)}</b><br><span class="m">lone wolf · ${what}${L.g || L.b ? ` · ${[L.g && `${L.g} ${L.g === 1 ? 'goat' : 'goats'} taken`, L.b && `${L.b} bitten`].filter(Boolean).join(' · ')}` : ''}</span>`
+    : beast.k === 'wolf' && S.fedCubIds(w).includes(beast.id) ? `<b>Wolf cub</b><br><span class="m">${what} · of the litter fed on the mast young</span>`
+    : `<b>${beast.k === 'wolf' ? 'Grey wolf' : beast.k === 'deer' ? 'Red deer' : S.mastYoungIds(w).includes(beast.id) ? 'Young boar' : 'Wild boar'}</b><br><span class="m">${what}${beast.k === 'boar' && S.mastYoungIds(w).includes(beast.id) ? ' · striped, from the mast litter' : ''}</span>`;
+}
+
+// ---------- which small fires burn now, for both looks ----------
+function potFire() { // the potter's kiln: 2 firing, 1 smouldering for half a day after, 0 cold
+  const P = w.pot, kp = P && w.people.find((p) => p.id === P.id);
+  if (!P) return 0;
+  if (kp && kp.task && kp.task.k === 'fire' && kp.x === kp.px && kp.y === kp.py && Math.abs(kp.x - P.kx - 0.5) < 1 && Math.abs(kp.y - P.ky - 1.5) < 1) return 2;
+  return P.lf >= 0 && w.t - P.lf < 12 ? 1 : 0;
+}
+function watchFire() { // the beach watch: 2 burning, 1 down to an ember because the watcher has nodded off, 0 nobody there
+  if (!S.watchOn(w) || !w.people.some((p) => p.id === w.watch.hid && Math.hypot(p.px - w.watch.x - 0.5, p.py - w.watch.y - 0.5) < 2)) return 0;
+  return w.people.some((p) => S.watchDoze(w, p)) ? 1 : 2;
+}
+
 function frame() {
   if (!w) return requestAnimationFrame(frame);
   // The island is worked out one hour ahead of the clock, so there is always a 'from' and a 'to' for every walker:
@@ -2687,7 +2747,12 @@ function frame() {
   const moonL = dark > 0 ? (S.moonLight(Math.max(0, nightDay)) / 15) * skyOpen * (1 - S.eclShade(w, nightDay, hf) * 0.8) : 0;
   redK = S.eclShade(w, nightDay, hf); redOut = hf >= 22;
 
-  if (isoOn && !thenOn) { isoFrame(now, c, frac, hf, dark, moonL); spiritMarks(now); return requestAnimationFrame(frame); } // the other look: diorama.js
+  if (isoOn && !thenOn) { // the other look: diorama.js
+    isoFrame(now, c, frac, hf, dark, moonL);
+    if (dark > 0.12 && skyOpen) drawMoon(Math.max(0, nightDay), Math.min(1, (dark - 0.12) * 3));
+    spiritMarks(now);
+    return requestAnimationFrame(frame);
+  }
 
   // background sea: near-black with drifting glints; silver under a bright moon
   ctx.fillStyle = '#04070d'; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -2728,10 +2793,8 @@ function frame() {
   // the kiln while it is fired: flames in the mouth, smoke rolling off the dome; it smoulders for half a day after
   let kiln = null;
   if (w.pot) {
-    const P = w.pot, kp = w.people.find((p) => p.id === P.id);
-    const firing = !!(kp && kp.task && kp.task.k === 'fire' && kp.x === kp.px && kp.y === kp.py && Math.abs(kp.x - P.kx - 0.5) < 1 && Math.abs(kp.y - P.ky - 1.5) < 1);
-    const smoulder = P.lf >= 0 && w.t - P.lf < 12;
-    if (firing || smoulder) {
+    const P = w.pot, lit = potFire(), firing = lit === 2;
+    if (lit) {
       const KX = P.kx * TILE, KY = P.ky * TILE;
       if (firing) {
         px(sc, KX + 2, KY + 5, '#e0521f', 4, 2); px(sc, KX + 3, KY + 4, '#f0742b', 2, 1);
@@ -2747,8 +2810,8 @@ function frame() {
     }
   }
   // the beach watch: a small driftwood fire above the tide line, banked low
-  const wat = S.watchOn(w) && w.people.some((p) => p.id === w.watch.hid && Math.hypot(p.px - w.watch.x - 0.5, p.py - w.watch.y - 0.5) < 2) ? { x: w.watch.x * TILE + 6, y: w.watch.y * TILE + 3 } : null;
-  const watLow = wat && w.people.some((p) => S.watchDoze(w, p)); // the watcher has nodded off and nobody feeds it
+  const watLit = watchFire(), wat = watLit ? { x: w.watch.x * TILE + 6, y: w.watch.y * TILE + 3 } : null;
+  const watLow = watLit === 1; // the watcher has nodded off and nobody feeds it
   if (w.watch && w.watch.off != null) { // the watch was given up: a ring of stones round old ash
     const X = w.watch.x * TILE + 6, Y = w.watch.y * TILE + 3;
     px(sc, X, Y, '#8f8f8a', 2, 1); px(sc, X - 1, Y + 1, '#74746f', 1, 2); px(sc, X + 2, Y + 1, '#8f8f8a', 1, 2); px(sc, X, Y + 3, '#74746f', 2, 1);
@@ -3321,37 +3384,8 @@ function frame() {
         : `<b>Drying kiln</b><br>${K.bf ? `<span class="bad">the straw floor burnt out</span>${K.at ? ` · ${esc(K.at)} laying a new one` : ' · cold until it is laid again'}` : K.firing ? `<span class="fest">${esc(K.at)} parching a batch over a low fire</span>` : K.low ? '<span class="bad">cold: the firewood is too low to spare</span>' : K.raw >= 400 ? `${K.raw.toLocaleString()} loose grain still to parch` : 'all the loose grain is parched'}<br>` +
           `<span class="m">${K.g.toLocaleString()} parched grain in the stores · ${K.yy.toLocaleString()} parched this year${K.s ? `, ${K.s.toLocaleString()} kept from the damp` : ''} · ${K.sa.toLocaleString()} kept ever · ${K.n} ${K.n === 1 ? 'firing' : 'firings'}${K.fr ? ` · the floor has caught ${K.fr === 1 ? 'once' : `${K.fr} times`}, ${K.fg.toLocaleString()} grain scorched${K.fc ? `, ${K.fc === 1 ? 'a granary' : `${K.fc} granaries`} set alight` : ''}` : ''} · built by ${esc(K.nm || 'the eldest')}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
-    } else if (guest && guest.land) {
-      const s = S.landSummary(w), B = w.land.cur, g = guest.g;
-      const rate = `<span class="m">${s.year} year over there · a hide ${s.prices.h}, salt ${s.prices.s}, an axe head ${s.prices.x}, amber ${s.prices.a} grain</span>`;
-      if (guest.jetty) tip.innerHTML = !s.built ? `<b>Jetty</b><br>posts going in · ${s.work}% done${s.building ? ` · ${s.building} at work` : ''}<br><span class="m">for the boats of the far isle</span>`
-        : `<b>Jetty and lean-to</b><br>${B && B.st === 'moored' ? `<span class="fest">a trading boat tied up</span>${s.cargo ? ` · ${esc(S.landGoods(s.cargo))} laid out` : ''}` : 'where the far isle ties up to trade'}<br>` +
-          `<span class="m">${s.boats} ${s.boats === 1 ? 'boat' : 'boats'} · ${s.grain.toLocaleString()} grain, ${s.jars} jars, ${s.jugs} jugs sent over${s.last ? ` · last: ${esc(s.last.txt)}` : ''}</span><br>` +
-          (s.season ? `this year: ${esc(s.season.goods)} <span class="m">for ${esc(s.season.pay)}, in ${s.season.n} ${s.season.n === 1 ? 'bargain' : 'bargains'}</span><br>` : '') +
-          (s.trader ? `<span class="m">trader: ${esc(s.trader)}, ${S.skillWord(s.traderSkill)} (${s.traderSkill})${s.traderNo > 1 ? ` · trader no. ${s.traderNo}` : ''}${s.haggled ? ` · haggling has ${s.haggled > 0 ? 'saved' : 'cost'} ${Math.abs(s.haggled).toLocaleString()} grain` : ''}</span><br>` : '') + rate;
-      else if (guest.boat) tip.innerHTML = `<b>Trading dugout</b><br><span class="m">from the far isle · ${B && B.st === 'in' ? 'coming in to the jetty' : B && B.st === 'out' ? 'going home' : 'tied up at the jetty'}${guest.n ? ` · ${guest.n} aboard` : ''}</span>`;
-      else if (g.wb != null) { const p = w.people.find((o) => o.id === g.wb); tip.innerHTML = `<b>${esc(g.nm)}</b><br>${g.a} yrs · <span class="fest">come over to meet ${esc(p ? p.name : 'someone')}</span><br><span class="m">from the far isle, sent for by word with the traders</span>`; }
-      else tip.innerHTML = `<b>${esc(g.nm)}</b><br>${g.a} yrs · ${g.k === 'stall' ? (B && B.done ? 'packing up the goods' : B && B.mk ? 'minding the far-isle trestle at the market' : 'minding the goods under the lean-to') : B && B.mk ? 'carrying bundles up to the market' : 'carrying bundles along the jetty'}<br><span class="m">trader from the far isle</span><br>${rate}`;
-      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
-    } else if (guest && guest.inc) {
-      const B = guest.inc;
-      tip.innerHTML = B.st === 'in' ? `<b>Dugout</b><br>a household from the far isle coming over by day<br><span class="m">${B.gs.length} aboard, with bundles and a pot of embers</span>`
-        : `<b>Dugout</b><br>pulled up on the beach<br><span class="m">${esc(B.nm)}'s household came over in it · to be broken up for roof-beams</span>`;
-      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
-    } else if (guest && guest.raid) {
-      const g = guest.g, C = w.raid.cur;
-      const what = guest.chase ? 'running after the raiders with a brand' : g.k === 'run' ? 'running for the boat' : g.k === 'back' ? 'creeping back to the boat with a sack of grain'
-        : g.k === 'wait' ? 'crouched at the granary door' : 'creeping up from the beach';
-      tip.innerHTML = guest.boat ? `<b>Dugout</b><br><span class="m">from the far isle · come by night${guest.n ? ` · ${guest.n} aboard` : ' · pulled up on the beach'}${C && C.take ? ` · ${C.take} grain` : ''}</span>`
-        : guest.chase ? `<b>${esc(g.nm)}</b><br>${what}` : `<b>Raider</b><br>${what}<br><span class="m">from the far isle</span>`;
-      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest) {
-      const g = guest.g;
-      const what = g.isl ? 'leaving for the far isle' : g.hm === 1 && g.k !== 'boat' ? `home from the far isle to see ${esc(g.kn)}` : g.k === 'boat' ? 'at the paddle' : g.k === 'fest' ? 'dancing at the midsummer fire'
-        : g.k === 'sleep' ? 'asleep by the embers' : g.k === 'wait' ? 'waiting by the hearth for the fire' : 'walking';
-      tip.innerHTML = guest.boat ? `<b>Dugout</b><br><span class="m">from the far isle · ${guest.n ? `${guest.n} aboard` : 'pulled up on the beach'}</span>`
-        : `<b>${esc(g.nm)}</b><br>${g.a} yrs · ${what}${g.isl ? '' : g.hm === 1 ? `<br><span class="m">born on ${esc(w.name)}, wed on the far isle</span>`
-          : g.hm === 2 ? `<br><span class="m">came over with ${esc(g.kn)}</span>` : '<br><span class="m">guest from the far isle</span>'}`;
+      tip.innerHTML = visitorTip(guest);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (goat) {
       const g = goat.g, still = g.x === g.px && g.y === g.py;
@@ -3362,17 +3396,7 @@ function frame() {
       tip.innerHTML = `<b>${goat.kid ? 'Kid' : 'Goat'}</b><br><span class="m">${what}${goat.kid ? '' : ` · ${yrs} yrs`}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (beast) {
-      const still = beast.x === beast.px && beast.y === beast.py;
-      const L = beast.k === 'lone' && w.lone && w.lone.cur;
-      const what = beast.k === 'wolf' || beast.k === 'lone'
-        ? (beast.prey != null ? 'stalking someone' : beast.goat != null ? 'running at the goats' : still ? 'watching the village' : 'prowling the treeline')
-        : beast.k === 'deer' ? (beast.run ? 'bounding away' : still ? 'grazing' : 'wandering the meadow')
-        : (beast.f != null && still ? 'rooting in the grain' : 'trotting through the dark');
-      const R = beast.k === 'bear' && w.bear && w.bear.cur;
-      tip.innerHTML = R ? `<b>${esc(R.nm)}</b><br><span class="m">bear · ${beast.pit ? '<span class="fest">down in the bear pit among the stakes; the spears come at first light</span>' : beast.vp ? 'coming out of the trees, past the covered pit' : beast.raid && beast.eat ? `<span class="bad">${beast.raid === 'hive' ? 'tearing the comb out of a bee log' : 'pulling the cheese off the rack'}</span>` : beast.raid ? 'coming out of the trees for the village' : 'going back to the trees'}${R.r ? ` · ${R.r} ${R.r === 1 ? 'night' : 'nights'} in the village this year` : ''}</span>`
-        : L ? `<b>${esc(L.nm)}</b><br><span class="m">lone wolf · ${what}${L.g || L.b ? ` · ${[L.g && `${L.g} ${L.g === 1 ? 'goat' : 'goats'} taken`, L.b && `${L.b} bitten`].filter(Boolean).join(' · ')}` : ''}</span>`
-        : beast.k === 'wolf' && S.fedCubIds(w).includes(beast.id) ? `<b>Wolf cub</b><br><span class="m">${what} · of the litter fed on the mast young</span>`
-        : `<b>${beast.k === 'wolf' ? 'Grey wolf' : beast.k === 'deer' ? 'Red deer' : S.mastYoungIds(w).includes(beast.id) ? 'Young boar' : 'Wild boar'}</b><br><span class="m">${what}${beast.k === 'boar' && S.mastYoungIds(w).includes(beast.id) ? ' · striped, from the mast litter' : ''}</span>`;
+      tip.innerHTML = beastTip(beast);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (best) {
       const p = best.p, a = Math.floor(S.ageY(w, p));
@@ -4052,10 +4076,13 @@ function bonfire(X, Y, now) {
 }
 // the moon in the top corner of the night sky: a pixel disc, lit from the right while it waxes and from the
 // left as it wanes, the dark part a faint grey, so even a new moon shows as a ghost.
-function drawMoon(day, a) {
-  const age = S.moonAge(day), R = 6, u = Math.max(2, Math.round(2 * dpr));
+function moonSpot() { // its radius in blocks, the block size and the top-left corner, in screen px
+  const R = 6, u = Math.max(2, Math.round(2 * dpr));
   const gr = $('graph'), gw = gr && !gr.hidden ? (gr.offsetWidth + 24) * dpr : 12 * dpr; // just left of the graph panel
-  const X0 = Math.round(cv.width - gw - (R * 2 + 4) * u), Y0 = Math.round(14 * dpr);
+  return { R, u, X0: Math.round(cv.width - gw - (R * 2 + 4) * u), Y0: Math.round(14 * dpr) };
+}
+function drawMoon(day, a) {
+  const age = S.moonAge(day), { R, u, X0, Y0 } = moonSpot();
   const k = Math.cos((age / S.MOON_DAYS) * Math.PI * 2), wax = age <= 15;
   for (let j = -R; j < R; j++) {
     const yy = (j + 0.5) / R, s = Math.sqrt(Math.max(0, 1 - yy * yy));
@@ -4461,14 +4488,18 @@ function bowSprite() {
   g.putImageData(img, 0, 0);
   return bowImg;
 }
-function drawBow(c, hf, dark) {
+function bowNow(c, hf, dark) { // how strong it stands (0..1), its foot in tiles, and which way the arc goes
   const b = w.wx && w.wx.bow;
-  if (!b || !S.bowOn(w, c, hf)) return;
+  if (!b || !S.bowOn(w, c, hf)) return null;
   const k = Math.min(1, (hf - b.a) / 0.75, (b.b - hf) / 0.75) * (1 - dark);
-  if (k <= 0) return;
-  const R = S.BOW_R * TILE, fx = b.x != null ? b.x * TILE + 4 : w.fire.x * TILE + 4 + b.d * 10 * TILE, fy = b.y != null ? b.y * TILE + 6 : w.fire.y * TILE + 6;
-  const cx = fx + b.d * R;
-  sc.globalAlpha = 0.34 * k;
+  if (k <= 0) return null;
+  return { k, d: b.d, x: (b.x != null ? b.x : w.fire.x + b.d * 10) + 0.5, y: (b.y != null ? b.y : w.fire.y) + 0.75 };
+}
+function drawBow(c, hf, dark) {
+  const b = bowNow(c, hf, dark);
+  if (!b) return;
+  const R = S.BOW_R * TILE, cx = b.x * TILE + b.d * R, fy = b.y * TILE;
+  sc.globalAlpha = 0.34 * b.k;
   sc.drawImage(bowSprite(), Math.round(cx - R - 1), Math.round(fy - R));
   sc.globalAlpha = 1;
 }

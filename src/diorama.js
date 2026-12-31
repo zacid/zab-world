@@ -246,6 +246,15 @@ function isoCrop(f, snow, now) {
   }
 }
 
+// legs, a tunic, a head and hair: sx, sy the feet on the screen, u half the body's height
+function isoBody(sx, sy, u, step, tunic, hair) {
+  ctx.strokeStyle = '#3b332c'; ctx.lineWidth = Math.max(1, u * 0.24); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(sx - u * 0.14, sy - u * 0.6); ctx.lineTo(sx - u * 0.18 + step, sy); ctx.moveTo(sx + u * 0.14, sy - u * 0.6); ctx.lineTo(sx + u * 0.18 - step, sy); ctx.stroke();
+  ctx.lineCap = 'butt';
+  isoPoly(ctx, [[sx - u * 0.48, sy - u * 0.45], [sx + u * 0.48, sy - u * 0.45], [sx + u * 0.26, sy - u * 1.45], [sx - u * 0.26, sy - u * 1.45]], tunic);
+  isoOval(ctx, sx, sy - u * 1.75, u * 0.36, u * 0.36, '#f1c9a5');
+  ctx.beginPath(); ctx.arc(sx, sy - u * 1.8, u * 0.38, Math.PI, 0); ctx.fillStyle = hair; ctx.fill();
+}
 // a person: legs, a tunic in the colour of the work in hand, a head, and hair
 function isoFolk(p, x, y, hop, moving, now) {
   const a = ISO.a, age = S.ageY(w, p), k = age < 6 ? 0.62 : age < 14 ? 0.78 : 1;
@@ -258,14 +267,10 @@ function isoFolk(p, x, y, hop, moving, now) {
     return;
   }
   const step = moving ? Math.sin(now / 90 + p.id) * u * 0.28 : 0;
-  ctx.strokeStyle = '#3b332c'; ctx.lineWidth = Math.max(1, u * 0.24); ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(sx - u * 0.14, sy - u * 0.6); ctx.lineTo(sx - u * 0.18 + step, sy); ctx.moveTo(sx + u * 0.14, sy - u * 0.6); ctx.lineTo(sx + u * 0.18 - step, sy); ctx.stroke();
-  isoPoly(ctx, [[sx - u * 0.48, sy - u * 0.45], [sx + u * 0.48, sy - u * 0.45], [sx + u * 0.26, sy - u * 1.45], [sx - u * 0.26, sy - u * 1.45]], tunic);
-  isoOval(ctx, sx, sy - u * 1.75, u * 0.36, u * 0.36, '#f1c9a5');
-  ctx.beginPath(); ctx.arc(sx, sy - u * 1.8, u * 0.38, Math.PI, 0); ctx.fillStyle = age >= 58 ? '#e4e4de' : ['#3a2a1c', '#7a4a24', '#1f1a18', '#b58440'][p.id % 4]; ctx.fill();
+  isoBody(sx, sy, u, step, tunic, age >= 58 ? '#e4e4de' : ['#3a2a1c', '#7a4a24', '#1f1a18', '#b58440'][p.id % 4]);
   if (redK > 0 && !moving && p.task && p.task.k === 'gather' && w.ecl.fr && p.id % 3) { // beating a pot at the red moon
     const g = Math.sin(now / 90 + p.id) * u * 0.15;
-    ctx.strokeStyle = '#8a5a32'; ctx.beginPath(); ctx.moveTo(sx + u * 0.3, sy - u * 1.3); ctx.lineTo(sx + u * 0.5, sy - u * 2.2 + g); ctx.stroke();
+    ctx.strokeStyle = '#8a5a32'; ctx.lineWidth = Math.max(1, u * 0.24); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sx + u * 0.3, sy - u * 1.3); ctx.lineTo(sx + u * 0.5, sy - u * 2.2 + g); ctx.stroke();
     isoOval(ctx, sx - u * 0.2, sy - u * 2.4, u * 0.34, u * 0.28, '#a8643a');
   }
   ctx.lineCap = 'butt';
@@ -417,6 +422,108 @@ function isoProps(pal, snow, now) {
   }
 }
 
+// ---- boats and people from over the water ----
+const isoWet = (x, y) => { const tx = Math.floor(x), ty = Math.floor(y); return tx < 0 || ty < 0 || tx >= N || ty >= N || w.tiles[ty * N + tx] === S.T.WATER; };
+function isoBoat(x, y, z, n, tunic, head) { // a dugout with n heads in a row
+  const a = ISO.a, sx = isoX(x, y), sy = isoY(x, y, z), L = n > 2 ? 0.8 : 0.55;
+  isoOval(ctx, sx, sy, a * L, a * 0.2, '#6e4a2c'); isoOval(ctx, sx, sy - a * 0.05, a * (L - 0.13), a * 0.12, '#3a281a');
+  for (let i = 0; i < n; i++) {
+    const hx = sx + (i - (n - 1) / 2) * a * Math.min(0.3, 1.2 / n);
+    isoOval(ctx, hx, sy - a * 0.32, a * 0.12, a * 0.12, head); isoOval(ctx, hx, sy - a * 0.14, a * 0.14, a * 0.14, tunic);
+  }
+}
+function isoVisitor(o, frac, fest, now) {
+  const g = o.g, a = ISO.a, u = a * 0.5 * (g.a < 14 ? 0.78 : 1), dance = fest && g.k === 'fest';
+  const moving = g.x !== g.px || g.y !== g.py, tunic = o.chase ? '#5f86b5' : o.raid ? RAIDER : GUEST, seed = g.nm ? g.nm.length * 3 + (g.a || 0) : 1;
+  const sx = isoX(o.x, o.y), sy = isoY(o.x, o.y, dance && !moving ? Math.abs(Math.sin(now / 240 + seed)) * 0.14 : 0);
+  isoShadow(o.x, o.y, 0.16);
+  if (g.k === 'sleep' && !moving) { // rolled in a cloak by the embers
+    isoOval(ctx, sx, sy - u * 0.25, u * 0.95, u * 0.36, GUEST); isoOval(ctx, sx - u * 0.85, sy - u * 0.4, u * 0.3, u * 0.3, '#f1c9a5');
+    return;
+  }
+  if (g.s && !dance) isoOval(ctx, sx - u * 0.5, sy - u * 1.15, u * 0.4, u * 0.5, SACK); // a sack over the shoulder
+  isoBody(sx, sy, u, moving ? Math.sin(now / 90 + seed) * u * 0.28 : 0, tunic, o.raid && !o.chase ? RAIDER_HI : '#7a4a24');
+  if (o.raid && !o.chase) isoOval(ctx, sx, sy - u * 1.95, u * 0.42, u * 0.3, RAIDER_HI); // a hood pulled low
+  else if (!o.chase && g.hm !== 1) isoPoly(ctx, [[sx + u * 0.05, sy - u * 2.05], [sx + u * 0.2, sy - u * 2.1], [sx + u * 0.3, sy - u * 2.75]], '#f4ecd8'); // the white feather of the far isle
+  if (o.chase) { // a brand from the hearth
+    ctx.strokeStyle = '#8a5a32'; ctx.lineWidth = Math.max(1, u * 0.18); ctx.beginPath(); ctx.moveTo(sx + u * 0.45, sy - u); ctx.lineTo(sx + u * 0.65, sy - u * 2); ctx.stroke();
+    isoFlame(o.x + 0.16, o.y - 0.16, 1, 0.45, now, seed);
+  }
+}
+function isoVisitors(frac, now, fest) {
+  // the pixel map's own functions say where everyone is (they also paint on its canvas, which is not shown now)
+  const all = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now));
+  for (const o of all) {
+    if (o.boat) isoPush(o.x, o.y, () => isoBoat(o.x, o.y, isoWet(o.x, o.y) ? -ISO_DEPTH : -ISO_SAND, Math.min(6, o.n), o.raid ? RAIDER : GUEST, o.raid ? RAIDER_HI : '#f1c9a5'));
+    else isoPush(o.x, o.y, () => isoVisitor(o, frac, fest, now), 0.05);
+  }
+  return all;
+}
+// what the children and the seasons put up: snowmen, scarecrows, and the rooks they are there for
+function isoGreen(rooks) {
+  const a = ISO.a;
+  for (const m of (w.snow && w.snow.men) || []) if (m.s >= 1) isoPush(m.x + 0.5, m.y + 0.7, () => {
+    const sx = isoX(m.x + 0.5, m.y + 0.7), sy = isoY(m.x + 0.5, m.y + 0.7), lean = m.m ? a * 0.08 : 0;
+    if (m.m) isoOval(ctx, sx, sy, a * 0.42, a * 0.18, '#5d6a74'); else isoShadow(m.x + 0.5, m.y + 0.7, 0.28);
+    isoOval(ctx, sx, sy - a * 0.16, a * 0.27, a * 0.22, '#eef3f7');
+    if (m.s >= 2) isoOval(ctx, sx + lean, sy - a * 0.46, a * 0.2, a * 0.18, '#f4f8fb');
+    if (m.s >= 3) { isoOval(ctx, sx + lean * 2, sy - a * 0.7, a * 0.14, a * 0.13, '#ffffff'); isoOval(ctx, sx + lean * 2 + a * 0.12, sy - a * 0.68, a * 0.07, a * 0.03, '#c8743a'); isoOval(ctx, sx + lean * 2 - a * 0.03, sy - a * 0.73, a * 0.025, a * 0.025, '#2a2a2a'); }
+  });
+  for (const s of (w.crow && w.crow.m) || []) if (s.x != null) isoPush(s.x + 0.5, s.y + 0.5, () => {
+    const x = s.x + 0.5, y = s.y + 0.5, sx = isoX(x, y), sy = isoY(x, y), coat = s.hd ? '#8a6a44' : '#c9ad62';
+    ctx.strokeStyle = '#6e4a2a'; ctx.lineWidth = Math.max(1, a * 0.08);
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy - a * 0.85); ctx.moveTo(sx - a * 0.36, sy - a * 0.62); ctx.lineTo(sx + a * 0.36, sy - a * 0.62); ctx.stroke();
+    isoPoly(ctx, [[sx - a * 0.28, sy - a * 0.66], [sx + a * 0.28, sy - a * 0.66], [sx + a * 0.16, sy - a * 0.26], [sx - a * 0.16, sy - a * 0.26]], coat);
+    isoOval(ctx, sx, sy - a * 0.8, a * 0.12, a * 0.12, '#d9c79a'); isoOval(ctx, sx, sy - a * 0.9, a * 0.2, a * 0.06, '#3a2c20');
+    if (s.d <= 0) isoRook(sx, sy - a * 1.0, 1); // found out: a rook sits on the hat
+  });
+  for (const r of rooks) isoPush(r.x, r.y, () => isoRook(isoX(r.x, r.y), isoY(r.x, r.y), S.hash(Math.round(r.x * 8), Math.round(r.y * 8), 79) < 0.5 ? -1 : 1));
+}
+function isoRook(sx, sy, face) {
+  const a = ISO.a;
+  isoOval(ctx, sx, sy - a * 0.07, a * 0.12, a * 0.07, ROOK); isoOval(ctx, sx + face * a * 0.11, sy - a * 0.13, a * 0.05, a * 0.05, ROOK_HI);
+  isoOval(ctx, sx + face * a * 0.17, sy - a * 0.12, a * 0.035, a * 0.02, ROOK_BILL);
+}
+// small fires away from the hearth; returns the light each throws by night: [x, y, z, radius in tiles, rgb, strength]
+function isoFires(c, now) {
+  const out = [], pot = potFire(), wat = watchFire(), vig = S.vigilFire(w, c);
+  const fire = (x, y, z, size, r, seed, smoke) => {
+    isoPush(x, y, () => { isoFlame(x, y, z, size, now, seed); if (smoke) isoSmoke(x, y, z + 0.2, now, seed, smoke); }, 0.1);
+    out.push([x, y, z + 0.2, r, '255,140,50', 0.55]);
+  };
+  if (pot === 2) fire(w.pot.kx + 0.5, w.pot.ky + 0.85, 0, 0.6, 1.8, 11, 0.55);
+  else if (pot) { isoPush(w.pot.kx + 0.5, w.pot.ky + 0.5, () => isoSmoke(w.pot.kx + 0.5, w.pot.ky + 0.5, 0.5, now, 11, 0.3), 0.1); out.push([w.pot.kx + 0.5, w.pot.ky + 0.7, 0.1, 0.8, '255,110,40', 0.3]); }
+  if (wat) fire(w.watch.x + 0.9, w.watch.y + 0.6, -ISO_SAND, wat === 1 ? 0.18 : 0.6, wat === 1 ? 0.8 : 2.4, 13, 0.2);
+  if (vig) fire(vig.x, vig.y, 0, 0.55, 2.6, 17, 0.2);
+  if (S.smudgeOn(w)) for (const o of w.smudge.on) fire(o.x + 0.5, o.y + 0.7, 0, 0.25, 1, o.id, 0.45); // damp straw: more smoke than flame
+  return out;
+}
+// banks of sea fog drifting over the island down the wind: one soft round puff, stretched wide and flat
+const isoPuffs = {};
+function isoPuff(col) {
+  if (isoPuffs[col]) return isoPuffs[col];
+  const im = document.createElement('canvas'); im.width = 128; im.height = 64;
+  const g = im.getContext('2d');
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) {
+    const f = 1 - Math.min(1, Math.hypot((x - 63.5) / 64, (y - 31.5) / 32));
+    if (f > 0) { g.fillStyle = `rgba(${col},${(f * f * (3 - 2 * f)).toFixed(3)})`; g.fillRect(x, y, 1, 1); }
+  }
+  return (isoPuffs[col] = im);
+}
+function isoFog(now, dark) {
+  const [vx, vy] = windV(), puff = isoPuff(dark > 0.3 ? '120,128,140' : '222,228,232'), span = N + 16;
+  for (let i = 0; i < 60; i++) {
+    const d = drops[i], go = now * (0.0002 + d.s * 0.0002);
+    const x = wrap(d.x * span + go * vx, span) - 8, y = wrap(d.y * span + go * vy, span) - 8;
+    const al = 0.42 * (1 - dark * 0.55) * (0.55 + 0.45 * Math.sin(now / 7000 + d.s * 9)); // each bank thickens and thins
+    const sx = isoX(x, y), sy = isoY(x, y), r = ISO.a * (8 + d.s * 9);
+    if (sx < -r || sx > cv.width + r || sy < -r || sy > cv.height + r) continue;
+    ctx.globalAlpha = al;
+    ctx.drawImage(puff, sx - r, sy - r * 0.36, r * 2, r * 0.72);
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawDiorama(now, c, frac, hf, dark, moonL) {
   isoCamera();
   const cover = snowCover(), snow = cover > 0.5, a = ISO.a, wx = wxNow();
@@ -427,7 +534,8 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
   sea.addColorStop(0, wx === 'storm' ? '#2e4a57' : '#2f7187'); sea.addColorStop(1, wx === 'storm' ? '#182b36' : '#1c4a63');
   ctx.fillStyle = sea; ctx.fillRect(0, 0, W, H);
   // swell lines on the open sea, moving with the island as it is dragged
-  ctx.strokeStyle = 'rgba(190,230,235,0.20)'; ctx.lineWidth = Math.max(1, a * 0.07); ctx.lineCap = 'round';
+  const silver = moonL * Math.min(1, dark * 2); // the crests catch a bright moon
+  ctx.strokeStyle = silver > 0.05 ? `rgba(225,236,250,${(0.2 + 0.5 * silver).toFixed(3)})` : 'rgba(190,230,235,0.20)'; ctx.lineWidth = Math.max(1, a * 0.07); ctx.lineCap = 'round';
   ctx.beginPath();
   for (let i = 0; i < 420; i++) {
     const x = S.hash(i, 1, 77) * (N + 24) - 12, y = S.hash(i, 2, 77) * (N + 24) - 12;
@@ -436,6 +544,13 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
     ctx.moveTo(sx - len, sy); ctx.quadraticCurveTo(sx, sy - a * 0.14, sx + len, sy);
   }
   ctx.stroke();
+  if (silver > 0.05) { // and lays a broken path of light on the water under it
+    const m = moonSpot(), mx = m.X0 + m.R * m.u, my = m.Y0 + m.R * 2 * m.u;
+    for (let i = 0; i < 90; i++) {
+      const t = S.hash(i, 1, 95), al = silver * (1 - t * 0.8) * Math.max(0, Math.sin(now / 650 + S.hash(i, 2, 95) * 40));
+      if (al > 0.03) isoOval(ctx, mx + (S.hash(i, 3, 95) - 0.5) * (24 + 150 * t) * dpr, my + (10 + t * 0.6 * H), (4 + 12 * t) * dpr, 1.1 * dpr, `rgba(240,244,255,${al.toFixed(3)})`);
+    }
+  }
   // surf round the foot of the island
   const surfA = 0.35 + 0.2 * Math.sin(now / 700);
   for (const s of surf) {
@@ -497,6 +612,10 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
     isoPush(x, y, () => { isoFlame(x - 0.15, y, 0.2, 1.2, now, i); isoFlame(x + 0.2, y + 0.15, 0, 0.9, now, i + 3); isoSmoke(x, y, 1, now, i, 0.55); }, 0.3);
   }
 
+  const lights = isoFires(c, now);
+  const visitors = isoVisitors(frac, now, fest), rooks = drawRooks(frac, now);
+  isoGreen(rooks);
+
   // folk
   const shown = [], fw_ = (p) => Math.min(1, Math.max(0, fw(p, frac)));
   for (const p of w.people) {
@@ -509,11 +628,7 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
       x = hx + Math.cos(an) * r; y = hy + Math.sin(an) * r; hop = Math.abs(Math.sin(now / 240 + p.id)) * 0.14;
     }
     shown.push({ p, x, y });
-    if (p.task && p.task.sea) isoPush(x, y, () => {
-      const sx = isoX(x, y), sy = isoY(x, y, -ISO_DEPTH);
-      isoOval(ctx, sx, sy, a * 0.55, a * 0.2, '#6e4a2c'); isoOval(ctx, sx, sy - a * 0.05, a * 0.42, a * 0.12, '#3a281a');
-      isoOval(ctx, sx, sy - a * 0.32, a * 0.12, a * 0.12, '#f1c9a5'); isoOval(ctx, sx, sy - a * 0.14, a * 0.14, a * 0.14, '#5f86b5');
-    });
+    if (p.task && p.task.sea) isoPush(x, y, () => isoBoat(x, y, -ISO_DEPTH, 1, '#5f86b5', '#f1c9a5'));
     else if (seen(x, y)) isoPush(x, y, () => isoFolk(p, x, y, hop, moving, now), 0.05);
   }
   lastShown = shown;
@@ -524,11 +639,22 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
   }, 0.1);
 
   const moved = (o) => ({ x: o.px + (o.x - o.px) * frac, y: o.py + (o.y - o.py) * frac, moving: o.px !== o.x || o.py !== o.y, face: o.x - o.y >= o.px - o.py ? 1 : -1 });
-  const beasts = [], COAT = { wolf: '#8a8d93', deer: '#b07c48', boar: '#5a3f30' };
+  const beasts = [], COAT = { wolf: '#8a8d93', deer: '#b07c48', boar: '#5a3f30', lone: '#c4c6ca', bear: '#5e4129' }, SIZE = { deer: 1.15, lone: 1.25, bear: 1.9 };
+  const young = new Set([...S.mastYoungIds(w), ...S.fedCubIds(w)]); // piglets and cubs of a mast year
   for (const b of w.beasts) {
     if (b.out === 0) continue;
-    const m = moved(b); beasts.push({ b, x: m.x, y: m.y });
-    isoPush(m.x, m.y, () => isoBeast(m.x, m.y, b.k === 'deer' ? 1.15 : 1, COAT[b.k] || '#777', COAT[b.k] || '#777', m.face, m.moving, b.id, now,
+    const m = moved(b), size = young.has(b.id) ? 0.65 : SIZE[b.k] || 1;
+    beasts.push({ b, x: m.x, y: m.y, face: m.face, size });
+    if (b.k === 'bear' && b.pit) { // down among the stakes: only the head over the rim
+      isoPush(m.x, m.y, () => {
+        const sx = isoX(m.x, m.y), sy = isoY(m.x, m.y), up = Math.sin(now / 500) * a * 0.05;
+        isoOval(ctx, sx, sy, a * 0.6, a * 0.32, '#1e1610');
+        for (const dx of [-0.14, 0.14]) isoOval(ctx, sx + dx * a, sy - a * 0.3 - up, a * 0.07, a * 0.07, '#3a2818');
+        isoOval(ctx, sx, sy - a * 0.14 - up, a * 0.2, a * 0.18, COAT.bear);
+      });
+      continue;
+    }
+    isoPush(m.x, m.y, () => isoBeast(m.x, m.y, size, COAT[b.k] || '#777', COAT[b.k] || '#777', m.face, m.moving, b.id, now,
       b.k === 'deer' ? (sx, sy, u) => { ctx.strokeStyle = '#6e4a2a'; ctx.lineWidth = Math.max(1, u * 0.04); ctx.beginPath(); ctx.moveTo(sx, sy - u * 0.08); ctx.lineTo(sx - u * 0.08, sy - u * 0.26); ctx.moveTo(sx, sy - u * 0.08); ctx.lineTo(sx + u * 0.08, sy - u * 0.26); ctx.stroke(); } : null));
   }
   for (const g of (w.goats && w.goats.herd) || []) {
@@ -542,8 +668,16 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
   isoList.sort((p, q) => p.d - q.d);
   for (const o of isoList) o.draw();
 
+  const bow = bowNow(c, hf, dark);
+  if (bow) { // a rainbow, one foot where the children run to
+    const R = S.BOW_R * a * 1.4, fx = isoX(bow.x, bow.y), fy = isoY(bow.x, bow.y);
+    ctx.globalAlpha = 0.45 * bow.k;
+    ctx.drawImage(bowSprite(), fx + bow.d * R - R, fy - R, R * 2, R);
+    ctx.globalAlpha = 1;
+  }
+
   // ---- the sky over it all ----
-  const tint = { rain: 'rgba(30,45,70,0.20)', storm: 'rgba(12,18,34,0.38)', heat: 'rgba(255,170,60,0.10)', cold: 'rgba(150,190,255,0.12)', snow: 'rgba(200,215,235,0.10)', fog: 'rgba(200,208,214,0.38)' }[wx];
+  const tint = { rain: 'rgba(30,45,70,0.20)', storm: 'rgba(12,18,34,0.38)', heat: 'rgba(255,170,60,0.10)', cold: 'rgba(150,190,255,0.12)', snow: 'rgba(200,215,235,0.10)', fog: 'rgba(200,208,214,0.24)' }[wx];
   if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, W, H); }
   if (dark > 0) {
     ctx.fillStyle = `rgba(${Math.round(12 + 14 * moonL)},${Math.round(20 + 20 * moonL)},${Math.round(58 + 26 * moonL)},${(dark * (1 - 0.25 * moonL)).toFixed(3)})`;
@@ -558,8 +692,16 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
     isoGlow(hx, hy, 0.3, (fest ? 6.5 : 3.4) + Math.sin(now / 200) * 0.15, '255,140,50', dark * 0.7);
     for (const [x, y] of flames) isoGlow(x, y, 0.4, 1.8, '255,110,40', dark * 0.5);
     for (const o of shown) if (o.p.task && o.p.task.k === 'search') isoGlow(o.x, o.y, 0.5, 1.2, '255,170,70', dark * 0.6);
+    for (const [x, y, z, r, rgb, al] of lights) isoGlow(x, y, z, r + Math.sin(now / 230 + x) * 0.08, rgb, dark * al);
+    for (const o of visitors) if (o.chase) isoGlow(o.x, o.y, 1, 1.3, '255,160,60', dark * 0.6);
+    if (dark > 0.25) for (const o of beasts) if ((o.b.k === 'wolf' || o.b.k === 'lone') && Math.floor(now / 1700 + o.b.id * 0.37) % 7) { // eyes at the treeline, now and then shut
+      const u = a * o.size, ex = isoX(o.x, o.y) + o.face * u * 0.31, ey = isoY(o.x, o.y) - u * 0.4;
+      for (const dx of [-0.04, 0.04]) isoOval(ctx, ex + dx * u, ey, u * 0.022, u * 0.022, '#ffe36a');
+      isoGlow(o.x + o.face * 0.155 * o.size, o.y - o.face * 0.155 * o.size, 0.4 * o.size, 0.28, '255,220,90', dark * 0.4);
+    }
     ctx.globalCompositeOperation = 'source-over';
   }
+  if (wx === 'fog') isoFog(now, dark);
   if (wx === 'rain' || wx === 'storm') {
     const slant = (wx === 'storm' ? 9 : 3) * dpr * (windV()[0] || 1);
     ctx.strokeStyle = 'rgba(200,220,245,0.45)'; ctx.lineWidth = dpr;
@@ -569,13 +711,17 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
       ctx.moveTo(x, y); ctx.lineTo(x + slant, y + 14 * dpr);
     }
     ctx.stroke();
+    if (wx === 'storm') { // lightning: a white flash, then a fainter echo
+      const k = Math.floor(now / 120), f = S.hash(k, 7, 77) < 0.012 ? 0.4 : S.hash(k - 1, 7, 77) < 0.012 ? 0.16 : 0;
+      if (f) { ctx.fillStyle = `rgba(230,238,255,${f})`; ctx.fillRect(0, 0, W, H); }
+    }
   } else if (wx === 'snow') {
     for (let i = 0; i < 260; i++) {
       const x = (S.hash(i, 3, 63) * W + Math.sin(now / 900 + i) * 12 * dpr + W) % W, y = (S.hash(i, 4, 63) * H + now * (0.03 + 0.04 * S.hash(i, 5, 63))) % H;
       isoOval(ctx, x, y, 1.6 * dpr, 1.6 * dpr, 'rgba(255,255,255,0.85)');
     }
   }
-  return { shown, beasts };
+  return { shown, beasts, visitors, rooks };
 }
 
 // the camera, the marker over whoever is followed, floating numbers and hover words for the diorama
@@ -588,8 +734,7 @@ function isoFrame(now, c, frac, hf, dark, moonL) {
   }
   if (track && fpos) moveCam(fpos);
   else if (returning) moveCam(null);
-  const { shown, beasts } = drawDiorama(now, c, frac, hf, dark, moonL);
-  if (redK > 0) drawMoon(c.day, Math.min(1, Math.max(0, dark - 0.12) * 3)); // the red moon hangs in the corner of the diorama too
+  const spots = drawDiorama(now, c, frac, hf, dark, moonL);
   if (fpos) { // a little flag bobbing over them
     const sx = isoX(fpos.x / TILE, fpos.y / TILE), sy = isoY(fpos.x / TILE, fpos.y / TILE, fpos.awake ? 1.15 : 1.7) + Math.sin(now / 260) * 3 * dpr;
     isoPoly(ctx, [[sx - 7 * dpr, sy - 10 * dpr], [sx + 7 * dpr, sy - 10 * dpr], [sx, sy]], '#ffe27a');
@@ -603,7 +748,7 @@ function isoFrame(now, c, frac, hf, dark, moonL) {
     ctx.fillText(q.text, isoX(q.x, q.y), isoY(q.x, q.y, 0.9) - k * 18 * dpr);
   }
   ctx.globalAlpha = 1;
-  drawLand(isoHover(shown, beasts));
+  drawLand(isoHover(spots));
 }
 
 // which islander is under the pointer (screen px of the canvas)
@@ -615,14 +760,17 @@ function isoPick(sx, sy, reach = 1) {
   }
   return best;
 }
-function isoHover(shown, beasts) { // returns the house whose ground is pointed at, if any
+function isoHover({ beasts, visitors, rooks }) { // returns the house whose ground is pointed at, if any
   if (!mouse) return null;
   const tip = $('tip'), sx = mouse.x * dpr, sy = mouse.y * dpr;
   const near = (x, y, z, r) => Math.hypot(isoX(x, y) - sx, isoY(x, y, z) - sy) < ISO.a * r;
   let html = '';
   const p = isoPick(sx, sy);
   if (p) html = `<b>${esc(p.name)}</b> · ${Math.floor(S.ageY(w, p))}<br>${esc(doing(p))}<br><span class="m">click to follow</span>`;
-  if (!html) { const b = beasts.find((o) => near(o.x, o.y, 0.3, 0.45)); if (b) html = `<b>${b.b.k === 'wolf' ? 'Wolf' : b.b.k === 'boar' ? 'Wild boar' : 'Deer'}</b>`; }
+  if (!html) { const o = visitors.find((q) => (q.boat ? near(q.x, q.y, -0.2, 0.7) : near(q.x, q.y, 0.4, 0.45))); if (o) html = visitorTip(o); }
+  if (!html) { const o = beasts.find((q) => near(q.x, q.y, 0.3 * q.size, 0.45 * Math.max(1, q.size))); if (o) html = beastTip(o.b); }
+  if (!html && rooks.some((q) => near(q.x, q.y, 0.1, 0.3))) html = '<b>Rooks</b><br>walking the rows';
+  if (!html && w.land) { const st = S.landStall(w.land); if (near(st.x, st.y, 0, 0.6)) html = visitorTip({ land: true, jetty: true }); }
   const over = html ? null : landAt(sx, sy);
   if (!html) {
     const b = w.buildings.find((o) => near(o.x + 0.5, o.y + 0.5, 0.45, 0.7));
