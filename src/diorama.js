@@ -665,6 +665,8 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
     shown.push({ p, x, y });
     if (p.task && p.task.sea) isoPush(x, y, () => isoBoat(x, y, -ISO_DEPTH, 1, '#5f86b5', '#f1c9a5'));
     else if (seen(x, y)) isoPush(x, y, () => isoFolk(p, x, y, hop, moving, now), 0.05);
+    const fr = S.friendPlay(w, p); // two friends and a hide ball between them
+    if (fr && p.id < fr.id && stands(p, frac) && stands(fr, frac) && seen(x, y)) { const b = ballAt(p, fr, now); isoPush(b.x, b.y, () => isoOval(ctx, isoX(b.x, b.y), isoY(b.x, b.y, b.z), Math.max(1.2, ISO.a * 0.09), Math.max(1.2, ISO.a * 0.09), BALL), 0.06); }
   }
   lastShown = shown;
   for (const o of bierSpots(frac)) isoPush(o.x, o.y, () => { // the dead on the bearers' shoulders; a baby in someone's arms

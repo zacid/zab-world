@@ -1556,7 +1556,7 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   yearly `mindShared`). Only minders who already keep a house share; an old one with no little ones of their own or kin never minds. Answers it invites:
   - An old widow(er) with no grandchildren could take in a neighbour's little ones alone (a fourth pass in mindDay), and be fed for it.
   - A crowded door (5 little ones) could make the minder nod off sooner: the slip-off to the pool idea fits here.
-  - Children kept at one door together could become friends (a link that matters later for matches or quarrels).
+  - (done in v187, see the end of this file) Children kept at one door together could become friends.
   - Mothers freed by a minder still gain nothing in the sim; going back to the work sooner after a birth would make minding pay.
 
 - The fire hook is done (SIM_VERSION 155; w.hf hl/hnm/hn, cur.hk [names]; HF_HOOK 0.5 an hour with 2+ hands, half alone, from the second hour;
@@ -1848,3 +1848,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Woad and madder could be sown in a small plot by the weaver's house. Rain could spoil cloth hung on the wall; a bad batch could come out brown.
   - Two houses both sure that red was theirs first: a cause for a feud. Now they only avoid each other's colour once there is bad blood.
   - A rich house could wear a dearer colour to show off, and a poor one go without when the weaver wants something for the work.
+- Friends from one door are done (SIM_VERSION 187; w.mind.fr {pg [[a, b, days]] still counting, l [{a, b, an, bn, mn minder, t, d}], n, y, m feuds ended, at}; FRIEND_* and friendDay/
+  friendsMade/friendTask/friendWait/friendsAcross/friendsMend/friendGone in sim.js, friendOf/friendWords/friendPlay exported; ballAt/drawCatch in render.js, the same ball in
+  diorama.js; yearly friends). Live probe: 10-19 pairs in 15-20 years, 0-2 of them marry. Feuds between two friends' houses are rare (none in 35 probe years). Answers it invites:
+  - Grown friends do nothing together yet: they could work side by side, help first at each other's harvest, or lend grain to each other's house before anyone else.
+  - A friend could lay the ball or the half hazel stick in the grave (grave gifts), or name a child after the one who died.
+  - Friends could sit the night at the stones together, or one run out into the fog after the other.
+  - Two friends who want the same match, or a friend who sails to the far isle and sends word back at the jetty.
+  - A big child with no friend could find one at the scaring, the wading or the ice; now only a shared door makes them.
+  - When nobody feuds between friends' houses for decades, the friendship could instead stop a feud from starting (skip such a pair in quarrelBegin).
