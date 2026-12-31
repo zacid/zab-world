@@ -10,4 +10,5 @@ scripts/.*.mjs
 
 LAST_RUN.md
 scripts/_*.js
+scripts/_*.txt
 scripts/.*.js

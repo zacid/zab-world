@@ -79,7 +79,7 @@ let base = { s: 1, x: 0, y: 0 };
 function computeView() {
   if (!w) return;
   let x0 = w.fire.x - 9, x1 = w.fire.x + 10, y0 = w.fire.y - 7, y1 = w.fire.y + 8;
-  const yard = w.yard ? [w.yard, { x: w.yard.x + S.YARD_W - 1, y: w.yard.y + S.YARD_H - 1 }] : [];
+  const yard = yardPlots().flatMap((o) => [o, { x: o.x + o.w - 1, y: o.y + S.YARD_H - 1 }]);
   for (const o of [...w.buildings, ...w.fields, ...yard]) { x0 = Math.min(x0, o.x - 4); x1 = Math.max(x1, o.x + 5); y0 = Math.min(y0, o.y - 4); y1 = Math.max(y1, o.y + 5); }
   const bw = (x1 - x0) * TILE, bh = (y1 - y0) * TILE;
   let fit = Math.min(cv.width / bw, cv.height / bh) * 0.8 * zoom;
@@ -1509,24 +1509,43 @@ function scrubTip(mx, my) {
 // the burying ground: a low dry-stone wall with a gap toward the hearth, graves in rows inside.
 // A new grave is bare earth under a wooden stake, with flowers for the first weeks; within a year
 // it has grassed over and a grey stone stands at its head.
+// The later grounds (w.yard.m) are a tile wider, for the yew in the corner.
+const yardPlots = () => (w.yard ? [{ x: w.yard.x, y: w.yard.y, w: S.YARD_W, o: null }, ...w.yard.m.map((o) => ({ x: o.x, y: o.y, w: S.YARD2_W, o }))] : []);
+const yewAge = (o) => (w.t - o.t) / S.TICKS_PER_YEAR;
+const yewSize = (o) => Math.min(1, 0.12 + yewAge(o) / 28); // full grown after some 25 years
 function yardGate(Y) {
-  const dx = Y.x + S.YARD_W / 2 - w.fire.x, dy = Y.y + S.YARD_H / 2 - w.fire.y;
+  const dx = Y.x + Y.w / 2 - w.fire.x, dy = Y.y + S.YARD_H / 2 - w.fire.y;
   return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'w' : 'e') : dy > 0 ? 'n' : 's'; // the wall that faces the village
+}
+function drawYew(Y, pal) { // dark all year, with red berries in autumn; as tall as a child after some years, over the wall in the end
+  const k = yewSize(Y.o), cx = (Y.x + 4) * TILE + 3, foot = (Y.y + 2) * TILE - 1, h = 2 + Math.round(k * 10), r = Math.round(k * 3.4);
+  px(tc, cx, foot - Math.max(1, Math.round(h * 0.3)), '#5a3a28', k > 0.6 ? 2 : 1, Math.max(1, Math.round(h * 0.3)) + 1);
+  for (let j = 0; j < h; j++) {
+    const half = Math.round(r * Math.min(1, (j + 1) / (h * 0.6)) * (j > h * 0.8 ? 0.7 : 1)), y = foot - h + j;
+    if (j >= h - Math.round(h * 0.2)) break;
+    px(tc, cx - half, y, '#1f4a33', half * 2 + 1, 1);
+    if (half > 1) px(tc, cx - half, y, '#2f6446', half, 1);
+  }
+  if (pal.snow) px(tc, cx - Math.min(1, r), foot - h, '#eef3f7', Math.min(1, r) * 2 + 1, 1);
+  else if (clockNow().season === 2 && r > 1) for (let j = 0; j < 4; j++) px(tc, cx - r + 1 + ((j * 3) % (r * 2)), foot - Math.round(h * (0.35 + j * 0.13)), '#d0463c');
 }
 function drawYard(pal) {
   const Y = w.yard;
   if (!Y) return;
-  const X0 = Y.x * TILE, Y0 = Y.y * TILE, W = S.YARD_W * TILE, H = S.YARD_H * TILE;
-  const wall = pal.snow ? '#c4c0b8' : '#8d8a80', dark = pal.snow ? '#9a968e' : '#5f5c55', gate = yardGate(Y);
-  for (let k = 0; k < W; k++) {
-    const gap = k >= W / 2 - 2 && k < W / 2 + 2;
-    if (!(gate === 'n' && gap)) px(tc, X0 + k, Y0, k % 3 ? wall : dark);
-    if (!(gate === 's' && gap)) px(tc, X0 + k, Y0 + H - 1, k % 3 ? wall : dark);
-  }
-  for (let k = 1; k < H - 1; k++) {
-    const gap = k >= H / 2 - 2 && k < H / 2 + 2;
-    if (!(gate === 'w' && gap)) px(tc, X0, Y0 + k, k % 3 ? wall : dark);
-    if (!(gate === 'e' && gap)) px(tc, X0 + W - 1, Y0 + k, k % 3 ? wall : dark);
+  for (const P of yardPlots()) {
+    const X0 = P.x * TILE, Y0 = P.y * TILE, W = P.w * TILE, H = S.YARD_H * TILE;
+    const wall = pal.snow ? '#c4c0b8' : '#8d8a80', dark = pal.snow ? '#9a968e' : '#5f5c55', gate = yardGate(P);
+    for (let k = 0; k < W; k++) {
+      const gap = k >= W / 2 - 2 && k < W / 2 + 2;
+      if (!(gate === 'n' && gap)) px(tc, X0 + k, Y0, k % 3 ? wall : dark);
+      if (!(gate === 's' && gap)) px(tc, X0 + k, Y0 + H - 1, k % 3 ? wall : dark);
+    }
+    for (let k = 1; k < H - 1; k++) {
+      const gap = k >= H / 2 - 2 && k < H / 2 + 2;
+      if (!(gate === 'w' && gap)) px(tc, X0, Y0 + k, k % 3 ? wall : dark);
+      if (!(gate === 'e' && gap)) px(tc, X0 + W - 1, Y0 + k, k % 3 ? wall : dark);
+    }
+    if (P.o) drawYew(P, pal);
   }
   for (const g of w.graves) {
     const p = S.gravePos(Y, g.s), cx = Math.round(p.x * TILE), cy = Math.round(p.y * TILE);
@@ -2499,6 +2518,14 @@ function graveAt(mx, my) {
     if (d < bd) { bd = d; best = g; }
   }
   return best;
+}
+function yewAt(mx, my) { // the yew's corner of a later ground
+  const P = yardPlots().find((o) => o.o && mx >= o.x + 4 && mx < o.x + 5 && my >= o.y && my < o.y + S.YARD_H);
+  return P ? P.o : null;
+}
+function yewTip(o) {
+  const n = 1 + w.yard.m.indexOf(o), a = Math.floor(yewAge(o)), lie = w.graves.filter((g) => Math.floor(g.s / 50) === n).length;
+  return `<b>${['', 'Second', 'Third', 'Fourth'][n]} burying ground</b><br>${lie} ${lie === 1 ? 'lies' : 'lie'} here · the yew ${a < 1 ? 'is no higher than a hand' : `is ${a} ${a === 1 ? 'year' : 'years'} old`}<br><span class="m">${o.nm ? `paced out by ${esc(o.nm)}` : 'opened'} ${when(o.t)}</span>`;
 }
 const when = (t) => { const c = S.clock(t); return `Y${c.year} ${S.SEASONS[c.season]}`; };
 // pelt colours of the lone wolves (sim.js LONE_NAMES)
@@ -3594,6 +3621,9 @@ function frame() {
       const kin = [best.m, best.f].map((id) => id != null && known.get(id)).filter(Boolean).map((k) => k.name);
       tip.innerHTML = `<b>${esc(best.n)}</b>${best.by ? ` <span class="by">${esc(best.by)}</span>` : ''}<br>${esc(best.why)}, aged ${Math.floor((best.d - best.b) / S.TICKS_PER_YEAR)}<br><span class="m">${S.graveOpen(w, best) ? 'the grave is dug; not buried yet' : `laid to rest ${when(best.d)}`}${giftIn(best) ? `<br><span style="color:${giftIn(best).c}">▪</span> ${esc(giftIn(best).t)}, laid in by ${esc(best.gv.by)}` : ''}${kin.length ? `<br>child of ${kin.map(esc).join(' &amp; ')}` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if ((best = yewAt(mx, my))) {
+      tip.innerHTML = yewTip(best);
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = woodyardAt(mx, my))) {
       const s = S.summary(w), Yd = s.yard, c = clockNow(), Y = w.wy;
       const ready = Y.gr.length ? Math.max(0, S.SEASON_DAYS - (c.day - Y.gr[0][0])) : null;
@@ -4653,7 +4683,7 @@ function updatePanels() {
     ...(s.climbs ? [['climb', 'Trees', `${s.climbing ? `<span class="fest">${s.climbing} ${s.climbing === 1 ? 'child' : 'children'} up the trees</span> · ` : ''}${s.climbLast && w.t - s.climbLast.t < 3 * S.TICKS_PER_DAY ? `<span class="bad">${esc(s.climbLast.nm)} ${['fell', 'broke an arm', 'was killed in a fall'][s.climbLast.k]}</span> · ` : ''}<span class="m">${s.climbYear} ${s.climbYear === 1 ? 'fall' : 'falls'} this year · ${s.climbFalls} in all${s.climbBroken ? ` · ${s.climbBroken} broken ${s.climbBroken === 1 ? 'arm' : 'arms'}` : ''}${s.climbLost ? ` · ${s.climbLost} killed` : ''}</span>`]] : []),
     ...(s.tales ? [['tale', 'Tales', `${s.tales} <span class="m">told on the longest night${w.tale.lore ? ' · the children heed the fog' : ''}</span>`]] : []),
     ...(s.stones ? [['stones', 'Stones', `${s.stoneHauling ? `<span class="fest">${s.stoneHauling} on the ropes, the stone for ${esc(s.stoneHaul)}</span> · ` : ''}${s.vigilNow ? `<span class="fest">${esc(s.vigilNow)} sitting the night out</span> · ` : ''}${s.stonesUp} <span class="m">of ${S.STONE_RING.length} standing${s.stoneHaul && !s.stoneHauling ? ` · the stone for ${esc(s.stoneHaul)} is on its way` : ''}${s.stoneFeet ? ` · ${s.stoneFeet} ${s.stoneFeet === 1 ? 'foot' : 'feet'} crushed` : ''}${s.vigil ? ` · ${s.vigilSat} grown by a night there${s.vigilRan ? `, ${s.vigilRan} ran home` : ''}` : ''}</span>${s.vigilShy.length ? ` <span class="m">·</span> ${esc(s.vigilShy.join(', '))} <span class="m">must sit it again</span>` : ''}`]] : []),
-    ...(w.yard ? [['grave', 'Graves', `${s.lying} <span class="m">in the burying ground${s.graveGifts ? ` · ${s.graveGifts} with something laid in` : ''}</span>`]] : []),
+    ...(w.yard ? [['grave', 'Graves', `${s.lying} <span class="m">in ${s.grounds > 1 ? `${s.grounds} burying grounds` : 'the burying ground'}${s.graveGifts ? ` · ${s.graveGifts} with something laid in` : ''}</span>`]] : []),
     ...(s.hunting ? [['hunt', 'Hunt', `${s.trackWarnNow ? '<span class="bad">wolf prints by the houses: everyone in early</span> · ' : s.tracks && s.trackPrints ? '<span class="fest">fresh tracks in the snow</span> · ' : ''}${s.huntShaken ? `<span class="bad">${esc(s.huntShaken)} too timid for the den</span>${s.huntStepped ? ' <span class="m">(the bold go instead)</span>' : ''} · ` : ''}${s.boarsTaken} boars · ${s.wolvesTaken} wolves <span class="m">(${s.hides} ${s.hides === 1 ? 'hide' : 'hides'})${s.tracks && (s.trackWarns || s.trackHunts) ? ` · tracks read: ${s.trackWarns} ${s.trackWarns === 1 ? 'warning' : 'warnings'}, ${s.trackTaken} of ${s.trackHunts} ${s.trackHunts === 1 ? 'hunt' : 'hunts'} on a trail` : ''}${s.huntBold ? ` · ${s.huntBold} taken by a bold spear` : ''}</span>`]] : []),
   ]);
   const kinds = { major: 'maj', bad: 'bad', good: 'good', birth: 'good', death: 'm', love: 'love', year: 'm', info: '' };

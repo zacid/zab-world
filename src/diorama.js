@@ -391,11 +391,24 @@ function isoProps(pal, snow, now) {
   }
   const Y = w.yard;
   if (Y) {
-    for (let i = 0; i < Math.min(Y.n || 0, S.YARD_W * S.YARD_H * 2); i++) {
-      const x = Y.x + 0.25 + (i % (S.YARD_W * 2)) * 0.5, y = Y.y + 0.4 + Math.floor(i / (S.YARD_W * 2)) * 1;
-      isoPush(x, y, () => isoBox(x, y, 0.08, 0.035, 0, 0.22, '#a9a49a', '#cfcabe'));
+    for (const g of w.graves) { // every grave in its own place: bare earth the first year, then a stone at the head
+      const p = S.gravePos(Y, g.s), fresh = w.t - g.d < S.TICKS_PER_YEAR;
+      isoPush(p.x, p.y, () => {
+        if (fresh) isoOval(ctx, isoX(p.x, p.y), isoY(p.x, p.y), ISO.a * 0.16, ISO.a * 0.09, S.graveOpen(w, g) ? '#1c130c' : snow ? '#d9dde2' : '#6e4b2c');
+        isoBox(p.x, p.y - 0.12, 0.07, 0.03, 0, fresh ? 0.16 : 0.22, fresh ? '#9a6a3c' : '#a9a49a', fresh ? '#b98552' : '#cfcabe');
+      });
     }
-    for (let i = 0; i < S.YARD_W; i++) for (const y of [Y.y + 0.05, Y.y + S.YARD_H - 0.05]) isoPush(Y.x + i + 0.5, y, () => isoBox(Y.x + i + 0.5, y, 0.5, 0.05, 0, 0.14, '#8d8a80', '#aaa69b'), -0.02);
+    for (const P of yardPlots()) {
+      for (let i = 0; i < P.w; i++) for (const y of [P.y + 0.05, P.y + S.YARD_H - 0.05]) isoPush(P.x + i + 0.5, y, () => isoBox(P.x + i + 0.5, y, 0.5, 0.05, 0, 0.14, '#8d8a80', '#aaa69b'), -0.02);
+      if (!P.o) continue;
+      const x = P.x + 4.45, y = P.y + 1.5, k = yewSize(P.o); // the yew: dark, broad and never bare
+      isoPush(x, y, () => {
+        isoShadow(x, y, 0.5 * k);
+        isoBox(x, y, 0.07 * k, 0.07 * k, 0, 0.4 * k, '#5a3a28');
+        for (let j = 0; j < 3; j++) isoCone(x, y, (0.5 - j * 0.1) * k, (0.2 + j * 0.32) * k, (0.85 + j * 0.32) * k, '#2b5c41');
+        if (snow) isoCone(x, y, 0.16 * k, 1.18 * k, 1.5 * k, '#f4f8fb');
+      });
+    }
   }
   // pens: a post-and-rail fence round the goats, and round the pig sty
   const fence = (x0, y0, wd, ht) => {

@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 182;
+export const SIM_VERSION = 183;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -704,7 +704,11 @@ const WEAR_HEAL = [1, 1, 1, 0]; // grass heals spring to autumn; under snow noth
 export const YARD_W = 4;               // tiles inside the low wall
 export const YARD_H = 3;
 export const GRAVE_COLS = 10;          // graves per row; five rows
-const GRAVE_CAP = 50;
+const GRAVE_CAP = 50;                 // in one ground
+export const YARD2_W = 5;              // a later ground: the same four tiles of graves, and one for the yew
+const YARD_MORE = 3;                   // later grounds the island will open
+const YARD_FAR2 = 324;                 // and how far from the hearth (tiles squared)
+const GRAVE_REST = 10;                 // years before a place nobody remembers is dug again
 const MOURN_FROM = 9, MOURN_TO = 12;   // hours the family stands at the graveside the morning after
 // where the dancers stand: 24 points on a circle of radius 1, 15 degrees apart (written out, no trig in the step)
 const RING = [[1, 0], [0.966, 0.259], [0.866, 0.5], [0.707, 0.707], [0.5, 0.866], [0.259, 0.966], [0, 1], [-0.259, 0.966],
@@ -3735,7 +3739,7 @@ function landmarks(w) {
   };
   for (const k in w) if (!SPOT_SKIP.has(k)) add(w[k], true);
   if (w.goats && w.goats.pen) add(w.goats.pen, false);
-  if (w.yard) add(w.yard, false);
+  if (w.yard) { add(w.yard, false); for (const o of w.yard.m) add(o, false); }
   return s;
 }
 const nearWater = (w, x, y, r) => { for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) if (tile(w, xx, yy) === T.WATER) return true; return false; };
@@ -6309,7 +6313,7 @@ function wakeText(w, W, sp, n, c) {
 //   ids [walkers in order], bb null | [who came in spite of bad blood, house of the dead], at hour laid }
 // w.street.nb: buryings walked ever
 const BIER_GATHER = 6, BIER_GO = 8, BIER_HOLD = 9; // hours: to the hall door, before the day's work scatters them; out; no more waiting for a late bearer
-const BIER_LATE = 16;       // whatever held them up, the grave is filled by this hour
+const BIER_LATE = 17;      // whatever held them up, the grave is filled by this hour
 const BIER_WAIT = 2;        // days a storm or fog can hold them in the hall
 const BIER_WALK = 14;       // neighbours join until this many walk behind (the family always all come)
 const BIER_COOL = 3;        // bad blood cooled by taking a corner
@@ -13329,7 +13333,9 @@ function hornHour(w, c) {
 // ---------- the burying ground ----------
 // At the first death the village walls off a quiet patch of ground nearby. Every grave has a place in
 // rows inside the wall; the morning after a death the family stands at the graveside. When the rows
-// are full the oldest stone has long sunk into the grass, and the newest grave is dug in its place.
+// are full a second ground is walled off, with a yew in its corner (w.yard.m [{ x, y, t opened, nm }]; places from
+// GRAVE_CAP on). From then on an old place is dug again only when nobody alive was close to the one who lies there;
+// if every ground is full and all are remembered, the oldest gives way. w.yard.ry: year a dug-again place was last told.
 function findYardSite(w) {
   let best = null, bs = 1e9;
   const { x: fx, y: fy } = w.fire;
@@ -13350,9 +13356,76 @@ function findYardSite(w) {
   }
   return best;
 }
+// ground for the next one: grass or woodland clear of houses, fields and paths, as near the old wall as it can be
+function findYard2Site(w) {
+  const Y = w.yard, fx = w.fire.x + 0.5, fy = w.fire.y + 0.5;
+  let best = null, bs = 1e9;
+  for (let y = 2; y < MAP - YARD_H - 2; y++) for (let x = 2; x < MAP - YARD2_W - 2; x++) {
+    const cx = x + YARD2_W / 2, cy = y + YARD_H / 2, dd = d2(cx, cy, fx, fy);
+    if (dd < 36 || dd > YARD_FAR2) continue;
+    const near = Math.sqrt(d2(cx, cy, Y.x + YARD_W / 2, Y.y + YARD_H / 2)) + Math.sqrt(dd) * 0.3;
+    if (near >= bs) continue;
+    let ok = true, trees = 0;
+    for (let yy = y - 1; yy <= y + YARD_H && ok; yy++) for (let xx = x - 1; xx <= x + YARD2_W; xx++) {
+      const t = tile(w, xx, yy), inside = yy >= y && yy < y + YARD_H && xx >= x && xx < x + YARD2_W;
+      if (t === T.BUILD || (inside && ((t !== T.GRASS && t !== T.FOREST) || w.wear[idx(xx, yy)] >= PATH_AT))) { ok = false; break; }
+      if (inside && t === T.FOREST) trees++;
+    }
+    const sc = near + trees * 0.4;
+    if (!ok || sc >= bs || !lineOfLand(w, fx, fy, cx, cy)) continue;
+    bs = sc; best = { x, y };
+  }
+  return best;
+}
+// everyone alive who was close to the one in grave g: a child, a widow or widower, a parent, a brother or sister
+const graveKin = (w, p, g) => w.people.filter((o) => !o.dead && o !== p && (o.mother === g.id || o.father === g.id || o.id === g.pt || o.id === g.m || o.id === g.f || (g.m != null && o.mother === g.m)));
+// new ground, opened for p because the places are all taken and the next to be dug again would be old's
+function openGround(w, p, old) {
+  const at = findYard2Site(w);
+  if (!at) return false;
+  for (let y = at.y; y < at.y + YARD_H; y++) for (let x = at.x; x < at.x + YARD2_W; x++) {
+    const i = idx(x, y);
+    logsIn(w, w.wood[i]); w.wood[i] = 0;
+    setTile(w, i, T.BUILD);
+  }
+  const kin = graveKin(w, p, old).filter((o) => ageY(w, o) >= 8 && !o.sick).sort((a, b) => a.born - b.born || a.id - b.id);
+  const k = kin.find((o) => o.id === old.pt) || kin.find((o) => o.mother === old.id || o.father === old.id) || kin.find((o) => o.id === old.m || o.id === old.f) || kin[0];
+  const rel = !k ? '' : k.id === old.pt ? (k.sex === 'f' ? 'widow' : 'widower') : k.mother === old.id || k.father === old.id ? (k.sex === 'f' ? 'daughter' : 'son')
+    : k.id === old.m ? 'mother' : k.id === old.f ? 'father' : k.sex === 'f' ? 'sister' : 'brother';
+  const Y = w.yard, ld = elder(w), who = ld && ld !== p ? ld : null, n = Y.m.length;
+  Y.m.push({ x: at.x, y: at.y, t: w.t, nm: who ? who.name : '' });
+  const pace = `${who ? `${who.name} paces out` : 'The islanders pace out'} a new ground ${sideOf(w, at.x + 2, at.y + 1)} of the village`;
+  if (n) milestone(w, `Every place inside the walls is taken, and nearly every one still has somebody who visits it. ${pace}, the ${ORD[n + 2]} on ${w.name}, and a yew goes into the corner as before. ${p.name} is the first to lie there.`);
+  else {
+    const stop = k ? `The next place to be dug again is ${old.n}'s, and ${k.name}, the ${rel}, stands on it and will not move. "Dig somewhere else," ${pron(k)} says. "I still come here." Nobody lifts a spade. ` : '';
+    milestone(w, `There is no room left in the burying ground, and a grave for ${p.name} can only be dug through an older one. ${stop}${pace}. ` +
+      `Everyone who comes to help brings a stone for the wall, and a yew no higher than a hand is planted in the corner. ${p.name} is the first to lie there. ` +
+      `From now on no grave on ${w.name} is dug again while there is still ground to open and somebody alive who was close to the one in it.`);
+  }
+  return true;
+}
+// a free place; else one whose dead nobody alive was close to; else new ground; else the oldest.
+// [place, the grave dug again | null, new ground opened]
+function gravePlace(w, p) {
+  const Y = w.yard, cap = GRAVE_CAP * (1 + Y.m.length), used = new Array(cap).fill(false);
+  for (const g of w.graves) used[g.s] = true;
+  const s = used.indexOf(false);
+  if (s >= 0) return [s, null, false];
+  let k = -1;
+  if (Y.m.length) {
+    const live = new Set(), par = new Set();
+    for (const o of w.people) if (!o.dead && o !== p) { live.add(o.id); if (o.mother != null) par.add(o.mother); if (o.father != null) par.add(o.father); }
+    k = w.graves.findIndex((g) => !g.by && w.t - g.d >= GRAVE_REST * TICKS_PER_YEAR && !par.has(g.id) && !live.has(g.pt) && !live.has(g.m) && !live.has(g.f) && !par.has(g.m));
+  }
+  if (k < 0 && Y.m.length < YARD_MORE && openGround(w, p, w.graves[0])) return [cap, null, true];
+  const old = w.graves.splice(k < 0 ? 0 : k, 1)[0];
+  Y.sunk++; rollCall(w, old);
+  return [old.s, old, false];
+}
 // the middle of grave s, in tile units
 export function gravePos(yard, s) {
-  return { x: yard.x + (2 + (s % GRAVE_COLS) * 3) / 8, y: yard.y + (4 + Math.floor(s / GRAVE_COLS) * 4) / 8 };
+  const o = s < GRAVE_CAP ? yard : yard.m[Math.floor(s / GRAVE_CAP) - 1], q = s % GRAVE_CAP;
+  return { x: o.x + (2 + (q % GRAVE_COLS) * 3) / 8, y: o.y + (4 + Math.floor(q / GRAVE_COLS) * 4) / 8 };
 }
 // ---------- laid in with them ----------
 // Once the island has walked one of its dead to the grave, nobody goes into the ground empty-handed: whoever stood
@@ -13460,14 +13533,11 @@ function bury(w, p, why) {
       logsIn(w, w.wood[i]); w.wood[i] = 0;
       setTile(w, i, T.BUILD);
     }
-    w.yard = { x: s.x, y: s.y, n: 0, sunk: 0, gn: 0, gf: 0 };
+    w.yard = { x: s.x, y: s.y, n: 0, sunk: 0, gn: 0, gf: 0, m: [], ry: 0 };
     first = true;
   }
   const Y = w.yard;
-  const used = new Array(GRAVE_CAP).fill(false);
-  for (const g of w.graves) used[g.s] = true;
-  let s = used.indexOf(false), old = null;
-  if (s < 0) { old = w.graves.shift(); s = old.s; Y.sunk++; rollCall(w, old); }
+  const [s, old, opened] = gravePlace(w, p);
   const g = { id: p.id, n: p.name, x: p.sex, b: p.born, d: w.t, why, m: p.mother, f: p.father, s };
   if (p.partner != null) g.pt = p.partner;
   if (p.dd && p.dd.by) { g.by = byname(p); g.dd = deedsText(p.dd); }
@@ -13494,8 +13564,15 @@ function bury(w, p, why) {
     const side = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : dy > 0 ? 'south' : 'north';
     const who = elder(w);
     milestone(w, `${who && who !== p ? `${who.name} walks out to a quiet patch of ground ${side} of the village and sets a ring of stones there.` : `The islanders set a ring of stones on a quiet patch of ground ${side} of the village.`} ${p.name} is laid in the earth inside it${kin ? `, and ${kin === 1 ? 'one mourner stands' : `${kin} mourners stand`} at the graveside next morning` : ''}. ${w.name} has a burying ground.`);
-  } else if (old) log(w, `The oldest stone in the burying ground, ${old.n}'s, has sunk into the grass. ${p.name} is laid in the same earth.${giftFound(w, old)}`, 'death');
-  else if (Y.n === GRAVE_CAP) log(w, `The last row in the burying ground is filled. ${GRAVE_CAP} lie there now.`, 'info');
+  } else if (old) {
+    const found = giftFound(w, old), yr = clock(w.t).year, dead = Math.floor((w.t - old.d) / TICKS_PER_YEAR);
+    if (found || Y.ry !== yr) { // once a year, unless there is somebody to send for
+      Y.ry = yr;
+      log(w, `${graveKin(w, p, old).length ? `Every place is taken, and the oldest grave has to give way: ${old.n}'s, ${dead} years old.`
+        : `${old.n}'s stone has sunk into the grass after ${dead} years, and nobody alive was close to ${old.x === 'f' ? 'her' : 'him'}.`} ${p.name} is laid in the same earth.${found}`, 'death');
+    }
+  }
+  else if (!opened && Y.n === GRAVE_CAP) log(w, `The last row in the burying ground is filled. ${GRAVE_CAP} lie there now.`, 'info');
 }
 function mournSpot(w, p, s) {
   const g = gravePos(w.yard, s), k = p.id % 6;
@@ -18852,6 +18929,8 @@ const MIGRATIONS = {
   // v181 -> v182: something of their life is laid in the grave with the dead (g.gv; w.yard gn laid, gf turned up again).
   // The graves already filled have nothing in them. Told at the second burying walked from the hall.
   181: (w) => { if (w.yard && w.yard.gn === undefined) { w.yard.gn = 0; w.yard.gf = 0; } },
+  // v182 -> v183: once the burying ground is full a second one is walled off (w.yard.m, ry). Opened at the next death.
+  182: (w) => { if (w.yard && w.yard.m === undefined) { w.yard.m = []; w.yard.ry = 0; } },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -18945,7 +19024,7 @@ export function summary(w) {
     spurPicked: w.ergot ? Math.round(w.ergot.pg || 0) : 0, spurPickedYear: w.ergot ? Math.round(w.ergot.py || 0) : 0, spurBurnt: w.ergot ? Math.round(w.ergot.pw || 0) : 0, spurMissed: w.ergot ? Math.round(w.ergot.ps || 0) : 0, spurPicking: spurPickers(w),spurFields: w.fields.filter((f) => ergotShare(f) > 0 && (f.stage === 'planted' || f.stage === 'ripe')).length, fevers: (w.fever && w.fever.k) || 0, feverLost: (w.fever && w.fever.lost) || 0,
     paths: w.paths || 0,
     graveGifts: (w.graves || []).filter((g) => g.gv && g.gv.by).length, graveFound: (w.yard && w.yard.gf) || 0,
-    graves: (w.yard && w.yard.n) || 0, lying: (w.graves || []).length,
+    graves: (w.yard && w.yard.n) || 0, lying: (w.graves || []).length, grounds: w.yard ? 1 + w.yard.m.length : 0,
     herbs: w.heal ? w.heal.s : 0, healer: (w.heal && w.heal.id != null && w.heal.nm) || null, tended: (w.heal && w.heal.n) || 0,
     midwife: !!(w.heal && w.heal.mw), mwHands: midwifeOf(w), mwBirths: (w.heal && w.heal.mw && w.heal.mw.n) || 0, mwVisits: (w.heal && w.heal.mw && w.heal.mw.v) || 0, mwLost: (w.heal && w.heal.mw && w.heal.mw.l) || 0,
     newborns: w.heal && w.heal.mw ? w.people.filter((p) => newborn(w, p)).map((p) => p.name) : [],

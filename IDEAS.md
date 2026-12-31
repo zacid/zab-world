@@ -1792,18 +1792,25 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The dead's own dog could follow the bier and lie by the grave for some days.
   - The people working near the path could stop and stand while the bier goes by; now only the walkers leave their work.
   - (done in v182, see below) Something laid in the grave: a hunter's spear, a potter's jar, a string of amber.
-  - The burying ground is full (50 places) and the oldest graves are used again after ~20 years: a second ground, or a cairn for the oldest names.
+  - (second ground done in v183, see below) A cairn for the oldest names, once their places have been dug again.
   - Anyone who took a corner across bad blood could be spoken of in the hall at the next choosing of the eldest (standing() reads p.dd only).
 - Grave gifts are done (SIM_VERSION 182; g.gv {k, by} on each grave, w.yard gn laid and gf dug up again; GRAVE_GIFTS (exported, text and colour), giftKind/
   giftGiver/layGift/giftFound/amberHeir in sim.js; giftIn in render.js). The gift follows craft, then byname, then trade; children get toys. It starts at
   the second burying walked from the hall, so islands without a hall never have it. Live probe: 114 gifts in 25 years. Amber now goes to a grown daughter
   who has none, or is laid in the grave (~1 in 7 gifts), and a daughter can still take it when the place is dug again. Answers it invites:
-  - The burying ground is now the weak spot: from ~Y60 a place is dug again after only 7-15 years, while the children of the dead still visit. A second
-    ground, or a wider wall, would let the stones stand for a lifetime. The line "the oldest stone has sunk into the grass" is no longer true by then.
-  - That line is logged at every death once the ground is full, and the carrying is logged next day: two lines a death, ~10 deaths a year late on.
+  - (done in v183, see below) The burying ground was the weak spot: places were dug again after 7-15 years, and a line was logged each time.
   - The eldest could name a gift on the longest night ("the spear with the snapped point"), or a child could ask what lies under a sign on a stone.
   - A robbed grave: an empty bin, a string of amber in the ground, and bad blood when it is seen round somebody's neck.
   - The tools cost nothing. An axe or a spear in the ground could mean one less in the store (w.land.x), so a poor year brings poorer gifts.
+- New burying grounds are done (SIM_VERSION 183; w.yard.m [{x, y, t, nm}], ry; YARD2_W, YARD_MORE 3, YARD_FAR2, GRAVE_REST in sim.js; findYard2Site,
+  openGround, graveKin and gravePlace; grave slots 50-99 are in the second ground, and so on, and gravePos() knows them all; yardPlots/drawYew/yewAt/
+  yewTip in render.js; probes scripts/_ground.mjs [years] [seed] [from year], scripts/_bierlate.mjs [years]). An old place is dug again only when no
+  parent, child, brother, sister, widow or widower is alive; named islanders keep theirs until all four grounds are full. Answers it invites:
+  - The land near the hearth is all fields, so the second ground lies ~15 tiles out and the bier gets there at 14:00-16:00. A house could give up a field
+    nearer in, for standing or for the place beside the wall.
+  - The yew does nothing yet: a bow stave for the hunters, berries that sicken a goat or a child, a sprig on the hurdle, a storm that brings it down.
+  - A couple could lie side by side: now each takes the next free place, though the widow's may be in another ground than her husband's.
+  - The oldest ground slowly empties of memory: a year when nobody visits it any more could let the goats in to graze between the stones.
 - The diorama's nights, weather and visitors are done (diorama.js and render.js only, same world; isoVisitors/isoGreen/isoFires/isoFog in diorama.js;
   visitorTip/beastTip/potFire/watchFire/bowNow/moonSpot in render.js serve both looks). isoVisitors calls drawIsle, drawRaid, drawInc and drawLandBoat
   for the places, so a new boat only has to be added there. Anything drawn only on sc or tc in render.js is still missing from the diorama. Still missing:
