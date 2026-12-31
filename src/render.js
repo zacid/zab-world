@@ -1096,6 +1096,13 @@ function ringLand(id, al) {
   ctx.beginPath();
   for (const [tx, ty] of L.ties) { ctx.moveTo(...door); ctx.lineTo(...screenOf(tx, ty)); }
   ctx.setLineDash([2 * dpr, 4 * dpr]); ctx.strokeStyle = `rgba(240,240,240,${(al * 0.7).toFixed(3)})`; ctx.lineWidth = dpr; ctx.stroke();
+  const fresh = L.fs.filter((f) => S.fieldWas(w, f));
+  if (fresh.length) { // a green stake in each field that came to it at the New Year
+    ctx.setLineDash([]); ctx.beginPath();
+    for (const f of fresh) { const [sx, sy] = screenOf(f.x + 0.5, f.y + 0.5); ctx.moveTo(sx, sy + 3 * dpr); ctx.lineTo(sx, sy - 3 * dpr); }
+    ctx.strokeStyle = `rgba(4,7,13,${(al * 0.7).toFixed(3)})`; ctx.lineWidth = 4 * dpr; ctx.stroke();
+    ctx.strokeStyle = `rgba(125,255,155,${al.toFixed(3)})`; ctx.lineWidth = 2 * dpr; ctx.stroke();
+  }
   ctx.restore();
 }
 function drawLand(over) { // over: the house pointed at, if any
@@ -1113,7 +1120,11 @@ const midTitle = (b) => houseTitle(b).replace(/^(The|Empty) /, (m) => (m === 'Th
 function landTip(f) { // the last line of a field's words: whose it is
   const L = w.hh && f.ho != null && land(f.ho);
   if (!L) return w.hh ? '<br><span class="m">no house holds this field yet</span>' : '';
-  return `<br><span class="m">${L.fs.length === 1 ? 'the only field' : `one of the ${L.fs.length} fields`} of</span> ${esc(midTitle(L.b))}`;
+  return `<br><span class="m">${L.fs.length === 1 ? 'the only field' : `one of the ${L.fs.length} fields`} of</span> ${esc(midTitle(L.b))}${wasTip(f)}`;
+}
+function wasTip(f) { // and whose it was before the New Year's share
+  const o = S.fieldWas(w, f);
+  return o ? `<br><span class="m">${o.nm ? `from ${esc(o.nm)}'s house at the New Year` : 'idle ground, handed over at the New Year'}</span>` : '';
 }
 function pinLand(id) { landPin = id; drawLandCard(); }
 function drawLandCard() {
@@ -1121,10 +1132,10 @@ function drawLandCard() {
   if (!L) { landPin = null; el.hidden = true; return; }
   const b = L.b, folk = w.people.filter((p) => p.home === b.id).sort((x, y) => x.born - y.born || x.id - y.id);
   const n = (k) => L.fs.filter((f) => f.stage === k).length, days = folk.length ? Math.floor((b.gp || 0) / folk.length) : 0;
-  const rest = L.fs.filter((f) => f.rs != null && f.stage === 'fallow').length;
+  const rest = L.fs.filter((f) => f.rs != null && f.stage === 'fallow').length, got = L.fs.filter((f) => S.fieldWas(w, f)).length;
   const say = [n('planted') && `${n('planted')} growing`, n('ripe') && `${n('ripe')} ripe`, rest && `${rest} resting`, n('harvested') && `${n('harvested')} cut`, n('fallow') - rest && `${n('fallow') - rest} bare`].filter(Boolean);
   el.innerHTML = `<div class="hd">Ground of <span class="x" data-close>✕</span></div><b>${esc(houseTitle(b))}</b>` +
-    `<div class="do">${L.fs.length ? `${L.fs.length} ${L.fs.length === 1 ? 'field' : 'fields'}${L.fs.length > 1 ? L.pieces === 1 ? ' in one piece' : ` in ${L.pieces} pieces` : ''}${say.length ? ` <span class="m">· ${say.join(', ')}</span>` : ''}` : 'no fields of its own'}` +
+    `<div class="do">${L.fs.length ? `${L.fs.length} ${L.fs.length === 1 ? 'field' : 'fields'}${L.fs.length > 1 ? L.pieces === 1 ? ' in one piece' : ` in ${L.pieces} pieces` : ''}${say.length ? ` <span class="m">· ${say.join(', ')}</span>` : ''}` : 'no fields of its own'}${got ? `<br><span class="m">${got} came to it at the New Year</span>` : ''}` +
     `${folk.length ? `<br>${days < 1 ? '<span class="bad">the grain bin is bare</span>' : `<span class="${days < 30 ? 'bad' : ''}">${days.toLocaleString()} ${days === 1 ? 'day' : 'days'} of grain in the bin</span>`}` : ''}</div>` +
     (folk.length ? `<div class="kin"><span class="m">under this roof</span> ${folk.map((p) => `<a data-id="${p.id}">${esc(p.name)}</a> <span class="m">${Math.floor(S.ageY(w, p))}</span>`).join(', ')}</div>` : '<div class="kin m">nobody lives here now</div>');
   el.hidden = false;
@@ -4465,6 +4476,7 @@ function updatePanels() {
         (hg.sheaves || hg.reapedOff ? ` · ${(hg.sheaves || 0).toLocaleString()} grain in reapers' sheaves to ${hg.sheafHouses} short ${hg.sheafHouses === 1 ? 'house' : 'houses'}${hg.reapedOff ? `, ${hg.reapedOff.toLocaleString()} of debts reaped off` : ''}` : '') +
         (hg.gleaned ? ` · ${hg.gleaned.toLocaleString()} gleaned from the stubble by ${hg.gleaners} of the young and old` : '') +
         (hg.fieldSwaps ? ` · ${hg.fieldSwaps} ${hg.fieldSwaps === 1 ? 'pair' : 'pairs'} of fields swapped between houses this autumn` : '') +
+        (hg.shared && c.season === 0 ? ` · ${hg.shared} ${hg.shared === 1 ? 'field' : 'fields'} changed hands at the New Year${hg.sharedBeside ? `, ${hg.sharedBeside} beside the new owner's own` : ''}` : '') +
         (hg.ownCut || hg.helpCut ? ` · ${hg.ownCut} fields reaped by their own house, ${hg.helpCut} by neighbours, ${hg.cleanHouses} ${hg.cleanHouses === 1 ? 'house has' : 'houses have'} all their grain in` : '') +
         (hg.firstIn ? ` · the first sheaf hangs at ${esc(hg.firstIn)}${hg.firstRun > 1 ? `, ${hg.firstRun} harvests running` : ''}` : '') +
         (hg.balkGrain ? ` · ${hg.balkGrain.toLocaleString()} more off the balks ploughed in` : '') : '';

@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 178;
+export const SIM_VERSION = 179;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -1265,30 +1265,68 @@ function hhWeights(w) {
   for (const [id, v] of wt) if (!v) wt.delete(id);
   return wt;
 }
-// fields with no working house behind them go to whichever house has fewest fields for its hands; with all, every
-// field is shared out afresh (the first split). Returns how many fields changed hands.
+// The New Year share. Fields with no working house behind them go to whichever house has fewest fields for its hands;
+// with all, every field is shared out afresh (the first split). How many fields a house ends up with depends only on
+// its hands. Which ones it gets used to be chance (the last broken went first), and that undid what the autumn swaps had
+// drawn together. Once the houses swap ground (H.zk), the eldest minds where a field lies: a house over its share gives
+// up the strip that lies worst for it, and a house short of ground takes the one nearest its door or against its own
+// rows. New ground then goes the same way, to a house short of fields that it lies well for.
+// w.hh.rs { at tick begun | null, nm the eldest who began it, l [[field id, old house | null, its head then | null, new house]]
+//   changed hands this New Year, j how many of those touch the new owner's ground }
+const NEW_NEAR = 1.25;     // new ground may go to a house this much better off than the shortest, if it lies better there
+function hhReshareShape(H) {
+  if (H.rs === undefined) H.rs = { at: null, nm: null, l: [], j: 0 };
+  return H;
+}
+// what a field is worth to a house for where it lies: its own ground beside it, less the walk from the door
+function lieFor(own, doors, id, f) {
+  const b = doors.get(id);
+  return BALK_TOUCH * ownSides(own, id, f.x, f.y, -1) - Math.abs(f.x - b.x) - Math.abs(f.y - b.y);
+}
+// Returns how many fields changed hands.
 function shareFields(w, all) {
   const wt = hhWeights(w);
   if (!wt.size) return 0;
+  const H = w.hh, lie = !all && H.zk != null && H.rs !== undefined, doors = bldById(w), own = new Map(), was = new Map();
   const had = new Map(), free = [];
   let W = 0;
   for (const v of wt.values()) W += v;
-  for (const f of w.fields) if (!all && f.ho != null && wt.has(f.ho)) had.set(f.ho, (had.get(f.ho) || 0) + 1);
-  for (const [id, v] of wt) { // a house far over its fair share lets its last-broken fields go back
+  for (const f of w.fields) if (!all && f.ho != null && wt.has(f.ho)) { had.set(f.ho, (had.get(f.ho) || 0) + 1); own.set(f.y * MAP + f.x, f.ho); }
+  if (lie) for (const f of w.fields) was.set(f.id, f.ho);
+  // the field house id parts with: the last broken, or the one that lies worst for it. For house to, it may come from any
+  // holding at least `over` times its fair share, whichever lies best for the one and worst for the other
+  const partWith = (id, to, over) => {
+    let best = null, bs = -Infinity;
+    for (let i = w.fields.length - 1; i >= 0; i--) {
+      const f = w.fields[i];
+      if (f.ho !== id && !(lie && to != null && f.ho !== to && had.get(f.ho) * W >= over * w.fields.length * wt.get(f.ho))) continue;
+      if (!lie) return f;
+      const s = (to == null ? 0 : lieFor(own, doors, to, f)) - lieFor(own, doors, f.ho, f);
+      if (s > bs) { bs = s; best = f; }
+    }
+    return best;
+  };
+  for (const [id, v] of wt) { // a house far over its fair share lets some of its fields go back
     const fair = w.fields.length * v / W, n = had.get(id) || 0;
     if (all || n <= Math.ceil(fair * HH_OVER)) continue;
-    let give = n - Math.ceil(fair * HH_OVER);
-    for (let i = w.fields.length - 1; i >= 0 && give > 0; i--) if (w.fields[i].ho === id) { w.fields[i].ho = undefined; give--; }
+    for (let give = n - Math.ceil(fair * HH_OVER); give > 0; give--) { const f = partWith(id, null); f.ho = undefined; own.delete(f.y * MAP + f.x); }
     had.set(id, Math.ceil(fair * HH_OVER));
   }
   for (const f of w.fields) if (all || f.ho == null || !wt.has(f.ho)) free.push(f);
-  for (const f of free) {
+  const freed = free.length;
+  while (free.length) {
     let best = null, bs = Infinity;
     for (const [id, v] of wt) {
       const s = ((had.get(id) || 0) + 1) / v;
       if (s < bs || (s === bs && id < best)) { bs = s; best = id; }
     }
-    f.ho = best; had.set(best, (had.get(best) || 0) + 1);
+    let k = 0;
+    if (lie) {
+      let ks = -Infinity;
+      for (let i = 0; i < free.length; i++) { const s = lieFor(own, doors, best, free[i]); if (s > ks) { ks = s; k = i; } }
+    }
+    const f = free.splice(k, 1)[0];
+    f.ho = best; own.set(f.y * MAP + f.x, best); had.set(best, (had.get(best) || 0) + 1);
   }
   // a house with less than half its fair share (a young couple in a new house) is handed fields by the house that
   // holds the most for its hands
@@ -1301,25 +1339,64 @@ function shareFields(w, all) {
       if (r > hs || (r === hs && id < hi)) { hs = r; hi = id; }
     }
     if (ls >= HH_LOW || hs <= 1 || lo === hi) break;
-    let i = w.fields.length - 1;
-    while (i >= 0 && w.fields[i].ho !== hi) i--;
-    if (i < 0) break;
-    w.fields[i].ho = lo; had.set(hi, had.get(hi) - 1); had.set(lo, (had.get(lo) || 0) + 1); moved++;
+    const f = partWith(hi, lo, (1 + hs) / 2);
+    if (!f) break;
+    had.set(f.ho, had.get(f.ho) - 1); f.ho = lo; own.set(f.y * MAP + f.x, lo); had.set(lo, (had.get(lo) || 0) + 1); moved++;
   }
-  return free.length + moved;
+  if (!lie) return freed + moved;
+  const R = H.rs;
+  R.l = []; R.j = 0;
+  for (const f of w.fields) {
+    const o = was.get(f.id);
+    if (o === f.ho) continue;
+    const h = o != null ? houseHead(w, o) : null;
+    R.l.push([f.id, o != null ? o : null, h ? h.name : null, f.ho]);
+    if (ownSides(own, f.ho, f.x, f.y, -1)) R.j++;
+  }
+  return R.l.length;
 }
-// a new field goes to the house with fewest fields for its hands
+// a new field goes to the house with fewest fields for its hands; once the lie of the ground is minded, to the one
+// among the shortest that it lies best for
 function fieldHome(w, f) {
   const wt = hhWeights(w);
   if (!wt.size) return;
-  const had = new Map();
-  for (const o of w.fields) if (o.ho != null) had.set(o.ho, (had.get(o.ho) || 0) + 1);
+  const had = new Map(), own = new Map();
+  for (const o of w.fields) if (o.ho != null) { had.set(o.ho, (had.get(o.ho) || 0) + 1); own.set(o.y * MAP + o.x, o.ho); }
   let best = null, bs = Infinity;
   for (const [id, v] of wt) {
     const s = ((had.get(id) || 0) + 1) / v;
     if (s < bs || (s === bs && id < best)) { bs = s; best = id; }
   }
+  if (w.hh.rs && w.hh.rs.at != null) {
+    const doors = bldById(w);
+    let ks = -Infinity, near = best;
+    for (const [id, v] of wt) {
+      if (((had.get(id) || 0) + 1) / v > bs * NEW_NEAR) continue;
+      const s = lieFor(own, doors, id, f);
+      if (s > ks || (s === ks && id < near)) { ks = s; near = id; }
+    }
+    best = near;
+  }
   f.ho = best;
+}
+// the New Year morning, told
+function reshareTold(w, n) {
+  const R = w.hh.rs, eld = elder(w), who = eld ? eld.name : 'the eldest';
+  if (w.hh.zk == null || !R) {
+    log(w, `On the first morning of the year the eldest paces the field edges, and ${plural(n, 'field changes', 'fields change')} hands: ground left with nobody to work it, and strips off the biggest holdings, go to the houses with the fewest fields for their hands.`, 'info');
+    return;
+  }
+  const beside = !R.j ? '' : n === 1 ? ' It lies right against the new owner\'s own rows.' : ` ${R.j === n ? 'All' : R.j} of them ${R.j === 1 ? 'lies' : 'lie'} right against the new owner's own rows.`;
+  if (R.at == null) {
+    R.at = w.t; R.nm = eld ? eld.name : null;
+    milestone(w, `On the first morning of the year ${who} goes out to share the fields again, and stops with a marker stone in ${eld ? poss(eld) : 'their'} arms. In the autumn the houses swap field for field to draw their ground together, and at the New Year the share pulls some of it apart again, handing over the last-broken field first, wherever it lies. This time ${who} walks the edges with the heads of the houses behind: a house with too much gives up the strip that lies worst for it, and a house with too little takes the one nearest its door. ${plural(n, 'field changes', 'fields change')} hands.${beside} From now on ${w.name} shares its ground by where it lies.`);
+  } else log(w, `On the first morning of the year ${who} walks the field edges, and ${plural(n, 'field changes', 'fields change')} hands: idle ground, and the outlying strips of the biggest holdings, go to the houses short of fields.${beside}`, 'info');
+}
+// for the map: whose a field was before this New Year's share { id old house | null, nm its head then | null }, or null
+// if it did not change hands then, or has gone to another house since
+export function fieldWas(w, f) {
+  const e = w.hh && w.hh.rs ? w.hh.rs.l.find((o) => o[0] === f.id && o[3] === f.ho) : null;
+  return e ? { id: e[1], nm: e[2] } : null;
 }
 // grain marked for a house: the field's owner keeps all but the tithe, a fisher's or forager's catch goes home whole
 function hhKeep(w, id, n) {
@@ -1591,7 +1668,7 @@ const LENT_TRUST = 0.1;    // added to the chance that house lends when the help
 const LENT_COOL = 2;       // most bad blood taken off in a harvest, one for every field cut across it
 function hhFirstShape(H) {
   if (H.fs === undefined) Object.assign(H, { fs: null, fk: null, hn: [], hp: [] });
-  return H;
+  return hhReshareShape(H);
 }
 function handLent(w, H, p, own) {
   const e = H.hn.find((o) => o[0] === p.home && o[1] === own);
@@ -1800,6 +1877,7 @@ function hhSummary(w) {
     ...(H.bq ? { binWait: H.bq.length, binWaitLast: H.lq, fullBirths: H.br, fullBirthsLast: H.lr } : {}),
     ...(H.sp ? { sheaves: Math.round(H.sv), sheafHouses: H.sp.length, reapedOff: Math.round(H.sd), sheavesAll: Math.round(H.sa), reapedOffAll: Math.round(H.sb) } : {}),
     ...(H.zk != null ? { fieldSwaps: H.zs, fieldSwapsAll: H.za, balkGrain: H.zg, balkGrainAll: H.zt, ground: holdings(w) } : {}),
+    ...(H.rs && H.rs.at != null ? { shared: H.rs.l.length, sharedBeside: H.rs.j } : {}),
     ...(H.og != null ? { ownCut: ownCut(H)[1], helpCut: ownCut(H)[0] - ownCut(H)[1], cleanHouses: H.cl.length } : {}),
     ...(firstIn(w) ? { firstIn: hhName(w, H.fs.h), firstYear: H.fs.y, firstRun: H.fs.r } : {}),
     ...(w.glean && w.glean.at != null ? { gleaned: Math.round(w.glean.y), gleanedAll: Math.round(w.glean.a), gleaners: w.glean.ps.length, stubble: w.glean.l.length } : {}) };
@@ -1842,7 +1920,7 @@ function hhDay(w, c) {
   if (c.doy === 0) {
     const n = shareFields(w, false);
     H.f += n;
-    if (n && w.people.length) log(w, `On the first morning of the year the eldest paces the field edges, and ${plural(n, 'field changes', 'fields change')} hands: ground left with nobody to work it, and strips off the biggest holdings, go to the houses with the fewest fields for their hands.`, 'info');
+    if (n && w.people.length) reshareTold(w, n);
     H.t = 0;
     if (H.oc) { H.yi = 0; H.yf = 0; H.yw = 0; }
     if (H.bq) { H.lq = H.bq.length; H.lr = H.br; H.bq = []; H.br = 0; }
@@ -18431,6 +18509,9 @@ const MIGRATIONS = {
   // v177 -> v178: the raids are told on the longest night, so the reason for the beach watch outlives those who saw
   // them (w.watch.tl; w.tale.rd tonight's tale is that one). Told the first winter after a watcher is found asleep.
   177: (w) => { if (w.watch && w.watch.tl === undefined) w.watch.tl = raidTaleShape(); if (w.tale && w.tale.rd === undefined) w.tale.rd = 0; },
+  // v178 -> v179: the New Year share minds where the fields lie (w.hh.rs). Told the first New Year after the houses
+  // have begun to swap ground.
+  178: (w) => { if (w.hh) hhReshareShape(w.hh); },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {

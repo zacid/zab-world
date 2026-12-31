@@ -1715,8 +1715,7 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
 - Swapping fields is done (SIM_VERSION 173; w.hh zs/za/zg/zt/zk/zb; BALK_* and balkDay/balkGrain/ownSides in sim.js, holdings exported;
   drawBalks in render.js, joined earth in diorama.js; yearly `fieldSwaps`, `balkGrain`). On Hais 13 of 288 touching field sides belonged
   to one house; the probe gives ~75 after 5 years and a third of them after 10. The gain is ~1% of the harvest. Answers it invites:
-  - The New Year reshare (shareFields) still hands over the last-broken field of the biggest holding, wherever it lies. It could give the
-    field nearest the poor house's door, and a new field could go to the house whose ground it touches (fieldHome).
+  - (done in v179, see the end of this file) The New Year reshare could give the field nearest the poor house's door.
   - A house's hands could lean to their own ground at the harvest now that it lies together (watch the tenth sheaf: it pays only on others').
   - Rust crosses the balks as easily as ploughed ground. A balk could slow it, so broad fields yield more but catch the rust worse.
   - Ditches, hedges and muck belong to nobody; a house with its ground in one piece could tend its own.
@@ -1767,3 +1766,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The far isle could have its own tale of the raids; a guest at midsummer tells it from the other side (the hunger, the empty bins).
   - The witness could die before telling it. Then the watch has no reason left at all; the log could say so at the wake.
   - The children who play the watcher could be the ones picked for the beach at 16, and nod off least.
+- The New Year share minds where the fields lie (SIM_VERSION 179; w.hh.rs {at, nm, l [[field id, old house, its head then, new house]], j};
+  NEW_NEAR and lieFor/partWith/fieldHome/reshareTold in sim.js, fieldWas exported; green stakes in ringLand, wasTip in render.js; probe
+  scripts/_share.mjs [years] [old]). A house short of ground may take from any of the bigger holdings, not only the biggest. Live probe
+  at Y61, both with 288 fields: 52% of touching sides belong to one house (40% with the old share), 108 pieces (138). Answers it invites:
+  - Soil is not weighed: a house can be handed worn-out strips. A head with bad blood towards the eldest could suspect it was done on purpose.
+  - A field a house has mucked and ditched for years is hard to give up: a sour New Year (rvHeat), or a gift of grain with the marker stone.
+  - Fields are only shared by hands. Weighting mouths a little would help the crowded houses that borrow every winter.
+  - New houses could be built beside the family's own ground instead of only along the street.
