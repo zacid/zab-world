@@ -412,7 +412,7 @@ const sub = (v) => Math.round(v * SUB_K) / SUB_K;
 // Walkers keep a steady pace: a short last leg is walked at that pace and they then stand, instead of
 // creeping across the whole hour. ref = tiles per hour.
 function fw(o, frac, ref = 3) {
-  if (o.task && o.task.k === 'bier') return frac; // in step with the bier all the hour
+  if ((o.task && o.task.k === 'bier') || (o.vg != null && !o.lie)) return frac; // in step with the bier all the hour
   const d = Math.hypot(o.x - o.px, o.y - o.py);
   return d > 0 && d < ref ? Math.min(1, (frac * ref) / d) : frac;
 }
@@ -1562,6 +1562,7 @@ function drawYard(pal) {
     }
     const gv = giftIn(g); // what was laid in with them: in the open pit, then its sign on the marker
     if (gv) { if (S.graveOpen(w, g)) px(tc, cx - 1, cy, gv.c); else px(tc, cx, cy - 2, gv.c); }
+    if (g.dg) px(tc, cx, cy, '#b8b8b0'); // a small stone at the foot: their dog
   }
 }
 // the goat pen: trodden earth and straw inside a wattle fence, a gap toward the village, and a
@@ -2530,7 +2531,20 @@ function yewTip(o) {
 const when = (t) => { const c = S.clock(t); return `Y${c.year} ${S.SEASONS[c.season]}`; };
 // pelt colours of the lone wolves (sim.js LONE_NAMES)
 const CLOAK_FUR = { 'One-Ear': '#8a8d93', Greyback: '#a9abaf', 'Pale-Eye': '#d2d4d8', Longshank: '#9c8a70', 'Scar-Muzzle': '#77797e' };
-const graveText = (g) => `${g.n}${g.by ? ' ' + g.by : ''} ${g.why}, aged ${Math.floor((g.d - g.b) / S.TICKS_PER_YEAR)}${g.cl ? `, buried in the pelt of ${g.cl}` : ''}${giftIn(g) ? `, with ${giftIn(g).t} laid in by ${g.gv.by}` : ''}`;
+const graveText = (g) => `${g.n}${g.by ? ' ' + g.by : ''} ${g.why}, aged ${Math.floor((g.d - g.b) / S.TICKS_PER_YEAR)}${g.cl ? `, buried in the pelt of ${g.cl}` : ''}${giftIn(g) ? `, with ${giftIn(g).t} laid in by ${g.gv.by}` : ''}${g.dg ? `, and ${g.dg} the dog at ${g.x === 'f' ? 'her' : 'his'} feet` : ''}`;
+// the dog keeping watch over its dead owner: words for its own tooltip
+function dogWatchText(d) {
+  const g = w.graves.find((o) => o.id === d.vg);
+  if (!g) return '';
+  const p = S.gravePos(w.yard, g.s), open = S.graveOpen(w, g);
+  if (open && !d.lie) return `walking beside ${esc(g.n)}'s bier`;
+  if (Math.hypot(d.x - p.x, d.y - p.y) < 0.5) return `lying on ${esc(g.n)}'s grave${w.people.some((q) => q.id === d.own) ? ' for a few nights' : d.vu - w.t < 5 * S.TICKS_PER_DAY ? ', and looking up when somebody passes' : ', and will not come away'}`;
+  return open ? `waiting for ${esc(g.n)} by the hall door` : `on the way to ${esc(g.n)}'s grave`;
+}
+function graveDogText(g) { // and for the grave: the dog lying on it, or in it
+  const d = w.dogs && w.dogs.d.find((o) => o.vg === g.id);
+  return (d && !S.graveOpen(w, g) ? `<br>${esc(d.nm)} the dog keeps watch here` : '') + (g.dg ? `<br>${esc(g.dg)} the dog lies at ${g.x === 'f' ? 'her' : 'his'} feet` : '');
+}
 const giftIn = (g) => (g.gv && g.gv.by ? S.GRAVE_GIFTS[g.gv.k] : null);
 
 // ---------- time ----------
@@ -3377,6 +3391,7 @@ function frame() {
       const old = yrs >= S.DOG_DOOR, mind = old && d.lie && o && !o.asleep && w.mind && w.mind.on.length
         ? w.people.find((q) => q.task && q.task.k === 'mind' && Math.hypot(q.x - d.x, q.y - d.y) < 2) : null;
       const what = kid ? `<span class="bad">barking at ${esc(kid.name)}'s heels</span>`
+        : d.vg != null ? dogWatchText(d) || 'lying by the hearth'
         : mind ? `<span class="fest">lying by ${esc(mind.name)}'s stool, an eye on the little ones</span>`
         : dog.pup ? (o ? `tumbling after ${esc(o.name)}` : 'tumbling about the hearth') : !o ? 'lying by the hearth' : d.lie ? `asleep across ${esc(o.name)}'s doorway` : `at ${esc(o.name)}'s heels`;
       const bk = w.mind && w.mind.dz && w.mind.dz.db && old ? `<br><span class="m">the old dogs by the doors have barked ${w.mind.dz.db === 1 ? 'once' : `${w.mind.dz.db} times`} when a little one slipped off</span>` : '';
@@ -3619,7 +3634,7 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = graveAt(mx, my))) {
       const kin = [best.m, best.f].map((id) => id != null && known.get(id)).filter(Boolean).map((k) => k.name);
-      tip.innerHTML = `<b>${esc(best.n)}</b>${best.by ? ` <span class="by">${esc(best.by)}</span>` : ''}<br>${esc(best.why)}, aged ${Math.floor((best.d - best.b) / S.TICKS_PER_YEAR)}<br><span class="m">${S.graveOpen(w, best) ? 'the grave is dug; not buried yet' : `laid to rest ${when(best.d)}`}${giftIn(best) ? `<br><span style="color:${giftIn(best).c}">▪</span> ${esc(giftIn(best).t)}, laid in by ${esc(best.gv.by)}` : ''}${kin.length ? `<br>child of ${kin.map(esc).join(' &amp; ')}` : ''}</span>`;
+      tip.innerHTML = `<b>${esc(best.n)}</b>${best.by ? ` <span class="by">${esc(best.by)}</span>` : ''}<br>${esc(best.why)}, aged ${Math.floor((best.d - best.b) / S.TICKS_PER_YEAR)}<br><span class="m">${S.graveOpen(w, best) ? 'the grave is dug; not buried yet' : `laid to rest ${when(best.d)}`}${giftIn(best) ? `<br><span style="color:${giftIn(best).c}">▪</span> ${esc(giftIn(best).t)}, laid in by ${esc(best.gv.by)}` : ''}${graveDogText(best)}${kin.length ? `<br>child of ${kin.map(esc).join(' &amp; ')}` : ''}</span>`;
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = yewAt(mx, my))) {
       tip.innerHTML = yewTip(best);
@@ -4664,7 +4679,7 @@ function updatePanels() {
       return `${now}${J.boatsYear} <span class="m">${J.boatsYear === 1 ? 'boat' : 'boats'} this year${J.grainYear ? `, ${J.grainYear} grain sent over${J.heapYear || J.dearYear ? ` (${[J.heapYear && `${J.heapYear} off the open heap`, J.dearYear && `${J.dearYear} out of the granary for salt and axes`].filter(Boolean).join(', ')})` : ''}` : ''}${hg} · ${J.year} year over there: a hide ${J.prices.h}, salt ${J.prices.s}, axe ${J.prices.x}, amber ${J.prices.a} grain${kept ? ` · in hand ${kept}` : ''}${J.salt < 1 ? ' · <span class="bad">no salt left</span>' : ''}</span>${J.pan ? ` · ${J.pan.raking ? '<span class="fest">raking salt off the pan</span>' : J.pan.st === 2 && !J.pan.full && J.pan.built ? '<span class="fest">salt crust ready on the pan</span>' : `<span class="m">salt pan ${panWord(J.pan)}</span>`}<span class="m">${J.pan.n ? `, ${J.pan.n} raked${J.pan.y ? ` (${J.pan.y} this year)` : ''}` : ''}` : '<span class="m">'}${J.worn ? ` · ${J.worn} ${J.worn === 1 ? 'bride wears' : 'brides wear'} amber` : ''}${J.fed ? ' · fed: no boat by night this year' : ''}</span>`;
     })()]] : []),
     ...(s.cheese ? [['cheese', 'Cheese', `${s.cheeseFed ? '<span class="fest">shared out by the fire</span> · ' : s.cheeseMaking ? '<span class="fest">curd in the press</span> · ' : ''}${s.cheeseRack} <span class="m">${s.cheeseRack === 1 ? 'round' : 'rounds'} on the rack · ${s.cheeseYear} pressed this year · eaten on ${s.cheeseDays} bitter ${s.cheeseDays === 1 ? 'day' : 'days'}</span>`]] : []),
-    ...(s.dogsCame ? [['dog', 'Dogs', s.dogs ? `${s.dogs} <span class="m">· ${w.dogs.d.filter((d) => w.t - d.b >= S.TICKS_PER_YEAR).map((d) => { const o = w.people.find((q) => q.id === d.own); return esc(d.nm) + (o ? ' with ' + esc(o.name) : ''); }).join(' · ') || 'all pups'}${s.dogsTurned ? ` · ${s.dogsTurned} ${s.dogsTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}${s.dogsFound ? ` · ${s.dogsFound} lost found` : ''}${s.dogsRats ? ` · ${s.dogsRats} rats` : ''}</span>` : '<span class="m">none left</span>']] : []),
+    ...(s.dogsCame ? [['dog', 'Dogs', s.dogs ? `${s.dogs} <span class="m">· ${w.dogs.d.filter((d) => w.t - d.b >= S.TICKS_PER_YEAR).map((d) => { const o = w.people.find((q) => q.id === d.own); const g = d.vg != null && w.graves.find((q) => q.id === d.vg); return esc(d.nm) + (g ? ` keeps watch for ${esc(g.n)}` : o ? ' with ' + esc(o.name) : ''); }).join(' · ') || 'all pups'}${s.dogsBuried ? ` · ${s.dogsBuried} buried at an owner's feet` : ''}${s.dogsTurned ? ` · ${s.dogsTurned} ${s.dogsTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}${s.dogsFound ? ` · ${s.dogsFound} lost found` : ''}${s.dogsRats ? ` · ${s.dogsRats} rats` : ''}</span>` : '<span class="m">none left</span>']] : []),
     ...(s.canoe ? [['canoe', 'Dugout', `${s.canoeOut ? `<span class="fest">${esc(s.canoeOut)} out on the ${s.canoeFar ? 'far ground' : 'deep water'}${s.sailUp ? ` under sail, wind ${s.windSea}` : ''}</span> · ` : s.canoeOk ? `<span class="m">on the beach${s.sailKnown ? (s.sailUp ? ', sail furled' : ', no sail') : ''}</span> · ` : `<span class="bad">${s.canoeDug != null ? `being hollowed, ${s.canoeDug}%` : 'none, waiting for timber'}</span> · `}<span class="m">${s.canoeYear.toLocaleString()} fish this year${s.farYear ? ` (${s.farYear.toLocaleString()} from the far ground)` : ''} · ${s.canoeTrips} ${s.canoeTrips === 1 ? 'trip' : 'trips'}${s.farTrips ? `, ${s.farTrips} by the bold to the far ground` : ''}${s.farLeft != null ? ` · far ground ${s.farRest != null ? `<span class="fest">left to rest, ${s.farLeft} fish</span>` : s.farLeft < 12 ? 'fished down' : s.farLeft < 49 ? 'thin' : s.farLeft < 98 ? 'fair' : 'thick'}` : ''}${s.sailYear ? ` · ${s.sailYear} under sail this year, +${s.sailFishYear} fish` : ''}${s.canoeLost ? ` · ${s.canoeLost} ${s.canoeLost === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
     ...(s.squalls ? [['squall', 'Squalls', `${s.squall ? `<span class="bad">${esc(s.squall)} ${s.squallSwim ? 'is in the water' : 'is caught out in a squall'} · ${s.squallWatch} on the beach</span> · ` : ''}<span class="m">${s.squalls} ${s.squalls === 1 ? 'squall' : 'squalls'} · ${s.squallIn} came in through it · ${s.squallSwam} swam ashore${s.squallDrowned ? ` · ${s.squallDrowned} drowned` : ''}${s.squallBoats ? ` · ${s.squallBoats} ${s.squallBoats === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
     ...(s.sealsCame ? [['seal', 'Seals', `${s.sealer ? `<span class="fest">${esc(s.sealer)} creeping up on them with a club</span> · ` : ''}${s.seals}${s.sealPups ? ` <span class="m">(${s.sealPups} white ${s.sealPups === 1 ? 'pup' : 'pups'})</span>` : ''} <span class="m">· ${s.sealFishYear.toLocaleString()} deep-water fish eaten this year · ${s.sealing ? `${s.sealsTaken} taken${s.sealBites ? ` · ${s.sealBites} ${s.sealBites === 1 ? 'bite' : 'bites'}` : ''} · ${s.sealFloat ? `a sealskin float in the dugout${s.floatSaves ? ` (${s.floatSaves} kept afloat)` : ''}` : 'no float in the dugout'}` : 'nobody has gone after them yet'}</span>`]] : []),

@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 183;
+export const SIM_VERSION = 184;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -691,6 +691,9 @@ export const DOG_DOOR = 8;   // years; a dog this old lies by a minder's stool b
 const DOG_DOOR_R = 36;       // squared tiles: how far the minder's door may be from the old dog's own house
 const DOG_HERD = 300;        // hours a dog must trot out with the herd at the goatherd's heel before it can keep the goats alone
 const DOG_HOLD = 0.85;       // chance each hour that a herd dog on its own keeps the goats off the grain (a quick goat slips past now and then)
+const DOG_VIGIL = 10;        // days a dog lies on its owner's grave, and a day more for each year of its age, up to twice this
+const DOG_NIGHTS = 4;        // days for one of its house who was not its owner
+const DOG_PINE = 0.03;       // daily chance an old dog (DOG_DOOR) does not get up from there
 const DOG_NAMES = ['Bran', 'Gyp', 'Fen', 'Tor', 'Mab', 'Rua', 'Ash', 'Nip', 'Scar', 'Brock', 'Moss', 'Tansy', 'Holt', 'Wisp', 'Cull', 'Sorrel', 'Grim', 'Dun', 'Pip', 'Rook'];
 // ---------- footpaths ----------
 // Every step on open grass wears it a little; the grass grows back a little each day. Where people
@@ -12979,7 +12982,7 @@ function DOG_HERD_SHAPE(G = {}) {
 function herdDog(w, G) {
   let best = null;
   for (const d of w.dogs.d) {
-    if (d.hd < DOG_HERD || !dogGrown(w, d)) continue;
+    if (d.hd < DOG_HERD || d.vg != null || !dogGrown(w, d)) continue;
     if (d.own !== G.hid && d.own != null && aliveId(w, d.own)) continue;
     if (!best || d.hd > best.hd || (d.hd === best.hd && d.id < best.id)) best = d;
   }
@@ -13029,7 +13032,7 @@ function dogName(w) {
   return DOG_NAMES.find((n) => !used.has(n)) || DOG_NAMES[ri(w, DOG_NAMES.length)];
 }
 function addDog(w, sex, ageY, own, x, y) {
-  const d = { id: w.nextId++, nm: dogName(w), sex, b: w.t - Math.floor(ageY * TICKS_PER_YEAR), own, x, y, px: x, py: y, lie: 0, hd: 0 };
+  const d = { id: w.nextId++, nm: dogName(w), sex, b: w.t - Math.floor(ageY * TICKS_PER_YEAR), own, x, y, px: x, py: y, lie: 0, hd: 0, ...DOG_GRAVE_SHAPE() };
   w.dogs.d.push(d); w.dogs.n++;
   return d;
 }
@@ -13039,7 +13042,7 @@ function cubFound(w) {
   if (!kids.length) return;
   const who = kids[ri(w, kids.length)];
   const first = !w.dogs;
-  if (first) w.dogs = { d: [], n: 0, k: 0, f: 0, p: 0, r: 0, dead: 0 };
+  if (first) w.dogs = { d: [], n: 0, k: 0, f: 0, p: 0, r: 0, dead: 0, gv: { n: 0, b: 0, nm: '' } };
   const D = w.dogs;
   const sex = D.d.length ? (D.d.some((d) => d.sex === 'f') ? 'm' : 'f') : rnd(w) < 0.5 ? 'f' : 'm';
   const d = addDog(w, sex, 0.15, who.id, who.x, who.y);
@@ -13052,11 +13055,88 @@ function cubFound(w) {
     log(w, `${who.name} brings home another cub from the woods, ${sex === 'f' ? 'a she-cub' : 'a dog-cub'}.${old ? ` ${old.nm} sniffs ${it} all over and lets ${it} sleep against ${old.sex === 'f' ? 'her' : 'his'} side.` : ''} They call ${it} ${d.nm}.`, 'good');
   }
 }
+// ---------- the dog at the grave ----------
+// A grown dog whose owner dies lies down outside the hall while they are in it, walks beside the bier, and then lies on the
+// grave for DOG_VIGIL days and more. Nobody has its help meanwhile: it follows no one, catches no rats and leaves the goats
+// alone. In the end one of the family fetches it home and it is theirs (or, with nobody left, it goes to whoever has no
+// dog, as before). For anyone else of its house past the cradle it does the same for DOG_NIGHTS days, and trots back to its owner. An old one may die there. A dog that has once kept such a watch is buried at that owner's feet.
+// d: vg grave id it lies on now | null, vu tick it is over, vt 1 once told, vl grave it last lay on | null, vh house of the dead.
+// w.dogs.gv { n watches kept, b dogs buried at an owner's feet, nm the first dog to do it }; g.dg name of the dog in grave g.
+function DOG_GRAVE_SHAPE() { return { vg: null, vu: 0, vt: 0, vl: null, vh: null }; }
+const graveOf = (w, id) => (id == null || !w.graves ? null : w.graves.find((g) => g.id === id) || null);
+function dogMourns(w, p) {
+  for (const d of w.dogs.d) {
+    if (!dogGrown(w, d)) continue;
+    if (d.own !== p.id) {
+      const o = d.vg == null && p.home != null && ageY(w, p) >= 2 ? aliveId(w, d.own) : null;
+      if (o && o.home === p.home) { d.vg = p.id; d.vt = 0; d.vu = w.t + (2 + DOG_NIGHTS) * TICKS_PER_DAY; }
+      continue;
+    }
+    const yrs = Math.floor((w.t - d.b) / TICKS_PER_YEAR);
+    d.vg = p.id; d.vl = p.id; d.vt = 0; d.vh = p.home == null ? null : p.home;
+    d.vu = w.t + (2 + DOG_VIGIL + Math.min(DOG_VIGIL, yrs)) * TICKS_PER_DAY;
+  }
+}
+// where it is this hour: [x, y, lying down]
+function dogWatch(w, g) {
+  const S = w.street, p = gravePos(w.yard, g.s);
+  if (graveOpen(w, g)) {
+    const B = S.bi && S.bi.dead.some((o) => o.id === g.id) ? S.bi : null;
+    if (!B || B.st === 0) return [S.hx + 1.8, S.hy + 1.9, 1]; // by the hall door
+    if (B.st < 3) return [bierR(B.x - B.uy * 0.7), bierR(B.y + B.ux * 0.7), 0];
+  }
+  return [p.x, p.y + 0.1, 1];
+}
+// who in the family fetches it: widow or widower, child, parent, brother or sister, then anyone of the same house
+function dogFetcher(w, d, g) {
+  const has = new Set(w.dogs.d.filter((o) => o !== d && dogGrown(w, o)).map((o) => o.own));
+  let best = null, bs = 0;
+  for (const o of w.people) {
+    if (o.dead || o.sick || o.id === g.id || has.has(o.id) || isLost(w, o)) continue;
+    const a = ageY(w, o);
+    if (a < 8 || a >= 65) continue;
+    const s = o.id === g.pt ? 5 : o.mother === g.id || o.father === g.id ? 4 : o.id === g.m || o.id === g.f ? 3
+      : (g.m != null && o.mother === g.m) || (g.f != null && o.father === g.f) ? 2 : d.vh != null && o.home === d.vh ? 1 : 0;
+    if (s > bs || (s && s === bs && o.born < best.born)) { best = o; bs = s; }
+  }
+  return best;
+}
+function dogWatchTold(w, d, g) {
+  const D = w.dogs, he = pron(d), his = poss(d);
+  d.vt = 1; D.gv.n++;
+  if (D.gv.n > 1) { const o = aliveId(w, d.own); log(w, o ? `${d.nm}, ${o.name}'s dog, stays behind on ${g.n}'s grave for a few nights.` : `${d.nm} lies on ${g.n}'s grave and will not come away.`, 'death'); return; }
+  D.gv.nm = d.nm;
+  milestone(w, `When the others go home from ${g.n}'s grave, ${d.nm} the dog stays. ${Cap(he)} turns round twice on the loose earth and lies down with ${his} nose on ${his} paws. They call, and ${he} looks at them and does not get up. ` +
+    `In the evening a child is sent out with a bowl of scraps. "${Cap(he)} will come when ${he} is ready," says the child.`);
+}
+// the watch is over: the dog is the family's, or nobody's for now. Told once it is known whose (dogBackTold).
+function dogRise(w, d, g) {
+  if (aliveId(w, d.own)) { d.vg = null; return [d, null, null]; } // back to its owner's heels
+  const o = g && dogFetcher(w, d, g);
+  d.vg = null; d.own = o ? o.id : null;
+  return [d, g, o];
+}
+function dogBackTold(w, [d, g, k]) {
+  if (!g) return;
+  const him = d.sex === 'f' ? 'her' : 'him', o = k || aliveId(w, d.own), n = Math.max(1, Math.floor((w.t - g.d) / TICKS_PER_DAY));
+  if (k) log(w, `${k.name} walks out to ${g.n}'s grave, where ${d.nm} has lain for ${n} days, and sits down in the grass beside ${him}. When ${pron(k)} gets up to go home, ${d.nm} gets up too.`, 'good');
+  else log(w, `After ${n} days ${d.nm} gets up off ${g.n}'s grave and walks back to the hearth alone.${o ? ` From then on ${pron(d)} follows ${o.name}.` : ''}`, 'info');
+}
+// an old dog is dead: laid at the feet of the owner it once kept watch for, if that grave is still there
+function dogBuried(w, d) {
+  const at = graveOf(w, d.vg), g = at || graveOf(w, d.vl), o = aliveId(w, d.own);
+  const end = `${o ? `${o.name}'s` : 'The'} old dog ${d.nm} lies down by the hearth one evening and does not get up.`;
+  if (!g || g.dg) { log(w, at ? `In the morning old ${d.nm} lies cold on ${g.n}'s grave.` : end, 'death'); return; }
+  g.dg = d.nm; w.dogs.gv.b++;
+  if (at) log(w, `In the morning old ${d.nm} lies cold on ${g.n}'s grave. Nobody thinks of carrying ${d.sex === 'f' ? 'her' : 'him'} anywhere else. They dig a small place at ${g.n}'s feet.`, 'death');
+  else log(w, `${end} They remember whose dog ${pron(d)} was before, and dig a small place at ${g.n}'s feet.`, 'death');
+}
 // one grown dog to an islander; the eldest dogs keep theirs, the goatherd gets the first one free
-function dogOwners(w) {
+function dogOwners(w, back) {
   const D = w.dogs, taken = new Set();
-  const order = [...D.d].sort((a, b) => a.b - b.b || a.id - b.id);
+  const order = D.d.filter((d) => d.vg == null).sort((a, b) => a.b - b.b || a.id - b.id); // one on a grave is nobody's yet
   const keep = new Set();
+  for (const d of D.d) if (d.vg != null && aliveId(w, d.own)) taken.add(d.own);
   for (const d of order) { // grown dogs keep the owner they have, eldest first
     const o = dogGrown(w, d) && aliveId(w, d.own);
     if (o && !taken.has(o.id)) { taken.add(o.id); keep.add(d); }
@@ -13081,7 +13161,7 @@ function dogOwners(w) {
     d.own = next ? next.id : null;
     if (!next) continue;
     taken.add(next.id);
-    log(w, o ? `${d.nm} is grown now, and leaves ${o.name}'s heels to follow ${next.name} everywhere.` : `${d.nm} lies by the hearth for days, then takes to following ${next.name}.`, 'info');
+    if (!back.some((e) => e[0] === d)) log(w, o ? `${d.nm} is grown now, and leaves ${o.name}'s heels to follow ${next.name} everywhere.` : `${d.nm} lies by the hearth for days, then takes to following ${next.name}.`, 'info');
   }
 }
 function dogDay(w, c) {
@@ -13094,22 +13174,26 @@ function dogDay(w, c) {
   if (!D) return;
   if (D.d.length) { const f0 = w.food; w.food = Math.max(0, Math.round((w.food - D.d.length * DOG_EAT) * 100) / 100); gl(w, 'd', f0 - w.food); }
   for (const d of D.d) {
-    if (w.t - d.b < (DOG_OLD + (d.id % 5)) * TICKS_PER_YEAR) continue;
-    const o = aliveId(w, d.own);
+    const g = graveOf(w, d.vg);
+    if (g && !d.vt && !graveOpen(w, g)) dogWatchTold(w, d, g);
+    if (w.t - d.b < (DOG_OLD + (d.id % 5)) * TICKS_PER_YEAR && !(g && d.vt && !aliveId(w, d.own) && w.t - d.b >= DOG_DOOR * TICKS_PER_YEAR && rnd(w) < DOG_PINE)) continue;
     d.gone = 1;
-    log(w, `${o ? `${o.name}'s` : 'The'} old dog ${d.nm} lies down by the hearth one evening and does not get up.`, 'death');
+    dogBuried(w, d);
   }
   if (D.d.some((d) => d.gone)) D.d = D.d.filter((d) => !d.gone);
-  dogOwners(w);
+  const back = [];
+  for (const d of D.d) if (d.vg != null) { const g = graveOf(w, d.vg); if (!g || (w.t >= d.vu && !graveOpen(w, g))) back.push(dogRise(w, d, g)); }
+  dogOwners(w, back);
+  for (const e of back) dogBackTold(w, e);
   if (w.rats && w.rats.n > 0) for (const d of D.d) {
-    if (!dogGrown(w, d) || w.rats.n <= 0 || rnd(w) >= DOG_RAT) continue;
+    if (d.vg != null || !dogGrown(w, d) || w.rats.n <= 0 || rnd(w) >= DOG_RAT) continue;
     w.rats.n--; D.r++;
     if (D.r === 1) log(w, `${d.nm} pounces in the granary chaff and comes out with a rat in ${d.sex === 'f' ? 'her' : 'his'} jaws, shaking it. After that ${d.nm} goes rat-hunting every evening.`, 'good');
   }
   if (c.doy === 40) { // a litter in the straw
     const cap = Math.min(DOG_MAX, Math.max(2, Math.floor(w.people.length / DOG_PER)));
     const room = cap - D.d.length;
-    const ma = D.d.find((d) => d.sex === 'f' && dogGrown(w, d) && w.t - d.b < 8 * TICKS_PER_YEAR);
+    const ma = D.d.find((d) => d.sex === 'f' && d.vg == null && dogGrown(w, d) && w.t - d.b < 8 * TICKS_PER_YEAR);
     if (room > 0 && ma && D.d.some((d) => d.sex === 'm' && dogGrown(w, d)) && rnd(w) < 0.7) {
       const n = Math.min(room, 1 + ri(w, 3));
       for (let k = 0; k < n; k++) addDog(w, rnd(w) < 0.5 ? 'f' : 'm', 0, ma.own, ma.x, ma.y);
@@ -13154,8 +13238,9 @@ function dogHour(w, c) {
     d.px = d.x; d.py = d.y;
     const o = aliveId(w, d.own), k = (d.id % 5) * 0.25 - 0.5;
     let tx, ty, door = null;
-    const G = w.goats;
-    if (G && G.dg === d.id && G.at) { tx = G.at.x + 0.5 + k * 1.6; ty = G.at.y + 0.5 + ((d.id >> 1) % 3 - 1) * 0.8; d.lie = 0; } // out with the herd on its own
+    const G = w.goats, gr = d.vg == null ? null : graveOf(w, d.vg);
+    if (gr) { const v = dogWatch(w, gr); tx = v[0]; ty = v[1]; d.lie = v[2]; } // keeping watch over its dead owner
+    else if (G && G.dg === d.id && G.at) { tx = G.at.x + 0.5 + k * 1.6; ty = G.at.y + 0.5 + ((d.id >> 1) % 3 - 1) * 0.8; d.lie = 0; } // out with the herd on its own
     else if (kid && Z.dg === d.id) { tx = kid.x + 0.4; ty = kid.y + 0.2; d.lie = 0; } // barking at the heels of the little one who slipped off
     else if (o && !o.asleep && !(o.task && o.task.sea) && c.hour >= 7 && c.hour < 20 && w.mind && w.mind.on.length && w.t - d.b >= DOG_DOOR * TICKS_PER_YEAR
       && (door = dogDoor(w, o, doors || (doors = mindDoors(w))))) { tx = door.x + 0.3; ty = door.y + 0.45; d.lie = 1; } // the old dog by the minder's stool
@@ -13556,6 +13641,7 @@ function bury(w, p, why) {
       sibling(o, p) || (p.home != null && o.home === p.home)) { o.mourn = [day, s]; kin++; kinIds.add(o.id); }
   }
   if (w.street) wakeCall(w, p, why, kinIds);
+  if (w.dogs) dogMourns(w, p);
   if (Y.gn && !graveOpen(w, g)) layGift(w, g); // no wake for this one: the family lays it in at the graveside
   if (heir) log(w, `${heir.name} takes the string of far-isle amber from round ${poss(heir)} mother ${p.name}'s neck and ties it round ${poss(heir)} own.`, 'info');
   if (first) {
@@ -18931,6 +19017,9 @@ const MIGRATIONS = {
   181: (w) => { if (w.yard && w.yard.gn === undefined) { w.yard.gn = 0; w.yard.gf = 0; } },
   // v182 -> v183: once the burying ground is full a second one is walled off (w.yard.m, ry). Opened at the next death.
   182: (w) => { if (w.yard && w.yard.m === undefined) { w.yard.m = []; w.yard.ry = 0; } },
+  // v183 -> v184: a dog whose owner dies follows the bier and lies on the grave until the family fetches it home
+  // (vg, vu, vt, vl, vh on each dog; w.dogs.gv; g.dg). Told at the first one.
+  183: (w) => { if (w.dogs && w.dogs.gv === undefined) { w.dogs.gv = { n: 0, b: 0, nm: '' }; for (const d of w.dogs.d) Object.assign(d, DOG_GRAVE_SHAPE()); } },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -19040,7 +19129,7 @@ export function summary(w) {
     away: w.isle && w.isle.aw ? { n: w.isle.aw.filter((a) => !a.dd).length, wed: w.isle.aw.filter((a) => a.pt && !a.dd).length, kids: w.isle.aw.reduce((s, a) => s + a.ks.length, 0),
       dead: w.isle.aw.filter((a) => a.dd).length, words: w.isle.awn, visits: w.isle.awv, home: w.isle.awh, asked: w.isle.awj || 0, tokens: w.isle.aw.filter(tokenOut).length, ask: kinAsking(w),
       here: w.isle.boat ? w.isle.boat.gs.filter((g) => g.hm === 1).map((g) => g.nm) : [] } : null,
-    dogs: w.dogs ? w.dogs.d.length : 0, dogsCame: !!w.dogs, dogsTurned: w.dogs ? w.dogs.k : 0, dogsFound: w.dogs ? w.dogs.f : 0, dogsRats: w.dogs ? w.dogs.r : 0,
+    dogs: w.dogs ? w.dogs.d.length : 0, dogsCame: !!w.dogs, dogsTurned: w.dogs ? w.dogs.k : 0, dogsFound: w.dogs ? w.dogs.f : 0, dogsRats: w.dogs ? w.dogs.r : 0, dogsWatched: w.dogs ? w.dogs.gv.n : 0, dogsBuried: w.dogs ? w.dogs.gv.b : 0,
     tales: (w.tale && w.tale.n) || 0, teller: (taleNow(w, c) && (aliveId(w, w.tale.id) || {}).name) || null,
     raids: w.raid ? w.raid.n : 0, raidGrain: w.raid ? w.raid.g : 0, raidsDriven: w.raid ? w.raid.d : 0, raidLean: !!(w.raid && w.raid.lean === c.year),
     watch: !!w.watch, watcher: (watchOn(w) && (aliveId(w, w.watch.hid) || {}).name) || null, watchNights: w.watch ? w.watch.n : 0, watchTurned: w.watch ? w.watch.s : 0,

@@ -1789,7 +1789,7 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   The crew is called at 6:00, before the day's work scatters people: called at 8:00, one burying in four waited hours for a mother out in the
   fields. Live probe: 47 buryings in 12 years, filled between 12:00 and 15:00, 1 held up by weather, 3 with a bearer from a house on bad terms.
   Answers it invites:
-  - The dead's own dog could follow the bier and lie by the grave for some days.
+  - (done in v184, see the end of this file) The dead's own dog could follow the bier and lie by the grave for some days.
   - The people working near the path could stop and stand while the bier goes by; now only the walkers leave their work.
   - (done in v182, see below) Something laid in the grave: a hunter's spear, a potter's jar, a string of amber.
   - (second ground done in v183, see below) A cairn for the oldest names, once their places have been dug again.
@@ -1818,3 +1818,12 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Muck, hedges, field fences and ditches, the bear pit's cover, the wind vane, the stone being hauled, the race stake, torn and roped roofs.
   - Hover words for the stalls, salt pan, drying kiln, hall, goats, dogs and biers; the pixel map has them inline in frame(), to be lifted out the same way.
   - People stand taller than a house door when the village is seen close; 0.8 of the size would sit better beside the houses.
+- The dog at the grave is done (SIM_VERSION 184; vg/vu/vt/vl/vh on each dog, w.dogs.gv {n, b, nm}, g.dg; DOG_VIGIL/DOG_NIGHTS/DOG_PINE and
+  dogMourns/dogWatch/dogFetcher/dogRise/dogBuried in sim.js; dogWatchText/graveDogText in render.js; lying dogs in the diorama). Live probe: 7 watches
+  in 14 years, 1 dog buried at an owner's feet. Owners alone gave only 2, because grown dogs mostly belong to people in their prime; that is why the
+  dog of the house also stays a few nights for anyone past the cradle. Answers it invites:
+  - The bowl of scraps is only told: a child of the family could walk out to the dog each evening (a short task, seen on the map).
+  - In a storm or hard frost somebody could carry a hide out to it, or the dog could take harm from the cold.
+  - A dog killed by a wolf or a bear is not buried anywhere yet; it could get the same small stone.
+  - A dog on a grave at night could bark at a wolf near the wall and wake the houses on that side.
+  - The diorama has no hover words for dogs, so the watch can only be read there from the grave and the Dogs row.

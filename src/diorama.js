@@ -277,9 +277,14 @@ function isoFolk(p, x, y, hop, moving, now) {
 }
 
 // four-footed things, all from one maker
-function isoBeast(x, y, k, body, head, face, moving, seed, now, extra) {
+function isoBeast(x, y, k, body, head, face, moving, seed, now, extra, lie) {
   const a = ISO.a, u = a * k, sx = isoX(x, y), sy = isoY(x, y);
   isoShadow(x, y, 0.26 * k);
+  if (lie) { // flat out, the head down on the paws
+    isoOval(ctx, sx, sy - u * 0.11, u * 0.31, u * 0.13, body);
+    isoOval(ctx, sx + face * u * 0.33, sy - u * 0.09, u * 0.12, u * 0.09, head);
+    return;
+  }
   const step = moving ? Math.sin(now / 80 + seed) * u * 0.07 : 0;
   ctx.strokeStyle = isoShade(body, 0.6); ctx.lineWidth = Math.max(1, u * 0.07);
   ctx.beginPath();
@@ -396,6 +401,7 @@ function isoProps(pal, snow, now) {
       isoPush(p.x, p.y, () => {
         if (fresh) isoOval(ctx, isoX(p.x, p.y), isoY(p.x, p.y), ISO.a * 0.16, ISO.a * 0.09, S.graveOpen(w, g) ? '#1c130c' : snow ? '#d9dde2' : '#6e4b2c');
         isoBox(p.x, p.y - 0.12, 0.07, 0.03, 0, fresh ? 0.16 : 0.22, fresh ? '#9a6a3c' : '#a9a49a', fresh ? '#b98552' : '#cfcabe');
+        if (g.dg) isoBox(p.x + 0.05, p.y + 0.14, 0.035, 0.025, 0, 0.08, '#a9a49a', '#cfcabe'); // their dog, at the foot
       });
     }
     for (const P of yardPlots()) {
@@ -676,7 +682,7 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
   }
   for (const d of (w.dogs && w.dogs.d) || []) {
     const m = moved(d), coat = ['#9aa0a8', '#b8874c', '#5a504a'][d.id % 3];
-    isoPush(m.x, m.y, () => isoBeast(m.x, m.y, 0.72, coat, coat, m.face, m.moving, d.id, now), 0.04);
+    isoPush(m.x, m.y, () => isoBeast(m.x, m.y, 0.72, coat, coat, m.face, m.moving, d.id, now, null, d.lie && !m.moving), 0.04);
   }
   isoList.sort((p, q) => p.d - q.d);
   for (const o of isoList) o.draw();
