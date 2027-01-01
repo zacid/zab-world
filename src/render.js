@@ -131,6 +131,7 @@ function doing(p) {
   if (sf) return `${text}${sf.nm ? ` ${esc(sf.nm)}'s field` : ''}, for the tenth sheaf${sf.debt ? ' against the debt' : ''}`;
   const fo = t && !t.eve && !p.sick ? S.fieldOf(w, p) : null; // own ground first, then the neighbours'
   if (fo) return text + (fo.own ? ' on their own ground' : ` on ${esc(fo.nm)}'s ground, lending a hand`);
+  if (k === 'build' && w.buildings.some((b) => b.sw === p.id && t.key === 'b' + b.id)) return `${text} the house sworn to be raised alone`;
   if (!k || !p.tr || p.asleep || p.sick || t.eve) return text;
   const tr = S.tradeOf(w, p), a = S.ageY(w, p);
   if (!tr || tr.craft || tr.k === k || a < 14 || a >= 65) return text;
@@ -1028,6 +1029,7 @@ function drawTerrain() {
       }
     }
     if (first && first.h === b.id && b.progress >= 1) firstSheaf(b.x * TILE, b.y * TILE);
+    if (b.sw != null) swornMark(b, b.x * TILE, b.y * TILE);
     if (b.progress >= 1 && !b.dmg && w.dye) { const dc = dyeCol(b.id); if (dc) px(tc, b.x * TILE + 1, b.y * TILE + 4, dc, 1, 2); } // a strip of the house's dyed cloth on the wall
     if (b.progress >= 1 && b.tr) tradeSign(b, b.x * TILE, b.y * TILE, pal);
     if (b.progress >= 1 && b.gd && b.gd.j && b.id !== herbHome) { px(tc, b.x * TILE + 6, b.y * TILE + 6, JAR, 1, 2); px(tc, b.x * TILE + 6, b.y * TILE + 6, JAR_HI); } // the house's own crock by the door
@@ -1036,6 +1038,19 @@ function drawTerrain() {
   drawLoom(pal);
   drawVat(pal);
   drawShed(pal);
+}
+// a house one islander has sworn to raise alone: four pegs with a green rag on each while it goes up, a bough over the
+// door once it stands and waits for two
+function swornMark(b, X, Y) {
+  if (b.progress < 1) { for (const [x, y] of [[0, 0], [7, 0], [0, 7], [7, 7]]) { px(tc, X + x, Y + y, '#6fd08c'); if (!y) px(tc, X + x, Y + 1, '#9a6a3c'); } return; }
+  px(tc, X + 2, Y + 3, '#4f9a5a', 5, 1); px(tc, X + 3, Y + 4, '#6fd08c', 3, 1); px(tc, X + 1, Y + 4, '#4f9a5a'); px(tc, X + 7, Y + 4, '#4f9a5a'); px(tc, X + 4, Y + 3, '#a6ecb4');
+}
+// its words, for both looks: whose vow it is, or who raised it alone once
+function swornTip(b) {
+  const o = S.swornHouse(w, b);
+  if (o && !o.ready) return `<br><span class="fest">${esc(o.nm)} swore to raise a roof before taking a match, and is building this one alone</span> <span class="m">· ${o.up}% up</span>`;
+  if (o) return `<br><span class="fest">${esc(o.nm)} raised it alone, and it stands ready for a match</span> <span class="m">· since year ${b.rz ? b.rz[1] : ''}</span>`;
+  return b.rz ? `<br><span class="m">raised by ${esc(b.rz[0])}, alone, in year ${b.rz[1]}</span>` : '';
 }
 // the first sheaf of the harvest, hung ears down over the door with a red thread round it
 function firstSheaf(X, Y) {
@@ -1166,6 +1181,8 @@ function drawLand(over) { // over: the house pointed at, if any
   if (over != null) ringLand(over, over === landPin ? 0.9 : 0.7);
 }
 function houseTitle(b) { // plain text: by its trade, or by the eldest under the roof
+  const sw = S.swornHouse(w, b);
+  if (sw) return `${sw.nm}'s roof`;
   const ht = S.houseTrade(w, b), eld = w.people.filter((p) => p.home === b.id).sort((x, y) => x.born - y.born || x.id - y.id)[0];
   return ht ? `The ${ht.now ? '' : 'old '}${ht.n >= 2 ? ht.T.house + "'" : ht.T.who + "'s"} house` : eld ? `${eld.name}'s house` : 'Empty house';
 }
@@ -1224,7 +1241,7 @@ function tradeSpotAt(mx, my) {
 }
 function houseAt(mx, my) {
   const tx = Math.floor(mx), ty = Math.floor(my);
-  return w.buildings.find((b) => b.x === tx && b.y === ty && b.kind !== 'granary' && b.progress >= 1) || null;
+  return w.buildings.find((b) => b.x === tx && b.y === ty && b.kind !== 'granary' && (b.progress >= 1 || b.sw != null)) || null;
 }
 // the sign of a trade hung from the eaves: a little jar for the potters, a hank of cloth for the weavers and a green
 // bough on a stick for the brewers (an ale-stake: there is ale in this house)
@@ -3789,8 +3806,8 @@ function frame() {
       const roof = b.dmg ? '' : thatcher ? ` · <span class="fest">${esc(thatcher.name)} ${b.tp ? 'pegging new thatch on' : 'stripping the old thatch off'} the roof</span>` : b.th != null ? ` · ${S.thatchFresh(w, b) ? 'new thatch' : 'thatched'} in year ${b.th}` : '';
       const shame = b.dmg ? null : S.roofShame(w, b.id);
       const doubt = b.dmg ? '' : S.roofBare(w, b.id) ? `<br><span class="bad">no stones on the thatch: this house does not believe ${esc(w.lore.rd)}'s call</span>` : b.tie ? `<br><span class="fest">roped and weighted with stones against the storm</span>` : shame ? `<br><span class="m">would not rope the roof in year ${shame} and lost it</span>` : '';
-      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : 'nobody lives here now'}${b.dmg ? ` · <span class="bad">${b.dmg >= 2 && !b.burnt ? `roof torn off by a ${WIND_FROM[b.dmg - 2]} gale` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? 'the roof is burning' : b.burnt === 2 ? 'thatch dragged off with the fire hook; the rafters stand' : b.burnt ? 'roof burnt' : 'roof down'}</span>` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? ' · <span class="bad">the thatch is alight</span>' : S.hfOn(w) && w.hf.cur.wt.some((e) => e[0] === b.id) ? ' · <span class="fest">the thatch is soaked against the sparks</span>' : ''}${roof}${doubt}${firstLine}${bin}${stand}${debt}` +
-        (has.length && in_.length ? `<br><span class="m">${has.join(' · ')}</span>` : '') +
+      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : b.sw != null && b.progress < 1 ? 'a house going up' : b.sw != null ? 'nobody lives here yet' : 'nobody lives here now'}${b.dmg ? ` · <span class="bad">${b.dmg >= 2 && !b.burnt ? `roof torn off by a ${WIND_FROM[b.dmg - 2]} gale` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? 'the roof is burning' : b.burnt === 2 ? 'thatch dragged off with the fire hook; the rafters stand' : b.burnt ? 'roof burnt' : 'roof down'}</span>` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? ' · <span class="bad">the thatch is alight</span>' : S.hfOn(w) && w.hf.cur.wt.some((e) => e[0] === b.id) ? ' · <span class="fest">the thatch is soaked against the sparks</span>' : ''}${roof}${doubt}${firstLine}${bin}${stand}${debt}` +
+        swornTip(b) + (has.length && in_.length ? `<br><span class="m">${has.join(' · ')}</span>` : '') +
         (in_.length && w.dye && S.houseDye(w, b.id) ? ((d) => `<br><span style="color:${dyeCol(b.id)}">■</span> <span class="m">goes about in ${d.faded ? 'faded ' : ''}${d.n} · ${d.of}, dyed in year ${d.y}</span>`)(S.houseDye(w, b.id)) : '') +
         (ht ? `<br><span class="m">${cr ? `${esc(cr.nm)} is the ${ht.T.who}, ${cr.word}${cr.ap ? ` · ${esc(cr.ap)} learning beside them` : ''} · ` : ''}${ht.n >= 2 ? `${ht.n} ${ht.T.who}s in the family line${ht.now ? '' : ', who worked from here once'}` : ht.now ? `the trade came to this house with ${cr ? esc(cr.nm) : 'the last master'}` : ''}</span>` : '');
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
@@ -4710,7 +4727,7 @@ function updatePanels() {
   const lc = S.clock(Math.max(0, w.t - 1)); // the hour now under way (the island is worked out one hour ahead)
   $('when').innerHTML = `Year ${lc.year} · ${S.SEASONS[lc.season]}, day ${lc.dos} · ${String(lc.hour).padStart(2, '0')}:00 · <span class="wx ${wxNow()}">${sky}</span>` + (s.spell ? ` · <span class="${s.spell.k === 'kind' ? 'fest' : s.spell.known ? 'bad' : 'm'}">${s.spell.known ? `${s.spell.name}, ${SPELL_ORD[s.spell.yr] || `year ${s.spell.yr}`}` : `${s.spell.short} setting in?`}</span>` : '') + (s.hour >= 18 || s.hour < 6 ? ` · <span class="m">${S.moonName(Math.max(0, s.hour < 6 ? c.day - 1 : c.day))}</span>` : '') + (s.rainbow ? ` · <span class="fest">a rainbow${s.rainbowChasers ? `, ${s.rainbowChasers === 1 ? 'a child runs' : `${s.rainbowChasers} children run`} to find its end` : ''}</span>` : '') + (s.stormCalled ? ` · <span class="bad">${esc(s.skyReader)} reads the sky: a storm by morning${s.roofsBare ? `, but ${s.roofsBare === 1 ? 'one house does' : `${s.roofsBare} houses do`} not believe it` : ''}</span>` : '') + (s.festival ? ' · <span class="fest">midsummer fire</span>' : '') + (s.racing ? ` · <span class="fest">${s.racing} running the race</span>` : s.raceWin ? ` · <span class="fest">${esc(s.raceWin)} wears the oak wreath</span>` : '') + (s.blaze ? ' · <span class="bad">wildfire</span>' : '') + (s.raiders && s.raiders !== 'gone' ? ` · <span class="bad">${s.raiders === 'in' ? 'a dugout creeps in from the dark' : s.raiders === 'ashore' ? 'raiders at the granary' : s.raiders === 'flee' ? 'raiders driven off' : 'the raiders row away'}</span>` : '') + (S.taleNow(w, c) ? ` · <span class="fest">the longest night${s.teller ? `: ${esc(s.teller)} tells a tale` : ''}</span>` : '');
   $('res').innerHTML = resPanel([
-    ['pop', 'People', `${s.pop} <span class="m">(${s.children} young${s.incomers ? `, ${s.incomers} came over` : ''}${s.eldest && !s.choosing ? `; eldest ${esc(s.eldest)}${s.eldestChosen ? `, chosen in year ${s.eldestChosen}` : ''}` : ''}${s.wishes ? `; ${s.wishes} with a wish` : ''}${s.friends ? `; ${s.friends} ${s.friends === 1 ? 'pair' : 'pairs'} of friends` : ''})</span>` + (s.choosing ? ` <span class="fest">choosing the eldest: ${esc(s.choosing.join(', '))} stand</span>` : '') + (s.badBlood && s.badBlood.length && !s.quarrel ? ` <span class="m">bad blood: ${esc(s.badBlood.join('; '))}</span>` : '') + (s.incBoat === 'in' ? ' <span class="fest">a household from the far isle coming over</span>' : '') + (s.sick ? ` <span class="bad">${s.sick} sick</span>` : '') + (s.lodged ? ` <span class="m">(${s.lodged} little ${s.lodged === 1 ? 'one' : 'ones'} carried out of fever houses)</span>` : '') + (s.burning ? ` <span class="bad">${s.burning} with the cold fire</span>` : '') + (s.ague ? ` <span class="bad">${s.ague} with the ague${s.agueFit ? `, ${s.agueFit} shaking today` : ''}</span>` : '') + (s.agueSmoke ? ` <span class="fest">${s.agueSmoke} ${s.agueSmoke === 1 ? 'doorway' : 'doorways'} smoking out the midges</span>` : '') + (s.coughing ? ` <span class="bad">${s.coughing} whooping${s.nursing ? `, ${s.nursing} sitting up with them` : ''}${s.coughEased ? `, ${s.coughEased} dosed with thyme` : ''}</span>` : '') + (s.lost ? ` <span class="bad">${esc(s.lost)} lost in the fog</span>` : '') + (s.strays && s.strays.now && s.strays.who ? ` <span class="bad">${esc(s.strays.who)} ${s.strays.run ? 'missing' : 'toddling off'} from ${esc(s.strays.by || 'a')}${s.strays.by ? "'s" : ''} door</span>` : '') + (s.quarrel ? ` <span class="bad">feud: ${esc(s.quarrel)}${s.quarrelHot && s.quarrelHot.length ? ` (${esc(s.quarrelHot.join(' and '))} quick to anger)` : ''}${s.bruised ? `, ${s.bruised} laid up after a fight` : ''}${s.lovers ? `; ${esc(s.lovers)} caught meeting across it` : ''}</span>` : '') + (s.loversOut ? ' <span class="fest">two out after dark</span>' : '')],
+    ['pop', 'People', `${s.pop} <span class="m">(${s.children} young${s.incomers ? `, ${s.incomers} came over` : ''}${s.eldest && !s.choosing ? `; eldest ${esc(s.eldest)}${s.eldestChosen ? `, chosen in year ${s.eldestChosen}` : ''}` : ''}${s.wishes ? `; ${s.wishes} with a wish` : ''}${s.swornAll ? `; ${s.swornAll} ${s.swornAll === 1 ? 'house' : 'houses'} raised alone for a match` : ''}${s.friends ? `; ${s.friends} ${s.friends === 1 ? 'pair' : 'pairs'} of friends` : ''})</span>` + (s.sworn.length ? ` <span class="fest">${s.sworn.map((o) => `${esc(o.nm)}'s house ${o.ready ? 'stands ready for a match' : `${o.up}% up`}`).join(', ')}</span>` : '') + (s.choosing ? ` <span class="fest">choosing the eldest: ${esc(s.choosing.join(', '))} stand</span>` : '') + (s.badBlood && s.badBlood.length && !s.quarrel ? ` <span class="m">bad blood: ${esc(s.badBlood.join('; '))}</span>` : '') + (s.incBoat === 'in' ? ' <span class="fest">a household from the far isle coming over</span>' : '') + (s.sick ? ` <span class="bad">${s.sick} sick</span>` : '') + (s.lodged ? ` <span class="m">(${s.lodged} little ${s.lodged === 1 ? 'one' : 'ones'} carried out of fever houses)</span>` : '') + (s.burning ? ` <span class="bad">${s.burning} with the cold fire</span>` : '') + (s.ague ? ` <span class="bad">${s.ague} with the ague${s.agueFit ? `, ${s.agueFit} shaking today` : ''}</span>` : '') + (s.agueSmoke ? ` <span class="fest">${s.agueSmoke} ${s.agueSmoke === 1 ? 'doorway' : 'doorways'} smoking out the midges</span>` : '') + (s.coughing ? ` <span class="bad">${s.coughing} whooping${s.nursing ? `, ${s.nursing} sitting up with them` : ''}${s.coughEased ? `, ${s.coughEased} dosed with thyme` : ''}</span>` : '') + (s.lost ? ` <span class="bad">${esc(s.lost)} lost in the fog</span>` : '') + (s.strays && s.strays.now && s.strays.who ? ` <span class="bad">${esc(s.strays.who)} ${s.strays.run ? 'missing' : 'toddling off'} from ${esc(s.strays.by || 'a')}${s.strays.by ? "'s" : ''} door</span>` : '') + (s.quarrel ? ` <span class="bad">feud: ${esc(s.quarrel)}${s.quarrelHot && s.quarrelHot.length ? ` (${esc(s.quarrelHot.join(' and '))} quick to anger)` : ''}${s.bruised ? `, ${s.bruised} laid up after a fight` : ''}${s.lovers ? `; ${esc(s.lovers)} caught meeting across it` : ''}</span>` : '') + (s.loversOut ? ' <span class="fest">two out after dark</span>' : '')],
     ['food', 'Grain', (s.food > s.safe ? `${s.food.toLocaleString()} <span class="m">(${(s.food - s.safe).toLocaleString()} rotting)</span>` : s.food.toLocaleString()) + (() => { // how long the stores last, and whether that is enough to raise another child on
       if (!s.pop) return '';
       const days = Math.floor(s.food / s.pop), left = S.harvestIn(c.doy), waits = w.people.map((p) => S.birthWait(w, p)), waiting = waits.filter(Boolean).length, onBin = waits.filter((v) => v === 2).length;

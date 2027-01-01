@@ -270,6 +270,22 @@ function isoRoped(b, hw, hd, z, rise) {
   }
 }
 
+// a sworn house: green rags on the four pegs while one pair of hands raises it, then a bough over the door
+function isoSworn(b) {
+  const x = b.x + 0.5, y = b.y + 0.5, a = ISO.a;
+  if (b.progress < 1) {
+    for (const [dx, dy] of [[-0.44, -0.4], [0.44, -0.4], [-0.44, 0.4], [0.44, 0.4]]) {
+      isoBox(x + dx, y + dy, 0.02, 0.02, 0, 0.26, '#9a6a3c');
+      isoPoly(ctx, [isoPt(x + dx, y + dy, 0.26), isoPt(x + dx + 0.16, y + dy, 0.22), isoPt(x + dx, y + dy, 0.14)], '#6fd08c');
+    }
+    return;
+  }
+  for (let k = 0; k < 7; k++) { // leaves along a bent bough, light in the middle
+    const u = (k - 3) / 3, [ex, ey] = isoPt(x + 0.02 + u * 0.24, y + 0.34, 0.44 - u * u * 0.09);
+    isoOval(ctx, ex, ey, a * 0.08, a * 0.06, k % 2 ? '#6fd08c' : '#4f9a5a');
+  }
+}
+
 // the first sheaf of the harvest, hung ears down over the door
 function isoSheaf(b) {
   const x = b.x + 0.52, y = b.y + 0.98, a = ISO.a, at = (dx, z) => isoPt(x + dx, y, z);
@@ -863,6 +879,7 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
     isoPush(x, y, () => {
       isoHouse(b, pal, snow, burning.has(b.id));
       if (first && first.h === b.id && b.progress >= 1 && !b.dmg) isoSheaf(b);
+      if (b.sw != null && !b.dmg) isoSworn(b);
       if (burning.has(b.id)) for (let j = 0; j < 4; j++) isoFlame(x - 0.3 + j * 0.2, y + 0.1, 0.55 + (j % 2) * 0.2, 0.8, now, b.id + j);
       else if (homes.has(b.id) && b.progress >= 1 && !b.dmg && (c.season === 3 || hf < 8 || hf > 17)) isoSmoke(x + 0.2, y - 0.14, 1.15, now, b.id, 0.5);
     });
@@ -1084,7 +1101,7 @@ function isoHover({ beasts, visitors, rooks, goats, dogs, seals, biers, hf }) { 
     const b = w.buildings.find((o) => near(o.x + 0.5, o.y + 0.5, 0.45, 0.7));
     if (b) {
       const folk = w.people.filter((q) => q.home === b.id);
-      html = b.kind === 'granary' ? '<b>Granary</b>' : `<b>${esc(houseTitle(b))}</b>${folk.length ? `<br>${folk.map((q) => esc(q.name)).join(', ')}` : '<br><span class="m">empty</span>'}${b.dmg ? `<br><span class="bad">${b.burnt ? 'the roof burnt off' : 'the roof torn off by a gale'}, waiting to be thatched again</span>` : ''}${S.roofBare(w, b.id) ? `<br><span class="bad">no stones on the thatch: this house does not believe the storm call</span>` : ''}`;
+      html = b.kind === 'granary' ? '<b>Granary</b>' : `<b>${esc(houseTitle(b))}</b>${folk.length ? `<br>${folk.map((q) => esc(q.name)).join(', ')}` : b.sw != null ? '' : '<br><span class="m">empty</span>'}${swornTip(b)}${b.dmg ? `<br><span class="bad">${b.burnt ? 'the roof burnt off' : 'the roof torn off by a gale'}, waiting to be thatched again</span>` : ''}${S.roofBare(w, b.id) ? `<br><span class="bad">no stones on the thatch: this house does not believe the storm call</span>` : ''}`;
     }
   }
   if (!html) {

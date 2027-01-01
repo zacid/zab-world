@@ -1873,3 +1873,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - (from the friends' list) Friends could go to the stones on the same night even when neither has run.
   - A whole row of children running on one night (4 of 5 in one probe year, with a wolf about) could make the village wait for a quieter moon.
   - An old one on the longest night could tell of the night they ran, so the young know they are not the first.
+- The sworn house is done (SIM_VERSION 189; b.sw id of who raises it and has it kept for them, b.rz [name, year] who raised it alone, W.d 1 and W.s [day begun] on the wish, w.amb.o raised
+  so far; SWORN_* and swornTask/swornDone/swornDay/roofUp/oathBound in sim.js, swornHouse exported; swornMark/swornTip in render.js, isoSworn in diorama.js). Unfinished sworn houses are left out of
+  workLists().raw, so nobody else builds on them. Before, the vow stopped nobody from marrying and gave nothing to do. Live probe, 15 years, 4 runs each: 9-10 sworn houses, wishes come true 20-25 (13-21),
+  the same people, births and houses. A first try with a new plot every time left 5-11 houses empty; now an empty house is stripped and raised again first. Answers it invites:
+  - A friend from the same door or a brother could carry timber to the plot in the evening, or tease from the fence; now everyone stays away.
+  - A sworn house standing ready for years could draw a match over the water: word at the jetty goes to whoever has waited longest, not to whoever has a roof.
+  - A gale that takes the roof of a sworn house before anyone has moved in could shake the one who raised it (temper, or a new vow).
+  - The other wishes still mostly fail: a boar wish has 6 years and one or two boars a year are taken; the far isle only at midsummer.
