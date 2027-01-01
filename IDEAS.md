@@ -1916,9 +1916,17 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
 - Speed: every key put on the cache object of cacheOf(w) must be listed in its literal. Ten were missing, and adding them saved about 7% in the live check.
 - Crossings to the far isle are done (SIM_VERSION 194; w.cross {at, n, ly, l}; CROSS_*, crossDawn/crossOff/crossing/crossHome in sim.js, crossNow/crossedOf exported; a 'paddle' task with isl 1 out, 2 there, 3 home;
   the far fire is drawn in the people loops of render.js and diorama.js). Live, 4 runs of 15 years: 5 to 7 trips. It is always one night so far, because the first calm morning comes at once. Answers it invites:
-  - The crossing is safe: squalls never come down on it. A gale on the far side that keeps the boat there for a week, with the mother on the beach every evening, would give it an edge.
-  - Nobody at home does anything about the far fire: kin could sit on the sand that night and light one back.
+  - (done in v195, see below) The far side can hold the boat for days, and kin keep a fire on the beach at home.
   - One who has been over could fall for somebody there, and word go over with the traders (wordFor) by name.
   - They could bring something back: a seed, a tune, a way of tying nets, or news of a thin harvest before the boats tell it.
   - A wisher who marries still gives it up; a couple could go together.
   - The boar wish is now the one that mostly fails.
+- The answering fire is done (SIM_VERSION 195; kn, kd, kw, hu, kf, nl on w.cross; CROSS_HELD/CROSS_KIN, crossHour/kinFireAct/crossDusk in sim.js, kinFire/kinWaiting exported; task 'kinfire'; fire and glow in
+  render.js, isoFires in diorama.js). Kin are called from 13:00 on the day of the crossing and camp on the sand until the boat is in. Live, 4 runs of 15 years: 3 to 7 trips, 0 to 2 night landings. Answers it invites:
+  - The crossing itself is still safe. A squall on the way home, with the fire the only thing to steer by, would put something at stake.
+  - Nobody brings the two on the beach anything to eat; a child of the house could walk down with a pot on the second evening.
+  - Two from houses with bad blood who sit at the same fire for a week could come home on better terms (rvHeat).
+  - For one who has no kin able to go, the far spark is unanswered; a neighbour or the eldest could go down instead.
+- Speed: the engine keeps a world loaded from JSON with 128 or more top-level keys as a hash table. w.cross was the 128th key, and the live check rose from about 1,250 to 1,750 ms a year
+  with no other change. worldShape() in sim.js now writes the loaded world out as a literal of 96 keys plus named stores. Add every new top-level key to its second list, or better, hang new state on an
+  object that is already there. Check with node --allow-natives-syntax and %HasFastProperties(w). w.res is still a hash table, because claims are deleted from it all day.

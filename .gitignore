@@ -13,3 +13,4 @@ scripts/_*.js
 scripts/_*.txt
 scripts/.*.js
 scripts/_*.png
+scripts/_*.json

@@ -442,7 +442,7 @@ function isoFolk(p, x, y, hop, moving, now) {
     isoOval(ctx, sx, sy - u * 0.25, u * 0.95, u * 0.36, '#8a7860'); isoOval(ctx, sx - u * 0.85, sy - u * 0.4, u * 0.3, u * 0.3, '#cfd6b0');
     return;
   }
-  if (p.task && p.task.k === 'vigil' && !moving && !p.task.ld) { // sat hunched by a standing stone, the cloak round the knees; now and then a look over the shoulder
+  if (p.task && (p.task.k === 'vigil' || p.task.k === 'kinfire') && !moving && !p.task.ld) { // sat hunched by a standing stone, the cloak round the knees; now and then a look over the shoulder
     const look = Math.floor(now / 2300 + p.id * 7) % 5 === 0 ? (p.id & 1 ? -1 : 1) * u * 0.14 : 0;
     isoPoly(ctx, [[sx - u * 0.58, sy], [sx + u * 0.58, sy], [sx + u * 0.26, sy - u * 0.85], [sx - u * 0.26, sy - u * 0.85]], dye || '#6e5a44');
     isoOval(ctx, sx + look, sy - u * 1.08, u * 0.34, u * 0.34, '#f1c9a5');
@@ -827,7 +827,7 @@ function isoRook(sx, sy, face) {
 }
 // small fires away from the hearth; returns the light each throws by night: [x, y, z, radius in tiles, rgb, strength]
 function isoFires(c, now) {
-  const out = [], pot = potFire(), wat = watchFire(), vig = S.vigilFire(w, c);
+  const out = [], pot = potFire(), wat = watchFire(), vig = S.vigilFire(w, c), kin = S.kinFire(w);
   const fire = (x, y, z, size, r, seed, smoke) => {
     isoPush(x, y, () => { isoFlame(x, y, z, size, now, seed); if (smoke) isoSmoke(x, y, z + 0.2, now, seed, smoke); }, 0.1);
     out.push([x, y, z + 0.2, r, '255,140,50', 0.55]);
@@ -836,6 +836,7 @@ function isoFires(c, now) {
   else if (pot) { isoPush(w.pot.kx + 0.5, w.pot.ky + 0.5, () => isoSmoke(w.pot.kx + 0.5, w.pot.ky + 0.5, 0.5, now, 11, 0.3), 0.1); out.push([w.pot.kx + 0.5, w.pot.ky + 0.7, 0.1, 0.8, '255,110,40', 0.3]); }
   if (wat) fire(w.watch.x + 0.9, w.watch.y + 0.6, -ISO_SAND, wat === 1 ? 0.18 : 0.6, wat === 1 ? 0.8 : 2.4, 13, 0.2);
   if (vig) fire(vig.x, vig.y, 0, 0.55, 2.6, 17, 0.2);
+  if (kin) fire(kin.x, kin.y, 0, 0.6, 2.6, 19, 0.35); // for one of their own over the water
   if (S.smudgeOn(w)) for (const o of w.smudge.on) fire(o.x + 0.5, o.y + 0.7, 0, 0.25, 1, o.id, 0.45); // damp straw: more smoke than flame
   return out;
 }

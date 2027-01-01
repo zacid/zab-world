@@ -40,7 +40,7 @@ function snowRank(x, y) {
 }
 function snowAt(cover, x, y) { return cover >= 1 || (cover > 0 && snowRank(x, y) < cover); }
 function tilePal(season, cover, x, y) { return snowAt(cover, x, y) ? PAL[3] : season === 3 ? BARE : PAL[season]; }
-const ROLE = { harvest: '#f2cd4c', plant: '#f2cd4c', clear: '#f2cd4c', chop: '#e07b45', build: '#5fb4f0', forage: '#c08ae8', fish: '#5fd0c8', icefish: '#5fd0c8', paddle: '#5fd0c8', dig: '#5fb4f0', hunt: '#d0574a', haul: '#d0574a', seal: '#d0574a', fest: '#e889b8', race: '#f0f0a0', mourn: '#7f86a8', idle: '#d9d9d9', gather: '#d9d9d9', tend: '#8fcf7e', herb: '#8fcf7e', herd: '#e3d6b0', horn: '#e9dcc0', tale: '#c9a77a', rogue: '#e08a2c', muck: '#f2cd4c', cheese: '#e3d6b0', shore: '#5fd0c8', honey: '#f2b52c', clay: '#c08a5a', shape: '#c08a5a', fire: '#c08a5a', blaze: '#ff8a3c', stone: '#b9b4aa', weave: '#c9bfa8', brew: '#d9a650', learn: '#c9a77a', vigil: '#b9b4aa', mind: '#d9c9a8' };
+const ROLE = { harvest: '#f2cd4c', plant: '#f2cd4c', clear: '#f2cd4c', chop: '#e07b45', build: '#5fb4f0', forage: '#c08ae8', fish: '#5fd0c8', icefish: '#5fd0c8', paddle: '#5fd0c8', dig: '#5fb4f0', hunt: '#d0574a', haul: '#d0574a', seal: '#d0574a', fest: '#e889b8', race: '#f0f0a0', mourn: '#7f86a8', idle: '#d9d9d9', gather: '#d9d9d9', tend: '#8fcf7e', herb: '#8fcf7e', herd: '#e3d6b0', horn: '#e9dcc0', tale: '#c9a77a', rogue: '#e08a2c', muck: '#f2cd4c', cheese: '#e3d6b0', shore: '#5fd0c8', honey: '#f2b52c', clay: '#c08a5a', shape: '#c08a5a', fire: '#c08a5a', blaze: '#ff8a3c', stone: '#b9b4aa', kinfire: '#e0a06a', weave: '#c9bfa8', brew: '#d9a650', learn: '#c9a77a', vigil: '#b9b4aa', mind: '#d9c9a8' };
 // the plant dyes, fresh and faded (S.DYES: weld, madder, woad, and the three mixed ones)
 const DYE_COL = [null, '#e8c53a', '#c23b34', '#3f6fc4', '#4f9a48', '#e08234', '#8a4fa8'], DYE_OLD = [null, '#c9ba80', '#b07c74', '#7f92b4', '#8aa283', '#c4a07c', '#9a84a6'];
 const dyeCol = (id) => { const d = id != null && w.dye ? S.houseDye(w, id) : null; return d ? (d.faded ? DYE_OLD : DYE_COL)[d.c] : null; };
@@ -197,6 +197,10 @@ function doingNow(p) {
   if (p.task && p.task.k === 'turn') return p.x === p.px && p.y === p.py ? 'turning the hay in the swath with a forked stick' : 'running out with a forked stick to turn the hay';
   if (p.task && p.task.k === 'muck') return p.x === p.px && p.y === p.py ? 'forking muck over a bare field' : 'carrying a basket of muck from the heap by the pen';
   if (p.task && p.task.k === 'wrack') return p.task.b ? (p.x === p.px && p.y === p.py ? 'forking storm weed into a worn field' : 'carrying a dripping basket of weed up from the strand') : p.x === p.px && p.y === p.py ? 'filling a basket with weed on the strand' : 'walking down to the strand for storm weed';
+  if (p.task && p.task.k === 'kinfire') {
+    const o = w.cross && w.cross.at != null ? w.people.find((q) => q.id === w.cross.at) : null, there = p.x === p.px && p.y === p.py;
+    return o ? (there ? `keeping a fire on the landing beach for ${o.name}, who is over the water` : `going down to the landing to light a fire for ${o.name}`) : 'sitting by the fire on the landing beach until it is light';
+  }
   if (p.task && p.task.k === 'shore') return p.x === p.px && p.y === p.py ? (w.squall && w.squall.cur && w.squall.cur.sw ? `watching ${w.squall.cur.nm} swim for the beach` : `watching the squall for ${w.squall && w.squall.cur ? w.squall.cur.nm : 'the dugout'}`) : 'running down to the landing';
   if (p.task && p.task.sea && p.task.sw) return 'in the water, swimming for the landing';
   if (p.task && p.task.sea && w.squall && w.squall.cur && w.squall.cur.id === p.id) return 'fighting the paddle home through a squall';
@@ -377,7 +381,7 @@ function drawWho() {
   if (wish) kin.push(['wishes', `<span class="fest">${esc(wish)}</span>`]);
   if (wasW) kin.push(['once', wasW.ok ? esc(wasW.text) : `<span class="m">${esc(wasW.text)}</span>`]);
   const xd = S.crossedOf(w, p);
-  if (xd) kin.push(['far isle', `rowed over and back in year ${xd[1]}, ${xd[2]} ${xd[2] === 1 ? 'night' : 'nights'} there${xd[3] ? ` <span class="m">under ${esc(xd[3])}'s roof</span>` : ''}`]);
+  if (xd) kin.push(['far isle', `rowed over and back in year ${xd[1]}, ${xd[2]} ${xd[2] === 1 ? 'night' : 'nights'} there${xd[3] ? ` <span class="m">under ${esc(xd[3])}'s roof</span>` : ''}${xd[4] ? ` <span class="m">· ${esc(xd[4])} kept a fire on the beach${xd[5] ? `, and ${p.sex === 'f' ? 'she' : 'he'} steered home by it in the dark` : ''}</span>` : ''}`]);
   const dog = w.dogs && w.dogs.d.find((d) => d.own === p.id && w.t - d.b >= S.TICKS_PER_YEAR);
   if (dog) kin.push(['dog', esc(dog.nm)]);
   if (p.fi) kin.push(['came', `over from the far isle in year ${p.fi}`]);
@@ -3110,6 +3114,14 @@ function frame() {
     px(sc, wat.x, wat.y + 1, '#e0521f', 2, 2); px(sc, wat.x + (f2 === 1 ? 1 : 0), wat.y - (f2 === 2 ? 1 : 0), '#ffc23d', 1, 2);
     if (f2 === 0) px(sc, wat.x + 1, wat.y - 1, '#ffe48a');
   }
+  // a fire on the landing beach, for one of their own who is over the water
+  const kf = S.kinFire(w), kin = kf ? { x: sub(kf.x * TILE) - 1, y: sub(kf.y * TILE) - 1 } : null;
+  if (kin) {
+    const f2 = Math.floor(now / 180) % 3;
+    px(sc, kin.x - 1, kin.y + 2, '#8a7a62', 4, 1);
+    px(sc, kin.x, kin.y, '#e0521f', 2, 2); px(sc, kin.x + (f2 === 1 ? 1 : 0), kin.y - 1 - (f2 === 2 ? 1 : 0), '#ffc23d', 1, 2);
+    for (let k = 0; k < 3; k++) px(sc, kin.x + ((Math.floor(now / 620) + k) % 2), kin.y - 4 - k * 2, `rgba(200,200,200,${0.35 - k * 0.1})`);
+  }
   // the night at the stones: a small fire of sticks in the middle of the ring, lit from dusk to first light
   const vf = S.vigilFire(w, c), vig = vf ? { x: sub(vf.x * TILE) - 1, y: sub(vf.y * TILE) - 1 } : null;
   if (vig) {
@@ -3278,7 +3290,7 @@ function frame() {
       shown.push({ p, x, y });
       continue;
     }
-    if (p.task && p.task.k === 'vigil' && !moving && !p.task.ld) { // sat hunched by a stone with a cloak round the shoulders; now and then a look over the shoulder
+    if (p.task && (p.task.k === 'vigil' || p.task.k === 'kinfire') && !moving && !p.task.ld) { // sat hunched by a stone with a cloak round the shoulders; now and then a look over the shoulder
       const look = Math.floor(now / 2300 + p.id * 7) % 5 === 0 ? (p.id & 1 ? -1 : 1) : 0;
       px(sc, X + 1 + look, Y + 1, '#f1c9a5'); px(sc, X, Y + 2, '#6e5a44', 3, 1); px(sc, X, Y + 3, '#4e4034', 3, 1);
       shown.push({ p, x, y });
@@ -3574,6 +3586,7 @@ function frame() {
     if (kiln) glow(sc, kiln.x, kiln.y, kiln.firing ? 10 + Math.sin(now / 170) : 5, `rgba(255,120,40,${(dark * (kiln.firing ? 0.6 : 0.3)).toFixed(3)})`);
     for (let k = 0, st = Math.ceil(flames.length / 60); k < flames.length; k += st) { const o = flames[k]; glow(sc, o.x, o.y, (o.big ? 12 : 7) + Math.sin(now / 150 + o.x) * 1.2, `rgba(255,110,40,${(dark * (o.big ? 0.5 : 0.35)).toFixed(3)})`); }
     if (wat) glow(sc, wat.x + 1, wat.y + 2, watLow ? 5 : 13 + Math.sin(now / 230) * 1.2, `rgba(255,140,50,${(dark * 0.55).toFixed(3)})`);
+    if (kin) glow(sc, kin.x + 1, kin.y + 1, 15 + Math.sin(now / 240) * 1.3, `rgba(255,140,50,${(dark * 0.55).toFixed(3)})`);
     if (vig) glow(sc, vig.x + 1, vig.y + 1, 16 + Math.sin(now / 250) * 1.4, `rgba(255,140,50,${(dark * 0.5).toFixed(3)})`); // just reaches the stones
     for (const o of smudges) glow(sc, o.x + 1, o.y + 1, 6 + Math.sin(now / 260 + o.id) * 0.8, `rgba(255,120,40,${(dark * 0.4).toFixed(3)})`);
     // wolf eyes catch the firelight at the treeline
@@ -4900,7 +4913,7 @@ function updatePanels() {
     ...(s.squalls ? [['squall', 'Squalls', `${s.squall ? `<span class="bad">${esc(s.squall)} ${s.squallSwim ? 'is in the water' : 'is caught out in a squall'} · ${s.squallWatch} on the beach</span> · ` : ''}<span class="m">${s.squalls} ${s.squalls === 1 ? 'squall' : 'squalls'} · ${s.squallIn} came in through it · ${s.squallSwam} swam ashore${s.squallDrowned ? ` · ${s.squallDrowned} drowned` : ''}${s.squallBoats ? ` · ${s.squallBoats} ${s.squallBoats === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
     ...(s.sealsCame ? [['seal', 'Seals', `${s.sealer ? `<span class="fest">${esc(s.sealer)} creeping up on them with a club</span> · ` : ''}${s.seals}${s.sealPups ? ` <span class="m">(${s.sealPups} white ${s.sealPups === 1 ? 'pup' : 'pups'})</span>` : ''} <span class="m">· ${s.sealFishYear.toLocaleString()} deep-water fish eaten this year · ${s.sealing ? `${s.sealsTaken} taken${s.sealBites ? ` · ${s.sealBites} ${s.sealBites === 1 ? 'bite' : 'bites'}` : ''} · ${s.sealFloat ? `a sealskin float in the dugout${s.floatSaves ? ` (${s.floatSaves} kept afloat)` : ''}` : 'no float in the dugout'}` : 'nobody has gone after them yet'}</span>`]] : []),
     ...(s.horn ? [['horn', 'Horn', `<span class="m">${esc(s.horn)} blows it at the hearth${s.hornFound ? ` · ${s.hornFound} lost ${s.hornFound === 1 ? 'one' : 'ones'} walked home to it` : ''}</span>`]] : []),
-    ...(s.isleVisits ? [['isle', 'Far isle', `${isleFoText(s.isleFo)}${s.crossing ? `<span class="fest">${esc(s.crossing.nm)} ${['', 'rowing over', 'over there', 'on the way home'][s.crossing.st]}</span> · ` : ''}${s.guests ? `<span class="fest">${s.guests} guests here</span> · ` : ''}<span class="m">${s.isleVisits} ${s.isleVisits === 1 ? 'visit' : 'visits'} · ${s.isleWed} stayed to marry${s.wordWed ? ` (${s.wordWed} sent for)` : ''}${s.isleGone ? ` · ${s.isleGone} sailed away` : ''}${s.crossings ? ` · ${s.crossings} rowed over and back` : ''}${s.ranAway ? `, ${s.ranAway === 1 ? 'a pair' : `${s.ranAway} pairs`} ran off together${s.cameBack ? ` (${s.cameBack} came home)` : ''}` : ''}${s.awayNow ? `, ${esc(s.awayNow)} over there` : ''}${s.away && s.away.words ? ` · word of them ${s.away.words}×${s.away.tokens ? `, ${s.away.tokens} ${s.away.tokens === 1 ? 'token' : 'tokens'} from home over there` : ''}` : ''}</span>${s.away && s.away.ask ? ` · <span class="fest">${esc(s.away.ask.nm)} at the boat asking after ${esc(s.away.ask.of)}</span>` : ''}${s.wordFor ? ` · <span class="fest">word gone over for ${esc(s.wordFor)}</span>` : ''}${s.feud ? ' · <span class="bad">no boat welcome this summer</span>' : ''}`]] : []),
+    ...(s.isleVisits ? [['isle', 'Far isle', `${isleFoText(s.isleFo)}${s.crossing ? `<span class="fest">${esc(s.crossing.nm)} ${['', 'rowing over', 'over there', 'on the way home'][s.crossing.st]}</span> · ` : ''}${s.kinFire && s.kinFire.of ? `<span class="fest">${esc(s.kinFire.nm.join(' and '))} keeping a fire on the beach</span> · ` : ''}${s.guests ? `<span class="fest">${s.guests} guests here</span> · ` : ''}<span class="m">${s.isleVisits} ${s.isleVisits === 1 ? 'visit' : 'visits'} · ${s.isleWed} stayed to marry${s.wordWed ? ` (${s.wordWed} sent for)` : ''}${s.isleGone ? ` · ${s.isleGone} sailed away` : ''}${s.crossings ? ` · ${s.crossings} rowed over and back${s.nightLandings ? `, ${s.nightLandings} in by night` : ''}` : ''}${s.ranAway ? `, ${s.ranAway === 1 ? 'a pair' : `${s.ranAway} pairs`} ran off together${s.cameBack ? ` (${s.cameBack} came home)` : ''}` : ''}${s.awayNow ? `, ${esc(s.awayNow)} over there` : ''}${s.away && s.away.words ? ` · word of them ${s.away.words}×${s.away.tokens ? `, ${s.away.tokens} ${s.away.tokens === 1 ? 'token' : 'tokens'} from home over there` : ''}` : ''}</span>${s.away && s.away.ask ? ` · <span class="fest">${esc(s.away.ask.nm)} at the boat asking after ${esc(s.away.ask.of)}</span>` : ''}${s.wordFor ? ` · <span class="fest">word gone over for ${esc(s.wordFor)}</span>` : ''}${s.feud ? ' · <span class="bad">no boat welcome this summer</span>' : ''}`]] : []),
     ...(s.raids ? [['raid', 'Raiders', `${s.raids} <span class="m">${s.raids === 1 ? 'night' : 'nights'} · ${s.raidGrain.toLocaleString()} grain carried off · ${s.raidsDriven} driven off${s.gifts ? ` · ${s.gifts} ${s.gifts === 1 ? 'gift' : 'gifts'} of grain sent home (${s.giftGrain.toLocaleString()})` : ''}</span>${s.gifted ? ' · <span class="herb">at peace this year</span>' : ''}`]] : []),
     ...(s.watch ? [['watch', 'Watch', `${s.watcher ? `<span class="fest">${esc(s.watcher)} by the beach fire</span> · ` : ''}<span class="m">${s.watchOff != null ? `given up in year ${s.watchOff} · ` : ''}${s.watchQuiet > 5 ? `${s.watchQuiet} quiet years · ` : ''}${s.watchNods ? `found asleep ${s.watchNods}× · ` : ''}${s.watchToldY ? `raids told of in year ${s.watchToldY}, ${s.watchHeard} know the tale · ` : ''}${s.watchNights} ${s.watchNights === 1 ? 'night' : 'nights'} kept · ${s.watchTurned} ${s.watchTurned === 1 ? 'boat' : 'boats'} turned back${s.moonLore ? ` · ${s.moonRested} bright ${s.moonRested === 1 ? 'night' : 'nights'} slept` : ''}</span>`]] : []),
     ...(s.moonLore || s.redMoon.n ? [['moon', 'Moon', `${redWord()}<span class="m">${S.moonName(c.day)}${s.moonLore ? ` · ${S.moonDark(c.day) ? 'dark enough for a boat to creep in' : 'too bright to row in unseen'} · counted since ${esc(w.moon.nm)} saw it ${when(w.moon.at)}` : ''}${s.redMoon.n ? ` · red ${s.redMoon.n === 1 ? 'once' : `${s.redMoon.n}×`}, last in year ${s.redMoon.last}` : ''}${s.redMoon.next === 0 ? ` · ${esc(s.redMoon.by)} counted a red moon for this one` : s.redMoon.next ? ` · ${s.redMoon.foretold ? 'next red moon in' : `${esc(s.redMoon.by)} says the next is in`} ${s.redMoon.next} ${s.redMoon.next === 1 ? 'moon' : 'moons'}` : ''}</span>`]] : []),
