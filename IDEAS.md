@@ -1881,3 +1881,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A sworn house standing ready for years could draw a match over the water: word at the jetty goes to whoever has waited longest, not to whoever has a roof.
   - A gale that takes the roof of a sworn house before anyone has moved in could shake the one who raised it (temper, or a new vow).
   - The other wishes still mostly fail: a boar wish has 6 years and one or two boars a year are taken; the far isle only at midsummer.
+- Long-lived blood and the old one's seat are done (SIM_VERSION 190; w.seat {x, y, at, nm, by, id, ln, n, m}; bloodOf/seatDay/seatKidTask in sim.js, seated/seatKids/bloodWords/SEAT_AGE/
+  WHITE_AGE/STICK_AGE exported; drawSeat/seatTip/sitsOld/withStick in render.js, isoStick in diorama.js). Blood is hashed from the ids of the islander and both parents, so nothing is saved. Before,
+  nobody on Hais had passed 65; in live probes of 30 years the oldest dead were 71 and 76. The oldest is nearly always a minder too, so they mind the little ones from the seat on dry days. Answers it invites:
+  - The stories do nothing yet: a child who listened for a season could heed the fog better, keep a calmer temper, or ask for a byname like the one in the story.
+  - An old one who lived through the last hard winters or dry years could call them a year early, from the seat.
+  - The very old (72 and up) can now really stray into the fog, and the searchers could look by the seat first, or a child be told to keep an eye on them.
+  - Islanders with a stick still walk as fast as the young; slower legs would show, but the walk home from the far fields gets long.
+  - Long-lived houses could be known for it: a match sought there, or envy from a house that buries its people at fifty.
+- Thirst takes many: about 12 of 84 deaths in a 20-year live probe (small children and the old) were from days when the spring was dry and too little water was carried. Look at springDay and waterTask before
+  adding anything dry; more carriers at dawn, or the well dug before it is needed, would be a Refine worth making.

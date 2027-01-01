@@ -396,6 +396,11 @@ function isoBody(sx, sy, u, step, tunic, hair) {
   isoOval(ctx, sx, sy - u * 1.75, u * 0.36, u * 0.36, '#f1c9a5');
   ctx.beginPath(); ctx.arc(sx, sy - u * 1.8, u * 0.38, Math.PI, 0); ctx.fillStyle = hair; ctx.fill();
 }
+// an old one's stick, its foot at sx, sy
+function isoStick(sx, sy, u) {
+  ctx.strokeStyle = '#b49a6a'; ctx.lineWidth = Math.max(1, u * 0.16); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - u * 0.12, sy - u * 1.15); ctx.stroke(); ctx.lineCap = 'butt';
+}
 // a person: legs, a tunic in the colour of the work in hand, a head, and hair
 function isoFolk(p, x, y, hop, moving, now) {
   const a = ISO.a, age = S.ageY(w, p), k = age < 6 ? 0.62 : age < 14 ? 0.78 : 1;
@@ -414,9 +419,18 @@ function isoFolk(p, x, y, hop, moving, now) {
     ctx.beginPath(); ctx.arc(sx + look * 0.7, sy - u * 1.13, u * 0.37, Math.PI, 0); ctx.fillStyle = '#4e4034'; ctx.fill(); // the hood of it
     return;
   }
+  if (sitsOld(p)) { // the oldest, in the seat by the hearth, a stick in hand
+    isoPoly(ctx, [[sx - u * 0.46, sy - u * 0.4], [sx + u * 0.46, sy - u * 0.4], [sx + u * 0.26, sy - u * 1.3], [sx - u * 0.26, sy - u * 1.3]], dye || tunic);
+    ctx.strokeStyle = '#3b332c'; ctx.lineWidth = Math.max(1, u * 0.24); ctx.beginPath(); ctx.moveTo(sx - u * 0.2, sy - u * 0.4); ctx.lineTo(sx - u * 0.2, sy + u * 0.05); ctx.moveTo(sx + u * 0.2, sy - u * 0.4); ctx.lineTo(sx + u * 0.2, sy + u * 0.05); ctx.stroke();
+    isoOval(ctx, sx, sy - u * 1.6, u * 0.36, u * 0.36, '#f1c9a5');
+    ctx.beginPath(); ctx.arc(sx, sy - u * 1.65, u * 0.38, Math.PI, 0); ctx.fillStyle = '#f2f2ee'; ctx.fill();
+    isoStick(sx + u * 0.62, sy + u * 0.05, u);
+    return;
+  }
   const step = moving ? Math.sin(now / 90 + p.id) * u * 0.28 : 0;
-  isoBody(sx, sy, u, step, tunic, age >= 58 ? '#e4e4de' : ['#3a2a1c', '#7a4a24', '#1f1a18', '#b58440'][p.id % 4]);
+  isoBody(sx, sy, u, step, tunic, age >= S.WHITE_AGE ? '#f2f2ee' : ['#3a2a1c', '#7a4a24', '#1f1a18', '#b58440'][p.id % 4]);
   if (dye && age >= 14) isoPoly(ctx, [[sx - u * 0.48, sy - u * 0.45], [sx + u * 0.48, sy - u * 0.45], [sx + u * 0.37, sy - u * 0.95], [sx - u * 0.37, sy - u * 0.95]], dye); // the skirt of the tunic in the colour of the house
+  if (withStick(p, age, moving)) isoStick(sx + u * 0.68 + step * 0.5, sy, u);
   if (redK > 0 && !moving && p.task && p.task.k === 'gather' && w.ecl.fr && p.id % 3) { // beating a pot at the red moon
     const g = Math.sin(now / 90 + p.id) * u * 0.15;
     ctx.strokeStyle = '#8a5a32'; ctx.lineWidth = Math.max(1, u * 0.24); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sx + u * 0.3, sy - u * 1.3); ctx.lineTo(sx + u * 0.5, sy - u * 2.2 + g); ctx.stroke();
@@ -523,6 +537,10 @@ function isoProps(pal, snow, now) {
   at(vatRect(), (x, y) => isoBox(x, y, 0.2, 0.2, 0, 0.3, '#8a6a44', '#efe6cc'), 0.75);
   at(loomRect(), (x, y) => { for (const dx of [-0.28, 0.28]) isoBox(x + dx, y, 0.04, 0.04, 0, 0.62, '#8a5a32'); isoBox(x, y, 0.3, 0.02, 0.14, 0.5, '#d8d0bc'); }, 0.75);
   at(rackRect(), (x, y) => { for (const dx of [-0.3, 0.3]) isoBox(x + dx, y, 0.04, 0.04, 0, 0.42, '#6e4a2a'); isoBox(x, y, 0.36, 0.08, 0.4, 0.46, '#8a6a3a', '#e8dcae'); });
+  if (w.seat) { // the old one's seat by the hearth
+    const x = w.seat.x + 0.5, y = w.seat.y + 0.5;
+    isoPush(x, y, () => { isoShadow(x, y, 0.28); isoBox(x, y - 0.14, 0.22, 0.04, 0, 0.62, '#7a5232', '#a87848'); isoBox(x, y, 0.22, 0.14, 0, 0.2, '#7a5232', snow ? '#eef3f7' : '#a87848'); }, -0.2);
+  }
   const hay = w.hay;
   if (hay && hay.s && hay.h >= 1) {
     const want = S.hayWant(w), full = want ? Math.min(1, hay.h / want) : 0.5;
@@ -1070,6 +1088,7 @@ function isoThingTip(near) {
   const K = w.canoe, P = w.pan, D = w.dk, St = w.street, H = isoHeapSpot(), V = isoVaneSpot(), lc = S.clock(Math.max(0, w.t - 1));
   if (K && (K.ok ? K.at == null : K.wk >= 0) && near(K.bx + 0.5, K.by + 0.6, 0, 0.5)) return canoeTip();
   if (V && near(V.x, V.y, 1.3, 0.35)) return vaneTip();
+  if (w.seat && near(w.seat.x + 0.5, w.seat.y + 0.5, 0.3, 0.35)) return seatTip();
   if (w.mkt && w.mkt.st && w.mkt.d === lc.day && lc.hour >= 8 && lc.hour < 16) { const s = w.mkt.st.find((m) => near(m.x + 0.5, m.y + 0.5, 0.5, 0.5)); if (s) return stallTip({ s }); }
   if (P && near(P.x + 0.5, P.y + 0.5, 0, 0.5)) return panTip();
   if (D && near(D.x + 0.5, D.y + 0.5, 0.2, 0.45)) return parchTip();

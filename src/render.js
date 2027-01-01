@@ -161,6 +161,7 @@ function doingNow(p) {
   if (p.task && p.task.k === 'seek') { const L = w.mind && w.mind.dz.cur, k = L && w.people.find((q) => q.id === L.id); const go = L && L.m === p.id ? 'hobbling after' : 'running after'; return k ? `${go} ${k.name}, who wandered off from the door` : `${go} a little one`; }
   if (p.task && p.task.k === 'eyes') { const m = S.eyesOf(w, p); return m ? `sat on the step by ${m.name}'s door, keeping an eye on the little ones` : 'sat on the step, keeping an eye on the little ones'; }
   if (p.task && p.task.k === 'mind' && S.dozing(w, p)) return 'nodding off on the stool by the door in the warm afternoon';
+  if (p.task && p.task.k === 'mind' && S.seated(w) === p) return `in the seat by the hearth, ${S.seatKids(w).length ? 'telling a story to the children round it' : 'minding the little ones'}`;
   if (p.task && p.task.k === 'mind') { // an old one at a door, keeping the small ones of that house
     const hs = S.mindingAll(w, p), kidsOf = (hid) => w.people.filter((q) => q.home === hid && S.ageY(w, q) >= 1 && S.ageY(w, q) < 5);
     const kids = hs.length ? kidsOf(hs[0]) : [], more = hs.slice(1).reduce((n, hid) => n + kidsOf(hid).length, 0);
@@ -292,7 +293,7 @@ function doingNow(p) {
   if (S.quarrelBruised(w, p)) return 'nursing a black eye from the feud';
   const fh = S.quarrelHouses(w);
   if (fh && a >= 14 && fh.includes(p.home) && (!p.task || p.task.k === 'idle' || p.task.k === 'gather')) { const C = w.quarrel.cur; return `muttering about ${p.home === C.a ? C.bn : C.an}'s house`; }
-  return p.task && p.task.k === 'fest' ? 'dancing at the midsummer fire' : a < 14 ? (idleKid(p) && S.raidPlay(w, p) ? `playing raiders, as ${S.raidPlay(w, p) === 1 ? 'a raider with a sack' : 'the watcher with a stick'}` : playWith(p)) : p.hurt ? 'nursing a wolf bite' : a >= 65 ? 'resting' : ({ harvest: 'harvesting', plant: 'sowing', clear: 'clearing a field', fence: 'weaving a fence', hedge: 'planting a hawthorn hedge', lay: 'laying an old hedge', chop: 'felling trees', build: 'building', forage: 'foraging', fish: 'fishing', idle: 'idling', gather: 'at the fire',
+  return p.task && p.task.k === 'fest' ? 'dancing at the midsummer fire' : a < 14 ? (p.task && p.task.q === 'st' && S.seatKids(w).includes(p) ? `listening to old ${S.seated(w).name} by the hearth` : idleKid(p) && S.raidPlay(w, p) ? `playing raiders, as ${S.raidPlay(w, p) === 1 ? 'a raider with a sack' : 'the watcher with a stick'}` : playWith(p)) : p.hurt ? 'nursing a wolf bite' : a >= 65 ? (S.seated(w) === p ? (S.seatKids(w).length ? 'in the seat by the hearth, telling the children a story' : 'in the seat by the hearth') : 'resting') : ({ harvest: 'harvesting', plant: 'sowing', clear: 'clearing a field', fence: 'weaving a fence', hedge: 'planting a hawthorn hedge', lay: 'laying an old hedge', chop: 'felling trees', build: 'building', forage: 'foraging', fish: 'fishing', idle: 'idling', gather: 'at the fire',
     hunt: p.task && p.task.q === 'lone' ? `tracking ${(w.lone && w.lone.cur && w.lone.cur.nm) || 'the lone wolf'}` : p.task && p.task.q === 'wolf' ? 'hunting wolves' : p.task && p.task.q === 'deer' ? 'stalking deer' : 'hunting boar', haul: `carrying a ${(p.task && p.task.q) || 'boar'} home` })[p.task ? p.task.k : 'idle'] || 'idling';
 }
 function playWith(p) {
@@ -366,6 +367,9 @@ function drawWho() {
   if (deeds) kin.push(['so far', esc(deeds)]);
   const el0 = S.eldestWords(w, p);
   if (el0) kin.push(['eldest', el0.now ? `<span class="fest">${esc(el0.text)}</span>` : esc(el0.text)]);
+  const bl = S.bloodWords(w, p);
+  if (bl) kin.push(['blood', bl]);
+  if (w.seat && w.seat.id === p.id) kin.push(['seat', `the old one's, by the hearth${S.seated(w) === p ? ' <span class="fest">· sitting there now</span>' : ''}`]);
   const wish = S.wishWords(w, p), wasW = S.wishWas(w, p);
   if (wish) kin.push(['wishes', `<span class="fest">${esc(wish)}</span>`]);
   if (wasW) kin.push(['once', wasW.ok ? esc(wasW.text) : `<span class="m">${esc(wasW.text)}</span>`]);
@@ -1340,6 +1344,24 @@ function vaneAt(mx, my) {
   const X = mx * TILE, Y = my * TILE;
   return X >= r.x - 3 && X < r.x + 5 && Y >= r.y - 2 && Y < r.y + 7;
 }
+// the seat by the hearth: a split oak log with a back pegged to it, kept for the oldest islander once past S.SEAT_AGE
+const SEAT_COL = '#7a5232', SEAT_HI = '#a87848';
+function drawSeat(snow) {
+  if (!w.seat) return;
+  const X = w.seat.x * TILE + 3, Y = w.seat.y * TILE + 1;
+  px(sc, X - 1, Y - 1, SEAT_COL, 1, 6); px(sc, X + 3, Y - 1, SEAT_COL, 1, 6);
+  px(sc, X, Y, SEAT_HI, 3, 1); px(sc, X, Y + 1, SEAT_COL, 3, 1);
+  px(sc, X - 1, Y + 3, SEAT_HI, 5, 1);
+  if (snow && !S.seated(w)) px(sc, X, Y + 2, '#eef3f7', 3, 1);
+}
+const seatAt = (mx, my) => !!w.seat && mx >= w.seat.x + 0.1 && mx < w.seat.x + 0.95 && my >= w.seat.y && my < w.seat.y + 0.8;
+function seatTip() {
+  const s = S.summary(w).seat;
+  return `<b>The old one's seat</b><br>${s.nm ? `kept for ${esc(s.nm)}, the oldest on ${esc(w.name)}${s.now ? ` · <span class="fest">sitting in it now${s.kids ? `, with ${s.kids} ${s.kids === 1 ? 'child' : 'children'} listening` : ''}</span>` : ''}` : `empty: nobody is past ${S.SEAT_AGE - 1} now`}` +
+    `<br><span class="m">${s.by ? `made by ${esc(s.by)} ` : 'made '}for ${esc(s.first)} ${when(w.seat.at)}${s.n > 1 ? ` · ${s.n} have had it` : ''}</span>`;
+}
+const sitsOld = (p) => !!w.seat && w.seat.id === p.id && p.x === p.px && p.y === p.py && S.seated(w) === p;
+const withStick = (p, age, moving) => age >= S.STICK_AGE && !p.sick && !p.lg && (!p.task || p.task.k === 'idle' || (moving && (p.task.k === 'gather' || p.task.k === 'tale' || p.task.k === 'mourn' || p.task.k === 'mind')));
 const wrap = (v, m) => ((v % m) + m) % m;
 // sky lore: two ropes thrown over the thatch before a storm, a stone hanging from each end below the eaves
 function roped(X, Y) {
@@ -3081,6 +3103,7 @@ function frame() {
   const seals = drawSeals(hf, now);
   const haul = drawHaul(frac);
   const biers = drawBier(frac);
+  if (w.seat) drawSeat(snowAt(snowCover(), w.seat.x, w.seat.y));
   // people
   const shown = [];
   let horner = null;
@@ -3197,7 +3220,7 @@ function frame() {
       shown.push({ p, x, y });
       continue;
     }
-    if (p.task && p.task.k === 'mind' && !moving) { // sat on a stool by the door, hands busy with a bit of work; now and then a look round for the little ones
+    if (p.task && p.task.k === 'mind' && !moving && !sitsOld(p)) { // sat on a stool by the door, hands busy with a bit of work; now and then a look round for the little ones
       const look = Math.floor(now / 1900 + p.id * 3) % 4 === 0 ? (p.id & 1 ? -1 : 1) : 0, hand = Math.floor(now / 700 + p.id) % 2;
       px(sc, X + 1 + look, Y + 1, '#f1c9a5'); px(sc, X, Y + 2, col, 3, 1); px(sc, X + (hand ? 0 : 2), Y + 2, '#f1c9a5');
       px(sc, X - 1, Y + 3, MIND_STOOL, 5, 1); px(sc, X - 1, Y + 4, MIND_STOOL); px(sc, X + 3, Y + 4, MIND_STOOL);
@@ -3207,6 +3230,13 @@ function frame() {
     if (p.task && p.task.k === 'vigil' && !moving && !p.task.ld) { // sat hunched by a stone with a cloak round the shoulders; now and then a look over the shoulder
       const look = Math.floor(now / 2300 + p.id * 7) % 5 === 0 ? (p.id & 1 ? -1 : 1) : 0;
       px(sc, X + 1 + look, Y + 1, '#f1c9a5'); px(sc, X, Y + 2, '#6e5a44', 3, 1); px(sc, X, Y + 3, '#4e4034', 3, 1);
+      shown.push({ p, x, y });
+      continue;
+    }
+    if (sitsOld(p)) { // the oldest, in the seat by the hearth: white head, both hands on the stick, one lifted now and then when there is somebody to tell a story to
+      const up = Math.floor(now / 800 + p.id) % 5 === 1 && S.seatKids(w).length > 0;
+      px(sc, X + 1, Y - 1, '#f2f2ee'); px(sc, X + 1, Y, '#f1c9a5'); px(sc, X, Y + 1, col, 3, 1); px(sc, X, Y + 2, dyeOf.get(p.home) || col, 3, 1); px(sc, X, Y + 3, '#3a3a3a'); px(sc, X + 2, Y + 3, '#3a3a3a');
+      px(sc, X + 4, Y + 1, '#b49a6a', 1, 4); px(sc, X + 3, Y + (up ? -1 : 1), '#f1c9a5');
       shown.push({ p, x, y });
       continue;
     }
@@ -3316,6 +3346,8 @@ function frame() {
       }
     } else {
       px(sc, X + 1, Y, '#f1c9a5'); px(sc, X, Y + 1, col, 3, 2); if (dyeOf.has(p.home)) px(sc, X, Y + 2, dyeOf.get(p.home), 3, 1); px(sc, X + step * 2, Y + 3, '#3a3a3a', 1, 1); px(sc, X + 2 - step * 2, Y + 3, '#3a3a3a', 1, 1);
+      if (age >= S.WHITE_AGE && !dancing) px(sc, X + 1, Y - 1, '#f2f2ee'); // white-haired
+      if (withStick(p, age, moving)) px(sc, X - 1, Y + 1 + (step ? 1 : 0), '#b49a6a', 1, step ? 2 : 3); // leaning on a stick
       if (p.task && !moving) work(p.task.k === 'well' && p.task.key === 'wl1' ? 'haul' : p.task.k === 'split' ? 'chop' : p.task.k === 'shed' ? 'build' : p.task.k, p.id, X, Y, now);
       if (p.lg > 0 && moving) { px(sc, X - 2, Y - 1, '#7a4e2a', 7, 2); px(sc, X + 4, Y - 1, '#c09060', 1, 2); px(sc, X - 2, Y - 1, '#c09060'); } // logs on the shoulder
       if (p.task && p.task.k === 'fish' && !moving) { // rod held out toward the water, line bobbing
@@ -3678,6 +3710,9 @@ function frame() {
       const s = S.summary(w);
       tip.innerHTML = `<b>Cold watch fire</b><br>a ring of stones and old ash above the tide line · the beach watch was given up in year ${s.watchOff}` +
         `<br><span class="m">${s.watchNights.toLocaleString()} nights were sat out here · the last raiders came ${s.watchQuiet} years ago · ${s.watchKnows ? `${esc(s.watchKnows)} still remembers them` : 'nobody living remembers them'}${s.watchHeard ? ` · ${s.watchHeard} ${s.watchHeard === 1 ? 'has' : 'have'} heard the tale` : ''}</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if (seatAt(mx, my)) {
+      tip.innerHTML = seatTip();
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (vaneAt(mx, my)) {
       tip.innerHTML = vaneTip();
@@ -4727,7 +4762,7 @@ function updatePanels() {
   const lc = S.clock(Math.max(0, w.t - 1)); // the hour now under way (the island is worked out one hour ahead)
   $('when').innerHTML = `Year ${lc.year} · ${S.SEASONS[lc.season]}, day ${lc.dos} · ${String(lc.hour).padStart(2, '0')}:00 · <span class="wx ${wxNow()}">${sky}</span>` + (s.spell ? ` · <span class="${s.spell.k === 'kind' ? 'fest' : s.spell.known ? 'bad' : 'm'}">${s.spell.known ? `${s.spell.name}, ${SPELL_ORD[s.spell.yr] || `year ${s.spell.yr}`}` : `${s.spell.short} setting in?`}</span>` : '') + (s.hour >= 18 || s.hour < 6 ? ` · <span class="m">${S.moonName(Math.max(0, s.hour < 6 ? c.day - 1 : c.day))}</span>` : '') + (s.rainbow ? ` · <span class="fest">a rainbow${s.rainbowChasers ? `, ${s.rainbowChasers === 1 ? 'a child runs' : `${s.rainbowChasers} children run`} to find its end` : ''}</span>` : '') + (s.stormCalled ? ` · <span class="bad">${esc(s.skyReader)} reads the sky: a storm by morning${s.roofsBare ? `, but ${s.roofsBare === 1 ? 'one house does' : `${s.roofsBare} houses do`} not believe it` : ''}</span>` : '') + (s.festival ? ' · <span class="fest">midsummer fire</span>' : '') + (s.racing ? ` · <span class="fest">${s.racing} running the race</span>` : s.raceWin ? ` · <span class="fest">${esc(s.raceWin)} wears the oak wreath</span>` : '') + (s.blaze ? ' · <span class="bad">wildfire</span>' : '') + (s.raiders && s.raiders !== 'gone' ? ` · <span class="bad">${s.raiders === 'in' ? 'a dugout creeps in from the dark' : s.raiders === 'ashore' ? 'raiders at the granary' : s.raiders === 'flee' ? 'raiders driven off' : 'the raiders row away'}</span>` : '') + (S.taleNow(w, c) ? ` · <span class="fest">the longest night${s.teller ? `: ${esc(s.teller)} tells a tale` : ''}</span>` : '');
   $('res').innerHTML = resPanel([
-    ['pop', 'People', `${s.pop} <span class="m">(${s.children} young${s.incomers ? `, ${s.incomers} came over` : ''}${s.eldest && !s.choosing ? `; eldest ${esc(s.eldest)}${s.eldestChosen ? `, chosen in year ${s.eldestChosen}` : ''}` : ''}${s.wishes ? `; ${s.wishes} with a wish` : ''}${s.swornAll ? `; ${s.swornAll} ${s.swornAll === 1 ? 'house' : 'houses'} raised alone for a match` : ''}${s.friends ? `; ${s.friends} ${s.friends === 1 ? 'pair' : 'pairs'} of friends` : ''})</span>` + (s.sworn.length ? ` <span class="fest">${s.sworn.map((o) => `${esc(o.nm)}'s house ${o.ready ? 'stands ready for a match' : `${o.up}% up`}`).join(', ')}</span>` : '') + (s.choosing ? ` <span class="fest">choosing the eldest: ${esc(s.choosing.join(', '))} stand</span>` : '') + (s.badBlood && s.badBlood.length && !s.quarrel ? ` <span class="m">bad blood: ${esc(s.badBlood.join('; '))}</span>` : '') + (s.incBoat === 'in' ? ' <span class="fest">a household from the far isle coming over</span>' : '') + (s.sick ? ` <span class="bad">${s.sick} sick</span>` : '') + (s.lodged ? ` <span class="m">(${s.lodged} little ${s.lodged === 1 ? 'one' : 'ones'} carried out of fever houses)</span>` : '') + (s.burning ? ` <span class="bad">${s.burning} with the cold fire</span>` : '') + (s.ague ? ` <span class="bad">${s.ague} with the ague${s.agueFit ? `, ${s.agueFit} shaking today` : ''}</span>` : '') + (s.agueSmoke ? ` <span class="fest">${s.agueSmoke} ${s.agueSmoke === 1 ? 'doorway' : 'doorways'} smoking out the midges</span>` : '') + (s.coughing ? ` <span class="bad">${s.coughing} whooping${s.nursing ? `, ${s.nursing} sitting up with them` : ''}${s.coughEased ? `, ${s.coughEased} dosed with thyme` : ''}</span>` : '') + (s.lost ? ` <span class="bad">${esc(s.lost)} lost in the fog</span>` : '') + (s.strays && s.strays.now && s.strays.who ? ` <span class="bad">${esc(s.strays.who)} ${s.strays.run ? 'missing' : 'toddling off'} from ${esc(s.strays.by || 'a')}${s.strays.by ? "'s" : ''} door</span>` : '') + (s.quarrel ? ` <span class="bad">feud: ${esc(s.quarrel)}${s.quarrelHot && s.quarrelHot.length ? ` (${esc(s.quarrelHot.join(' and '))} quick to anger)` : ''}${s.bruised ? `, ${s.bruised} laid up after a fight` : ''}${s.lovers ? `; ${esc(s.lovers)} caught meeting across it` : ''}</span>` : '') + (s.loversOut ? ' <span class="fest">two out after dark</span>' : '')],
+    ['pop', 'People', `${s.pop} <span class="m">(${s.children} young${s.incomers ? `, ${s.incomers} came over` : ''}${s.eldest && !s.choosing ? `; eldest ${esc(s.eldest)}${s.eldestChosen ? `, chosen in year ${s.eldestChosen}` : ''}` : ''}${s.seat && s.seat.nm ? `; ${esc(s.seat.nm)}, ${s.oldest.age}, has the seat by the hearth` : s.oldest && s.oldest.age >= 60 && s.oldest.nm !== s.eldest ? `; oldest ${esc(s.oldest.nm)}, ${s.oldest.age}` : ''}${s.wishes ? `; ${s.wishes} with a wish` : ''}${s.swornAll ? `; ${s.swornAll} ${s.swornAll === 1 ? 'house' : 'houses'} raised alone for a match` : ''}${s.friends ? `; ${s.friends} ${s.friends === 1 ? 'pair' : 'pairs'} of friends` : ''})</span>` + (s.sworn.length ? ` <span class="fest">${s.sworn.map((o) => `${esc(o.nm)}'s house ${o.ready ? 'stands ready for a match' : `${o.up}% up`}`).join(', ')}</span>` : '') + (s.choosing ? ` <span class="fest">choosing the eldest: ${esc(s.choosing.join(', '))} stand</span>` : '') + (s.badBlood && s.badBlood.length && !s.quarrel ? ` <span class="m">bad blood: ${esc(s.badBlood.join('; '))}</span>` : '') + (s.incBoat === 'in' ? ' <span class="fest">a household from the far isle coming over</span>' : '') + (s.sick ? ` <span class="bad">${s.sick} sick</span>` : '') + (s.lodged ? ` <span class="m">(${s.lodged} little ${s.lodged === 1 ? 'one' : 'ones'} carried out of fever houses)</span>` : '') + (s.burning ? ` <span class="bad">${s.burning} with the cold fire</span>` : '') + (s.ague ? ` <span class="bad">${s.ague} with the ague${s.agueFit ? `, ${s.agueFit} shaking today` : ''}</span>` : '') + (s.agueSmoke ? ` <span class="fest">${s.agueSmoke} ${s.agueSmoke === 1 ? 'doorway' : 'doorways'} smoking out the midges</span>` : '') + (s.coughing ? ` <span class="bad">${s.coughing} whooping${s.nursing ? `, ${s.nursing} sitting up with them` : ''}${s.coughEased ? `, ${s.coughEased} dosed with thyme` : ''}</span>` : '') + (s.lost ? ` <span class="bad">${esc(s.lost)} lost in the fog</span>` : '') + (s.strays && s.strays.now && s.strays.who ? ` <span class="bad">${esc(s.strays.who)} ${s.strays.run ? 'missing' : 'toddling off'} from ${esc(s.strays.by || 'a')}${s.strays.by ? "'s" : ''} door</span>` : '') + (s.quarrel ? ` <span class="bad">feud: ${esc(s.quarrel)}${s.quarrelHot && s.quarrelHot.length ? ` (${esc(s.quarrelHot.join(' and '))} quick to anger)` : ''}${s.bruised ? `, ${s.bruised} laid up after a fight` : ''}${s.lovers ? `; ${esc(s.lovers)} caught meeting across it` : ''}</span>` : '') + (s.loversOut ? ' <span class="fest">two out after dark</span>' : '')],
     ['food', 'Grain', (s.food > s.safe ? `${s.food.toLocaleString()} <span class="m">(${(s.food - s.safe).toLocaleString()} rotting)</span>` : s.food.toLocaleString()) + (() => { // how long the stores last, and whether that is enough to raise another child on
       if (!s.pop) return '';
       const days = Math.floor(s.food / s.pop), left = S.harvestIn(c.doy), waits = w.people.map((p) => S.birthWait(w, p)), waiting = waits.filter(Boolean).length, onBin = waits.filter((v) => v === 2).length;

@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 189;
+export const SIM_VERSION = 190;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -862,7 +862,7 @@ export function genesis(seed, epoch) {
     beasts: [], fauna: null, fest: { y: 0, on: -1, n: 0, k: 0 }, tale: null,
     fever: { k: 0, n: 0, d: 0, all: 0 }, spirit: null, clim: climShape(), lodge: null, pan: null, dk: null, bench: null, ergot: null, temper: { n: 0, y: 0, k: [] }, glean: gleanShape(),
     wear: new Array(MAP * MAP).fill(0),
-    graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, climb: climbShape(), smudge: null, moon: null, ecl: eclShape(), rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, laid: null, cb: cbShape(), rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, dye: null, surge: null, lee: null, mind: null, hf: HF_FRESH(), ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, mkt: null, street: null, jobs: null, pigs: null, roll: [],
+    graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, climb: climbShape(), smudge: null, moon: null, ecl: eclShape(), rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, laid: null, cb: cbShape(), rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, dye: null, seat: null, surge: null, lee: null, mind: null, hf: HF_FRESH(), ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, mkt: null, street: null, jobs: null, pigs: null, roll: [],
   };
   // name the island
   let nm = '';
@@ -2791,6 +2791,7 @@ function daily(w, c, fx) {
   if (w.dogs !== undefined) dogDay(w, c);
   if (w.mind !== undefined) mindDay(w, c);
   lifeAndDeath(w, c);
+  if (w.seat !== undefined) seatDay(w, c);
   pairing(w);
   housing(w);
   homesDay(w, c);
@@ -14141,6 +14142,95 @@ export function birthWait(w, p) {
   return f === 1 ? 0 : f === -1 ? 2 : 1;
 }
 
+// ---------- long-lived blood, and the old one's seat ----------
+// How fast the years tell after OLD_FROM differs from one islander to the next, and it runs in families: a third of it is
+// their own, a third their mother's and a third their father's. It is read from the ids, so nothing is saved. Before,
+// everyone past fifty faced the same odds, and nobody in 48 years on Hais got past 65. Now those of short-lived blood go at
+// about 58, most at about 65, and a few see 75 or 80.
+// The first to reach SEAT_AGE has a seat with a back to it made for them by the hearth. On dry days the oldest islander past
+// that age sits there by day, keeping the little ones they mind round their feet, and big children come over in the afternoon to listen.
+// w.seat { x, y, at tick it was made, nm who for, by who made it, id who has it now (or null), ln the last to have it,
+//   n how many have had it, m the next age to be told of }
+const SPAN_MIN = 20;          // years: the scale of ageing for the shortest-lived blood
+const SPAN_MORE = 48;         // ... and this much more for the longest (the old figure for everyone was 30)
+export const SEAT_AGE = 66;
+export const WHITE_AGE = 60;  // hair gone white
+export const STICK_AGE = 62;  // walks with a stick when not at work
+const SEAT_FROM = 14, SEAT_TO = 19; // hours the children come over
+const SEAT_KIDS = 4;          // one big child in this many on any afternoon
+const SEAT_AT = [[2, 1], [-2, 1], [2, -1], [-2, -1], [1, 2], [-1, 2], [3, 0], [-3, 0], [3, 1], [-3, 1], [2, 2], [-2, 2]];
+// 0 the shortest-lived blood .. 1 the longest
+function bloodOf(p) {
+  const s = hash(p.id, 11, 907) + (p.mother == null ? hash(p.id, 12, 907) : hash(p.mother, 11, 907)) + (p.father == null ? hash(p.id, 13, 907) : hash(p.father, 11, 907));
+  return Math.max(0, Math.min(1, (s / 3 - 0.5) * 1.5 + 0.5));
+}
+// for the follow card, once it begins to matter
+export function bloodWords(w, p) {
+  if (ageY(w, p) < 40) return null;
+  const b = bloodOf(p);
+  return b >= 0.72 ? 'of long-lived blood: the years sit lightly' : b <= 0.28 ? 'of a family that does not make old bones' : null;
+}
+function seatSpot(w) {
+  for (const [dx, dy] of SEAT_AT) {
+    const x = w.fire.x + dx, y = w.fire.y + dy, t = tile(w, x, y);
+    if ((t === T.GRASS || t === T.ROAD || t === T.SAND) && lineOfLand(w, w.fire.x + 0.5, w.fire.y + 0.5, x + 0.5, y + 0.5)) return { x, y };
+  }
+  return null;
+}
+function seatDay(w, c) {
+  const S = w.seat;
+  let p = null;
+  for (const o of w.people) if (!o.dead && (!p || o.born < p.born || (o.born === p.born && o.id < p.id))) p = o;
+  if (p && ageY(w, p) < SEAT_AGE) p = null;
+  if (!S) {
+    if (!p) return;
+    const at = seatSpot(w);
+    if (!at) return;
+    const grown = w.people.filter((o) => !o.dead && o !== p && ageY(w, o) >= 16 && ageY(w, o) < 60);
+    const own = grown.find((o) => o.mother === p.id || o.father === p.id);
+    const by = own || grown.find((o) => o.tr === 'build') || grown[0];
+    w.seat = { x: at.x, y: at.y, at: w.t, nm: p.name, by: by ? by.name : null, id: p.id, ln: p.name, n: 1, m: 75 };
+    milestone(w, `${p.name} is ${Math.floor(ageY(w, p))}, and nobody on ${w.name} can think of anyone who ever lived so long. ${by ? `${by.name}${own ? `, ${poss(p)} ${by.sex === 'f' ? 'daughter' : 'son'},` : ''} splits` : 'Somebody splits'} an oak log, pegs a back to it, and sets it down by the hearth where the sun comes first. ` +
+      `"I am not so old as that," says ${p.name}, and sits in it until dark. From now on the seat by the hearth belongs to the oldest on ${w.name}, once past ${SEAT_AGE - 1}, and the children know where to go for a story.`);
+    return;
+  }
+  const t = tile(w, S.x, S.y);
+  if (t !== T.GRASS && t !== T.ROAD && t !== T.SAND) { const at = seatSpot(w); if (at) { S.x = at.x; S.y = at.y; } } // somebody built there: it is carried round to the other side
+  const a = p ? Math.floor(ageY(w, p)) : 0;
+  if (p && S.id !== p.id) {
+    log(w, S.ln === p.name ? `${p.name} has the seat by the hearth again.` : `${p.name} is ${a} and the oldest on ${w.name}. The seat by the hearth, where ${S.ln} used to sit, is ${p.sex === 'f' ? 'hers' : 'his'} now.`, 'good');
+    S.id = p.id; S.ln = p.name; S.n++;
+  } else if (!p && S.id != null) {
+    S.id = null;
+    log(w, `The seat by the hearth stands empty. Nobody moves it, and the children do not play on it.`, 'info');
+  }
+  if (p && a >= S.m) {
+    S.m = a - (a % 5) + 5;
+    const text = `${p.name} has lived ${a} years. ${p.sex === 'f' ? 'She' : 'He'} has outlived nearly everyone ${p.sex === 'f' ? 'she' : 'he'} played with as a child, and nobody on ${w.name} has ever grown older.`;
+    if (a >= 80) milestone(w, `${text} People lift their little ones up to the seat by the hearth, to be able to say they touched ${poss(p)} hand.`);
+    else log(w, text, 'good');
+  }
+}
+const seatDry = (w) => !w.wx || w.wx.k === 'clear' || w.wx.k === 'heat';
+// the one sitting in the seat right now, or null
+export function seated(w) {
+  const S = w.seat, p = S && S.id != null ? aliveId(w, S.id) : null;
+  return p && !p.asleep && p.task && (p.task.k === 'idle' || p.task.k === 'mind') && p.task.x === S.x && p.task.y === S.y && Math.floor(p.x) === S.x && Math.floor(p.y) === S.y ? p : null;
+}
+// the children round the seat: those who came to listen, and the small ones kept there
+export function seatKids(w) {
+  const S = w.seat;
+  if (!seated(w)) return [];
+  return w.people.filter((p) => { const a = ageY(w, p); return a >= 3 && a < 14 && !p.asleep && p.task && p.task.k === 'idle' && (a < 5 || p.task.q === 'st') && d2(p.x, p.y, S.x + 0.5, S.y + 0.5) < 3; });
+}
+function seatKidTask(w, p, c, h) {
+  if (h < SEAT_FROM || h >= SEAT_TO || (p.id + c.day) % SEAT_KIDS || !seated(w)) return null;
+  const S = w.seat, t = wander(w, p, S.x, S.y, 1, 3);
+  if (t.x === S.x && t.y === S.y) return null; // not in the old one's lap
+  t.q = 'st';
+  return t;
+}
+
 function lifeAndDeath(w, c) {
   const pop = w.people.length;
   const fedKids = birthFed(w, c.doy);
@@ -14157,7 +14247,7 @@ function lifeAndDeath(w, c) {
     const frail = a < 6 || a > 55;
     let risk = a >= 6 && a < 14 ? KID_RISK : kept && a >= MIND_FROM && a < 6 && kept.has(p.home) ? 0.00003 * MIND_GUARD : 0.00003; // the falls out of the trees are counted where they happen (climbDone)
     if (dry && frail) risk += dry;
-    if (a > OLD_FROM) { const k = (a - OLD_FROM) / 30; risk += k * k * k * 0.012; }
+    if (a > OLD_FROM) { const k = (a - OLD_FROM) / (SPAN_MIN + SPAN_MORE * bloodOf(p)); risk += k * k * k * 0.012; }
     const nb = a < 2 && newborn(w, p);
     if (nb) risk += NEWBORN_RISK * (p.mw != null && c.day - p.mw <= 1 ? mwGuard(w.heal) : 1);
     else if (a < 2) risk += INFANT_RISK;
@@ -16552,6 +16642,7 @@ function mindWork(w, p) {
 function mindTask(w, p, m) {
   const b = bldById(w).get(m[1]);
   if (!b || b.progress < 1) return null;
+  if (w.seat && w.seat.id === p.id && seatDry(w)) return newTask('mind', w.seat.x, w.seat.y, 3); // the oldest keeps them by the hearth on a dry day
   const x = b.x + (p.id % 2), y = b.y + 1;
   return newTask('mind', tile(w, x, y) === T.WATER ? b.x : x, y, 3);
 }
@@ -16805,6 +16896,7 @@ function idleTask(w, p, c, h, a) {
     p.task = by && !by.asleep && by.task && by.task.k === 'mind' ? wander(w, p, Math.floor(by.x), Math.floor(by.y), 1, 2) : wander(w, p, homeOf(w, p).x, homeOf(w, p).y, 2, 3);
   }
   else if (a >= 65 && !p.hurt && w.mind && w.mind.on.length && (mm = minderOf(w, p)) && (tt = mindTask(w, p, mm))) p.task = tt;
+  else if (a >= SEAT_AGE && !p.hurt && w.seat && w.seat.id === p.id && seatDry(w)) p.task = newTask('idle', w.seat.x, w.seat.y, 4); // the oldest, in the seat by the hearth
   else if (a >= DZ_EYE_AGE && a < 12 && h >= DZ_EYE_FROM && h < DZ_TO && w.mind && w.mind.dz.ey.length && (mm = eyesOf(w, p)) && mm.task && mm.task.k === 'mind') { const ex = mm.task.x + (p.id & 1 ? 1 : -1); p.task = newTask('eyes', tile(w, ex, mm.task.y) === T.WATER ? mm.task.x : ex, mm.task.y, DZ_TO - h); } // on the step beside the minder
   else if (w.pigs && w.pigs.ph === p.id && !p.hurt && (tt = mastTask(w, p, c, h))) p.task = tt; // the swineherd: the pigs into the oaks
   else if (a >= 5 && a < 14 && w.wx.bow && w.wx.bow.x != null && bowOn(w, c) && (p.id + c.day) % 3 < BOW_CHASE) p.task = bowTask(w, p) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
@@ -16814,7 +16906,7 @@ function idleTask(w, p, c, h, a) {
   else if (a < 14 && a >= WADE_AGE && w.wade && wadeOk(w, c, h) && (p.id + c.day) % 3 < (w.wx.k === 'heat' ? 2 : 1)) p.task = wadeTask(w, p) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
   else if (a < 14 && a >= TURN_AGE && w.hay && w.hay.w.length && (p.id + c.day) % 3 < 2 && (tt = turnTask(w, p, c))) reserve(w, p, tt);
   else if (((a >= PICK_AGE && a < 14) || (a >= 65 && !p.hurt)) && w.ergot && w.ergot.p >= 1 && (tt = spurTask(w, p, c))) reserve(w, p, tt);
-  else if (a < 14) p.task = (a >= APP_AGE && learnTask(w, p)) || (climbOk(w, c, h) && climbToday(w, p, c, a) && ((robToday(w, p, c, a) && rookTask(w, p)) || climbTask(w, p))) || friendTask(w, p, c, h) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
+  else if (a < 14) p.task = (a >= APP_AGE && learnTask(w, p)) || (climbOk(w, c, h) && climbToday(w, p, c, a) && ((robToday(w, p, c, a) && rookTask(w, p)) || climbTask(w, p))) || (w.seat && seatKidTask(w, p, c, h)) || friendTask(w, p, c, h) || wander(w, p, w.fire.x, w.fire.y, 6, 2);
   else if (a >= 65 && !p.hurt && mktOn(w, c)) p.task = wander(w, p, w.fire.x, w.fire.y, 2, 3); // the old come out to watch the market
   else p.task = wander(w, p, homeOf(w, p).x, homeOf(w, p).y, 2, 4);
 }
@@ -19552,6 +19644,9 @@ const MIGRATIONS = {
   // v188 -> v189: whoever swears to raise a roof before taking a match raises it alone, and is joined to nobody before it
   // stands (b.sw, b.rz; d on each wish in w.amb.wl; w.amb.o). Those who have married since they swore it are let off, and told.
   188: (w) => { if (w.amb) { if (w.amb.o === undefined) w.amb.o = 0; for (const W of w.amb.wl) if (W.d === undefined) W.d = 0; } },
+  // v189 -> v190: some blood is longer-lived than other (read from the ids, nothing saved), and the oldest past SEAT_AGE has a
+  // seat by the hearth (w.seat). Told when the first islander gets there.
+  189: (w) => { if (w.seat === undefined) w.seat = null; },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -19608,6 +19703,8 @@ export function summary(w) {
     leeKept: leeKept(w),
     minders: w.mind ? new Set(w.mind.on.map((m) => m[0])).size : 0, mindedAll: w.mind ? w.mind.n : 0, mindFirst: w.mind ? w.mind.nm : null,
     mindShared: w.mind ? w.mind.on.length - new Set(w.mind.on.map((m) => m[0])).size : 0, mindSharedAll: w.mind ? w.mind.sh || 0 : 0, mindShareFirst: w.mind ? w.mind.snm || null : null,
+    oldest: (() => { let p = null; for (const o of w.people) if (!p || o.born < p.born) p = o; return p ? { nm: p.name, age: Math.floor(ageY(w, p)) } : null; })(),
+    seat: w.seat ? { nm: (aliveId(w, w.seat.id) || {}).name || null, now: !!seated(w), kids: seatKids(w).length, n: w.seat.n, first: w.seat.nm, by: w.seat.by } : null,
     friends: w.mind && w.mind.fr ? w.mind.fr.l.filter((e) => e.d == null && aliveId(w, e.a) && aliveId(w, e.b)).length : 0, friendsEver: w.mind && w.mind.fr ? w.mind.fr.n : 0, friendsMended: w.mind && w.mind.fr ? w.mind.fr.m : 0,
     doorKids: w.mind && w.mind.tg ? Object.keys(w.mind.tg).length : 0, doorTaught: w.mind && w.mind.tg ? w.mind.tn : 0,
     strays: w.mind && w.mind.dz ? { barked: w.mind.dz.db || 0, barkFirst: w.mind.dz.dn || null, minderGot: w.mind.dz.mg || 0, minderFirst: w.mind.dz.mn || null,doorDogs: w.dogs ? w.dogs.d.filter((d) => d.lie === 1 && w.t - d.b >= DOG_DOOR * TICKS_PER_YEAR && w.mind.on.some((m) => { const e = aliveId(w, m[0]); return e && d2(d.x, d.y, e.x, e.y) < 4; })).length : 0, n: w.mind.dz.n, found: w.mind.dz.f, wet: w.mind.dz.wt, drowned: w.mind.dz.d, eyes: w.mind.dz.el >= 0, eyesBy: w.mind.dz.en, caught: w.mind.dz.eg, now: w.mind.dz.cur ? 1 : 0, who: strayName(w, 0), by: strayName(w, 1), run: w.mind.dz.cur ? w.mind.dz.cur.s : 0 } : null,
