@@ -1659,7 +1659,6 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Portions are large (a couple can carry 1,000+ grain into a new house), so young couples rarely start bare now. A dowry custom or a
     bride-price in goats/hides would make marriage between a rich and a poor house a story.
   - The rich could take on hands from poor houses at the harvest for a share of the sheaves (still open from part 2), or hire a herd boy.
-  - Hens are only drawn: eggs could be a small food for rich houses, foxes a nuisance, and a poor house could be given a hen as a gift.
   - Heirs who quarrel over a split holding (a feud seed via quarrelBegin), or an eldest son who takes it all once the island is crowded.
 - A house's own bin decides births (SIM_VERSION 167; houseFed/hhBirthShape/hhBirthTold in sim.js, BIN_HOPE 0.5; w.hh bq/lq/br/lr;
   birthWait returns 0/1/2, 2 = waiting on the bin alone; yearly `binWait`, `fullBirths`; probe scripts/_binbirth.mjs [years] [live|seed] [head]).
@@ -1897,3 +1896,14 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A house with its roof torn off catches nothing now but drinks the common share; neighbours could be seen to bring it a jar.
   - Standing water could breed midges and carry the ague in a hot spell; now half of it is only thrown out.
   - Thirst is now nearly harmless. A drought with no rain at all and a shrinking pool would bring the danger back.
+- Hens and the fox are done (SIM_VERSION 192; w.hens, shape noted above hensShape; HEN_* and FOX_*, henDay/foxDay/foxHour/foxAtDoor in sim.js, hensAt/feathersAt exported; houseHens/drawFox/foxTip/
+  henTip in render.js, isoHens in diorama.js; tech `fox`; yearly `hens`, `eggs`, `foxTook`; probe scripts/_fox.mjs [years] [live|seed]). The fox is an open threat: only a dog at the door stops it.
+  Live probe, 15 years: hens 9 to 110 at 3 to 30 doors, eggs up to about 1,060 food a year, the first fox in the winter of Y49, 2 to 11 hens taken a year, caught by a dog in Y51, another in Y55. Answers it invites:
+  - Shut the hens in at night: a roost up under the thatch, or a wattle henhouse by the door. Somebody who lost their last hen should think of it, and only the houses with timber to spare build one at first.
+  - A snare or pit at the gap the fox uses, found by following the prints in snow (w.trk has the pit already). Its skin could be a collar for the one who caught it.
+  - Houses that lost hens have no dog: a neighbour's dog could be lent for the night, or a pup asked for.
+  - A hen as a gift to a poor house (now pairs only go to a house that can feed them), at a wedding, or to end bad blood.
+  - Eggs on the market trestle or for the traders; feathers for a warm bed in winter; the old sheaf to the hens in spring.
+  - A vixen with kits in spring, when two foxes cross in one winter; then hens could really run out.
+- Speed notes from the same visit. Cost swings by about 10% between histories of the same code, so compare over several (add a number to w.rng after migrating) before blaming a change.
+  A building's progress is now counted once: call upTouch(w) wherever b.progress changes in the step path, or housesUp and storeCap go stale.

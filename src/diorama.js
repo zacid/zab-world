@@ -296,6 +296,19 @@ function isoSheaf(b) {
   isoOval(ctx, rx, ry, a * 0.06, a * 0.035, '#e8493a');
 }
 
+// the hens by the door, and feathers where the fox has been
+function isoHens(b, snow) {
+  const a = ISO.a;
+  if (S.feathersAt(w, b.id)) for (let k = 0; k < 8; k++) { const x = b.x + 0.15 + S.hash(b.id, k, 71) * 0.8, y = b.y + 0.95 + S.hash(b.id, k, 73) * 0.35; isoOval(ctx, isoX(x, y), isoY(x, y, 0.02), a * 0.045, a * 0.022, snow ? '#a8784a' : '#f4efe2'); }
+  if (!henOut(snow)) return;
+  for (const o of henSpots(b)) {
+    const x = b.x + 0.1 + o.x * 0.8, y = b.y + 0.95 + o.y * 0.3, sx = isoX(x, y), sy = isoY(x, y), f = o.x > 0.5 ? 1 : -1;
+    isoOval(ctx, sx, sy - a * 0.06, a * 0.085, a * 0.06, o.brown ? HEN_BROWN : HEN);
+    isoOval(ctx, sx + f * a * 0.075, sy - a * 0.13, a * 0.035, a * 0.04, o.brown ? HEN_BROWN : HEN);
+    isoOval(ctx, sx + f * a * 0.075, sy - a * 0.17, a * 0.022, a * 0.018, '#d8433a');
+  }
+}
+
 // a dry spell: a jar under the drip of the eaves, water at the brim once it has rained
 function isoEaveJar(b, n) {
   const [x, y] = isoPt(b.x + 0.18, b.y + 1, 0), a = ISO.a;
@@ -907,6 +920,7 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
       isoHouse(b, pal, snow, burning.has(b.id));
       if (first && first.h === b.id && b.progress >= 1 && !b.dmg) isoSheaf(b);
       if (b.sw != null && !b.dmg) isoSworn(b);
+      if (b.progress >= 1 && !b.dmg) isoHens(b, snow);
       if (eaves != null && homes.has(b.id) && b.progress >= 1 && !b.dmg) isoEaveJar(b, eaves);
       if (burning.has(b.id)) for (let j = 0; j < 4; j++) isoFlame(x - 0.3 + j * 0.2, y + 0.1, 0.55 + (j % 2) * 0.2, 0.8, now, b.id + j);
       else if (homes.has(b.id) && b.progress >= 1 && !b.dmg && (c.season === 3 || hf < 8 || hf > 17)) isoSmoke(x + 0.2, y - 0.14, 1.15, now, b.id, 0.5);
@@ -987,6 +1001,16 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
     isoPush(m.x, m.y, () => isoBeast(m.x, m.y, size, COAT[b.k] || '#777', COAT[b.k] || '#777', m.face, m.moving, b.id, now,
       b.k === 'deer' ? (sx, sy, u) => { ctx.strokeStyle = '#6e4a2a'; ctx.lineWidth = Math.max(1, u * 0.04); ctx.beginPath(); ctx.moveTo(sx, sy - u * 0.08); ctx.lineTo(sx - u * 0.08, sy - u * 0.26); ctx.moveTo(sx, sy - u * 0.08); ctx.lineTo(sx + u * 0.08, sy - u * 0.26); ctx.stroke(); } : null));
   }
+  const fx = foxPos(frac);
+  if (fx) {
+    beasts.push({ b: fx.b, x: fx.x, y: fx.y, face: fx.face, size: 0.7 });
+    isoPush(fx.x, fx.y, () => {
+      const sx = isoX(fx.x, fx.y), sy = isoY(fx.x, fx.y), u = a * 0.7, lie = fx.b.st === 'bed' && !fx.moving;
+      isoOval(ctx, sx - fx.face * u * 0.42, sy - u * (lie ? 0.1 : 0.27), u * 0.2, u * 0.09, '#c55a22'); // the brush, white at the tip
+      isoOval(ctx, sx - fx.face * u * 0.58, sy - u * (lie ? 0.1 : 0.27), u * 0.07, u * 0.07, '#f4efe2');
+      isoBeast(fx.x, fx.y, 0.7, '#d9682a', '#e07a38', fx.face, fx.moving, fx.b.id, now, null, lie);
+    }, 0.04);
+  }
   const goats = [], dogs = [];
   for (const g of (w.goats && w.goats.herd) || []) {
     const kid = w.t - g.b < S.TICKS_PER_YEAR, m = moved(g), coat = kid ? '#efe9da' : ['#efe9da', '#9a7856', '#4a443e'][g.id % 3];
@@ -1027,7 +1051,7 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
     for (const o of shown) if (o.p.task && o.p.task.k === 'search') isoGlow(o.x, o.y, 0.5, 1.2, '255,170,70', dark * 0.6);
     for (const [x, y, z, r, rgb, al] of lights) isoGlow(x, y, z, r + Math.sin(now / 230 + x) * 0.08, rgb, dark * al);
     for (const o of visitors) if (o.chase) isoGlow(o.x, o.y, 1, 1.3, '255,160,60', dark * 0.6);
-    if (dark > 0.25) for (const o of beasts) if ((o.b.k === 'wolf' || o.b.k === 'lone') && Math.floor(now / 1700 + o.b.id * 0.37) % 7) { // eyes at the treeline, now and then shut
+    if (dark > 0.25) for (const o of beasts) if ((o.b.k === 'wolf' || o.b.k === 'lone' || (o.b.k === 'fox' && o.b.st !== 'bed')) && Math.floor(now / 1700 + o.b.id * 0.37) % 7) { // eyes at the treeline, now and then shut
       const u = a * o.size, ex = isoX(o.x, o.y) + o.face * u * 0.31, ey = isoY(o.x, o.y) - u * 0.4;
       for (const dx of [-0.04, 0.04]) isoOval(ctx, ex + dx * u, ey, u * 0.022, u * 0.022, '#ffe36a');
       isoGlow(o.x + o.face * 0.155 * o.size, o.y - o.face * 0.155 * o.size, 0.4 * o.size, 0.28, '255,220,90', dark * 0.4);
@@ -1130,7 +1154,7 @@ function isoHover({ beasts, visitors, rooks, goats, dogs, seals, biers, hf }) { 
     const b = w.buildings.find((o) => near(o.x + 0.5, o.y + 0.5, 0.45, 0.7));
     if (b) {
       const folk = w.people.filter((q) => q.home === b.id);
-      html = b.kind === 'granary' ? '<b>Granary</b>' : `<b>${esc(houseTitle(b))}</b>${folk.length ? `<br>${folk.map((q) => esc(q.name)).join(', ')}` : b.sw != null ? '' : '<br><span class="m">empty</span>'}${swornTip(b)}${b.dmg ? `<br><span class="bad">${b.burnt ? 'the roof burnt off' : 'the roof torn off by a gale'}, waiting to be thatched again</span>` : ''}${S.roofBare(w, b.id) ? `<br><span class="bad">no stones on the thatch: this house does not believe the storm call</span>` : ''}`;
+      html = b.kind === 'granary' ? '<b>Granary</b>' : `<b>${esc(houseTitle(b))}</b>${folk.length ? `<br>${folk.map((q) => esc(q.name)).join(', ')}` : b.sw != null ? '' : '<br><span class="m">empty</span>'}${swornTip(b)}${b.progress >= 1 ? henTip(b.id) : ''}${b.dmg ? `<br><span class="bad">${b.burnt ? 'the roof burnt off' : 'the roof torn off by a gale'}, waiting to be thatched again</span>` : ''}${S.roofBare(w, b.id) ? `<br><span class="bad">no stones on the thatch: this house does not believe the storm call</span>` : ''}`;
     }
   }
   if (!html) {

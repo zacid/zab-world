@@ -1015,7 +1015,7 @@ function drawTerrain() {
       }
       continue;
     }
-    if (b.progress >= 1) { sprite(tc, HOUSE, b.x * TILE, b.y * TILE, HCOL); if (wealth) houseWealth(b, wealth.get(b.id), pal); }
+    if (b.progress >= 1) { sprite(tc, HOUSE, b.x * TILE, b.y * TILE, HCOL); if (wealth) houseWealth(b, wealth.get(b.id), pal); houseHens(b, pal); }
     else {
       sprite(tc, FRAME, b.x * TILE, b.y * TILE, HCOL);
       if (b.progress > 0.5) sprite(tc, HOUSE.slice(0, 4), b.x * TILE, b.y * TILE, HCOL);
@@ -1069,7 +1069,7 @@ function firstSheaf(X, Y) {
   px(tc, X + 3, Y + 3, '#f2cc5a', 3, 1); px(tc, X + 3, Y + 4, '#ffe48a'); px(tc, X + 4, Y + 4, '#d9a93c'); px(tc, X + 5, Y + 4, '#ffe48a');
 }
 // how a house is doing, at a glance: a rich one (t 2) has a fresh straw ridge on its roof, sacks stacked by the door
-// (one more for every 500 days of grain a mouth) and hens scratching in front by day; a poor one (t 0) has a sagging,
+// (one more for every 500 days of grain a mouth); a poor one (t 0) has a sagging,
 // patched roof gone grey in places. Most houses (t 1) look as they always did.
 const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 const RIDGE = '#e0b070', RIDGE_LO = '#c45a4c', HEN = '#ece6d8', HEN_BROWN = '#a8784a', PATCH = ['#5a2a20', '#6e6252', '#4a2418'];
@@ -1081,17 +1081,34 @@ function houseWealth(b, e, pal) {
     const n = Math.min(3, 1 + Math.floor(e.d / 500));
     const spots = [[0, 6, 1, 2], [1, 7, 2, 1], [7, 6, 1, 2]];
     for (let k = 0; k < n; k++) { const [sx, sy, sw, sh] = spots[k]; px(tc, X + sx, Y + sy, '#d9c08a', sw, sh); px(tc, X + sx, Y + sy, '#b49a64'); }
-    const c = clockNow();
-    if (!pal.snow && c.hour >= 6 && c.hour < 20) for (let k = 0; k < 2; k++) {
-      const hx = 3 + Math.floor(S.hash(b.id, c.hour + k * 7, 61) * 3) + k; // they wander along the doorstep through the day
-      px(tc, X + Math.min(6, hx), Y + 7, k ? HEN_BROWN : HEN);
-    }
   } else if (e.t === 0) {
     const sp = [[3, 2], [5, 3], [2, 3], [4, 1]];
     for (let k = 0; k < 3; k++) { const [hx, hy] = sp[(k + b.id) % sp.length]; px(tc, X + hx, Y + hy, PATCH[k]); }
     px(tc, X, Y + 3, PATCH[0]); // the eave sags at one end
   }
 }
+// a house's hens by its door, for both looks: out scratching by day, shut out of sight by night and in snow; feathers
+// on the ground where the fox has been
+const henOut = (snow) => { const h = clockNow().hour; return !snow && h >= 6 && h < 20 && wxNow() !== 'storm'; };
+const henSpots = (b) => { const h = clockNow().hour; return Array.from({ length: S.hensAt(w, b.id) }, (_, k) => ({ x: S.hash(b.id, h + k * 7, 61), y: S.hash(b.id, h + k * 11, 67), brown: k % 2 })); };
+function houseHens(b, pal) {
+  const X = b.x * TILE, Y = b.y * TILE;
+  if (henOut(pal.snow)) for (const o of henSpots(b)) px(tc, X + Math.floor(o.x * 8), Y + 7 + Math.floor(o.y * 2.99), o.brown ? HEN_BROWN : HEN);
+  if (S.feathersAt(w, b.id)) for (const [x, y] of [[2, 8], [4, 9], [5, 8], [7, 9], [3, 10]]) px(tc, X + x, Y + y, pal.snow ? '#a8784a' : '#f4efe2');
+}
+const henTip = (id) => { const n = S.hensAt(w, id), f = S.feathersAt(w, id); return (n ? `<br><span class="m">${n} ${n === 1 ? 'hen' : 'hens'} by the door</span>` : '') + (f ? '<br><span class="bad">feathers on the ground: the fox was here</span>' : ''); };
+// the fox: 6x3 and low, brush out behind with a white tip; curled up in its thicket by day
+const FOX = ['....o.', 'wooooc', '.d..d.'], FOX_RUN = ['....o.', 'wooooc', 'd....d'], FOX_BED = ['.ooo.', 'wooco'], FXCOL = { o: '#d9682a', w: '#f4efe2', c: '#f4efe2', d: '#3a1e12' };
+const foxPos = (frac) => { const o = w.hens && w.hens.fox; if (!o) return null; const k = Math.min(1, Math.max(0, frac)); return { b: { ...o, k: 'fox', took: o.k }, x: o.px + (o.x - o.px) * k, y: o.py + (o.y - o.py) * k, moving: o.x !== o.px || o.y !== o.py, face: o.x < o.px ? -1 : 1 }; };
+function drawFox(frac, now) {
+  const o = foxPos(frac);
+  if (!o) return null;
+  const rows = o.b.st === 'bed' && !o.moving ? FOX_BED : o.moving && Math.floor(now / 130) % 2 ? FOX_RUN : FOX, n = rows[0].length;
+  const X = sub(o.x * TILE) - 3, Y = sub(o.y * TILE) - 2;
+  for (let r = 0; r < rows.length; r++) for (let k = 0; k < n; k++) { const ch = rows[r][k]; if (ch !== '.') px(sc, o.face > 0 ? X + k : X + n - 1 - k, Y + r, FXCOL[ch]); }
+  return { ...o, X, Y };
+}
+const foxTip = (b) => `<b>Fox</b><br>${{ in: 'trotting in off the sea ice', bed: 'curled up asleep in its thicket', out: `<span class="bad">on its way to ${esc(midTitle(w.buildings.find((o) => o.id === b.h) || { id: -1 }))}</span>`, eat: '<span class="bad">among the hens</span>', back: 'slipping back to the trees', off: 'heading out over the ice' }[b.st]}<br><span class="m">${b.took} ${b.took === 1 ? 'hen' : 'hens'} taken${b.dv ? ` · driven off ${b.dv} ${b.dv === 1 ? 'time' : 'times'}` : ''}</span>`;
 // the balks: a strip of unploughed turf wherever the fields of two houses meet. Where one house holds both sides there
 // is none, so as the houses swap ground the small patches run together into broad fields
 const BALK_COL = ['#7d9a4c', '#86a04e', '#94894a', '#7f7550'];
@@ -2820,6 +2837,7 @@ function visitorTip(guest) {
       : g.hm === 2 ? `<br><span class="m">came over with ${esc(g.kn)}</span>` : '<br><span class="m">guest from the far isle</span>'}`;
 }
 function beastTip(beast) {
+  if (beast.k === 'fox') return foxTip(beast);
   const still = beast.x === beast.px && beast.y === beast.py;
   const L = beast.k === 'lone' && w.lone && w.lone.cur;
   const what = beast.k === 'wolf' || beast.k === 'lone'
@@ -3494,7 +3512,8 @@ function frame() {
   drawMidges(hf, now);
   drawVatFroth(now);
   const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now), jetty ? [jetty] : [], pan ? [pan] : [], dryKiln ? [dryKiln] : [], market, hall ? [hall] : [], biers);
-  const beasts = drawBeasts(frac, now);
+  const beasts = drawBeasts(frac, now), fox = drawFox(frac, now);
+  if (fox) beasts.push(fox);
   const goats = drawGoats(frac, now);
   drawPigs(now);
   const dogs = drawDogs(frac, now);
@@ -3531,7 +3550,7 @@ function frame() {
     if (vig) glow(sc, vig.x + 1, vig.y + 1, 16 + Math.sin(now / 250) * 1.4, `rgba(255,140,50,${(dark * 0.5).toFixed(3)})`); // just reaches the stones
     for (const o of smudges) glow(sc, o.x + 1, o.y + 1, 6 + Math.sin(now / 260 + o.id) * 0.8, `rgba(255,120,40,${(dark * 0.4).toFixed(3)})`);
     // wolf eyes catch the firelight at the treeline
-    if (dark > 0.25) for (const o of beasts) if (o.b.k === 'wolf' && Math.floor(now / 1700 + o.b.id * 0.37) % 7) {
+    if (dark > 0.25) for (const o of beasts) if ((o.b.k === 'wolf' || (o.b.k === 'fox' && o.b.st !== 'bed')) && Math.floor(now / 1700 + o.b.id * 0.37) % 7) {
       const ex = o.X + (o.face > 0 ? 5 : 0), ey = o.Y + 1;
       px(sc, ex, ey, '#ffe36a');
       glow(sc, ex + 0.5, ey + 0.5, 3, `rgba(255,220,90,${(dark * 0.7).toFixed(3)})`);
@@ -3848,7 +3867,7 @@ function frame() {
       const roof = b.dmg ? '' : thatcher ? ` · <span class="fest">${esc(thatcher.name)} ${b.tp ? 'pegging new thatch on' : 'stripping the old thatch off'} the roof</span>` : b.th != null ? ` · ${S.thatchFresh(w, b) ? 'new thatch' : 'thatched'} in year ${b.th}` : '';
       const shame = b.dmg ? null : S.roofShame(w, b.id);
       const doubt = b.dmg ? '' : S.roofBare(w, b.id) ? `<br><span class="bad">no stones on the thatch: this house does not believe ${esc(w.lore.rd)}'s call</span>` : b.tie ? `<br><span class="fest">roped and weighted with stones against the storm</span>` : shame ? `<br><span class="m">would not rope the roof in year ${shame} and lost it</span>` : '';
-      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : b.sw != null && b.progress < 1 ? 'a house going up' : b.sw != null ? 'nobody lives here yet' : 'nobody lives here now'}${b.dmg ? ` · <span class="bad">${b.dmg >= 2 && !b.burnt ? `roof torn off by a ${WIND_FROM[b.dmg - 2]} gale` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? 'the roof is burning' : b.burnt === 2 ? 'thatch dragged off with the fire hook; the rafters stand' : b.burnt ? 'roof burnt' : 'roof down'}</span>` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? ' · <span class="bad">the thatch is alight</span>' : S.hfOn(w) && w.hf.cur.wt.some((e) => e[0] === b.id) ? ' · <span class="fest">the thatch is soaked against the sparks</span>' : ''}${roof}${doubt}${b.dmg || b.progress < 1 || !in_.length ? '' : eavesTip(S.eavesNow(w))}${firstLine}${bin}${stand}${debt}` +
+      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : b.sw != null && b.progress < 1 ? 'a house going up' : b.sw != null ? 'nobody lives here yet' : 'nobody lives here now'}${b.dmg ? ` · <span class="bad">${b.dmg >= 2 && !b.burnt ? `roof torn off by a ${WIND_FROM[b.dmg - 2]} gale` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? 'the roof is burning' : b.burnt === 2 ? 'thatch dragged off with the fire hook; the rafters stand' : b.burnt ? 'roof burnt' : 'roof down'}</span>` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? ' · <span class="bad">the thatch is alight</span>' : S.hfOn(w) && w.hf.cur.wt.some((e) => e[0] === b.id) ? ' · <span class="fest">the thatch is soaked against the sparks</span>' : ''}${roof}${doubt}${b.dmg || b.progress < 1 || !in_.length ? '' : eavesTip(S.eavesNow(w))}${henTip(b.id)}${firstLine}${bin}${stand}${debt}` +
         swornTip(b) + (has.length && in_.length ? `<br><span class="m">${has.join(' · ')}</span>` : '') +
         (in_.length && w.dye && S.houseDye(w, b.id) ? ((d) => `<br><span style="color:${dyeCol(b.id)}">■</span> <span class="m">goes about in ${d.faded ? 'faded ' : ''}${d.n} · ${d.of}, dyed in year ${d.y}</span>`)(S.houseDye(w, b.id)) : '') +
         (ht ? `<br><span class="m">${cr ? `${esc(cr.nm)} is the ${ht.T.who}, ${cr.word}${cr.ap ? ` · ${esc(cr.ap)} learning beside them` : ''} · ` : ''}${ht.n >= 2 ? `${ht.n} ${ht.T.who}s in the family line${ht.now ? '' : ', who worked from here once'}` : ht.now ? `the trade came to this house with ${cr ? esc(cr.nm) : 'the last master'}` : ''}</span>` : '');
@@ -4732,7 +4751,7 @@ const RES_CORE = ['pop', 'food', 'wood', 'house', 'field'];
 const RES_GROUPS = [
   ['Stores & crafts', ['gran', 'spring', 'pot', 'ale', 'loom', 'swap', 'mkt', 'cheese', 'bee', 'copse', 'path', 'herb']],
   ['Fields', ['muck', 'frost', 'wet', 'tide', 'rust', 'rogue', 'spur', 'smudge', 'rook', 'rat']],
-  ['Beasts', ['wild', 'lone', 'bear', 'hunt', 'goat', 'dog']],
+  ['Beasts', ['wild', 'lone', 'bear', 'hunt', 'goat', 'hen', 'dog']],
   ['Sea & sky', ['canoe', 'squall', 'seal', 'whale', 'wreck', 'wade', 'isle', 'jetty', 'raid', 'watch', 'moon', 'lore', 'fogl', 'bow', 'horn', 'blaze']],
   ['Folk', ['trade', 'by', 'race', 'climb', 'tale', 'stones', 'grave']],
 ];
@@ -4848,6 +4867,7 @@ function updatePanels() {
       return `${now}${J.boatsYear} <span class="m">${J.boatsYear === 1 ? 'boat' : 'boats'} this year${J.grainYear ? `, ${J.grainYear} grain sent over${J.heapYear || J.dearYear ? ` (${[J.heapYear && `${J.heapYear} off the open heap`, J.dearYear && `${J.dearYear} out of the granary for salt and axes`].filter(Boolean).join(', ')})` : ''}` : ''}${hg} · ${J.year} year over there: a hide ${J.prices.h}, salt ${J.prices.s}, axe ${J.prices.x}, amber ${J.prices.a} grain${kept ? ` · in hand ${kept}` : ''}${J.salt < 1 ? ' · <span class="bad">no salt left</span>' : ''}</span>${J.pan ? ` · ${J.pan.raking ? '<span class="fest">raking salt off the pan</span>' : J.pan.st === 2 && !J.pan.full && J.pan.built ? '<span class="fest">salt crust ready on the pan</span>' : `<span class="m">salt pan ${panWord(J.pan)}</span>`}<span class="m">${J.pan.n ? `, ${J.pan.n} raked${J.pan.y ? ` (${J.pan.y} this year)` : ''}` : ''}` : '<span class="m">'}${J.worn ? ` · ${J.worn} ${J.worn === 1 ? 'bride wears' : 'brides wear'} amber` : ''}${J.fed ? ' · fed: no boat by night this year' : ''}</span>`;
     })()]] : []),
     ...(s.cheese ? [['cheese', 'Cheese', `${s.cheeseFed ? '<span class="fest">shared out by the fire</span> · ' : s.cheeseMaking ? '<span class="fest">curd in the press</span> · ' : ''}${s.cheeseRack} <span class="m">${s.cheeseRack === 1 ? 'round' : 'rounds'} on the rack · ${s.cheeseYear} pressed this year · eaten on ${s.cheeseDays} bitter ${s.cheeseDays === 1 ? 'day' : 'days'}</span>`]] : []),
+    ...(s.hens ? [['hen', 'Hens', `${s.hens.fox ? `<span class="bad">a fox is about${s.hens.fox.k ? `, ${s.hens.fox.k} taken` : ''}</span> · ` : ''}${s.hens.n} <span class="m">at ${s.hens.doors} ${s.hens.doors === 1 ? 'door' : 'doors'}${s.hens.eggs ? ` · ${s.hens.eggs} food in eggs this year` : ''}${s.hens.chicks ? ` · ${s.hens.chicks} chicks` : ''}${s.hens.driven ? ` · fox driven off ${s.hens.driven}x` : ''}${s.hens.last && !s.hens.fox ? ` · the fox ${s.hens.last.how === 'dog' ? `caught by ${esc(s.hens.last.nm)}` : s.hens.last.how === 'ice' ? 'went back over the ice' : 'died old'} in year ${s.hens.last.y}` : ''}</span>`]] : []),
     ...(s.dogsCame ? [['dog', 'Dogs', s.dogs ? `${s.dogs} <span class="m">· ${w.dogs.d.filter((d) => w.t - d.b >= S.TICKS_PER_YEAR).map((d) => { const o = w.people.find((q) => q.id === d.own); const g = d.vg != null && w.graves.find((q) => q.id === d.vg); return esc(d.nm) + (g ? ` keeps watch for ${esc(g.n)}` : o ? ' with ' + esc(o.name) : ''); }).join(' · ') || 'all pups'}${s.dogsBuried ? ` · ${s.dogsBuried} buried at an owner's feet` : ''}${s.dogsTurned ? ` · ${s.dogsTurned} ${s.dogsTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}${s.dogsFound ? ` · ${s.dogsFound} lost found` : ''}${s.dogsRats ? ` · ${s.dogsRats} rats` : ''}</span>` : '<span class="m">none left</span>']] : []),
     ...(s.canoe ? [['canoe', 'Dugout', `${s.canoeOut ? `<span class="fest">${esc(s.canoeOut)} out on the ${s.canoeFar ? 'far ground' : 'deep water'}${s.sailUp ? ` under sail, wind ${s.windSea}` : ''}</span> · ` : s.canoeOk ? `<span class="m">on the beach${s.sailKnown ? (s.sailUp ? ', sail furled' : ', no sail') : ''}</span> · ` : `<span class="bad">${s.canoeDug != null ? `being hollowed, ${s.canoeDug}%` : 'none, waiting for timber'}</span> · `}<span class="m">${s.canoeYear.toLocaleString()} fish this year${s.farYear ? ` (${s.farYear.toLocaleString()} from the far ground)` : ''} · ${s.canoeTrips} ${s.canoeTrips === 1 ? 'trip' : 'trips'}${s.farTrips ? `, ${s.farTrips} by the bold to the far ground` : ''}${s.farLeft != null ? ` · far ground ${s.farRest != null ? `<span class="fest">left to rest, ${s.farLeft} fish</span>` : s.farLeft < 12 ? 'fished down' : s.farLeft < 49 ? 'thin' : s.farLeft < 98 ? 'fair' : 'thick'}` : ''}${s.sailYear ? ` · ${s.sailYear} under sail this year, +${s.sailFishYear} fish` : ''}${s.canoeLost ? ` · ${s.canoeLost} ${s.canoeLost === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
     ...(s.squalls ? [['squall', 'Squalls', `${s.squall ? `<span class="bad">${esc(s.squall)} ${s.squallSwim ? 'is in the water' : 'is caught out in a squall'} · ${s.squallWatch} on the beach</span> · ` : ''}<span class="m">${s.squalls} ${s.squalls === 1 ? 'squall' : 'squalls'} · ${s.squallIn} came in through it · ${s.squallSwam} swam ashore${s.squallDrowned ? ` · ${s.squallDrowned} drowned` : ''}${s.squallBoats ? ` · ${s.squallBoats} ${s.squallBoats === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
@@ -4958,7 +4978,7 @@ function yearText(h, now) {
     ['beasts', [
       bad(n(h.wolves, 'wolf attack', 'wolf attacks')), bad(n(h.lone, 'attack by the lone wolf', 'attacks by the lone wolf')), n(h.bear, 'night the bear came in', 'nights the bear came in'),
       n(h.hunted, 'beast hunted', 'beasts hunted'), n(h.pens, 'night wolves came to the pen', 'nights wolves came to the pen'), bad(n(h.goatsLost, 'goat lost to wolves', 'goats lost to wolves')),
-      n(h.lame, 'goat lame', 'goats lame') + of(h.lame, n(h.rotDied, 'died', 'died')), n(h.pared, 'hoof pared', 'hooves pared'), n(h.sealsTaken, 'seal taken', 'seals taken'), n(h.dogs, 'dog', 'dogs'),
+      n(h.lame, 'goat lame', 'goats lame') + of(h.lame, n(h.rotDied, 'died', 'died')), n(h.pared, 'hoof pared', 'hooves pared'), n(h.sealsTaken, 'seal taken', 'seals taken'), n(h.hens, 'hen', 'hens') + of(h.hens, n(h.foxTook, 'taken by the fox', 'taken by the fox')), n(h.dogs, 'dog', 'dogs'),
     ]],
     ['land', [
       h.woods != null && `${h.woods} acres of woods, ${h.open} of open grass, ${h.sand} of sand`, n(h.scrub, 'patch of scrub', 'patches of scrub') + of(h.scrub, n(h.newWood, 'grew into young wood', 'grew into young wood')),
@@ -5056,7 +5076,7 @@ const HARD = [
   ['storms', (h) => (h.storms || 0) + (h.squalls || 0) + (h.tides || 0) * 5, (h) => [h.storms && pl(h.storms, 'storm day', 'storm days'), h.flattened && pl(h.flattened, 'field flattened', 'fields flattened'), h.squalls && pl(h.squalls, 'squall at sea', 'squalls at sea'), h.tides && pl(h.tides, 'storm tide over the low ground', 'storm tides over the low ground')]],
   ['fog', (h) => h.fog || 0, (h) => [h.fog && pl(h.fog, 'fog day', 'fog days'), h.lost && pl(h.lost, 'search in the fog', 'searches in the fog')]],
   ['sickness', (h) => (h.sick || 0) + (h.coughs || 0) + (h.fire || 0) + (h.ague || 0), (h) => [h.sick && `${h.sick} fell sick with fever`, h.ague && `${h.ague} shaking with the ague${h.agueDied ? `, ${h.agueDied} died of it` : ''}`, h.fire && `${h.fire} down with the cold fire${h.fireDied ? `, ${h.fireDied} died of it` : ''}`, h.coughs && pl(h.coughs, 'child whooping', 'children whooping'), h.coughDied && pl(h.coughDied, 'baby lost to the cough', 'babies lost to the cough'), h.doubtTorn && `${pl(h.doubtTorn, 'roof', 'roofs')} lost that nobody would rope`, h.coughHall && `whooping children slept ${pl(h.coughHall, 'night', 'nights')} in the hall, away from the babies`,(h.coughHoney || h.coughThyme) && `the coughing small ones dosed (${[h.coughHoney && `${h.coughHoney} honey`, h.coughThyme && pl(h.coughThyme, 'herb bundle', 'herb bundles')].filter(Boolean).join(', ')})`]],
-  ['beasts', (h) => (h.wolves || 0) + (h.raids || 0) + (h.pens || 0) + (h.lone || 0) + (h.goatsLost || 0) + (h.bear || 0), (h) => [h.wolves && pl(h.wolves, 'wolf attack', 'wolf attacks'), h.lone && pl(h.lone, 'lone wolf attack', 'lone wolf attacks'), h.bear && pl(h.bear, 'night the bear came in', 'nights the bear came in'), h.raids && pl(h.raids, 'boar raid', 'boar raids'), h.pens && pl(h.pens, 'wolf night at the pen', 'wolf nights at the pen'), h.goatsLost && pl(h.goatsLost, 'goat lost', 'goats lost')]],
+  ['beasts', (h) => (h.wolves || 0) + (h.raids || 0) + (h.pens || 0) + (h.lone || 0) + (h.goatsLost || 0) + (h.bear || 0) + (h.foxTook || 0) / 2, (h) => [h.foxTook && `${pl(h.foxTook, 'hen', 'hens')} taken by the fox`, h.wolves && pl(h.wolves, 'wolf attack', 'wolf attacks'), h.lone && pl(h.lone, 'lone wolf attack', 'lone wolf attacks'), h.bear && pl(h.bear, 'night the bear came in', 'nights the bear came in'), h.raids && pl(h.raids, 'boar raid', 'boar raids'), h.pens && pl(h.pens, 'wolf night at the pen', 'wolf nights at the pen'), h.goatsLost && pl(h.goatsLost, 'goat lost', 'goats lost')]],
   ['fields', (h) => (h.flattened || 0) + (h.frosted || 0) + (h.drowned || 0) + (h.rusted || 0) + (h.salted || 0) + (h.burnt ? 1 : 0), (h) => [h.frosted && pl(h.frosted, 'field killed by frost', 'fields killed by frost'), h.drowned && pl(h.drowned, 'field drowned in standing water', 'fields drowned in standing water'), h.salted && pl(h.salted, 'field drowned by the sea', 'fields drowned by the sea'), h.rusted && pl(h.rusted, 'field rusted', 'fields rusted'), h.burnt && pl(h.burnt, 'acre burnt', 'acres burnt')]],
   ['grain', (h) => (h.rats || 0) + (h.stolen || 0) + (h.rooks || 0), (h) => [h.rats && `${h.rats} grain to rats`, h.stolen && `${h.stolen} grain stolen`, h.rooks && `${h.rooks} grain to rooks`]],
   // rich and poor: how far the richest fifth of houses holds more than its even fifth of the grain and ground
