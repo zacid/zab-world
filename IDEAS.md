@@ -1789,7 +1789,7 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   fields. Live probe: 47 buryings in 12 years, filled between 12:00 and 15:00, 1 held up by weather, 3 with a bearer from a house on bad terms.
   Answers it invites:
   - (done in v184, see the end of this file) The dead's own dog could follow the bier and lie by the grave for some days.
-  - The people working near the path could stop and stand while the bier goes by; now only the walkers leave their work.
+  - (done in v196, see the end of this file) The people working near the path could stop and stand while the bier goes by; now only the walkers leave their work.
   - (done in v182, see below) Something laid in the grave: a hunter's spear, a potter's jar, a string of amber.
   - (second ground done in v183, see below) A cairn for the oldest names, once their places have been dug again.
   - Anyone who took a corner across bad blood could be spoken of in the hall at the next choosing of the eldest (standing() reads p.dd only).
@@ -1930,3 +1930,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
 - Speed: the engine keeps a world loaded from JSON with 128 or more top-level keys as a hash table. w.cross was the 128th key, and the live check rose from about 1,250 to 1,750 ms a year
   with no other change. worldShape() in sim.js now writes the loaded world out as a literal of 96 keys plus named stores. Add every new top-level key to its second list, or better, hang new state on an
   object that is already there. Check with node --allow-natives-syntax and %HasFastProperties(w). w.res is still a hash table, because claims are deleted from it all day.
+- Standing still for the dead is done (SIM_VERSION 196; hk, hm on w.street, hu/hs/tb on w.street.bi, rs on its dead, st on each grave; BIER_SEEN/BIER_SNUB/BIER_FROM/BIER_BUSY, bierPass/bierStood in sim.js, bierSeen exported; BOWED in
+  render.js, also used by diorama.js). They keep their task and only lose the hour. Live, 3 runs of 15 years: 50 to 57 buryings, about 15 standing at a time, a turned back in 0 to 2 buryings. Answers it invites:
+  - Dogs, goats and the far-isle traders at the landing take no notice; a dog could sit down by its owner, and a trader could take off a cap.
+  - A turned back could be thrown at that house at the next choosing of the eldest, or answered when it buries one of its own.
+  - Small children could tag on behind the walkers for a stretch, until somebody calls them back.
+  - A grave that nobody stood still for could be tended by one person who was sorry about it later.
+- Grown friends still do nothing together, but the first live pair is only grown around Y57, so that idea can wait until then. Probe the ages in w.mind.fr.l first.

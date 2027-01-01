@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 195;
+export const SIM_VERSION = 196;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -6180,7 +6180,7 @@ function learnStreet(w) {
   const P = streetPlan(w);
   if (!P) return;
   const who = elder(w);
-  w.street = { x0: P.x0, y0: P.y0, dx: P.dx, dy: P.dy, len: P.len, n: 0, hx: P.hx, hy: P.hy, hp: 0, hb: 0, nm: who ? who.name : null, at: w.t, ext: 0, nt: 0, nc: 0, wk: null, nw: 0, wl: null, bi: null, nb: 0 };
+  w.street = { x0: P.x0, y0: P.y0, dx: P.dx, dy: P.dy, len: P.len, n: 0, hx: P.hx, hy: P.hy, hp: 0, hb: 0, nm: who ? who.name : null, at: w.t, ext: 0, nt: 0, nc: 0, wk: null, nw: 0, wl: null, bi: null, nb: 0, hk: null, hm: null };
   for (const x of [P.hx, P.hx + 1]) { const i = idx(x, P.hy); logsIn(w, w.wood[i]); w.wood[i] = 0; setTile(w, i, T.BUILD); }
   w.techs.push('street');
   let houses = 0;
@@ -6264,7 +6264,7 @@ export function streetSummary(w) {
     building: w.people.filter((p) => !p.dead && p.task && (p.task.k === 'street' || p.task.k === 'hall')).length,
     nt: S.nt, nc: S.nc, inHall: hallBuilt(w) && taleNow(w, c) ? w.people.filter((p) => !p.dead && p.task && p.task.k === 'tale').length : 0,
     nw: S.nw || 0, wake: wakeNow(w, c) ? { nm: S.wk.dead.map((o) => o.nm), n: w.people.filter((p) => !p.dead && p.task && p.task.k === 'wake').length } : null,
-    wl: S.wl || null, nb: S.nb || 0, bier: bierNow(w, c) ? { nm: S.bi.dead.map((o) => o.nm), carry: S.bi.be.length, walk: S.bi.ids.length, st: S.bi.st } : null,
+    wl: S.wl || null, nb: S.nb || 0, bier: bierNow(w, c) ? { nm: S.bi.dead.map((o) => o.nm), carry: S.bi.be.length, walk: S.bi.ids.length, st: S.bi.st, still: S.bi.hu.length } : null, hm: S.hm || null,
     bed: benchTonight(w, c) ? w.bench.ids.length : 0, bn: w.bench ? w.bench.n : 0,
   };
 }
@@ -6453,7 +6453,18 @@ function wakeText(w, W, sp, n, c) {
 // w.street.bi null | { d day, wt days waited, dead [{ id, nm, by, a, s grave slot, h house, pt, m, f }], st 0 in the hall |
 //   1 to the hearth | 2 to the grave | 3 at the grave, x/y/px/py, ux/uy heading, be [[person, which dead, along, side]],
 //   ids [walkers in order], bb null | [who came in spite of bad blood, house of the dead], at hour laid }
+//   hu [who stands still this hour], hs [everyone who has on this walk], tb [who would not] }, and rs on each of the dead
 // w.street.nb: buryings walked ever
+// Whoever is in sight of the way (BIER_SEEN tiles, more for the old, and for one with a byname or deeds to their name)
+// puts down their work while the dead go by, and takes it up again behind them. It starts at the third burying. Somebody
+// whose house has bad blood with the house of the dead may stand too, and that cools it a little; a quick-tempered one,
+// or one in the middle of a feud with them who is neither calm nor timid, works on with a back turned, and that is remembered. The grave keeps how many stood (g.st).
+// w.street.hk tick it began | null, hm the most who ever stood { nm, n, y } | null
+const BIER_SEEN = 2;
+const BIER_SNUB = 2;       // bad blood added by a turned back
+const BIER_FROM = 2;       // buryings walked before anyone beside the way thinks of it
+// called away by something that will not wait, out of reach, or already spoken for
+const BIER_BUSY = new Set(['bier', 'mourn', 'hunt', 'haul', 'stone', 'barter', 'shore', 'paddle', 'home', 'race']);
 const BIER_GATHER = 6, BIER_GO = 8, BIER_HOLD = 9; // hours: to the hall door, before the day's work scatters them; out; no more waiting for a late bearer
 const BIER_LATE = 17;      // whatever held them up, the grave is filled by this hour
 const BIER_WAIT = 2;        // days a storm or fog can hold them in the hall
@@ -6473,12 +6484,79 @@ function bierCall(w, W, c) {
   const S = w.street, dead = [];
   for (const o of W.dead) {
     const g = w.graves.find((q) => q.id === o.id);
-    if (g) dead.push({ id: o.id, nm: o.nm, by: o.by, a: Math.floor(o.a), s: g.s, h: o.h, pt: o.pt, m: o.m, f: o.f });
+    if (g) dead.push({ id: o.id, nm: o.nm, by: o.by, a: Math.floor(o.a), s: g.s, h: o.h, pt: o.pt, m: o.m, f: o.f, rs: BIER_SEEN + (o.by ? 1 : 0) + (o.dd ? 1 : 0) + (o.a >= 60 ? 1 : 0) });
   }
   if (!dead.length) return;
   if (S.bi) { S.bi.dead.push(...dead); S.bi.d = c.day + 1; return; } // others still held in the hall by the weather: they go together
   const x = S.hx + 1, y = S.hy + 1.6;
-  S.bi = { d: c.day + 1, wt: 0, dead, st: 0, x, y, px: x, py: y, ux: 0, uy: 1, be: [], ids: [], bb: null, at: 0 };
+  S.bi = { d: c.day + 1, wt: 0, dead, st: 0, x, y, px: x, py: y, ux: 0, uy: 1, be: [], ids: [], bb: null, at: 0, hu: [], hs: [], tb: [] };
+}
+// who is in sight of the stretch the bier covers this hour: they stand still, or turn their backs
+function bierPass(w, c) {
+  const S = w.street, B = S.bi, D = B.dead[0], dx = B.x - B.px, dy = B.y - B.py, ll = dx * dx + dy * dy;
+  if (S.nb < BIER_FROM || (S.hk == null && B.st !== 2) || stirring(w) || (w.raid && w.raid.cur) || (w.squall && w.squall.cur) || (w.wx && w.wx.k === 'storm')) return;
+  let rs = 0;
+  for (const o of B.dead) rs = Math.max(rs, o.rs);
+  const Q = quarrelHouses(w), first = S.hk == null;
+  let lead = null, ld = 1e9;
+  for (const p of w.people) {
+    if (p.dead || p.asleep || p.sick || p.hurt || p.cg || p.ag != null || (p.task && (p.task.sea || BIER_BUSY.has(p.task.k)))) continue;
+    const a = ageY(w, p);
+    if (a < 3 || B.be.some((e) => e[0] === p.id) || B.ids.includes(p.id)) continue;
+    const t = ll > 0 ? Math.max(0, Math.min(1, ((p.x - B.px) * dx + (p.y - B.py) * dy) / ll)) : 0;
+    const dd = d2(p.x, p.y, B.px + dx * t, B.py + dy * t);
+    if (dd > rs * rs) continue;
+    if (a >= 14 && ((p.tm === 'h' && badBlood(w, p.home, D.h)) || (p.tm !== 'c' && p.tm !== 't' && Q && p.home !== D.h && Q.includes(p.home) && Q.includes(D.h)))) {
+      if (!B.tb.includes(p.id)) B.tb.push(p.id);
+      continue;
+    }
+    B.hu.push(p.id);
+    if (!B.hs.includes(p.id)) B.hs.push(p.id);
+    if (first && a >= 14 && p.task && STILL_DOWN[p.task.k] && dd < ld) { ld = dd; lead = p; }
+  }
+  if (!first) return;
+  if (!lead || B.hu.length < 3) { B.hu = []; B.hs = []; B.tb = []; return; } // nobody at work by this stretch of the way to begin it
+  S.hk = w.t;
+  const nm = (D.a < 6 ? 'little ' : '') + D.nm, o = B.hu.map((id) => aliveId(w, id)).find((p) => p && p !== lead && ageY(w, p) >= 14);
+  milestone(w, `They carry ${nm} on from the hearth toward the burying ground. ${lead.name} is ${STILL_DOWN[lead.task.k][0]} beside the way, and hears the feet coming, and ${STILL_DOWN[lead.task.k][1]}. ${Cap(pron(lead))} stands with ${poss(lead)} head bent until the last of the walkers has gone by. ` +
+    `${o ? `${o.name} sees it and does the same, and then everybody else within sight of them` : 'The children see it and do the same'}. Nobody has told them to. From now on, wherever the dead go by on ${w.name}, the work stops, and is only taken up again behind them.`);
+}
+// what the first to stop was at, and how it is put down
+const STILL_DOWN = {
+  harvest: ['reaping', 'lays the sickle down in the stubble'], plant: ['sowing', 'lets the seed bag slide to the ground'], clear: ['grubbing out roots', 'drops the mattock'],
+  build: ['up on the frame of a house', 'climbs down with the mallet still in one hand'], chop: ['at a tree', 'leaves the axe standing in the cut'], split: ['splitting logs', 'leaves the axe standing in the block'],
+  fence: ['weaving a fence', 'lets the hazel rods fall'], hedge: ['setting hawthorn slips', 'gets up from the turf'], lay: ['bent over an old hedge', 'straightens up out of the thorns'],
+  forage: ['out with a basket', 'sets it down'], fish: ['at the lines', 'lets the line go slack'], muck: ['forking muck', 'sticks the fork in the ground'], hay: ['mowing', 'lays the scythe down in the swath'],
+  logs: ['under a load of logs', 'lets it down off the shoulder'], water: ['on the way with the water', 'sets the jar down'], ditch: ['knee-deep in a ditch', 'climbs out of it'],
+};
+// for the map and the cards: 1 standing still while the dead go by, 2 working on with a turned back, else 0
+export function bierSeen(w, p) {
+  const B = w.street && w.street.bi;
+  if (!B || (B.st !== 1 && B.st !== 2)) return 0;
+  return B.hu.includes(p.id) ? 1 : B.hu.length && B.tb.includes(p.id) ? 2 : 0;
+}
+// at the grave: how many stood is kept, and what it did to the bad blood. Returns the words for the chronicle
+function bierStood(w, r) {
+  const S = w.street, B = S.bi, D = B.dead[0], n = B.hs.length;
+  B.hu = [];
+  if (S.hk == null) return '';
+  let t = '';
+  if (n) {
+    for (const o of B.dead) { const g = w.graves.find((q) => q.id === o.id); if (g) g.st = n; }
+    if (S.hm && n > S.hm.n) t = ` Along the way ${n} put down their work and stand still, more than for anyone before, even ${S.hm.nm}.`; // otherwise only the grave tells the number
+    if (!S.hm || n > S.hm.n) S.hm = { nm: D.nm, n, y: clock(w.t).year };
+  }
+  const turned = B.tb.map((id) => aliveId(w, id)).find(Boolean);
+  if (turned) {
+    rvHeat(w, turned.home, D.h, BIER_SNUB);
+    return `${t} ${turned.name}, whose house has no good word for theirs, works on with ${poss(turned)} back to them. The family sees it.`;
+  }
+  const kind = r ? null : B.hs.map((id) => aliveId(w, id)).find((p) => p && ageY(w, p) >= 14 && (badBlood(w, p.home, D.h) || apart(w, p, { home: D.h })));
+  if (kind) {
+    rvHeat(w, kind.home, D.h, -1);
+    t += ` ${kind.name} stands with them, for all the bad blood between the two houses.`;
+  }
+  return t;
 }
 // who carries and who walks behind
 function bierCrew(w, c) {
@@ -6507,6 +6585,7 @@ function bierCrew(w, c) {
 function bierHour(w, c, fx) {
   const S = w.street, B = S.bi, h = c.hour, wx = w.wx ? w.wx.k : 'clear';
   B.px = B.x; B.py = B.y;
+  if (B.hu.length) B.hu = [];
   if (c.day < B.d) return;
   if (B.st === 3 && c.day === B.d && h <= B.at + 1) return; // standing by while the grave is filled
   if (B.st === 3 || c.day > B.d) { bierEnd(w); return; }
@@ -6529,6 +6608,7 @@ function bierHour(w, c, fx) {
   const there = moveToward(B, B.st === 1 ? w.fire.x + 0.5 : gx, B.st === 1 ? w.fire.y - 0.6 : gy, wx === 'fog' ? FOG_SPEED : SPEED);
   const dx = B.x - B.px, dy = B.y - B.py, dd = Math.sqrt(dx * dx + dy * dy);
   if (dd > 0.05) { B.ux = bierR(dx / dd); B.uy = bierR(dy / dd); }
+  if (!there || B.st === 1) bierPass(w, c);
   if (!there) return;
   if (B.st === 2) bierLaid(w, fx, h); else B.st = 2;
 }
@@ -6544,6 +6624,7 @@ function bierLaid(w, fx, h) {
     tail += ` Nobody had asked ${r.name}, with the bad blood there is between the two houses, but ${pron(r)} came and took a corner. It is not forgotten.`;
     rvHeat(w, r.home, B.bb[1], -BIER_COOL);
   }
+  tail += bierStood(w, r);
   const first = !w.yard.gn; // the first thing ever laid in a grave: from the second burying on
   let laid = '';
   if (S.nb > 1) for (const o of B.dead) { const g = w.graves.find((q) => q.id === o.id); if (g) laid += layGift(w, g); }
@@ -6566,7 +6647,7 @@ function bierAct(w, p, c) {
   const B = w.street.bi;
   if (B.d !== c.day || c.hour < BIER_GATHER || c.hour >= 18 || p.sick || p.hurt) return false;
   const k = B.be.findIndex((o) => o[0] === p.id), j = k < 0 ? B.ids.indexOf(p.id) : -1;
-  if (k < 0 && j < 0) return false;
+  if (k < 0 && j < 0) return B.hu.length > 0 && B.hu.includes(p.id); // beside the way: stand where they are, the work in hand kept for afterwards
   if (!p.task || p.task.k !== 'bier') { release(w, p); p.task = newTask('bier', 0, 0, 99); }
   let x, y;
   if (B.st === 3) { // in rows at the foot of the grave
@@ -20256,6 +20337,14 @@ const MIGRATIONS = {
   // v194 -> v195: those who belong to whoever is over the water keep a fire on the landing beach (kn, kd, kw, hu, kf, nl on
   // w.cross). Somebody over there when this arrives may row home on the next calm morning, as before.
   194: (w) => { if (w.cross && w.cross.kn === undefined) kinFireShape(w.cross); },
+  // v195 -> v196: the work stops along the way while the dead are carried by (hk, hm on w.street; hu, hs, tb on w.street.bi, rs
+  // on its dead; st on a grave). Told the first time it happens.
+  195: (w) => {
+    const S = w.street;
+    if (!S || S.hk !== undefined) return;
+    S.hk = null; S.hm = null;
+    if (S.bi) { Object.assign(S.bi, { hu: [], hs: [], tb: [] }); for (const o of S.bi.dead) o.rs = BIER_SEEN; }
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {

@@ -449,6 +449,15 @@ function isoFolk(p, x, y, hop, moving, now) {
     ctx.beginPath(); ctx.arc(sx + look * 0.7, sy - u * 1.13, u * 0.37, Math.PI, 0); ctx.fillStyle = '#4e4034'; ctx.fill(); // the hood of it
     return;
   }
+  if (!moving && S.bierSeen(w, p) === 1) { // the dead go by: head bent, hands folded, the tool on the ground
+    const hair = age >= S.WHITE_AGE ? '#f2f2ee' : BOWED[p.id % 4];
+    isoBody(sx, sy, u, 0, tunic, hair);
+    if (dye && age >= 14) isoPoly(ctx, [[sx - u * 0.48, sy - u * 0.45], [sx + u * 0.48, sy - u * 0.45], [sx + u * 0.37, sy - u * 0.95], [sx - u * 0.37, sy - u * 0.95]], dye);
+    isoOval(ctx, sx, sy - u * 1.72, u * 0.4, u * 0.36, hair); isoOval(ctx, sx, sy - u * 1.48, u * 0.2, u * 0.1, '#f1c9a5');
+    isoOval(ctx, sx, sy - u * 0.95, u * 0.17, u * 0.13, '#f1c9a5');
+    if (age >= 14 && p.task && S.JOB_OF[p.task.k]) { ctx.strokeStyle = WOOD; ctx.lineWidth = Math.max(1, u * 0.14); ctx.beginPath(); ctx.moveTo(sx + u * 0.6, sy + u * 0.1); ctx.lineTo(sx + u * 1.5, sy - u * 0.1); ctx.stroke(); }
+    return;
+  }
   if (sitsOld(p)) { // the oldest, in the seat by the hearth, a stick in hand
     isoPoly(ctx, [[sx - u * 0.46, sy - u * 0.4], [sx + u * 0.46, sy - u * 0.4], [sx + u * 0.26, sy - u * 1.3], [sx - u * 0.26, sy - u * 1.3]], dye || tunic);
     ctx.strokeStyle = '#3b332c'; ctx.lineWidth = Math.max(1, u * 0.24); ctx.beginPath(); ctx.moveTo(sx - u * 0.2, sy - u * 0.4); ctx.lineTo(sx - u * 0.2, sy + u * 0.05); ctx.moveTo(sx + u * 0.2, sy - u * 0.4); ctx.lineTo(sx + u * 0.2, sy + u * 0.05); ctx.stroke();

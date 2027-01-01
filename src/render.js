@@ -127,6 +127,7 @@ function moveCam(target) {
 const MIND_STOOL = '#6e4c2e'; // the minder's stool by the door
 function doing(p) {
   const text = doingNow(p), t = p.task, k = t && S.JOB_OF[t.k];
+  if (S.bierSeen(w, p)) return text;
   const sf = t && t.k === 'harvest' ? S.sheafFor(w, p) : null;
   if (sf) return `${text}${sf.nm ? ` ${esc(sf.nm)}'s field` : ''}, for the tenth sheaf${sf.debt ? ' against the debt' : ''}`;
   const fo = t && !t.eve && !p.sick ? S.fieldOf(w, p) : null; // own ground first, then the neighbours'
@@ -139,6 +140,8 @@ function doing(p) {
 }
 function doingNow(p) {
   const a = Math.floor(S.ageY(w, p));
+  const by0 = S.bierSeen(w, p);
+  if (by0) { const nm = w.street.bi.dead.map((o) => o.nm).join(' and '); return by0 === 1 ? `standing still, head bent, while ${nm} is carried by` : `working on, with a back turned to ${nm}'s bier`; }
   if (p.sick && p.eg === 1) return p.asleep ? 'crying out at things that are not there' : 'abed with the cold fire, hands and feet burning';
   if (p.sick) return p.asleep ? 'tossing with fever' : 'laid up with fever';
   if (p.cg && a < 14 && S.coughHall(w, p)) return p.asleep ? 'whooping in the night in the hall, with the other coughing children' : 'sat on the hall step with the whooping cough, kept away from the baby at home';
@@ -466,6 +469,7 @@ function fw(o, frac, ref = 3) {
 }
 // Work at the spot (render-only): tools swing in a steady rhythm, each islander a little out of step with the next,
 // and chips, seed, clods or dust fly on the beat. X, Y = top-left of an adult standing sprite; tools on the right.
+const BOWED = ['#3a2a1c', '#7a4a24', '#1f1a18', '#b58440']; // hair, seen when the head is bent
 const WOOD = '#8a5a32', IRON = '#c8c8c8';
 const WEED = '#3e4a1e', WEED_LT = '#6a6a2a'; // storm wrack: olive-black bladderwrack, a lighter tangle of kelp
 const COUGH_COL = '#c3d0d8'; // a whooping child's shirt: washed-out, bluish
@@ -2660,7 +2664,7 @@ function yewTip(o) {
 const when = (t) => { const c = S.clock(t); return `Y${c.year} ${S.SEASONS[c.season]}`; };
 // pelt colours of the lone wolves (sim.js LONE_NAMES)
 const CLOAK_FUR = { 'One-Ear': '#8a8d93', Greyback: '#a9abaf', 'Pale-Eye': '#d2d4d8', Longshank: '#9c8a70', 'Scar-Muzzle': '#77797e' };
-const graveText = (g) => `${g.n}${g.by ? ' ' + g.by : ''} ${g.why}, aged ${Math.floor((g.d - g.b) / S.TICKS_PER_YEAR)}${g.cl ? `, buried in the pelt of ${g.cl}` : ''}${giftIn(g) ? `, with ${giftIn(g).t} laid in by ${g.gv.by}` : ''}${g.dg ? `, and ${g.dg} the dog at ${g.x === 'f' ? 'her' : 'his'} feet` : ''}`;
+const graveText = (g) => `${g.n}${g.by ? ' ' + g.by : ''} ${g.why}, aged ${Math.floor((g.d - g.b) / S.TICKS_PER_YEAR)}${g.cl ? `, buried in the pelt of ${g.cl}` : ''}${giftIn(g) ? `, with ${giftIn(g).t} laid in by ${g.gv.by}` : ''}${g.dg ? `, and ${g.dg} the dog at ${g.x === 'f' ? 'her' : 'his'} feet` : ''}${g.st ? `; ${g.st} stood still along the way` : ''}`;
 // the dog keeping watch over its dead owner: words for its own tooltip
 function dogWatchText(d) {
   const g = w.graves.find((o) => o.id === d.vg);
@@ -2915,12 +2919,12 @@ function stallTip(guest) {
 function bierTip(guest) {
   const D = guest.bier, B = w.street.bi, before = w.street.nb - (B.st === 3 ? 1 : 0);
   return `<b>${esc(D.nm)}</b>${D.by ? ` <span class="by">${esc(D.by)}</span>` : ''}<br>${B.st === 0 ? 'about to be carried from the hall to the burying ground' : 'on the way to the burying ground'}<br>` +
-    `<span class="m">aged ${D.a} · ${B.be.length} carrying, ${B.ids.length} walking behind${B.wt ? ` · kept in the hall ${B.wt === 1 ? 'a day' : 'two days'} by the weather` : ''}${before ? ` · ${before} ${before === 1 ? 'burying' : 'buryings'} walked like this before` : ''}</span>`;
+    `<span class="m">aged ${D.a} · ${B.be.length} carrying, ${B.ids.length} walking behind${B.hu.length ? ` · ${B.hu.length} ${B.hu.length === 1 ? 'stands' : 'stand'} still beside the way` : ''}${B.wt ? ` · kept in the hall ${B.wt === 1 ? 'a day' : 'two days'} by the weather` : ''}${before ? ` · ${before} ${before === 1 ? 'burying' : 'buryings'} walked like this before` : ''}</span>`;
 }
 function hallTip() {
   const H = S.streetSummary(w);
   return H.hall ? `<b>The hall</b><br>${H.inHall ? `<span class="fest">the longest night: ${H.inHall} inside round the long fire</span>` : H.wake ? `<span class="bad">the wake for ${esc(H.wake.nm.join(' and '))}: ${H.wake.n} sitting up</span>` : H.bed ? `<span class="fest">a bitter night: ${H.bed} of the small and the old asleep by the banked fire</span>` : 'room for the whole island under one roof'}<br>` +
-      `<span class="m">${H.nt} longest ${H.nt === 1 ? 'night' : 'nights'} kept here${H.bn ? ` · ${H.bn} bitter ${H.bn === 1 ? 'night' : 'nights'} the frail slept here` : ''}${H.nc ? ` · ${H.nc} ${H.nc === 1 ? 'quarrel' : 'quarrels'} ended at its fire` : ''}${H.nw ? ` · ${H.nw} ${H.nw === 1 ? 'wake' : 'wakes'}${H.wl && !H.wake ? `, the last for ${esc(H.wl.nm)} in year ${H.wl.y}` : ''}` : ''}${H.nb ? ` · ${H.nb} carried from here to the grave` : ''} · ${H.houses} houses along the street${H.nm ? ` · paced out by ${esc(H.nm)}` : ''}</span>`
+      `<span class="m">${H.nt} longest ${H.nt === 1 ? 'night' : 'nights'} kept here${H.bn ? ` · ${H.bn} bitter ${H.bn === 1 ? 'night' : 'nights'} the frail slept here` : ''}${H.nc ? ` · ${H.nc} ${H.nc === 1 ? 'quarrel' : 'quarrels'} ended at its fire` : ''}${H.nw ? ` · ${H.nw} ${H.nw === 1 ? 'wake' : 'wakes'}${H.wl && !H.wake ? `, the last for ${esc(H.wl.nm)} in year ${H.wl.y}` : ''}` : ''}${H.nb ? ` · ${H.nb} carried from here to the grave` : ''}${H.hm ? ` · the most who ever stood still along the way: ${H.hm.n}, for ${esc(H.hm.nm)} in year ${H.hm.y}` : ''} · ${H.houses} houses along the street${H.nm ? ` · paced out by ${esc(H.nm)}` : ''}</span>`
     : `<b>Hall plot</b><br>${H.hp ? `going up · ${H.work}% done` : 'staked out; waiting for timber'}<br><span class="m">a long hall for the longest night · street ${H.n}/${H.len} laid</span>`;
 }
 function panTip() {
@@ -3251,6 +3255,16 @@ function frame() {
       continue;
     }
     const col = p.sick ? '#b7c98a' : age < 14 ? '#f4f4f4' : age >= 65 ? '#a3a3a3' : ROLE[p.task ? p.task.k : 'idle'] || '#d9d9d9';
+    if (!moving && S.bierSeen(w, p) === 1) { // the dead go by: the tool on the ground, head bent, hands folded
+      const y0 = Y + (age < 14 ? 1 : 0), dy = dyeOf.get(p.home);
+      px(sc, X + 1, y0, age >= S.WHITE_AGE ? '#f2f2ee' : BOWED[p.id % 4]); // the crown of the head
+      px(sc, X, y0 + 1, col, 3, age < 14 ? 1 : 2); if (dy) px(sc, X, y0 + (age < 14 ? 1 : 2), dy, 3, 1);
+      px(sc, X + 1, y0 + 1, '#f1c9a5');
+      px(sc, X, Y + 3, '#3a3a3a'); px(sc, X + 2, Y + 3, '#3a3a3a');
+      if (age >= 14 && p.task && S.JOB_OF[p.task.k]) px(sc, X + 4, Y + 3, WOOD, 3, 1);
+      shown.push({ p, x, y });
+      continue;
+    }
     if (RC && RC.win === p.id && c.hour >= 20) { px(sc, X, Y + (age < 14 ? 0 : -1), OAK, 3, 1); px(sc, X + 1, Y + (age < 14 ? 0 : -1), OAK_HI); } // the winner's oak wreath
     else if (dancing) px(sc, X + (age < 14 ? 1 : 0), Y + (age < 14 ? 0 : -1), CROWN[p.id % CROWN.length], age < 14 ? 1 : 3, 1); // a crown of summer flowers
     if (racing) px(sc, p.x < p.px ? X + 3 : X - 1, Y + 1 + step, '#f1c9a5'); // arms pumping
