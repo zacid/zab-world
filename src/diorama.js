@@ -309,6 +309,15 @@ function isoHens(b, snow) {
   }
 }
 
+// the henhouse by the door: a wattle box on stakes with a thatch lid, its hatch dark while it stands open
+function isoCoop(b, snow) {
+  const x = b.x + 0.84, y = b.y + 1.12, at = (dx, z) => isoPt(x + dx, y + 0.13, z);
+  for (const [dx, dy] of [[-0.14, 0.1], [0.14, 0.1], [0.14, -0.1]]) isoBox(x + dx, y + dy, 0.02, 0.02, 0, 0.08, '#5a3e26');
+  isoBox(x, y, 0.18, 0.13, 0.07, 0.28, '#b0804c');
+  isoBox(x, y, 0.21, 0.16, 0.28, 0.34, snow ? '#eef3f7' : '#d5ae55');
+  isoPoly(ctx, [at(-0.07, 0.24), at(0.07, 0.24), at(0.07, 0.08), at(-0.07, 0.08)], hatchOpen(b.id, snow) ? '#1a100a' : '#ecd9a8');
+}
+
 // a dry spell: a jar under the drip of the eaves, water at the brim once it has rained
 function isoEaveJar(b, n) {
   const [x, y] = isoPt(b.x + 0.18, b.y + 1, 0), a = ISO.a;
@@ -926,6 +935,7 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
       else if (homes.has(b.id) && b.progress >= 1 && !b.dmg && (c.season === 3 || hf < 8 || hf > 17)) isoSmoke(x + 0.2, y - 0.14, 1.15, now, b.id, 0.5);
     });
     isoStraw(b);
+    if (b.progress >= 1 && !b.dmg && S.coopAt(w, b.id)) isoPush(b.x + 0.84, b.y + 1.12, () => isoCoop(b, snow), 0.1);
   }
   const St = w.street;
   if (St && St.hx != null) isoPush(St.hx + 1.5, St.hy + 1, () => isoHall(St, snow), 0.4);

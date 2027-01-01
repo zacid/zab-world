@@ -1899,7 +1899,6 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
 - Hens and the fox are done (SIM_VERSION 192; w.hens, shape noted above hensShape; HEN_* and FOX_*, henDay/foxDay/foxHour/foxAtDoor in sim.js, hensAt/feathersAt exported; houseHens/drawFox/foxTip/
   henTip in render.js, isoHens in diorama.js; tech `fox`; yearly `hens`, `eggs`, `foxTook`; probe scripts/_fox.mjs [years] [live|seed]). The fox is an open threat: only a dog at the door stops it.
   Live probe, 15 years: hens 9 to 110 at 3 to 30 doors, eggs up to about 1,060 food a year, the first fox in the winter of Y49, 2 to 11 hens taken a year, caught by a dog in Y51, another in Y55. Answers it invites:
-  - Shut the hens in at night: a roost up under the thatch, or a wattle henhouse by the door. Somebody who lost their last hen should think of it, and only the houses with timber to spare build one at first.
   - A snare or pit at the gap the fox uses, found by following the prints in snow (w.trk has the pit already). Its skin could be a collar for the one who caught it.
   - Houses that lost hens have no dog: a neighbour's dog could be lent for the night, or a pup asked for.
   - A hen as a gift to a poor house (now pairs only go to a house that can feed them), at a wedding, or to end bad blood.
@@ -1907,3 +1906,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A vixen with kits in spring, when two foxes cross in one winter; then hens could really run out.
 - Speed notes from the same visit. Cost swings by about 10% between histories of the same code, so compare over several (add a number to w.rng after migrating) before blaming a change.
   A building's progress is now counted once: call upTouch(w) wherever b.progress changes in the step path, or housesUp and storeCap go stale.
+- Henhouses are done (SIM_VERSION 193; cn, cp, cs, cx, cm, lo on w.hens, op on the fox; COOP_*, coopDay/coopKeeper in sim.js, coopAt/coopKeeper/coopOpen/coopForgot exported; coopTip/hatchOpen in render.js,
+  isoCoop in diorama.js). Live probes, 2 runs of 20 years: 29 and 42 built, about half the doors with hens have one, 72 and 39 nights at a shut hatch, 6 and 2 left open, 27 and 37 hens taken. Answers it invites:
+  - Nobody is seen shutting the hatch: the child could walk round to it at dusk, and the one who forgot once could go out a second time.
+  - A fox turned away night after night could dig under the wattle, so the floor wants stones; or it comes by day, when the hens are out.
+  - A feast night, the market or a storm could make forgetting likelier, and a grandparent could ask at supper whether the hatch is down.
+  - The child who forgot could be given a chick by a friend's house, or grow up careful (temper).
+  - A neighbour who has hazel to spare could weave one for a poor house that has just lost its hens.
+- Speed: every key put on the cache object of cacheOf(w) must be listed in its literal. Ten were missing, and adding them saved about 7% in the live check.

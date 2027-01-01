@@ -1043,5 +1043,10 @@
   "at": "2027-01-01T03:47:20.838Z",
   "title": "Let a fox cross the sea ice and take the hens",
   "body": "- Challenge: give houses real hens (`w.hens`). Hens lay a little food, hatch chicks in spring and go in pairs to the neighbours.\n- Let a fox come over wide sea ice in a hard winter and raid the doors at night. Only a dog at the door stops it. Nobody has another answer yet.\n- Show hens, feathers and the fox in both looks, with hover text, a Hens row and a `fox` star in the sky. Migrate to SIM_VERSION 192: the three best-off houses start with 3 hens each.\n- Trim the hourly and daily scans. The world without hens stays identical, and the cost stays below the old cost.\n- Watch the first winter with wide ice (Y48 or Y49), and how many hens the fox takes per year (`foxTook`)."
+ },
+ {
+  "at": "2027-01-01T05:17:14.026Z",
+  "title": "Let houses shut their hens in and forget the hatch",
+  "body": "- Refine, SIM_VERSION 193 (`cn`, `cp`, `cs`, `cx`, `cm`, `lo` on `w.hens`, `op` on the fox; coopDay and coopKeeper in sim.js). No new tech. Until now only a dog could stop the fox\n- After the fox has taken 4 hens, a house that lost some weaves a wattle henhouse for 3 timber. Others copy it slowly, and only while a fox is about. The eldest child of the house (6 to 13), or else the eldest grown-up, shuts the hatch at dusk. The fox cannot pass a shut hatch. If the hatch is forgotten, it kills every hen inside, and whoever forgot it never forgets again\n- Visible in both looks: the henhouse by the door, with a dark hatch when it is open. The house words, the follow card and the Hens row name who shuts it and count the nights\n- Fix a slow spot: ten keys were missing from the shared cache object, so the engine recompiled many functions when they were first set. The live check drops from about 1,470 to 1,350-1,390 ms a year for the same history, under the 1,500 limit\n- Watch the first winter with wide sea ice. In two live probes of 20 years the fox came in Y50, and the first henhouse stood within two months of the first lost hen. 2 to 6 hatches were left open in 20 years, and 27 to 37 hens were taken"
  }
 ]

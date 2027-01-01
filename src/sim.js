@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 192;
+export const SIM_VERSION = 193;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -100,7 +100,7 @@ export const TECHS = {
   incomers: { name: 'Incomers', added: '2026-11-25T20:38Z', desc: 'The far isle is small and stony, and some springs a household there has nothing left to stay for: a thin year that ate the seed grain, a house burnt in the winter, a husband lost at sea, a match a father will not allow. They load their dugout with bundles and a pot of embers and come over by day. While the granaries are full and the island has room, the eldest takes them in. They sleep where there is space until a house is raised for them, their dugout is broken up for its roof-beams, and their children grow up to marry island children.', req: ['farisle'] },
   loom:     { name: 'Spinning and weaving', added: '2026-11-25T21:44Z', desc: 'Each spring, when the goats moult, the herder combs the loose winter coats out of them with a bone comb. The children and the old spin the hair into yarn on drop spindles, a stone whorl twirling on a thread, in every idle moment. One weaver keeps an upright loom against the wall of their house, the warp threads pulled straight by hanging weights, and on winter days and wet days the cloth grows on it a finger at a time. A blanket on every bed means a house keeps warm on less firewood, and the cold reaches the small and the old less hard. Blankets wear through in a few years and have to be woven again.', req: ['goats'] },
   dyes:     { name: 'Dyes', added: '2026-12-31T08:22Z', desc: 'Weld from the field edges boiled in a pot turns goat-hair cloth yellow; the roots of madder turn it red, and woad leaves left to rot in a covered jar turn it blue as the air gets to it. On dry days from spring to autumn the weaver steeps the cloth of one house at a time beside the loom, and each house goes about in its own colour. A young couple from two houses has its cloth dipped in both pots. The sun fades it in a few years and it is dyed again. No house will wear the colour of one it has bad blood with.', req: ['loom', 'herbs'] },
-  fox:      { name: 'The fox', added: '2027-01-01T02:17Z', desc: 'In a long frost the sea freezes far out from the rocks, and a fox can walk over from the far isle. It sleeps the day away curled up in a thicket near the village, and on some nights, more often in winter, it trots in between the houses for the hens. A dog lying across the door drives it off, and a dog that has chased it often enough may catch it. Anyone else is lucky to wake in time. It leaves over the ice some other winter, or grows old here. Nobody has an answer for it yet.', req: ['landing'] },
+  fox:      { name: 'The fox', added: '2027-01-01T02:17Z', desc: 'In a long frost the sea freezes far out from the rocks, and a fox can walk over from the far isle. It sleeps the day away curled up in a thicket near the village, and on some nights, more often in winter, it trots in between the houses for the hens. A dog lying across the door drives it off, and a dog that has chased it often enough may catch it. Anyone else is lucky to wake in time. It leaves over the ice some other winter, or grows old here. Houses that have lost hens weave a henhouse of wattle by the door. The fox cannot open a shut hatch, but on a night when somebody forgets to drop it, it kills every hen inside.', req: ['landing'] },
   surge:    { name: 'Storm tides', added: '2026-11-26T00:44Z', desc: 'Twice a month, at new moon and full moon, the tide runs higher than on other days. When a gale out of the sea comes on top of such a tide, the water does not stop at the sand: it pours over the low ground behind the beach, through the hedges and over the nearest fields. In a day it drains away, and leaves the earth grey and crusted with salt. Grain sown in it comes up yellow and dies, so a drowned field lies bare until enough rain has fallen to wash the salt back out, most of a year. The tide line is left heaped with wrack and driftwood. Nobody has an answer for it yet.', req: ['farming'] },
   ale:      { name: 'Ale', added: '2026-11-26T06:44Z', desc: 'Grain that gets wet in the jar sprouts; dried by the fire, cracked on a flat stone and steeped in hot water, it turns sweet, and a few days later it froths and turns to ale. One brewer keeps a wooden vat against the wall of their house and mashes a sack of the spare grain whenever the jugs run low. Ale is poured at midsummer and on the night the last sheaf comes in, the harvest home, when the whole village sits up late round the hearth. When the spring fails the children drink small ale and fewer skins have to come in from the pool. Ale goes sour in the summer heat, and a jug too many can turn words into blows.', req: ['pottery'] },
   well:     { name: 'The well', added: '2026-11-26T11:43Z', desc: 'The water of the spring does not come from the stones but up from under them. Once the spring has failed, it is dug down in the dry of the year while the water is low: one islander in the shaft with a digging stick, another hauling up the clay in a basket, the sides lined ring on ring with round stones from the beach. A ring is dug in a summer when the water gets down near the bottom, four at most before the rock. Each ring lets the spring fall further before there is only mud, and past two rings a sweep pole on a forked post dips the bucket. A wet side can slump in on the digger. More mouths draw it down faster, and in a long hot summer the deepest well can still go dry.', req: ['drought'] },
@@ -771,15 +771,19 @@ function makeName(w) {
 }
 
 // ---------- time helpers ----------
+// The same hour is asked for many times over, so the last answer is kept and handed out again: never write to it.
+let clockT = -1, clockC = null;
 export function clock(t) {
+  if (t === clockT) return clockC;
   const day = Math.floor(t / HOURS_PER_DAY);
   const doy = day % DAYS_PER_YEAR;
-  return {
+  clockT = t;
+  return (clockC = {
     hour: t % HOURS_PER_DAY, day, doy,
     year: Math.floor(day / DAYS_PER_YEAR) + 1,
     season: Math.floor(doy / DAYS_PER_SEASON),
     dos: (doy % DAYS_PER_SEASON) + 1,
-  };
+  });
 }
 // the moon: 0 new .. 15 full .. back to 0, integer, from the day alone (nothing saved)
 export const moonAge = (day) => day % MOON_DAYS;
@@ -801,10 +805,15 @@ const tile = (w, x, y) => (inMap(x, y) ? w.tiles[idx(x, y)] : T.WATER);
 
 function lineOfLand(w, x0, y0, x1, y1) {
   const dx = x1 - x0, dy = y1 - y0;
-  const n = Math.ceil(Math.sqrt(dx * dx + dy * dy) / 0.4);
-  for (let i = 0; i <= n; i++) {
-    const x = Math.floor(x0 + (dx * i) / (n || 1)), y = Math.floor(y0 + (dy * i) / (n || 1));
-    if (tile(w, x, y) === T.WATER) return false;
+  const n = Math.ceil(Math.sqrt(dx * dx + dy * dy) / 0.4), m = n || 1, L = w.tiles, sea = T.WATER;
+  let last = -1;
+  for (let i = 0; i <= n; i++) { // two or three samples fall on each tile: it is looked up once
+    const x = Math.floor(x0 + (dx * i) / m), y = Math.floor(y0 + (dy * i) / m);
+    if (x < 0 || y < 0 || x >= MAP || y >= MAP) return false; // past the edge is all water
+    const at = y * MAP + x;
+    if (at === last) continue;
+    if (L[at] === sea) return false;
+    last = at;
   }
   return true;
 }
@@ -833,7 +842,9 @@ function cacheOf(w) {
       wt: U, wf: U, wb: U, ripe: U, fallow: U, raw: U, muckNone: U, jfT: U, jf: U, nhT: U, nh: U, gb: U, g: U, exTv: U, exN: U, ex: U,
       fenceNone: U, swapT: U, swapN: U, swapSt: U, swapS: U, swapNone: U, scareKey: U, scareF: U, scareAt: U, soilD: U, soilN: U, soilV: U,
       layD: U, layA: U, layN: U, lay: U, hb: U, hbA: U, byId: U, upN: U, upA: U, upH: U, upG: U, rel: U, treesDay: U, trees: U, copS: U, copL: U, cop: U, wrackT: U, wrackN: U, hedgeNone: U, reach: U, wrackNone: U,
-      yardAt: U, blazeAt: U, pplA: U, pplN: U, pplId: U };
+      yardAt: U, blazeAt: U, pplA: U, pplN: U, pplId: U,
+      ht: U, soak: U, dchT: U, dch: U, dchR: U, dchRipe: U, shyT: U, shy: U, hfWt: U, hfAt: U };
+    loosen(c, 0); // open to any value from the start, like the world itself
     CACHE.set(w, c);
   }
   cacheW = w; cacheC = c;
@@ -5829,16 +5840,21 @@ function pickCrop(w, b) {
 // Feet wear the grass on every tile they cross (sampled along the hour's walk); paths are only ever
 // counted, never laid, so they run wherever the work actually is: the shore, the fields, the woodlot.
 function tread(w, x0, y0, x1, y1) {
-  const W = w.wear, L = w.tiles, dx = x1 - x0, dy = y1 - y0;
+  const W = w.wear, L = w.tiles, dx = x1 - x0, dy = y1 - y0, G = T.GRASS;
   const n = Math.ceil(Math.abs(dx) + Math.abs(dy));
   let last = -1;
+  const ax = Math.floor(x0), ay = Math.floor(y0);
+  if (ax === Math.floor(x1) && ay === Math.floor(y1)) { // a step within one tile
+    if (n > 0 && ax >= 0 && ay >= 0 && ax < MAP && ay < MAP) { const i = ay * MAP + ax; if (L[i] === G && W[i] < WEAR_MAX) W[i]++; }
+    return;
+  }
   for (let k = 1; k <= n; k++) {
     const x = Math.floor(x0 + (dx * k) / n), y = Math.floor(y0 + (dy * k) / n);
-    if (!inMap(x, y)) continue;
-    const i = idx(x, y);
+    if (x < 0 || y < 0 || x >= MAP || y >= MAP) continue;
+    const i = y * MAP + x;
     if (i === last) continue;
     last = i;
-    if (L[i] === T.GRASS && W[i] < WEAR_MAX) W[i]++;
+    if (L[i] === G && W[i] < WEAR_MAX) W[i]++;
   }
 }
 // a villager's walk for the hour: quicker where the ground is trodden bare
@@ -13625,7 +13641,13 @@ function dogHour(w, c) {
 // In a long frost the sea ice can carry a fox over from the far isle. It lies up in a thicket by day, and on some nights
 // trots in to a house that keeps hens. A dog by the door drives it off, and may catch it in the end; now and then
 // somebody in the house wakes in time; else a hen is gone by morning. After a few years it goes back over the ice, or
-// dies of old age. Nobody on the island has an answer to it yet.
+// dies of old age.
+// Once it has had a few, a house that lost hens weaves a henhouse of wattle by its door, and others copy it. The hens go in
+// at dusk, and somebody has to drop the hatch: the eldest child of the house, or the grown if there is none. The fox
+// cannot get past a shut hatch. Now and then it is forgotten, and then no hen in there can fly up: it kills them all. Whoever
+// forgot it once never does again.
+// cn henhouses built ever, cp [[house id, tick built, who]] those standing, cs nights the fox stood before a shut hatch, cx hatches left open to it,
+//   cm [islander ids] who forgot one and never will again, lo [house ids] that have lost hens; op 1 on the fox: tonight's hatch is open
 // w.hens { l [[house id, hens]], at tick of the first, e eggs this year, ea ever, yh chicks this year, k taken ever, yk this
 //   year, n foxes ever, fy year the last one came, dv times driven off, c foxes caught by a dog, f [[house id, tick]] feathers by a door,
 //   last { nm who, how, y } | null, fox { id, at thicket, x, y, px, py, t came, st 'in'|'bed'|'out'|'eat'|'back'|'off',
@@ -13653,7 +13675,40 @@ const FOX_TWO = 0.3;          // chance it takes two where there are four or mor
 const FOX_CAUGHT = 0.15;      // chance a dog that has the scent by now (after FOX_KNOWN chases) catches it
 const FOX_KNOWN = 3;
 const FEATHERS = 60;          // hours the feathers lie by the door
-const hensShape = (w, l) => ({ l, at: w.t, e: 0, ea: 0, yh: 0, k: 0, yk: 0, n: 0, fy: -99, dv: 0, c: 0, f: [], last: null, fox: null });
+const COOP_AFTER = 4;        // hens lost on the island before somebody thinks of a henhouse
+const COOP_COST = 3;          // timber: a few stakes, the wattle is hazel
+const COOP_LOST = 0.15, COOP_COPY = 0.01; // chance every HEN_DAYS that a house builds one: if it lost hens, or has only seen it done (and a fox is about)
+const COOP_KID = 0.16, COOP_GROWN = 0.07; // chance the hatch was forgotten on the night the fox comes, by who shuts it
+const coopShape = () => ({ cn: 0, cp: [], cs: 0, cx: 0, cm: [], lo: [] });
+const hensShape = (w, l) => ({ l, at: w.t, e: 0, ea: 0, yh: 0, k: 0, yk: 0, n: 0, fy: -99, dv: 0, c: 0, f: [], last: null, fox: null, ...coopShape() });
+export const coopAt = (w, id) => (w.hens && w.hens.cp && w.hens.cp.find((o) => o[0] === id)) || null;
+// who drops the hatch at dusk: the eldest child of the house between 6 and 13, or the eldest of the grown
+export function coopKeeper(w, id) {
+  let best = null;
+  for (const p of w.people) if (!p.dead && p.home === id && !p.sick) { const a = ageY(w, p); if (a >= 6 && a < 14 && (!best || p.born < best.born || (p.born === best.born && p.id < best.id))) best = p; }
+  return best || houseHead(w, id);
+}
+export const coopForgot = (w, p) => !!(w.hens && w.hens.cm && w.hens.cm.includes(p.id));
+// is the hatch of this henhouse standing open tonight with the fox on its way
+export const coopOpen = (w, id) => !!(w.hens && w.hens.fox && w.hens.fox.op && w.hens.fox.h === id && w.hens.fox.st !== 'bed');
+function coopDay(w, H, lived) {
+  if (H.cp.length) H.cp = H.cp.filter((o) => lived(o[0])); // with nobody there the wattle falls in
+  if (H.lo.length) H.lo = H.lo.filter(lived);
+  if (H.cm.length) H.cm = H.cm.filter((id) => aliveId(w, id));
+  if (H.k < COOP_AFTER || w.wx.k === 'storm') return;
+  for (const e of H.l) {
+    const lost = H.lo.includes(e[0]), first = !H.cn;
+    if (!e[1] || H.cp.some((o) => o[0] === e[0]) || (!lost && (first || !H.fox)) || w.timber < COOP_COST + HOUSE_COST || rnd(w) >= (lost ? COOP_LOST : COOP_COPY)) continue;
+    const p = houseHead(w, e[0]);
+    if (!p) continue;
+    w.timber = r2(w.timber - COOP_COST);
+    H.cp.push([e[0], w.t, p.name]); H.cn++;
+    hhNote(w, p, 'wove a henhouse by the door');
+    if (!first) continue;
+    const q = coopKeeper(w, e[0]), kid = q && q !== p;
+    milestone(w, `${p.name} has had enough of sweeping up feathers. All day ${p.name} sits by the door with a heap of hazel rods, and by evening a little house of wattle stands there on four stakes, no higher than a knee, with a hatch that drops in a groove. The hens go round it twice and then walk in as if they had always lived there. ${kid ? `"You shut it," ${p.name} tells ${q.name}. "Every night. Not most nights."` : `${p.name} drops the hatch, and gets up again in the dark to see that it is shut.`} ${w.name} has henhouses now, and they are as good as whoever shuts them.`);
+  }
+}
 const henSum = (H) => { let n = 0; for (const e of H.l) n += e[1]; return n; };
 export const hensAt = (w, id) => { const e = w.hens && w.hens.l.find((o) => o[0] === id); return e ? e[1] : 0; };
 export const feathersAt = (w, id) => !!(w.hens && w.hens.f.some((o) => o[0] === id && w.t - o[1] < FEATHERS));
@@ -13719,6 +13774,7 @@ function henDay(w, c) {
     hhNote(w, houseHead(w, b.id), `was given a pair of hens by ${hhName(w, e[0])}`);
   }
   H.l = H.l.filter((e) => e[1] > 0);
+  coopDay(w, H, lived);
   if (H.f.length) H.f = H.f.filter((o) => w.t - o[1] < FEATHERS);
 }
 function foxDay(w, c, H) {
@@ -13731,7 +13787,7 @@ function foxDay(w, c, H) {
     for (const i of w.shore) { const x = i % MAP, y = (i - x) / MAP, dd = d2(x, y, at.x, at.y); if (dd < bd && lineOfLand(w, x + 0.5, y + 0.5, at.x + 0.5, at.y + 0.5)) { bd = dd; s = { x, y }; } }
     if (!s) return;
     H.n++; H.fy = c.year;
-    H.fox = { id: w.nextId++, at, x: s.x + 0.5, y: s.y + 0.5, px: s.x + 0.5, py: s.y + 0.5, t: w.t, st: 'in', h: null, k: 0, dv: 0, sea: s };
+    H.fox = { id: w.nextId++, at, x: s.x + 0.5, y: s.y + 0.5, px: s.x + 0.5, py: s.y + 0.5, t: w.t, st: 'in', h: null, k: 0, dv: 0, sea: s, op: 0 };
     const kid = w.people.find((p) => !p.dead && ageY(w, p) >= 7 && ageY(w, p) < 14), e = elder(w);
     const who = kid ? kid.name : e ? e.name : 'Somebody';
     if (H.n > 1) { log(w, `A line of small neat prints comes up off the sea ice again. There is another fox on ${w.name}.`, 'bad'); return; }
@@ -13761,7 +13817,11 @@ function foxHour(w, c) {
   if (X.st === 'bed') {
     if (X.x !== X.at.x + 0.5 || X.y !== X.at.y + 0.5) foxTrot(X, X.at.x + 0.5, X.at.y + 0.5);
     if (c.hour !== FOX_HOUR || w.wx.k === 'storm' || henSum(H) <= FOX_LEAVE || rnd(w) >= (c.season === 3 ? FOX_NIGHT_COLD : FOX_NIGHT)) return;
-    X.h = H.l[ri(w, H.l.length)][0]; X.st = 'out';
+    X.h = H.l[ri(w, H.l.length)][0]; X.st = 'out'; X.op = 0;
+    if (coopAt(w, X.h)) {
+      const q = coopKeeper(w, X.h);
+      if (q && !H.cm.includes(q.id) && rnd(w) < (ageY(w, q) < 14 ? COOP_KID : COOP_GROWN)) X.op = 1;
+    }
     return;
   }
   if (X.st === 'in' || X.st === 'back') { if (foxTrot(X, X.at.x + 0.5, X.at.y + 0.5)) X.st = 'bed'; return; }
@@ -13777,7 +13837,7 @@ function foxHour(w, c) {
   if (foxTrot(X, b.x + 0.5, b.y + 1.3)) foxAtDoor(w, c, H, X, b);
 }
 function foxAtDoor(w, c, H, X, b) {
-  const dog = dogNear(w, X.x, X.y), hd = houseHead(w, b.id), whose = hd ? `${hd.name}'s` : 'an old', first = !H.k && !H.dv;
+  const dog = dogNear(w, X.x, X.y), hd = houseHead(w, b.id), whose = hd ? `${hd.name}'s` : "an empty house's", first = !H.k && !H.dv;
   X.st = 'back';
   if (dog) {
     X.dv++; H.dv++;
@@ -13785,8 +13845,13 @@ function foxAtDoor(w, c, H, X, b) {
       w.hides = (w.hides || 0) + 1;
       H.fox = null; H.last = { nm: dog.nm, how: 'dog', y: c.year };
       if (H.c++) log(w, `${dog.nm} has caught the fox by ${whose} door, after ${X.dv} chases. It had taken ${plural(X.k, 'hen', 'hens')}.`, 'good');
-      else milestone(w, `The fox has been chased from the doors ${X.dv} times, and ${dog.nm} knows by now which way it runs. Tonight ${dog.nm} is there before it, and there is a short scuffle in the dark. In the morning the fox lies by ${whose} door, red and very thin, and smaller than anyone had thought. It had taken ${plural(X.k, 'hen', 'hens')}. ${w.name} can leave its hens out again.`);
+      else milestone(w, `The fox has been chased from the doors ${X.dv} times, and ${dog.nm} knows by now which way it runs. Tonight ${dog.nm} is there before it, and there is a short scuffle in the dark. In the morning the fox lies by ${whose} door, red and very thin, and smaller than anyone had thought. It had taken ${plural(X.k, 'hen', 'hens')}. For now the hens of ${w.name} can sleep easy.`);
     } else if (X.dv === 1) log(w, `The fox comes trotting up to ${whose} door in the dark and finds ${dog.nm} lying across it. The barking wakes half the street, and the fox is gone with nothing.`, 'good');
+    return;
+  }
+  const coop = coopAt(w, b.id);
+  if (coop && !X.op) { // it goes round the wattle once, puts its nose to the hatch, and has to leave it
+    if (!H.cs++) log(w, `There are prints all round the henhouse by ${whose} door in the morning, and the hatch is scratched low down. Inside, ${plural(hensAt(w, b.id), 'hen sits', 'hens sit')} on the perch and will not come out until noon. The fox went home with nothing.`, 'good');
     return;
   }
   const p = first ? null : waker(w, b.x + 0.5, b.y + 0.5, 1);
@@ -13795,9 +13860,22 @@ function foxAtDoor(w, c, H, X, b) {
     hhNote(w, p, 'ran out in the night with a broom and drove the fox from the hens');
     return;
   }
-  const e = H.l.find((o) => o[0] === b.id), n = e[1] >= 4 && rnd(w) < FOX_TWO ? 2 : 1;
+  const e = H.l.find((o) => o[0] === b.id), n = coop ? e[1] : e[1] >= 4 && rnd(w) < FOX_TWO ? 2 : 1;
   e[1] -= n; H.k += n; H.yk += n; X.k += n; X.st = 'eat';
   H.f.push([b.id, w.t]);
+  if (!H.lo.includes(b.id)) H.lo.push(b.id);
+  if (coop) { // in the open they fly up on the thatch; in there they cannot
+    const q = coopKeeper(w, b.id);
+    H.cx++;
+    H.l = H.l.filter((o) => o !== e);
+    if (!q) return;
+    H.cm.push(q.id);
+    hhNote(w, q, `left the henhouse open, and the fox killed ${n === 1 ? 'the hen' : `all ${n} hens`}`);
+    const young = ageY(w, q) < 14, lay = n === 1 ? 'The one hen in there is dead' : `All ${n} hens in there are dead`;
+    if (H.cx === 1) milestone(w, `${q.name}${young ? `, ${Math.floor(ageY(w, q))},` : ''} wakes before it is light and knows at once what was forgotten. The hatch of the henhouse stands open. ${lay}, and the fox has carried off only what it could hold. In the open a hen can fly up on the thatch; in the wattle there was nowhere to go. ${young ? `Nobody scolds ${q.name}.` : `${q.name} says nothing all day.`} From now on ${q.name} shuts the hatch every evening and then goes back to look.`);
+    else log(w, `${q.name} forgot the hatch of the henhouse last night, and the fox did not. ${lay}.`, 'bad');
+    return;
+  }
   hhNote(w, hd, `lost ${plural(n, 'hen', 'hens')} to the fox`);
   if (H.k === n) milestone(w, `There are feathers all over the ground by ${whose} door in the morning, and ${e[1] ? `${plural(e[1], 'hen sits', 'hens sit')} up on the thatch and will not come down` : 'not one hen left'}. Nobody heard a thing. The fox has found the houses. Where a dog sleeps across the door it will keep away, but most doors on ${w.name} have no dog, and nobody has thought yet of where else a hen could spend the night.`);
   else if (!e[1]) log(w, `Feathers in the yard again: the fox has had the last of ${whose} hens.`, 'bad');
@@ -19929,6 +20007,15 @@ const MIGRATIONS = {
     const hd = houseHead(w, ids[0]);
     log(w, `The hens that scratch about the richest doors on ${w.name} have always been nobody's business but theirs. This year ${hd ? hd.name : 'the eldest'} says that in spring, when there are chicks, a pair shall go to any neighbour who has grain to feed them and no hens.`, 'good');
   },
+  // v192 -> v193: henhouses (cn, cp, cs, cx, cm, lo on w.hens, op on the fox). Houses with feathers by the door have lost
+  // hens. Told when the first one is built.
+  192: (w) => {
+    const H = w.hens;
+    if (!H || H.cp !== undefined) return;
+    Object.assign(H, coopShape());
+    for (const o of H.f) if (!H.lo.includes(o[0])) H.lo.push(o[0]);
+    if (H.fox) H.fox.op = 0;
+  },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -20042,7 +20129,7 @@ export function summary(w) {
     away: w.isle && w.isle.aw ? { n: w.isle.aw.filter((a) => !a.dd).length, wed: w.isle.aw.filter((a) => a.pt && !a.dd).length, kids: w.isle.aw.reduce((s, a) => s + a.ks.length, 0),
       dead: w.isle.aw.filter((a) => a.dd).length, words: w.isle.awn, visits: w.isle.awv, home: w.isle.awh, asked: w.isle.awj || 0, tokens: w.isle.aw.filter(tokenOut).length, ask: kinAsking(w),
       here: w.isle.boat ? w.isle.boat.gs.filter((g) => g.hm === 1).map((g) => g.nm) : [] } : null,
-    hens: w.hens ? { n: henSum(w.hens), doors: w.hens.l.length, eggs: Math.round(w.hens.e), chicks: w.hens.yh, took: w.hens.k, tookYear: w.hens.yk, driven: w.hens.dv, foxes: w.hens.n, last: w.hens.last, fox: w.hens.fox ? { st: w.hens.fox.st, k: w.hens.fox.k, dv: w.hens.fox.dv } : null } : null,
+    hens: w.hens ? { n: henSum(w.hens), doors: w.hens.l.length, eggs: Math.round(w.hens.e), chicks: w.hens.yh, took: w.hens.k, tookYear: w.hens.yk, driven: w.hens.dv, coops: w.hens.cp.length, shut: w.hens.cs, left: w.hens.cx, foxes: w.hens.n, last: w.hens.last, fox: w.hens.fox ? { st: w.hens.fox.st, k: w.hens.fox.k, dv: w.hens.fox.dv } : null } : null,
     dogs: w.dogs ? w.dogs.d.length : 0, dogsCame: !!w.dogs, dogsTurned: w.dogs ? w.dogs.k : 0, dogsFound: w.dogs ? w.dogs.f : 0, dogsRats: w.dogs ? w.dogs.r : 0, dogsWatched: w.dogs ? w.dogs.gv.n : 0, dogsBuried: w.dogs ? w.dogs.gv.b : 0,
     tales: (w.tale && w.tale.n) || 0, teller: (taleNow(w, c) && (aliveId(w, w.tale.id) || {}).name) || null,
     raids: w.raid ? w.raid.n : 0, raidGrain: w.raid ? w.raid.g : 0, raidsDriven: w.raid ? w.raid.d : 0, raidLean: !!(w.raid && w.raid.lean === c.year),

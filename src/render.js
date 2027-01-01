@@ -370,6 +370,8 @@ function drawWho() {
   const bl = S.bloodWords(w, p);
   if (bl) kin.push(['blood', bl]);
   if (w.seat && w.seat.id === p.id) kin.push(['seat', `the old one's, by the hearth${S.seated(w) === p ? ' <span class="fest">· sitting there now</span>' : ''}`]);
+  if (p.home != null && S.coopAt(w, p.home) && S.hensAt(w, p.home) && S.coopKeeper(w, p.home) === p) kin.push(['hens', `shuts the henhouse at dusk${S.coopForgot(w, p) ? ' <span class="m">· forgot it once, and goes back to look every night since</span>' : ''}`]);
+  else if (S.coopForgot(w, p)) kin.push(['hens', '<span class="m">once left the henhouse open to the fox</span>']);
   const wish = S.wishWords(w, p), wasW = S.wishWas(w, p);
   if (wish) kin.push(['wishes', `<span class="fest">${esc(wish)}</span>`]);
   if (wasW) kin.push(['once', wasW.ok ? esc(wasW.text) : `<span class="m">${esc(wasW.text)}</span>`]);
@@ -1091,12 +1093,26 @@ function houseWealth(b, e, pal) {
 // on the ground where the fox has been
 const henOut = (snow) => { const h = clockNow().hour; return !snow && h >= 6 && h < 20 && wxNow() !== 'storm'; };
 const henSpots = (b) => { const h = clockNow().hour; return Array.from({ length: S.hensAt(w, b.id) }, (_, k) => ({ x: S.hash(b.id, h + k * 7, 61), y: S.hash(b.id, h + k * 11, 67), brown: k % 2 })); };
+const hatchOpen = (id, snow) => henOut(snow) || S.coopOpen(w, id);
+function coopTip(id, n) {
+  const o = S.coopAt(w, id);
+  if (!o) return '';
+  const q = S.coopKeeper(w, id), h = clockNow().hour, night = h >= 20 || h < 6;
+  return S.coopOpen(w, id) && night ? '<br><span class="bad">the hatch of the henhouse was left open tonight</span>'
+    : `<br><span class="m">a wattle henhouse, woven by ${esc(o[2])} in year ${S.clock(o[1]).year}${!n ? ', empty' : q ? night ? ` · shut for the night by ${esc(q.name)}` : ` · ${esc(q.name)} shuts it at dusk` : ''}</span>`;
+}
 function houseHens(b, pal) {
   const X = b.x * TILE, Y = b.y * TILE;
+  if (S.coopAt(w, b.id)) { // the henhouse at the right-hand corner: a wattle box with a thatch lid, the hatch dark when it stands open
+    px(tc, X + 7, Y + 5, pal.snow ? '#eef3f7' : '#e0b070', 4, 1);
+    px(tc, X + 7, Y + 6, '#b0804c', 4, 2); px(tc, X + 7, Y + 7, '#8a6038'); px(tc, X + 10, Y + 6, '#8a6038');
+    px(tc, X + 8, Y + 6, hatchOpen(b.id, pal.snow) ? '#1a100a' : '#ecd9a8', 2, 2);
+    px(tc, X + 7, Y + 8, '#5a3e26'); px(tc, X + 10, Y + 8, '#5a3e26');
+  }
   if (henOut(pal.snow)) for (const o of henSpots(b)) px(tc, X + Math.floor(o.x * 8), Y + 7 + Math.floor(o.y * 2.99), o.brown ? HEN_BROWN : HEN);
   if (S.feathersAt(w, b.id)) for (const [x, y] of [[2, 8], [4, 9], [5, 8], [7, 9], [3, 10]]) px(tc, X + x, Y + y, pal.snow ? '#a8784a' : '#f4efe2');
 }
-const henTip = (id) => { const n = S.hensAt(w, id), f = S.feathersAt(w, id); return (n ? `<br><span class="m">${n} ${n === 1 ? 'hen' : 'hens'} by the door</span>` : '') + (f ? '<br><span class="bad">feathers on the ground: the fox was here</span>' : ''); };
+const henTip = (id) => { const n = S.hensAt(w, id), f = S.feathersAt(w, id); return (n ? `<br><span class="m">${n} ${n === 1 ? 'hen' : 'hens'} by the door</span>` : '') + coopTip(id, n) + (f ? '<br><span class="bad">feathers on the ground: the fox was here</span>' : ''); };
 // the fox: 6x3 and low, brush out behind with a white tip; curled up in its thicket by day
 const FOX = ['....o.', 'wooooc', '.d..d.'], FOX_RUN = ['....o.', 'wooooc', 'd....d'], FOX_BED = ['.ooo.', 'wooco'], FXCOL = { o: '#d9682a', w: '#f4efe2', c: '#f4efe2', d: '#3a1e12' };
 const foxPos = (frac) => { const o = w.hens && w.hens.fox; if (!o) return null; const k = Math.min(1, Math.max(0, frac)); return { b: { ...o, k: 'fox', took: o.k }, x: o.px + (o.x - o.px) * k, y: o.py + (o.y - o.py) * k, moving: o.x !== o.px || o.y !== o.py, face: o.x < o.px ? -1 : 1 }; };
@@ -4867,7 +4883,7 @@ function updatePanels() {
       return `${now}${J.boatsYear} <span class="m">${J.boatsYear === 1 ? 'boat' : 'boats'} this year${J.grainYear ? `, ${J.grainYear} grain sent over${J.heapYear || J.dearYear ? ` (${[J.heapYear && `${J.heapYear} off the open heap`, J.dearYear && `${J.dearYear} out of the granary for salt and axes`].filter(Boolean).join(', ')})` : ''}` : ''}${hg} · ${J.year} year over there: a hide ${J.prices.h}, salt ${J.prices.s}, axe ${J.prices.x}, amber ${J.prices.a} grain${kept ? ` · in hand ${kept}` : ''}${J.salt < 1 ? ' · <span class="bad">no salt left</span>' : ''}</span>${J.pan ? ` · ${J.pan.raking ? '<span class="fest">raking salt off the pan</span>' : J.pan.st === 2 && !J.pan.full && J.pan.built ? '<span class="fest">salt crust ready on the pan</span>' : `<span class="m">salt pan ${panWord(J.pan)}</span>`}<span class="m">${J.pan.n ? `, ${J.pan.n} raked${J.pan.y ? ` (${J.pan.y} this year)` : ''}` : ''}` : '<span class="m">'}${J.worn ? ` · ${J.worn} ${J.worn === 1 ? 'bride wears' : 'brides wear'} amber` : ''}${J.fed ? ' · fed: no boat by night this year' : ''}</span>`;
     })()]] : []),
     ...(s.cheese ? [['cheese', 'Cheese', `${s.cheeseFed ? '<span class="fest">shared out by the fire</span> · ' : s.cheeseMaking ? '<span class="fest">curd in the press</span> · ' : ''}${s.cheeseRack} <span class="m">${s.cheeseRack === 1 ? 'round' : 'rounds'} on the rack · ${s.cheeseYear} pressed this year · eaten on ${s.cheeseDays} bitter ${s.cheeseDays === 1 ? 'day' : 'days'}</span>`]] : []),
-    ...(s.hens ? [['hen', 'Hens', `${s.hens.fox ? `<span class="bad">a fox is about${s.hens.fox.k ? `, ${s.hens.fox.k} taken` : ''}</span> · ` : ''}${s.hens.n} <span class="m">at ${s.hens.doors} ${s.hens.doors === 1 ? 'door' : 'doors'}${s.hens.eggs ? ` · ${s.hens.eggs} food in eggs this year` : ''}${s.hens.chicks ? ` · ${s.hens.chicks} chicks` : ''}${s.hens.driven ? ` · fox driven off ${s.hens.driven}x` : ''}${s.hens.last && !s.hens.fox ? ` · the fox ${s.hens.last.how === 'dog' ? `caught by ${esc(s.hens.last.nm)}` : s.hens.last.how === 'ice' ? 'went back over the ice' : 'died old'} in year ${s.hens.last.y}` : ''}</span>`]] : []),
+    ...(s.hens ? [['hen', 'Hens', `${s.hens.fox ? `<span class="bad">a fox is about${s.hens.fox.k ? `, ${s.hens.fox.k} taken` : ''}</span> · ` : ''}${s.hens.n} <span class="m">at ${s.hens.doors} ${s.hens.doors === 1 ? 'door' : 'doors'}${s.hens.eggs ? ` · ${s.hens.eggs} food in eggs this year` : ''}${s.hens.chicks ? ` · ${s.hens.chicks} chicks` : ''}${s.hens.coops ? ` · ${s.hens.coops} ${s.hens.coops === 1 ? 'henhouse' : 'henhouses'}` : ''}${s.hens.shut ? ` · fox at a shut hatch ${s.hens.shut}x` : ''}${s.hens.left ? ` · left open ${s.hens.left}x` : ''}${s.hens.driven ? ` · fox driven off ${s.hens.driven}x` : ''}${s.hens.last && !s.hens.fox ? ` · the fox ${s.hens.last.how === 'dog' ? `caught by ${esc(s.hens.last.nm)}` : s.hens.last.how === 'ice' ? 'went back over the ice' : 'died old'} in year ${s.hens.last.y}` : ''}</span>`]] : []),
     ...(s.dogsCame ? [['dog', 'Dogs', s.dogs ? `${s.dogs} <span class="m">· ${w.dogs.d.filter((d) => w.t - d.b >= S.TICKS_PER_YEAR).map((d) => { const o = w.people.find((q) => q.id === d.own); const g = d.vg != null && w.graves.find((q) => q.id === d.vg); return esc(d.nm) + (g ? ` keeps watch for ${esc(g.n)}` : o ? ' with ' + esc(o.name) : ''); }).join(' · ') || 'all pups'}${s.dogsBuried ? ` · ${s.dogsBuried} buried at an owner's feet` : ''}${s.dogsTurned ? ` · ${s.dogsTurned} ${s.dogsTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}${s.dogsFound ? ` · ${s.dogsFound} lost found` : ''}${s.dogsRats ? ` · ${s.dogsRats} rats` : ''}</span>` : '<span class="m">none left</span>']] : []),
     ...(s.canoe ? [['canoe', 'Dugout', `${s.canoeOut ? `<span class="fest">${esc(s.canoeOut)} out on the ${s.canoeFar ? 'far ground' : 'deep water'}${s.sailUp ? ` under sail, wind ${s.windSea}` : ''}</span> · ` : s.canoeOk ? `<span class="m">on the beach${s.sailKnown ? (s.sailUp ? ', sail furled' : ', no sail') : ''}</span> · ` : `<span class="bad">${s.canoeDug != null ? `being hollowed, ${s.canoeDug}%` : 'none, waiting for timber'}</span> · `}<span class="m">${s.canoeYear.toLocaleString()} fish this year${s.farYear ? ` (${s.farYear.toLocaleString()} from the far ground)` : ''} · ${s.canoeTrips} ${s.canoeTrips === 1 ? 'trip' : 'trips'}${s.farTrips ? `, ${s.farTrips} by the bold to the far ground` : ''}${s.farLeft != null ? ` · far ground ${s.farRest != null ? `<span class="fest">left to rest, ${s.farLeft} fish</span>` : s.farLeft < 12 ? 'fished down' : s.farLeft < 49 ? 'thin' : s.farLeft < 98 ? 'fair' : 'thick'}` : ''}${s.sailYear ? ` · ${s.sailYear} under sail this year, +${s.sailFishYear} fish` : ''}${s.canoeLost ? ` · ${s.canoeLost} ${s.canoeLost === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
     ...(s.squalls ? [['squall', 'Squalls', `${s.squall ? `<span class="bad">${esc(s.squall)} ${s.squallSwim ? 'is in the water' : 'is caught out in a squall'} · ${s.squallWatch} on the beach</span> · ` : ''}<span class="m">${s.squalls} ${s.squalls === 1 ? 'squall' : 'squalls'} · ${s.squallIn} came in through it · ${s.squallSwam} swam ashore${s.squallDrowned ? ` · ${s.squallDrowned} drowned` : ''}${s.squallBoats ? ` · ${s.squallBoats} ${s.squallBoats === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
