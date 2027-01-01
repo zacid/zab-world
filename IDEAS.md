@@ -1914,3 +1914,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The child who forgot could be given a chick by a friend's house, or grow up careful (temper).
   - A neighbour who has hazel to spare could weave one for a poor house that has just lost its hens.
 - Speed: every key put on the cache object of cacheOf(w) must be listed in its literal. Ten were missing, and adding them saved about 7% in the live check.
+- Crossings to the far isle are done (SIM_VERSION 194; w.cross {at, n, ly, l}; CROSS_*, crossDawn/crossOff/crossing/crossHome in sim.js, crossNow/crossedOf exported; a 'paddle' task with isl 1 out, 2 there, 3 home;
+  the far fire is drawn in the people loops of render.js and diorama.js). Live, 4 runs of 15 years: 5 to 7 trips. It is always one night so far, because the first calm morning comes at once. Answers it invites:
+  - The crossing is safe: squalls never come down on it. A gale on the far side that keeps the boat there for a week, with the mother on the beach every evening, would give it an edge.
+  - Nobody at home does anything about the far fire: kin could sit on the sand that night and light one back.
+  - One who has been over could fall for somebody there, and word go over with the traders (wordFor) by name.
+  - They could bring something back: a seed, a tune, a way of tying nets, or news of a thin harvest before the boats tell it.
+  - A wisher who marries still gives it up; a couple could go together.
+  - The boar wish is now the one that mostly fails.

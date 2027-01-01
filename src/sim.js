@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 193;
+export const SIM_VERSION = 194;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -893,7 +893,7 @@ export function genesis(seed, epoch) {
     beasts: [], fauna: null, fest: { y: 0, on: -1, n: 0, k: 0 }, tale: null,
     fever: { k: 0, n: 0, d: 0, all: 0 }, spirit: null, clim: climShape(), lodge: null, pan: null, dk: null, bench: null, ergot: null, temper: { n: 0, y: 0, k: [] }, glean: gleanShape(),
     wear: new Array(MAP * MAP).fill(0),
-    graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, climb: climbShape(), smudge: null, moon: null, ecl: eclShape(), rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, laid: null, cb: cbShape(), rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, dye: null, seat: null, hens: null, surge: null, lee: null, mind: null, hf: HF_FRESH(), ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, mkt: null, street: null, jobs: null, pigs: null, roll: [],
+    graves: [], yard: null, heal: null, nLearned: 5, rats: null, goats: null, lost: { n: 0, y: 0, f: 0, d: 0, cur: null }, horn: null, isle: null, dogs: null, raid: null, pot: null, watch: null, snow: null, blaze: null, canoe: null, copse: null, hedge: null, whale: null, frost: null, wade: null, climb: climbShape(), smudge: null, moon: null, ecl: eclShape(), rust: null, rogue: null, bees: null, lone: null, bow: null, lore: null, muck: null, laid: null, cb: cbShape(), rot: null, pare: null, cloak: null, squall: null, cheese: null, crow: null, spring: null, bear: null, seal: null, cough: null, stones: null, quarrel: null, inc: null, loom: null, dye: null, seat: null, hens: null, cross: crossShape(), surge: null, lee: null, mind: null, hf: HF_FRESH(), ale: null, swap: null, vigil: null, well: null, wreck: null, land: null, mkt: null, street: null, jobs: null, pigs: null, roll: [],
   };
   // name the island
   let nm = '';
@@ -1124,6 +1124,7 @@ export function step(w, fx) {
   if (w.wy && w.wy.fi) yardFireHour(w, c);
   if (w.hf && w.hf.sk === w.t) hfLight(w, c);
   if (w.hf && w.hf.cur) hfHour(w, c);
+  if (c.hour === 6 && w.cross) crossDawn(w, c);
   const stir = stirring(w); // asked once for everybody, not once a head
   // the dead of the night, and nothing going on: whoever lay asleep in bed an hour ago lies there still
   const still = !stir && lay !== null && !(w.fest && w.fest.on === c.day) && !(w.tale && w.tale.on === c.day) && !(w.street && (w.street.wk || w.street.bi));
@@ -9330,7 +9331,7 @@ const TEMPER_OLD = 0.08;     // a year, quick temper past TEMPER_OLD_AGE
 const TEMPER_OLD_AGE = 50;
 const TEMPER_HEAL = 0.1;     // a year, chance a temper soured by grief comes back to what it was (from the 2nd year on)
 const TEMPER_HEAL_KIN = 2.5; // x that with a partner under the same roof, or a child born since the loss
-const TEMPER_WHY = { f: 'mauled by a beast', r: 'the fright wore off', g: 'soured by grief', n: 'earned a name', m: 'years beside a calmer partner', a: 'mellowed with age', e: 'the grief eased', l: 'a bad fall from a tree', s: 'sat out the night at the stones at last' };
+const TEMPER_WHY = { f: 'mauled by a beast', x: 'rowed to the far isle and back', r: 'the fright wore off', g: 'soured by grief', n: 'earned a name', m: 'years beside a calmer partner', a: 'mellowed with age', e: 'the grief eased', l: 'a bad fall from a tree', s: 'sat out the night at the stones at last' };
 function temperShift(w, p, to, why, text) {
   const T = w.temper || (w.temper = { n: 0, y: 0, k: [] });
   p.tw = [p.tm || 0, clock(w.t).year, why];
@@ -9626,7 +9627,7 @@ function quarrelMend(w, c, at, mead) {
 //      for a house they strip an empty one to its posts, or pace out a plot, and raise it alone (b.sw their id, d 1 on the wish once it stands, s [day begun]), and it is kept
 //      for them and their match (b.rz [name, year] who raised it, for good). A neighbour's roof they had a hand in counts
 //      after SWORN_WAIT years, so an island short of timber or ground does not hold them for ever. w.amb.o raised so far
-//   i  to see the far isle: the first to go with the midsummer guests, even on a small island; gives it up on marrying
+//   i  to see the far isle: rows over in the dugout and back (w.cross), or goes for good with the midsummer guests, even on a small island; gives it up on marrying
 //   r  to outdo someone of a house the family has bad blood with: out with the hunters; a lead of deeds decides it
 //   e  to be chosen eldest: stands at the next choosing, with more weight behind them
 // When it ends, w.amb.wp [[id, k, year, 1 came true | 0 failed | 2 let go]] keeps it for the follow card (living only).
@@ -9804,7 +9805,7 @@ function pickWish(w, c, p) {
   const held = (k) => { let n = 0; for (const o of A.wl) if (o.k === k) n++; return n; };
   if (w.fauna && w.fauna.lair && w.techs.includes('hunting') && a <= 35 && !(p.dd && p.dd.b) && p.tm !== 't' && jobOf(w, p) !== 'hunt' && !again('b') && held('b') < WISH_BOARS) opts.push(['b', p.tm === 'b' ? 3 : 2]);
   if (a >= 17 && a <= 30 && p.partner == null && !inLove(w, p) && !again('h') && held('h') < SWORN_HELD && !w.buildings.some((b) => b.rz && b.rz[0] === p.name)) opts.push(['h', 3]);
-  if (w.isle && w.techs.includes('farisle') && a >= 17 && a <= 30 && p.partner == null && !p.fi && !inLove(w, p) && !again('i')) opts.push(['i', p.tm === 'b' ? 5 : 3]);
+  if (w.isle && w.techs.includes('farisle') && a >= 17 && a <= 30 && p.partner == null && !p.fi && !inLove(w, p) && !again('i') && !crossedOf(w, p)) opts.push(['i', p.tm === 'b' ? 5 : 3]);
   let t = null;
   if (a <= 45 && p.home != null) for (const r of A.rv) {
     if (r.h < RV_HOT || (r.a !== p.home && r.b !== p.home)) continue;
@@ -9825,6 +9826,7 @@ function pickWish(w, c, p) {
   return true;
 }
 function wishCheck(w, c, p, W) {
+  if (overSea(w, p)) return; // out there now
   const d = p.dd || {}, yrs = c.year - W.y, a = ageY(w, p), he = pron(p), He = Cap(he);
   const pt = p.partner != null ? aliveId(w, p.partner) : null;
   if (W.k === 'b') {
@@ -9863,6 +9865,7 @@ function wishDay(w, c, fx) {
   if (c.doy === 0) rivalYear(w);
   // the dead and the gone take their wishes with them
   if (A.wl.length) A.wl = A.wl.filter((o) => aliveId(w, o.id));
+  if (c.doy === 0 && w.cross && w.cross.l.length) w.cross.l = w.cross.l.filter((o) => aliveId(w, o[0]));
   if (c.doy === 0 && A.wp.length) A.wp = A.wp.filter((o) => aliveId(w, o[0]));
   for (const W of A.wl.slice()) wishCheck(w, c, aliveId(w, W.id), W);
   swornDay(w);
@@ -14662,7 +14665,7 @@ function lifeAndDeath(w, c) {
 
 const sibling = (a, b) => (a.mother != null && a.mother === b.mother) || (a.father != null && a.father === b.father);
 const matches = (w, f, o) => !o.dead && o.sex === 'm' && o.partner == null && ageY(w, o) >= 17 &&
-  Math.abs(ageY(w, o) - ageY(w, f)) < 14 && !sibling(f, o) && f.mother !== o.id && o.mother !== f.id && !oathBound(w, f) && !oathBound(w, o) && !apart(w, f, o) && !inLove(w, f) && !inLove(w, o) && !vigilShy(f) && !vigilShy(o);
+  Math.abs(ageY(w, o) - ageY(w, f)) < 14 && !sibling(f, o) && f.mother !== o.id && o.mother !== f.id && !oathBound(w, f) && !oathBound(w, o) && !apart(w, f, o) && !inLove(w, f) && !inLove(w, o) && !vigilShy(f) && !vigilShy(o) && !overSea(w, f) && !overSea(w, o);
 // one who swore to raise a roof before taking a match, and has
 const roofUp = (w, p, W) => !!W.d || (((p.dd && p.dd.h) || 0) > W.r && clock(w.t).year - W.y >= SWORN_WAIT);
 const roofRaised = (w, p) => { const W = wishOf(w, p); return !!W && W.k === 'h' && roofUp(w, p, W); };
@@ -15538,6 +15541,7 @@ function needFields(w) {
 function release(w, p) {
   if (p.task && p.task.sea && w.canoe) { // called in off the water: back on the beach at once
     p.x = w.canoe.bx + 0.5; p.y = w.canoe.by + 0.5; w.canoe.at = null;
+    if (overSea(w, p)) w.cross.at = null;
   }
   if (p.task && p.task.k === 'wrack' && p.task.b === 1) wrackDone(w, p, p.task, () => {}); // called in with a full basket: it is tipped on the field on the way home
   if (p.task && p.task.k === 'swap' && p.task.b === 1) swapDone(w, p.task); // called in on the way home: the good still goes home with them
@@ -16097,6 +16101,7 @@ function canoeDig(w, p, c) {
 function paddle(w, p, t, c, fx) {
   const K = w.canoe;
   p.asleep = false;
+  if (t.isl) { crossing(w, p, t, c, fx); return; } // not fishing: over to the far isle, or on the way home
   if (K && w.squall !== undefined && (K.ok || t.sw) && squallHour(w, p, t, c, fx)) return;
   if (!K || !K.ok) { release(w, p); return; }
   t.h--;
@@ -16235,6 +16240,112 @@ function sailLanded(w, p, t, fx, ws) {
   w.food += got; gl(w, 'f', got); hhHome(w, p, got);
   deed(w, p, 'f', got);
   if (K.sx === got) log(w, `${p.name} comes in under sail with the ${ws === 1 ? 'wind behind' : ws === -1 ? 'wind pushing home' : 'wind on the beam'}, after ${plural(t.gh, 'hour', 'hours')} on the ground where the paddle would have given ${t.rg}. ${got} more fish come up the sand than a paddle alone would have brought.`, 'good');
+}
+
+// ---------- over to the far isle and back ----------
+// One who wishes to see the far isle (wish 'i') no longer has to leave for good to do it. On a calm summer morning, with no
+// storm in the sky and no quarrel between the shores, they take the dugout and row straight out until the island is gone
+// behind them. They light a fire on the far beach, which shows at the edge of the sea from home, sleep there at least one
+// night, and come back on the first calm morning after. The bold go in the year they wish it, most wait a year, and the
+// timid need CROSS_TIMID years to dare, and come home without the fear. If somebody who sailed away is alive over there, they
+// sleep under that roof, and carry a token from home with them, so a visit at midsummer is likelier.
+// The trip is a 'paddle' task with isl: 1 rowing out | 2 over there (gh the day they came) | 3 rowing home.
+// w.cross { at id of whoever is over the water | null, n crossings, ly year of the last, l [[id, year, nights, slept under whose roof | null]] living only }
+const CROSS_ODDS = 0.06;     // chance on each fit morning
+const CROSS_FROM = 60, CROSS_TO = 195; // days of the year
+const CROSS_TIMID = 3;       // years a timid wisher needs
+const CROSS_GAP = 2;         // years from one crossing to the next, at least: the dugout is wanted for the fish
+const CROSS_SAID = [         // what they say when asked what it is like over there
+  'From over there, home is the grey line on the sea.',
+  'They tell their children about us the way we tell ours about them.',
+  'You can see our hearth from their beach. They have a name for it.',
+  'Their gulls are the same gulls.',
+  'It smells of other people\'s smoke. By morning I had stopped noticing.',
+  'They bury their dead facing this way. I did not ask why.',
+];
+const crossShape = () => ({ at: null, n: 0, ly: 0, l: [] });
+const overSea = (w, p) => !!w.cross && w.cross.at === p.id;
+export const crossedOf = (w, p) => (w.cross && w.cross.l.find((o) => o[0] === p.id)) || null;
+// who is over the water now, for the panel: st 1 going, 2 there, 3 coming home
+export function crossNow(w) {
+  const p = w.cross && w.cross.at != null ? aliveId(w, w.cross.at) : null;
+  return p && p.task && p.task.isl ? { nm: p.name, st: p.task.isl } : null;
+}
+const crossCalm = (w) => { const k = w.wx ? w.wx.k : 'clear'; return (k === 'clear' || k === 'heat') && !(w.wx && w.wx.nx === 'storm'); };
+function crossDawn(w, c) {
+  const X = w.cross, K = w.canoe, I = w.isle;
+  if (c.doy < CROSS_FROM || c.doy > CROSS_TO || (X.ly && c.year - X.ly < CROSS_GAP) || !w.amb || !w.amb.wl.length || !K || !K.ok || K.at != null || w.res.u != null) return;
+  if (!I || I.boat || I.feud >= c.year || (I.fo && I.fo.m < 0) || (w.raid && w.raid.cur) || (w.fauna && w.fauna.fear > w.t) || !crossCalm(w)) return;
+  if (w.fest && (w.fest.on === c.day || (c.doy >= FEST_DAY - 4 && c.doy <= FEST_LAST && w.fest.y !== c.year))) return; // nobody would miss midsummer
+  let p = null, py = 0;
+  for (const W of w.amb.wl) {
+    if (W.k !== 'i' || (p && W.y >= py)) continue;
+    const o = aliveId(w, W.id);
+    if (!o || o.sick || o.hurt || o.haul || o.lg || o.mourn || isLost(w, o) || o.partner != null || c.year - W.y < (o.tm === 'b' ? 0 : o.tm === 't' ? CROSS_TIMID : 1)) continue;
+    if ((w.goats && w.goats.hid === o.id) || (w.heal && w.heal.id === o.id) || (w.horn && w.horn.hid === o.id) || (w.land && w.land.tr === o.id)) continue;
+    if (!lineOfLand(w, o.x, o.y, K.bx + 0.5, K.by + 0.5)) continue;
+    p = o; py = W.y;
+  }
+  if (!p || rnd(w) >= CROSS_ODDS) return;
+  const L = landAt(w, K.bx, K.by, ISLE_OUT);
+  if (!L || !seaLine(w, K.lx + 0.5, K.ly + 0.5, L.sx + 0.5, L.sy + 0.5)) return;
+  release(w, p);
+  reserve(w, p, { k: 'paddle', key: 'u', x: K.bx, y: K.by, h: CANOE_HOURS, gx: L.sx, gy: L.sy, sw: 0, gh: 0, rg: 0, isl: 1 });
+}
+function crossOff(w, p) {
+  const X = w.cross, W = wishOf(w, p), y = clock(w.t).year;
+  X.at = p.id; X.ly = y;
+  const since = W && W.y === y ? 'has talked of nothing but the far isle all this year' : W ? `has wanted to see the far isle since year ${W.y}` : 'wants to see the far isle';
+  if (!X.n) milestone(w, `${p.name} ${since}. The sea lies flat this morning and the grey line stands clear on the edge of it. ${Cap(pron(p))} pushes the dugout down the sand with a skin of water and two flat loaves in it, and does not stop where the fishers stop. Those who have gone over from ${w.name} to stay went in the far isle's boats. Nobody has yet rowed off to sleep on the other shore and meant to come back.`);
+  else log(w, `${p.name} ${since}${p.tm === 't' ? ', and has been afraid of it for as long' : ''}. This morning ${pron(p)} pushes the dugout out on a flat sea and rows straight for it.`, 'good');
+}
+function crossing(w, p, t, c, fx) {
+  const K = w.canoe;
+  if (!K || !K.ok) { release(w, p); return; }
+  const ws = K.sa ? windSea(w, K) : 9;
+  if (t.isl === 1) {
+    if (!moveToward(p, t.gx + 0.5, t.gy + 0.5, CANOE_ROW + (ws === 1 ? SAIL_RUN : ws === 0 ? SAIL_REACH : 0))) return;
+    t.isl = 2; t.gh = c.day;
+  } else if (t.isl === 2) {
+    if (c.day === t.gh && c.hour === 20) log(w, `At dusk there is a spark of light far out at the edge of the sea, where nobody on ${w.name} has a fire. ${p.name} is over.`, 'good');
+    else if (c.day > t.gh && c.hour >= 7 && c.hour <= 10 && crossCalm(w)) t.isl = 3;
+  } else if (moveToward(p, K.bx + 0.5, K.by + 0.5, CANOE_ROW + (ws === -1 ? SAIL_RUN : ws === 0 ? SAIL_REACH : 0))) crossHome(w, p, t, c, fx);
+}
+function crossHome(w, p, t, c, fx) {
+  const X = w.cross, K = w.canoe, I = w.isle, W = wishOf(w, p), nights = Math.max(1, c.day - t.gh);
+  t.sea = 0; K.at = null; X.at = null;
+  release(w, p);
+  X.n++;
+  // the roof they slept under: their own kin if any are over there, else whoever has been unheard of longest
+  let a = null, as = -1, kin = null;
+  for (const o of (I && I.aw) || []) {
+    if (o.dd) continue;
+    const k = awayKin(w, o), own = o.m === p.id || o.f === p.id || o.id === p.mother || o.id === p.father || (o.m != null && o.m === p.mother) || (o.f != null && o.f === p.father);
+    const s = (own ? 1000 : k ? 500 : 0) + c.year - o.hy;
+    if (s > as) { as = s; a = o; kin = own ? [p, null] : k; }
+  }
+  X.l = X.l.filter((o) => o[0] !== p.id);
+  X.l.push([p.id, c.year, nights, a ? a.nm : null]);
+  foMood(w, 1);
+  const he = pron(p), He = Cap(he), him = himHer(p), long = nights === 1 ? 'one night' : `${nights} nights`;
+  let met = ` ${He} slept by a stranger's fire, and was given more than ${he} could eat.`;
+  if (a) {
+    const f = a.x === 'f', live = a.ks.filter((k) => c.year - k[1] < 14).length;
+    const home = a.pt && !a.wd ? ` with ${a.pt}${live ? ` and ${plural(live, 'child', 'children')}` : ''}` : live ? ` with ${plural(live, 'child', 'children')}` : '';
+    met = ` ${He} slept under the roof of ${a.nm}, who sailed away in year ${a.y} and lives there${home}, and who would not let ${him} go to bed for questions.`;
+    if (kin) {
+      a.tg = KIN_TOKENS[ri(w, w.cheese ? KIN_TOKENS.length : 2)]; a.tk = c.year;
+      met += kin[0] === p ? ` ${p.name} left ${a.tg} in ${f ? 'her' : 'his'} hand.` : ` ${He} had ${a.tg} with ${him}, from ${kin[0].name}, and ${a.nm} held it a long while.`;
+    }
+    a.hy = c.year; I.awn++;
+  }
+  const wait = nights > 1 ? ' The weather had kept the boat on their sand.' : '';
+  const seen = CROSS_SAID[(X.n - 1) % CROSS_SAID.length];
+  if (X.n === 1) milestone(w, `The dugout comes in through the surf and ${p.name} climbs out of it on stiff legs, ${long} after ${he} rowed away.${wait}${met} Half of ${w.name} is round ${him} before the boat is up the sand, and they all ask the same thing: what is it like? ${p.name} thinks about it. "${seen}" From now on those who long for the far isle can go and see it, and come back.`);
+  else log(w, `${p.name} comes home over the water after ${long} on the far isle.${wait}${met} "${seen}"`, 'good');
+  if (W && W.k === 'i') wishEnd(w, p, c, 1, null);
+  if (p.tm === 't') temperShift(w, p, null, 'x', `${p.name} was always the one who would not go past the surf. ${He} has been past it now, and out of sight of ${w.name}, and come back. Not much on dry land frightens ${him} any more.`);
+  if (fx) fx.push({ x: K.bx + 0.5, y: K.by, text: 'home', color: 'food' });
 }
 
 // ---------- squalls ----------
@@ -16631,7 +16742,7 @@ function act(w, p, c, fx, stir) {
   }
   const t = p.task;
   if (!walk(w, p, t.x + 0.5, t.y + 0.5)) return;
-  if (t.k === 'paddle') { t.sea = 1; w.canoe.at = p.id; return; } // down at the boat: push off
+  if (t.k === 'paddle') { t.sea = 1; w.canoe.at = p.id; if (t.isl) crossOff(w, p); return; } // down at the boat: push off
   if (t.k === 'barter' && !barterReady(w)) return; // at the jetty before the goods are laid out: wait for them
   t.h--;
   if (t.h > 0) return;
@@ -20016,6 +20127,8 @@ const MIGRATIONS = {
     for (const o of H.f) if (!H.lo.includes(o[0])) H.lo.push(o[0]);
     if (H.fox) H.fox.op = 0;
   },
+  // v193 -> v194: whoever wishes to see the far isle can row over and come back (w.cross). Told when the first one goes.
+  193: (w) => { if (w.cross === undefined) w.cross = crossShape(); },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -20125,6 +20238,7 @@ export function summary(w) {
     lost: (w.lost && w.lost.cur && (aliveId(w, w.lost.cur.id) || {}).name) || null, lostEver: w.lost ? w.lost.n : 0,
     isleVisits: w.isle ? w.isle.n : 0, isleWed: w.isle ? w.isle.wed : 0, wordWed: w.land ? w.land.wd || 0 : 0,
     wordFor: (() => { const id = wordFor(w), p = id != null && w.people.find((o) => o.id === id); return p ? p.name : null; })(), isleGone: w.isle ? w.isle.gone : 0,
+    crossing: crossNow(w), crossings: w.cross ? w.cross.n : 0,
     guests: w.isle && w.isle.boat ? w.isle.boat.gs.filter((g) => !g.isl).length : 0,
     away: w.isle && w.isle.aw ? { n: w.isle.aw.filter((a) => !a.dd).length, wed: w.isle.aw.filter((a) => a.pt && !a.dd).length, kids: w.isle.aw.reduce((s, a) => s + a.ks.length, 0),
       dead: w.isle.aw.filter((a) => a.dd).length, words: w.isle.awn, visits: w.isle.awv, home: w.isle.awh, asked: w.isle.awj || 0, tokens: w.isle.aw.filter(tokenOut).length, ask: kinAsking(w),
