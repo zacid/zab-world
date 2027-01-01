@@ -296,6 +296,14 @@ function isoSheaf(b) {
   isoOval(ctx, rx, ry, a * 0.06, a * 0.035, '#e8493a');
 }
 
+// a dry spell: a jar under the drip of the eaves, water at the brim once it has rained
+function isoEaveJar(b, n) {
+  const [x, y] = isoPt(b.x + 0.18, b.y + 1, 0), a = ISO.a;
+  isoOval(ctx, x, y - a * 0.1, a * 0.13, a * 0.15, '#a0623a');
+  isoOval(ctx, x - a * 0.04, y - a * 0.13, a * 0.05, a * 0.07, '#c98656');
+  isoOval(ctx, x, y - a * 0.24, a * 0.1, a * 0.05, n ? '#8fc4ec' : '#3a1e12');
+}
+
 function isoGranary(b, snow) {
   const x = b.x + 0.5, y = b.y + 0.5;
   isoShadow(x, y, 0.66);
@@ -550,7 +558,8 @@ function isoProps(pal, snow, now) {
   if (P) isoPush(P.kx + 0.5, P.ky + 0.5, () => { isoShadow(P.kx + 0.5, P.ky + 0.5, 0.45); const sx = isoX(P.kx + 0.5, P.ky + 0.5), sy = isoY(P.kx + 0.5, P.ky + 0.5); ctx.beginPath(); ctx.ellipse(sx, sy, ISO.a * 0.42, ISO.a * 0.5, 0, Math.PI, 0); ctx.fillStyle = '#a0704a'; ctx.fill(); isoOval(ctx, sx, sy - ISO.a * 0.1, ISO.a * 0.12, ISO.a * 0.14, '#2a1a10'); });
   if (w.bees) for (const h of w.bees.h) isoPush(h.x + 0.5, h.y + 0.5, () => { const sx = isoX(h.x + 0.5, h.y + 0.5), sy = isoY(h.x + 0.5, h.y + 0.5); for (let j = 0; j < 3; j++) isoOval(ctx, sx, sy - ISO.a * (0.08 + j * 0.13), ISO.a * (0.22 - j * 0.05), ISO.a * 0.1, j % 2 ? '#a9824f' : '#8f6c42'); });
   const Sp = w.spring;
-  if (Sp) isoPush(Sp.x + 0.5, Sp.y + 0.5, () => { const sx = isoX(Sp.x + 0.5, Sp.y + 0.5), sy = isoY(Sp.x + 0.5, Sp.y + 0.5); isoOval(ctx, sx, sy, ISO.a * 0.5, ISO.a * 0.28, '#9a978d'); isoOval(ctx, sx, sy - ISO.a * 0.03, ISO.a * 0.34, ISO.a * 0.18, snow ? '#d5e6ee' : '#3f7fa0'); });
+  if (Sp) isoPush(Sp.x + 0.5, Sp.y + 0.5, () => { const sx = isoX(Sp.x + 0.5, Sp.y + 0.5), sy = isoY(Sp.x + 0.5, Sp.y + 0.5); isoOval(ctx, sx, sy, ISO.a * 0.5, ISO.a * 0.28, '#9a978d'); isoOval(ctx, sx, sy - ISO.a * 0.03, ISO.a * 0.34, ISO.a * 0.18, Sp.dry ? '#6e5638' : Sp.l < 0 ? '#1d3346' : snow ? '#d5e6ee' : '#3f7fa0'); // cracked mud when it has failed, dark when the water stands down in the well
+    if (Sp.dry) { isoOval(ctx, sx - ISO.a * 0.1, sy - ISO.a * 0.05, ISO.a * 0.14, ISO.a * 0.02, '#3e2e1e'); isoOval(ctx, sx + ISO.a * 0.1, sy + ISO.a * 0.03, ISO.a * 0.12, ISO.a * 0.02, '#3e2e1e'); } });
   const R = w.stones;
   if (R) {
     const ring = new Map(R.s.map((o) => [o.k, o]));
@@ -890,7 +899,7 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
     else isoPush(x + 0.5, y + 0.5, () => isoTree(x, y, w.wood[i] / 12, isoPal(c.season, cover, x, y), snowAt(cover, x, y), c.season, now));
   }
   const burning = new Set(S.hfOn(w) ? w.hf.cur.b.map((e) => e[0]) : []);
-  const homes = new Set(w.people.map((p) => p.home)), first = S.firstIn(w);
+  const homes = new Set(w.people.map((p) => p.home)), first = S.firstIn(w), eaves = S.eavesNow(w);
   for (const b of w.buildings) {
     const x = b.x + 0.5, y = b.y + 0.5;
     if (b.kind === 'granary') { isoPush(x, y, () => isoGranary(b, snow)); continue; }
@@ -898,6 +907,7 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
       isoHouse(b, pal, snow, burning.has(b.id));
       if (first && first.h === b.id && b.progress >= 1 && !b.dmg) isoSheaf(b);
       if (b.sw != null && !b.dmg) isoSworn(b);
+      if (eaves != null && homes.has(b.id) && b.progress >= 1 && !b.dmg) isoEaveJar(b, eaves);
       if (burning.has(b.id)) for (let j = 0; j < 4; j++) isoFlame(x - 0.3 + j * 0.2, y + 0.1, 0.55 + (j % 2) * 0.2, 0.8, now, b.id + j);
       else if (homes.has(b.id) && b.progress >= 1 && !b.dmg && (c.season === 3 || hf < 8 || hf > 17)) isoSmoke(x + 0.2, y - 0.14, 1.15, now, b.id, 0.5);
     });

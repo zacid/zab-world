@@ -972,6 +972,7 @@ function drawTerrain() {
   const spurAt = S.spurHeap(w); // spurred grain waiting to be picked over
   const wealth = w.hh ? S.hhWealth(w) : null; // each house's grain, ground and debts, for how it looks
   const first = S.firstIn(w); // the house that had its harvest in first
+  const eaves = S.eavesNow(w), eaveAt = eaves != null ? new Set(w.people.map((p) => p.home)) : null; // jars out for the rain
   // houses
   for (const b of w.buildings) {
     if (b.kind === 'granary') {
@@ -1035,6 +1036,7 @@ function drawTerrain() {
     if (first && first.h === b.id && b.progress >= 1) firstSheaf(b.x * TILE, b.y * TILE);
     if (b.sw != null) swornMark(b, b.x * TILE, b.y * TILE);
     if (b.progress >= 1 && !b.dmg && w.dye) { const dc = dyeCol(b.id); if (dc) px(tc, b.x * TILE + 1, b.y * TILE + 4, dc, 1, 2); } // a strip of the house's dyed cloth on the wall
+    if (eaveAt && eaveAt.has(b.id) && b.progress >= 1) eaveJar(b.x * TILE, b.y * TILE, eaves);
     if (b.progress >= 1 && b.tr) tradeSign(b, b.x * TILE, b.y * TILE, pal);
     if (b.progress >= 1 && b.gd && b.gd.j && b.id !== herbHome) { px(tc, b.x * TILE + 6, b.y * TILE + 6, JAR, 1, 2); px(tc, b.x * TILE + 6, b.y * TILE + 6, JAR_HI); } // the house's own crock by the door
   }
@@ -1056,6 +1058,11 @@ function swornTip(b) {
   if (o) return `<br><span class="fest">${esc(o.nm)} raised it alone, and it stands ready for a match</span> <span class="m">· since year ${b.rz ? b.rz[1] : ''}</span>`;
   return b.rz ? `<br><span class="m">raised by ${esc(b.rz[0])}, alone, in year ${b.rz[1]}</span>` : '';
 }
+// in a dry spell: a jar on the ground under the drip of the eaves, dark when empty, water at the brim after rain
+function eaveJar(X, Y, n) {
+  px(tc, X, Y + 5, JAR, 2, 3); px(tc, X, Y + 6, JAR_HI); px(tc, X, Y + 5, n ? '#8fc4ec' : '#3a1e12', 2, 1);
+}
+const eavesTip = (n) => n == null ? '' : n ? '<br><span class="fest">a jar of rainwater stands under the eaves</span>' : '<br><span class="m">an empty jar stands under the eaves, waiting for rain</span>';
 // the first sheaf of the harvest, hung ears down over the door with a red thread round it
 function firstSheaf(X, Y) {
   px(tc, X + 3, Y + 1, '#d9a93c', 3, 1); px(tc, X + 4, Y + 2, '#e8493a');
@@ -2115,10 +2122,10 @@ function drawSpring(pal) {
 function waterNow(s) {
   const P = w.spring, floor = -s.wellRings * S.WELL_RING;
   const full = Math.max(0, Math.min(100, Math.round(((P.l - floor) / (S.SPRING_FULL - floor)) * 100)));
-  const now = P.dry ? `<span class="bad">${s.wellRings ? 'the well is dry' : 'the spring is dry'}${s.springCarrying ? ` · ${s.springCarrying} carrying from the pool` : ''}</span>`
+  const now = P.dry ? `<span class="bad">${s.wellRings ? 'the well is dry' : 'the spring is dry'}${s.springCarrying ? ` · ${s.springCarrying} carrying from the pool` : ''}</span>${s.eaves && s.eaves.now ? ` · <span class="fest">${s.eaves.now} ${s.eaves.now === 1 ? 'load' : 'loads'} of rain under the eaves</span>` : ''}`
     : s.wellDigging ? `<span class="fest">${s.wellDigging} digging ring ${s.wellRings + 1} of the well (${s.wellDug}%)</span>` : '';
   const story = `${P.dry ? '' : `${full}% full · `}${s.wellRings ? `well ${s.wellRings} ${s.wellRings === 1 ? 'ring' : 'rings'} deep (${S.WELL_DEPTHS[s.wellRings]})` : s.well ? 'to be dug down into a well' : 'no well'}` +
-    ` · failed ${s.springFailed}x${s.springDryYear ? ` · ${s.springDryYear} dry ${s.springDryYear === 1 ? 'day' : 'days'} this year` : ''}${s.springLoads ? ` · ${s.springLoads.toLocaleString()} loads carried` : ''}${s.wellCaves ? ` · ${s.wellCaves} ${s.wellCaves === 1 ? 'cave-in' : 'cave-ins'}` : ''}${s.wellHit ? ` · struck water ${s.wellHit}x in a drought` : ''}`;
+    ` · failed ${s.springFailed}x${s.springDryYear ? ` · ${s.springDryYear} dry ${s.springDryYear === 1 ? 'day' : 'days'} this year` : ''}${s.springLoads ? ` · ${s.springLoads.toLocaleString()} loads carried` : ''}${s.eaves ? ` · ${s.eaves.all.toLocaleString()} caught under the eaves since ${esc(s.eaves.nm)} held out a jar` : ''}${s.wellCaves ? ` · ${s.wellCaves} ${s.wellCaves === 1 ? 'cave-in' : 'cave-ins'}` : ''}${s.wellHit ? ` · struck water ${s.wellHit}x in a drought` : ''}`;
   return { now, story };
 }
 function springAt(mx, my) {
@@ -3841,7 +3848,7 @@ function frame() {
       const roof = b.dmg ? '' : thatcher ? ` · <span class="fest">${esc(thatcher.name)} ${b.tp ? 'pegging new thatch on' : 'stripping the old thatch off'} the roof</span>` : b.th != null ? ` · ${S.thatchFresh(w, b) ? 'new thatch' : 'thatched'} in year ${b.th}` : '';
       const shame = b.dmg ? null : S.roofShame(w, b.id);
       const doubt = b.dmg ? '' : S.roofBare(w, b.id) ? `<br><span class="bad">no stones on the thatch: this house does not believe ${esc(w.lore.rd)}'s call</span>` : b.tie ? `<br><span class="fest">roped and weighted with stones against the storm</span>` : shame ? `<br><span class="m">would not rope the roof in year ${shame} and lost it</span>` : '';
-      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : b.sw != null && b.progress < 1 ? 'a house going up' : b.sw != null ? 'nobody lives here yet' : 'nobody lives here now'}${b.dmg ? ` · <span class="bad">${b.dmg >= 2 && !b.burnt ? `roof torn off by a ${WIND_FROM[b.dmg - 2]} gale` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? 'the roof is burning' : b.burnt === 2 ? 'thatch dragged off with the fire hook; the rafters stand' : b.burnt ? 'roof burnt' : 'roof down'}</span>` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? ' · <span class="bad">the thatch is alight</span>' : S.hfOn(w) && w.hf.cur.wt.some((e) => e[0] === b.id) ? ' · <span class="fest">the thatch is soaked against the sparks</span>' : ''}${roof}${doubt}${firstLine}${bin}${stand}${debt}` +
+      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : b.sw != null && b.progress < 1 ? 'a house going up' : b.sw != null ? 'nobody lives here yet' : 'nobody lives here now'}${b.dmg ? ` · <span class="bad">${b.dmg >= 2 && !b.burnt ? `roof torn off by a ${WIND_FROM[b.dmg - 2]} gale` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? 'the roof is burning' : b.burnt === 2 ? 'thatch dragged off with the fire hook; the rafters stand' : b.burnt ? 'roof burnt' : 'roof down'}</span>` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? ' · <span class="bad">the thatch is alight</span>' : S.hfOn(w) && w.hf.cur.wt.some((e) => e[0] === b.id) ? ' · <span class="fest">the thatch is soaked against the sparks</span>' : ''}${roof}${doubt}${b.dmg || b.progress < 1 || !in_.length ? '' : eavesTip(S.eavesNow(w))}${firstLine}${bin}${stand}${debt}` +
         swornTip(b) + (has.length && in_.length ? `<br><span class="m">${has.join(' · ')}</span>` : '') +
         (in_.length && w.dye && S.houseDye(w, b.id) ? ((d) => `<br><span style="color:${dyeCol(b.id)}">■</span> <span class="m">goes about in ${d.faded ? 'faded ' : ''}${d.n} · ${d.of}, dyed in year ${d.y}</span>`)(S.houseDye(w, b.id)) : '') +
         (ht ? `<br><span class="m">${cr ? `${esc(cr.nm)} is the ${ht.T.who}, ${cr.word}${cr.ap ? ` · ${esc(cr.ap)} learning beside them` : ''} · ` : ''}${ht.n >= 2 ? `${ht.n} ${ht.T.who}s in the family line${ht.now ? '' : ', who worked from here once'}` : ht.now ? `the trade came to this house with ${cr ? esc(cr.nm) : 'the last master'}` : ''}</span>` : '');
@@ -4933,7 +4940,7 @@ function yearText(h, now) {
       h.fire && `${h.fire} with the cold fire${of(h.fire, bad(n(h.fireDied, 'died', 'died')))}`, h.ague && `${h.ague} shaking with the ague${of(h.ague, bad(n(h.agueDied, 'died', 'died')))}`, h.agueSmoke && `${h.agueSmoke} doorway smudges against the midges${h.agueTurned ? `, ${h.agueTurned} bites kept off` : ''}`, g(h.picked, 'grain picked clean of spurs'),
     ]],
     ['weather', [
-      n(h.storms, 'storm day', 'storm days'), n(h.fog, 'fog day', 'fog days'), n(h.dry, 'day the spring ran dry', 'days the spring ran dry') + of(h.dry, n(h.thirst, 'thirsty', 'thirsty')),
+      n(h.storms, 'storm day', 'storm days'), n(h.fog, 'fog day', 'fog days'), n(h.dry, 'day the spring ran dry', 'days the spring ran dry') + of(h.dry, n(h.thirst, 'thirsty', 'thirsty')), n(h.eaves, 'load of rain caught under the eaves', 'loads of rain caught under the eaves'),
       n(h.squalls, 'squall at sea', 'squalls at sea'), n(h.tides, 'storm tide', 'storm tides') + of(h.tides, n(h.salted, 'field salted', 'fields salted')),
       n(h.held, 'roof held by the storm stones', 'roofs held by the storm stones'), n(h.hallNights, 'bitter night the frail slept in the hall', 'bitter nights the frail slept in the hall'), n(h.iced, 'day the shore was iced', 'days the shore was iced'), n(h.iceFish, 'fish caught through the ice', 'fish caught through the ice'),n(h.burnt, 'acre burnt by wildfire', 'acres burnt by wildfire'), n(h.roofFires, 'roof fire off a hearth', 'roof fires off the hearths') + of(h.roofFires, bad(n(h.roofsBurnt, 'roof lost', 'roofs lost'))), n(h.bows, 'rainbow', 'rainbows'),
     ]],

@@ -1889,5 +1889,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The very old (72 and up) can now really stray into the fog, and the searchers could look by the seat first, or a child be told to keep an eye on them.
   - Islanders with a stick still walk as fast as the young; slower legs would show, but the walk home from the far fields gets long.
   - Long-lived houses could be known for it: a match sought there, or envy from a house that buries its people at fifty.
-- Thirst takes many: about 12 of 84 deaths in a 20-year live probe (small children and the old) were from days when the spring was dry and too little water was carried. Look at springDay and waterTask before
-  adding anything dry; more carriers at dawn, or the well dug before it is needed, would be a Refine worth making.
+- Rain under the eaves is done (SIM_VERSION 191; rw loads standing, rc ever, ry this year, rn who, ra when, rf on w.spring; EAVES_* and eaveHouses/eavesDay in sim.js, eavesNow exported; eaveJar/eavesTip in
+  render.js, isoEaveJar in diorama.js; yearly `eaves`; probe scripts/_water.mjs [years] [seed|live] [quiet]). Carriers were never the trouble: all 26 thirsty days in 20 live years were storm days,
+  when nobody could go out at all, with the rain running off every roof. Now 1 thirsty day and no deaths of thirst (26 and 10 before). Seed 777, 60 years: 1 death instead of 4. Answers it invites:
+  - The well is at the bedrock (4 rings) and still dry for about 35 days every year; at 150 people 30 of them walk to the pool each dry day. A second well, or a clay-lined tank by the hall, would be the next step.
+  - The jars stand there without anyone setting them out: children could carry them out when the first drops fall, and bring them in again.
+  - A house with its roof torn off catches nothing now but drinks the common share; neighbours could be seen to bring it a jar.
+  - Standing water could breed midges and carry the ague in a hot spell; now half of it is only thrown out.
+  - Thirst is now nearly harmless. A drought with no rain at all and a shrinking pool would bring the danger back.
