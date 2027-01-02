@@ -372,6 +372,14 @@ function isoHall(St, snow) {
   isoPoly(ctx, [isoPt(x - 0.18, y + 0.787, 0), isoPt(x + 0.18, y + 0.787, 0), isoPt(x + 0.18, y + 0.787, 0.5), isoPt(x - 0.18, y + 0.787, 0.5)], '#6a4427');
   isoRoof(x, y, 1.55, 0.94, 0.7, 0.85, snow ? '#eef3f7' : '#a8863f');
 }
+// the long fire inside: bright in the shutters and the door on the longest night or at a wake, banked and red on a bitter night
+function isoHallLit(St, full, now) {
+  const x = St.hx + 1.5, y = St.hy + 1.79, f = Math.sin(now / 170), col = full ? (f > 0.4 ? '#ffe08a' : f < -0.4 ? '#f5a640' : '#ffcf6a') : '#c8642a';
+  const pane = (x0, x1, z0, z1) => isoPoly(ctx, [isoPt(x0, y, z0), isoPt(x1, y, z0), isoPt(x1, y, z1), isoPt(x0, y, z1)], col);
+  for (const dx of [-1, -0.55, 0.55, 1]) pane(x + dx - 0.08, x + dx + 0.08, 0.24, 0.46);
+  if (full) pane(x - 0.15, x + 0.15, 0, 0.47);
+  isoSmoke(x, y - 0.79, 1.5, now, 41, full ? 0.6 : 0.3);
+}
 
 function isoCrop(f, snow, now) {
   if (snow) return;
@@ -446,27 +454,383 @@ function isoHedge(f, [x1, y1, x2, y2], season, doy, snow) {
   }
 }
 
+// half the height of a grown body on the screen: large enough to read from far off, and in scale with the doors seen close
+const isoTall = () => ISO.a * 0.5 * (1 - 0.22 * Math.min(1, Math.max(0, (ISO.a - 14) / 16)));
 // legs, a tunic, a head and hair: sx, sy the feet on the screen, u half the body's height
-function isoBody(sx, sy, u, step, tunic, hair) {
+// and lean how far they stoop to the side they face (in units of u)
+function isoBody(sx, sy, u, step, tunic, hair, lean = 0) {
   ctx.strokeStyle = '#3b332c'; ctx.lineWidth = Math.max(1, u * 0.24); ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(sx - u * 0.14, sy - u * 0.6); ctx.lineTo(sx - u * 0.18 + step, sy); ctx.moveTo(sx + u * 0.14, sy - u * 0.6); ctx.lineTo(sx + u * 0.18 - step, sy); ctx.stroke();
   ctx.lineCap = 'butt';
-  isoPoly(ctx, [[sx - u * 0.48, sy - u * 0.45], [sx + u * 0.48, sy - u * 0.45], [sx + u * 0.26, sy - u * 1.45], [sx - u * 0.26, sy - u * 1.45]], tunic);
-  isoOval(ctx, sx, sy - u * 1.75, u * 0.36, u * 0.36, '#f1c9a5');
-  ctx.beginPath(); ctx.arc(sx, sy - u * 1.8, u * 0.38, Math.PI, 0); ctx.fillStyle = hair; ctx.fill();
+  const l = lean * u, dip = Math.abs(l) * 0.4, hx = sx + l * 1.4;
+  isoPoly(ctx, [[sx - u * 0.48, sy - u * 0.45], [sx + u * 0.48, sy - u * 0.45], [sx + l + u * 0.26, sy - u * 1.45 + dip], [sx + l - u * 0.26, sy - u * 1.45 + dip]], tunic);
+  isoOval(ctx, hx, sy - u * 1.75 + dip * 1.5, u * 0.36, u * 0.36, '#f1c9a5');
+  ctx.beginPath(); ctx.arc(hx, sy - u * 1.8 + dip * 1.5, u * 0.38, Math.PI, 0); ctx.fillStyle = hair; ctx.fill();
 }
 // an old one's stick, its foot at sx, sy
 function isoStick(sx, sy, u) {
   ctx.strokeStyle = '#b49a6a'; ctx.lineWidth = Math.max(1, u * 0.16); ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - u * 0.12, sy - u * 1.15); ctx.stroke(); ctx.lineCap = 'butt';
 }
-// a person: legs, a tunic in the colour of the work in hand, a head, and hair
-function isoFolk(p, x, y, hop, moving, now) {
-  const a = ISO.a, age = S.ageY(w, p), k = age < 6 ? 0.62 : age < 14 ? 0.78 : 1;
+// ---- hands and tools: the same trades as work() in render.js, drawn in strokes ----
+const ISO_SKIN = '#f1c9a5', ISO_WOOD = '#7a4e2c', ISO_IRON = '#dfe3e4', ISO_CLOD = '#5f4128';
+// how far each trade bends over its work
+const ISO_STOOP = { harvest: 0.42, rogue: 0.42, glean: 0.45, herb: 0.42, hay: 0.2, clay: 0.4, lay: 0.35, hedge: 0.3, thorn: 0.25, muck: 0.12, wrack: 0.3, cheese: 0.3, forage: 0.3, plant: 0.12, spur: 0.35, turn: 0.2, pan: 0.2, tend: 0.3, shape: 0.25, pare: 0.4, ditch: 0.2, street: 0.25 };
+// the work as it is drawn: some tasks share one pose
+function isoTrade(p, moving, age) {
+  const t = p.task, spins = !moving && !p.sick && ((age >= 7 && age < 14) || age >= 55) && S.spinning(w);
+  if (!t) return p.lg > 0 && moving ? 'logs' : w.heal && w.heal.id === p.id ? 'heal' : spins ? 'spin' : null;
+  if (p.lg > 0 && moving) return 'logs';
+  if (t.k === 'well') return t.key === 'wl1' ? 'rope' : 'well';
+  return t.k === 'split' || t.k === 'dig' ? 'chop' : t.k === 'shed' || t.k === 'hall' || t.k === 'thatch' ? 'build' : t.k === 'idle' ? (spins ? 'spin' : null) : t.k;
+}
+// 1 to the right of the screen, -1 to the left: toward the water, the loom, the vat or the flames, else each their own way
+function isoFacing(p, x, y, k, moving) {
+  const at = (r) => (r ? [r.x / TILE + 0.4, r.y / TILE + 0.4] : null), t = p.task;
+  const q = moving ? [x + p.x - p.px, y + p.y - p.py] : k === 'weave' ? at(loomRect()) : k === 'brew' ? at(vatRect()) : k === 'fish' ? isoShoreBy(x, y) : k === 'blaze' ? [(t.o % N) + 0.5, Math.floor(t.o / N) + 0.5] : null;
+  const d = q ? q[0] - q[1] - x + y : 0;
+  return Math.abs(d) > 0.05 ? (d > 0 ? 1 : -1) : k !== 'spin' && p.id & 1 ? 1 : -1; // the stick is in the right hand, so the spindle hangs from the left
+}
+function isoShoreBy(x, y) { // the water beside a fisher
+  for (const [a, b] of [[1, 0], [0, 1], [0, -1], [-1, 0]]) if (isoWet(x + a, y + b)) return [x + a, y + b];
+  return null;
+}
+// strokes in body units: x to the side they face, y up from the feet, 1 is half their height
+function isoPen(sx, sy, u, f, lean, sleeve) {
+  const P = (x, y) => [sx + x * u * f, sy - y * u];
+  const line = (col, wd, ...pts) => {
+    ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, u * wd); ctx.lineCap = 'round'; ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) ctx[i ? 'lineTo' : 'moveTo'](...P(pts[i][0], pts[i][1]));
+    ctx.stroke(); ctx.lineCap = 'butt';
+  };
+  const dot = (x, y, rx, ry, col) => isoOval(ctx, ...P(x, y), u * rx, u * ry, col);
+  return {
+    line, dot, at: P,
+    poly: (col, ...pts) => isoPoly(ctx, pts.map((q) => P(q[0], q[1])), col),
+    arm: (x, y) => { line(sleeve, 0.2, [lean + 0.12, 1.3 - lean * 0.4], [x, y]); dot(x, y, 0.13, 0.13, ISO_SKIN); },
+    shaft: (x, y, ang, len, col = ISO_WOOD, back = 0.3) => { // a handle through the hands at (x, y); gives back its far end
+      const c = Math.cos(ang), s = Math.sin(ang);
+      line(col, 0.13, [x - c * back, y - s * back], [x + c * len, y + s * len]);
+      return [x + c * len, y + s * len];
+    },
+    fly: (x, y, k, n, col) => { // what jumps from a blow: k 0..1 since it landed
+      if (k >= 0) for (let i = 0; i < n; i++) dot(x + k * (0.25 + i * 0.35), y + Math.sin(Math.PI * Math.min(1, k * 1.2)) * (0.45 + 0.25 * (i % 2)) - k * 0.2, 0.09, 0.07, col);
+    },
+  };
+}
+// one blow every ms: slowly up, fast down, then a rest. a is the angle of the handle, k 0..1 since it landed (-1 before)
+function isoBlow(now, id, ms, up, down) {
+  const t = (now / ms + id * 0.37) % 1;
+  if (t < 0.5) return { a: down + (up - down) * Math.sin(t * Math.PI), k: -1 };
+  if (t < 0.64) return { a: up + (down - up) * ((t - 0.5) / 0.14) ** 2, k: -1 };
+  return { a: down, k: (t - 0.64) / 0.36 };
+}
+const isoBeat = (now, id, ms) => Math.sin((now / ms + id * 0.37) * Math.PI * 2); // to and fro, -1..1
+
+// things worn or carried behind the body
+function isoBack(g, p, k, age, moving, now) {
+  const t = p.task || {};
+  if (k === 'muck' || k === 'wrack') { // a basket on the back, or set down at the feet
+    const bx = moving ? -0.5 : -0.75, by = moving ? 1 : 0.2;
+    g.poly('#8a5a32', [bx - 0.28, by - 0.25], [bx + 0.28, by - 0.25], [bx + 0.36, by + 0.35], [bx - 0.36, by + 0.35]);
+    if (k === 'muck' || t.b || !moving) g.dot(bx, by + 0.37, 0.34, 0.16, k === 'muck' ? '#3d2a19' : WEED);
+  } else if (k === 'water' && t.b && !w.techs.includes('pottery')) g.dot(-0.4, 1.05, 0.34, 0.5, '#5a3d24'); // a fat skin of water
+  else if (k === 'water' && !t.b) g.dot(-0.42, 0.95, 0.16, 0.34, '#6b4a2c'); // an empty one
+  else if (k === 'hay' && !moving) for (const x of [-0.9, -0.6, -0.3]) g.dot(x, 0.03, 0.2, 0.08, '#c9b46a'); // the swathe lying behind
+}
+// on the way: the load, or the tool over the shoulder
+function isoCarry(g, p, k, age, now) {
+  const t = p.task || {}, bob = Math.sin(now / 90 + p.id) * 0.04;
+  const over = (head) => { const e = g.shaft(0.15, 1.15, 2.35, 0.95, ISO_WOOD, 0.55); g.arm(0.45, 0.95); head(e); };
+  if (k === 'logs') {
+    for (const [y, c] of [[1.5, '#6e4a2c'], [1.68, '#7d5632']]) { g.line(c, 0.2, [-1, y + bob], [1, y + bob + 0.06]); g.dot(1, y + bob + 0.06, 0.1, 0.1, '#d9ac74'); }
+    g.arm(0.4, 1.45);
+  } else if (k === 'water' && t.b && w.techs.includes('pottery')) { // a full jar on the head, one hand up to it
+    g.dot(0, 2.42 + bob, 0.34, 0.34, '#a8643a'); g.dot(-0.08, 2.5 + bob, 0.16, 0.16, '#c48450'); g.line('#8a4e2c', 0.12, [-0.16, 2.74 + bob], [0.16, 2.74 + bob]); g.arm(0.42, 2.2);
+  } else if (k === 'chop' && age >= 14) over(([x, y]) => g.poly(ISO_IRON, [x - 0.05, y + 0.12], [x + 0.2, y + 0.3], [x + 0.28, y - 0.02], [x + 0.08, y - 0.08]));
+  else if (k === 'clear' || k === 'ditch' || k === 'well' || k === 'pit' || (k === 'pond' && !t.q && age >= 14)) over(([x, y]) => g.line(ISO_IRON, 0.16, [x - 0.12, y - 0.16], [x + 0.14, y + 0.14]));
+  else if (k === 'hay' && age >= 14) over(([x, y]) => g.line(ISO_IRON, 0.1, [x, y], [x - 0.3, y - 0.12], [x - 0.55, y - 0.42]));
+  else if (k === 'harvest' || k === 'rogue') { g.arm(0.5, 0.75); g.line(ISO_IRON, 0.1, [0.5, 0.75], [0.8, 0.72], [0.95, 0.95], [0.85, 1.15]); } // a sickle in the hand
+  else if (k === 'hunt') isoSpear(g, 0);
+  else if (k === 'fish') { const e = g.shaft(0.15, 1.1, 1.95, 1.5, ISO_WOOD, 0.5); g.arm(0.3, 0.95); g.dot(e[0], e[1], 0.05, 0.05, '#e8e8e8'); }
+  else if (k === 'seal') { g.arm(0.5, 0.8); g.line('#4a3322', 0.16, [0.5, 0.8], [0.6, 0.25]); g.dot(0.62, 0.2, 0.14, 0.12, '#6e4a2a'); }
+  else if (k === 'haul') { // the kill across the shoulders, legs hanging
+    const q = t.q, fur = q === 'wolf' ? '#8a8d93' : q === 'deer' ? '#9a6a3c' : q === 'seal' ? '#7d7f82' : '#4d3527';
+    g.line(isoShade(fur, 0.75), 0.1, [-0.5, 1.5], [-0.4, 0.95], [-0.3, 1.5]); g.line(isoShade(fur, 0.75), 0.1, [0.45, 1.5], [0.4, 0.95]);
+    g.dot(0, 1.52, 0.72, 0.24, fur); g.dot(0.78, 1.42, 0.2, 0.17, isoShade(fur, 1.15));
+  } else if (k === 'crowman') { g.line(ISO_WOOD, 0.13, [0.3, 0.9], [-0.5, 2.3]); g.line(ISO_WOOD, 0.13, [-0.6, 1.6], [0.1, 2]); g.dot(-0.55, 2.4, 0.2, 0.2, '#d9c79a'); }
+  else if (k === 'cheese') { g.arm(0.55, 0.8); g.poly('#7a5232', [0.35, 0.65], [0.8, 0.65], [0.74, 0.25], [0.41, 0.25]); g.line('#efe9da', 0.1, [0.38, 0.65], [0.77, 0.65]); }
+  else if (k === 'swap') {
+    const q = t.q;
+    if (t.b && q === 'c') g.poly(LOOM_CLOTH[0], [0.25, 1.15], [0.85, 1.15], [0.85, 0.75], [0.25, 0.75]);
+    else if (t.b) { g.dot(0.55, 0.9, 0.26, 0.3, '#a4532e'); g.line('#d4c4aa', 0.1, [0.45, 1.18], [0.65, 1.18]); }
+    else { g.poly('#8a5a32', [0.28, 1.1], [0.85, 1.1], [0.76, 0.72], [0.37, 0.72]); g.dot(0.56, 1.1, 0.28, 0.1, '#d9c38a'); }
+    g.arm(0.5, 1);
+  } else isoAlways(g, p, k, age, now, true);
+}
+function isoSpear(g, jab) { g.line('#b49a6a', 0.11, [0.55 + jab, 0.15], [0.55 + jab, 2.5]); g.poly('#eef0ee', [0.47 + jab, 2.45], [0.63 + jab, 2.45], [0.55 + jab, 2.8]); g.arm(0.55 + jab, 1.1); }
+// what is held the same way walking and standing
+function isoAlways(g, p, k, age, now, moving) {
+  const t = p.task || {}, beat = isoBeat(now, p.id, 420);
+  if (w.goats && w.goats.hid === p.id && k === 'herd') { g.line('#9a7a4e', 0.12, [0.6, 0], [0.6, 2.1], [0.68, 2.3], [0.85, 2.3], [0.9, 2.1]); g.arm(0.6, 1.1); }
+  else if (k === 'search') { // a pitch torch held high
+    const f = Math.sin(now / 90 + p.id) * 0.05;
+    g.line(ISO_WOOD, 0.13, [0.5, 1.5], [0.62, 2.25]); g.arm(0.52, 1.55); g.dot(0.64, 2.42, 0.17, 0.26 + f, '#f0742b'); g.dot(0.64, 2.38, 0.09, 0.15 + f, '#ffe48a');
+  } else if (k === 'blaze' || ((k === 'yfire' || k === 'hfire') && !(p.id & 1))) { // a wet green branch beaten on the flames
+    const a = moving ? 1.3 : 0.5 + 0.8 * beat, e = g.shaft(0.5, 1.15, a, 0.9, '#6e4a2a', 0.1);
+    g.arm(0.5, 1.15); g.dot(e[0], e[1], 0.3, 0.24, '#4f8a36'); g.dot(e[0] + 0.1, e[1] + 0.12, 0.2, 0.16, '#6faa48');
+  } else if (k === 'yfire' || k === 'hfire' || k === 'hwet') { // a jar of water, flung
+    const r = moving ? 0 : (now / 840 + p.id * 0.37) % 1, up = Math.sin(Math.PI * Math.min(1, r * 2)) * 0.35;
+    g.arm(0.35, 1.5 + up); g.dot(0.5, 1.7 + up, 0.28, 0.28, '#a8643a');
+    if (r > 0.25) for (let i = 0; i < 4; i++) g.dot(0.7 + (r - 0.25) * (1 + i * 0.3), 2 + Math.sin((r - 0.25) * 4.2) * (0.5 + i * 0.12), 0.09, 0.11, '#8cc4e4');
+  } else if (k === 'dwalk') { g.arm(0.75, 1); g.arm(-0.75, 1); } // arms held out beside the ducklings
+  else if (k === 'horn' && age >= 14) { const on = !moving && hornBlast(now) >= 0; if (on) { g.poly('#e9dcc0', [0.3, 1.66], [0.3, 1.56], [0.95, 1.5], [1, 2]); g.arm(0.5, 1.5); } else g.dot(0.5, 0.95, 0.16, 0.2, '#e9dcc0'); }
+  else if (k === 'scare') { // the clapper swung overhead
+    const r = moving ? 0.5 : isoBeat(now, p.id, 800);
+    g.arm(0.5, 1.9); g.arm(-0.4, 1.9); g.poly('#b08a54', [0.1 + r * 0.5, 2.05], [0.3 + r * 0.5, 2.05], [0.35 + r * 0.7, 2.65], [0.08 + r * 0.7, 2.65]);
+    if (r > 0.9) g.line('#ffffff', 0.08, [0.95, 2.7], [1.2, 2.9]);
+  }
+  if (w.heal && w.heal.id === p.id && age >= 14) { g.poly('#8a5a32', [-0.75, 0.95], [-0.3, 0.95], [-0.36, 0.55], [-0.69, 0.55]); g.dot(-0.52, 0.98, 0.24, 0.12, '#7fbf6a'); } // the healer's basket
+}
+// standing at the work
+function isoWork(g, p, k, x, y, age, now) {
+  const t = p.task || {}, id = p.id, grown = age >= 14, turn = (ms) => (now / ms + id * 0.37) % 1, beat = (ms) => isoBeat(now, id, ms);
+  const spade = (ms, clod = ISO_CLOD) => { // driven down, then a clod thrown aside
+    const r = turn(ms), deep = r < 0.35 ? r / 0.35 : r < 0.6 ? 1 : 1 - (r - 0.6) / 0.4, yy = 1.15 - deep * 0.4;
+    g.line(ISO_WOOD, 0.13, [0.45, yy + 0.55], [0.72, yy - 0.5]); g.poly(ISO_IRON, [0.6, yy - 0.42], [0.86, yy - 0.5], [0.82, yy - 0.85], [0.68, yy - 0.82]); g.arm(0.55, yy + 0.2);
+    g.fly(0.8, 0.35, r > 0.6 ? (r - 0.6) / 0.4 : -1, 3, clod);
+  };
+  const mallet = (ms, post) => { // brought down on a peg or a stake
+    const b = isoBlow(now, id, ms, 1.9, 0.15);
+    if (post) g.line(post, 0.14, [1.15, 0], [1.15, 0.95]);
+    const e = g.shaft(0.45, 1.1, b.a, 0.62, ISO_WOOD, 0.15); g.arm(0.45, 1.1);
+    const c = Math.cos(b.a + 1.57) * 0.22, s = Math.sin(b.a + 1.57) * 0.22; g.line('#9a6c42', 0.28, [e[0] - c, e[1] - s], [e[0] + c, e[1] + s]);
+    g.fly(1.1, 1, b.k, 2, 'rgba(240,236,224,0.8)');
+  };
+  if (!grown) { // the children's share of it
+    if (k === 'turn') { // a forked stick under the row, and the hay flicked over
+      const r = turn(1040), up = r > 0.6 ? Math.sin(((r - 0.6) / 0.4) * Math.PI) : 0;
+      g.line(ISO_WOOD, 0.12, [0.2, 1.2], [1, 0.25 + up * 0.6]); g.line(ISO_WOOD, 0.1, [1, 0.25 + up * 0.6], [1.25, 0.25 + up * 0.7]); g.arm(0.45, 0.9);
+      for (let i = 0; i < 3; i++) g.dot(1 + i * 0.18, 0.15 + up * (0.9 + i * 0.25), 0.2, 0.08, i % 2 ? '#e8da9c' : '#cdbb72');
+    } else if (k === 'glean' || k === 'spur') {
+      const r = turn(1520), low = r < 0.5, hy = low ? 0.2 + Math.abs(r - 0.25) * 2 : 0.9;
+      g.arm(low ? 0.85 : 0.5, hy); if (r > 0.25) g.dot(low ? 0.9 : 0.5, hy + 0.15, 0.07, 0.16, k === 'spur' ? '#2a1630' : '#f2cd4c');
+    } else if (k === 'snow') {
+      const r = turn(1700);
+      if (t.o != null) { const b = beat(700) * 0.15; g.arm(0.65, 0.95 + b); g.dot(0.75, 0.95 + b, 0.16, 0.14, '#ffffff'); } // patted onto the snowman
+      else if (r < 0.6) { const q = r / 0.6; g.arm(0.7, 1.7); g.dot(0.7 + q * 5, 1.7 - q * 1.5 + Math.sin(q * Math.PI) * 1.3, 0.16, 0.16, '#ffffff'); }
+      else { g.arm(0.5, 0.5); if (r < 0.72) g.fly(5.7, 0.2, (r - 0.6) / 0.12, 3, '#ffffff'); }
+    } else if (k === 'pond') { const b = beat(460); g.arm(0.7, 1.35 + b * 0.15); g.arm(-0.6, 1.35 - b * 0.15); g.fly(0.2, 0.1, turn(460), 2, '#b39b70'); }
+    else if (k === 'ducks') { const r = turn(2800) * 2; if (r < 0.6) { g.arm(0.75, 1.5); g.dot(0.8 + r * 3, 1.5 + Math.sin((r / 0.6) * Math.PI) * 0.7 - r * 1.8, 0.1, 0.08, '#e8d8a0'); } }
+    else if (k === 'fest') { const b = beat(960) * 0.25; g.arm(0.75, 1.8 + b); g.arm(-0.65, 1.8 - b); }
+    else if (k === 'spin') isoSpindle(g, now, id);
+    else isoAlways(g, p, k, age, now, false);
+    return;
+  }
+  if (k === 'chop' || k === 'clear') { // the axe over the shoulder and down; a mattock for stumps
+    const b = isoBlow(now, id, 900, 2.5, -0.35), e = g.shaft(0.4, 1.15, b.a, 0.95), c = Math.cos(b.a), s = Math.sin(b.a), at = (u, v) => [e[0] + c * u + s * v, e[1] + s * u - c * v]; // u along the handle, v to the cutting side
+    g.arm(0.4, 1.15);
+    if (k === 'chop') g.poly(ISO_IRON, at(-0.12, 0), at(0.1, 0), at(0.16, 0.34), at(-0.22, 0.34)); else g.poly(ISO_IRON, at(-0.07, -0.22), at(0.07, -0.22), at(0.05, 0.42), at(-0.05, 0.42));
+    g.fly(1.3, 0.5, b.k, 3, k === 'chop' ? '#f0cf96' : ISO_CLOD);
+  } else if (k === 'harvest' || k === 'rogue') { // a sickle swept low through the stalks, and the cut handful lifted
+    const r = turn(1100), q = r < 0.45 ? r / 0.45 : 1 - (r - 0.45) / 0.55, hx = 1.15 - q * 0.45, col = k === 'rogue' ? '#b5652e' : '#f2cd4c';
+    g.line(ISO_IRON, 0.1, [hx, 0.5], [hx + 0.3, 0.38], [hx + 0.42, 0.6], [hx + 0.3, 0.85]); g.arm(hx, 0.5);
+    if (r > 0.45) { const up = Math.sin(((r - 0.45) / 0.55) * Math.PI) * 0.5; g.arm(1.05, 0.55 + up); for (const d of [-0.1, 0, 0.1]) g.line(col, 0.08, [1.05 + d * 0.4, 0.4 + up], [1.1 + d * 2, 1.1 + up]); }
+  } else if (k === 'hay') { // the long blade swung level, a wisp falling
+    const b = beat(1500), bx = 1 + b * 0.35;
+    g.line(ISO_WOOD, 0.12, [0.25, 1.35], [bx, 0.18]); g.line(ISO_IRON, 0.11, [bx, 0.18], [bx - 0.45, 0.08], [bx - 0.85, 0.16]); g.arm(0.42, 1.05);
+    g.fly(0.9, 0.15, b > 0 ? turn(1500) * 2 : -1, 2, '#8fc25a');
+  } else if (k === 'plant') { // seed thrown from a bag at the hip
+    const r = turn(1300), out = r < 0.4 ? r / 0.4 : 1 - (r - 0.4) / 0.6;
+    g.dot(-0.3, 0.9, 0.24, 0.28, '#b59c72'); g.arm(0.3 + out * 0.6, 0.85 + out * 0.3);
+    if (r > 0.3) { const q = (r - 0.3) / 0.7; for (let i = 0; i < 5; i++) g.dot(0.95 + q * (0.25 + i * 0.16), 1.15 - q * q * 1.15 + q * 0.1 * i, 0.06, 0.06, '#e6d08a'); }
+  } else if (k === 'rope') { // hand over hand, a basket of clay coming up
+    const r = turn(2000), up = r * 0.7;
+    g.line('#cfc3a0', 0.08, [0.85, 1.5], [0.85, 0.2 + up]); g.poly('#8a6a44', [0.6, 0.25 + up], [1.1, 0.25 + up], [1.02, -0.1 + up], [0.68, -0.1 + up]); g.dot(0.85, 0.27 + up, 0.24, 0.1, ISO_CLOD);
+    const h = beat(500) * 0.25; g.arm(0.83, 1.15 + h); g.arm(0.83, 1.15 - h);
+  } else if (k === 'pond' && t.q) { const b = beat(520); g.arm(0.6, 1.2 + b * 0.12); g.fly(0.2, 0.1, turn(520), 2, '#b39b70'); } // treading clay
+  else if (k === 'well' || k === 'pit' || k === 'pond' || k === 'ditch' || (k === 'pan' && !t.r)) { if (k === 'ditch') g.line('#33241a', 0.2, [0.3, 0], [1.5, 0]); spade(1300, k === 'pan' ? '#d8c89a' : ISO_CLOD); }
+  else if (k === 'build') mallet(760, null);
+  else if (k === 'fence') mallet(760, ISO_WOOD);
+  else if (k === 'jetty') mallet(900, '#8a6a4a');
+  else if (k === 'crowman') { g.line('#8a6038', 0.12, [0.75, 1.15], [1.55, 1.15]); g.dot(1.15, 1.5, 0.2, 0.2, '#d9c79a'); mallet(760, ISO_WOOD); }
+  else if (k === 'hedge' || k === 'lay') { // a slip pressed in, or a cut stem bent down along the line
+    const b = beat(1300) * 0.12;
+    if (k === 'lay') { g.line('#6e5a44', 0.13, [0.5, 0], [0.75, 0.5 + b], [1.7, 0.75 + b]); g.dot(1.7, 0.82 + b, 0.2, 0.15, '#5f9a3e'); g.arm(0.85, 0.6 + b); }
+    else { g.line('#6e5a44', 0.1, [0.95, 0], [0.95, 0.7]); g.dot(0.95, 0.75, 0.18, 0.16, '#5f9a3e'); g.arm(0.85, 0.35 + b); }
+  } else if (k === 'thorn') { // blackthorn forked up onto the heap
+    const b = beat(1100) * 0.25; g.line(ISO_WOOD, 0.12, [0.2, 1.1], [0.95, 0.8 + b]); g.arm(0.45, 1);
+    for (const [a, c] of [[0.9, 0.6], [1.5, 0.75], [1.2, 1.2], [1.6, 1.1]]) g.line('#3a3028', 0.08, [1, 0.8 + b], [a, c + b]);
+  } else if (k === 'muck' || k === 'wrack') { // forked out of the basket and swung over the furrow
+    const r = turn(1300), a = r < 0.5 ? -0.7 + r : 0.3 - Math.sin((r - 0.5) * 2 * Math.PI) * 0.3, e = g.shaft(0.4, 1, a, 0.85, ISO_WOOD, 0.35), cl = k === 'wrack' ? WEED : '#3d2a19';
+    g.line('#e6dccb', 0.07, [e[0], e[1] + 0.1], [e[0] + 0.25, e[1] + 0.12]); g.line('#e6dccb', 0.07, [e[0], e[1] - 0.08], [e[0] + 0.25, e[1] - 0.06]); g.arm(0.4, 1);
+    if (r < 0.55) g.dot(e[0] + 0.15, e[1] + 0.05, 0.2, 0.14, cl); else g.fly(e[0], e[1], (r - 0.55) / 0.45, 3, cl);
+  } else if (k === 'cheese') { const b = Math.max(0, beat(1200)) * 0.1; g.poly('#c2a45e', [0.6, 0.45], [1.3, 0.45], [1.22, 0], [0.68, 0]); g.poly('#a9a69c', [0.68, 0.68 - b], [1.22, 0.68 - b], [1.22, 0.45 - b], [0.68, 0.45 - b]); g.arm(0.9, 0.75 - b); }
+  else if (k === 'brew') { const b = beat(1500); g.line(ISO_WOOD, 0.13, [0.6 + b * 0.1, 1.5], [0.95 - b * 0.2, 0.35]); g.arm(0.62 + b * 0.1, 1.3); g.dot(0.9, 1.3 + turn(1900) * 0.9, 0.16, 0.12, `rgba(245,242,232,${(0.5 * (1 - turn(1900))).toFixed(2)})`); }
+  else if (k === 'weave') { const b = beat(1700); g.arm(0.55, 1.2 + b * 0.1); g.arm(0.75, 0.85 - b * 0.1); g.dot(0.66 + b * 0.25, 1.02, 0.1, 0.08, '#efe6d2'); } // the ball of yarn from hand to hand
+  else if (k === 'dye') {
+    if (!t.q) { const b = beat(1600) * 0.15; g.line('#6f9a3e', 0.12, [0.75, 0.5 + b], [0.85, 1.1 + b]); g.dot(0.86, 1.2 + b, 0.13, 0.16, '#e8c53a'); g.arm(0.75, 0.55 + b); }
+    else { // pushed under with a stick and lifted out dripping
+      const col = DYE_COL[t.q] || DYE_COL[1], up = Math.max(0, beat(1700)) * 0.7;
+      g.dot(1.05, 0.05, 0.4, 0.12, '#f0742b'); g.poly('#7a4a30', [0.65, 0.6], [1.45, 0.6], [1.35, 0.1], [0.75, 0.1]); g.dot(1.05, 0.6, 0.4, 0.13, col);
+      g.line(ISO_WOOD, 0.12, [0.4, 1.35 + up * 0.3], [1.05, 0.65 + up]); if (up > 0.15) g.poly(col, [0.9, 0.7 + up], [1.25, 0.7 + up], [1.2, 0.5], [0.95, 0.5]); g.arm(0.5, 1.2 + up * 0.3);
+    }
+  } else if (k === 'tie') { const r = turn(1100), a = 0.6 + r * 1.2; g.line('#4a3826', 0.07, [0.5, 1.5], [0.5 + Math.cos(a) * 1.1, 1.5 + Math.sin(a) * 1.1]); g.dot(0.5 + Math.cos(a) * 1.15, 1.5 + Math.sin(a) * 1.15, 0.17, 0.14, '#9a968c'); g.arm(0.5, 1.5); } // a stone on a rope over the eaves
+  else if (k === 'glean' || k === 'forage' || k === 'herb') { // down for it, and up into the basket or the apron
+    const r = turn(1700), q = r < 0.5 ? Math.sin(r * 2 * Math.PI) : 0, full = r > 0.25 && r < 0.8, hx = 0.4 + q * 0.55, hy = 0.85 - q * 0.65;
+    if (k === 'glean') g.dot(-0.05, 0.75, 0.3, 0.16, '#e3cf94'); else g.poly('#8a5a32', [-0.75, 0.95], [-0.3, 0.95], [-0.36, 0.5], [-0.69, 0.5]);
+    g.arm(hx, hy); if (full) g.dot(hx + 0.08, hy + 0.15, 0.1, 0.12, k === 'glean' ? '#f2cd4c' : k === 'herb' ? '#7fbf6a' : '#b06ad8');
+  } else if (k === 'fish') { // the rod out over the water, the float bobbing
+    const q = isoShoreBy(x, y), bob = beat(1500) * 0.06, dip = Math.floor(now / 2700 + id * 1.3) % 6 === 0 ? 0.16 : 0, tx = 1.45, ty = 2.15 - dip;
+    g.line(ISO_WOOD, 0.1, [0.4, 1.05], [tx, ty]); g.arm(0.45, 1.1);
+    if (q) { const e = isoPt(x + (q[0] - x) * 1.25, y + (q[1] - y) * 1.25, -ISO_DEPTH + bob - dip * 0.3), a = g.at(tx, ty); ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = Math.max(0.6, ISO.a * 0.025); ctx.beginPath(); ctx.moveTo(...a); ctx.quadraticCurveTo((a[0] + e[0]) / 2, Math.max(a[1], e[1] - ISO.a * 0.3), ...e); ctx.stroke(); isoOval(ctx, e[0], e[1], Math.max(0.8, ISO.a * 0.05), Math.max(0.8, ISO.a * 0.04), '#e5533a'); }
+  } else if (k === 'hunt') isoSpear(g, Math.max(0, beat(1040) - 0.6) * 0.8);
+  else if (k === 'seal') { const b = isoBlow(now, id, 900, 2.1, 0), e = g.shaft(0.45, 1.3, b.a, 0.7, '#4a3322', 0.1); g.arm(0.45, 1.3); g.dot(e[0], e[1], 0.16, 0.14, '#6e4a2a'); }
+  else if (k === 'shape') { g.dot(0.95, 0.35, 0.3, 0.34, JAR_WET); g.dot(0.95, 0.65, 0.2, 0.08, '#7a6a56'); g.arm(0.8 + beat(900) * 0.12, 0.72); } // hands round the rim of a wet jar
+  else if (k === 'clay') { const b = beat(1000); g.arm(0.85, 0.35 + b * 0.2); g.dot(0.95, 0.3 + b * 0.25, 0.2, 0.14, '#857e72'); }
+  else if (k === 'tend') { g.dot(0.8, 0.85, 0.24, 0.13, '#a08868'); g.arm(0.65, 0.85); g.dot(0.8, 1.1 + turn(1800) * 0.6, 0.1, 0.1, `rgba(235,242,225,${(0.6 * (1 - turn(1800))).toFixed(2)})`); isoAlways(g, p, k, age, now, false); } // a steaming bowl
+  else if (k === 'barter' || k === 'kinword') { const b = Math.max(0, beat(2100)) * 0.3; g.arm(0.55 + b, 1.1); if (k === 'kinword') g.dot(0.62 + b, 1.2, 0.12, 0.12, '#e8b04a'); }
+  else if (k === 'pan') { const b = beat(1500) * 0.3; g.line('#9a7a4e', 0.11, [0.35, 1.15], [1.15 + b, 0.1]); g.line('#9a7a4e', 0.14, [0.95 + b, 0.05], [1.4 + b, 0.1]); g.arm(0.5, 0.95); } // a rake across the salt
+  else if (k === 'parch') {
+    const b = beat(1560) * 0.25;
+    if (t.r) { g.line('#9a7a4e', 0.12, [0.35, 1.15], [1 + b, 0.35]); g.poly('#b49a6a', [0.9 + b, 0.4], [1.3 + b, 0.3], [1.25 + b, 0.15], [0.85 + b, 0.2]); g.arm(0.5, 1); g.fly(1.1, 0.4, turn(1560), 2, '#d2b46a'); }
+    else { g.dot(0.55, 0.95, 0.3, 0.22, '#8c8478'); g.arm(0.5, 0.85); }
+  } else if (k === 'street') { const b = isoBlow(now, id, 900, 1.2, -0.7); g.dot(1.05, 0.06, 0.2, 0.1, '#a9a49a'); g.arm(0.45 + Math.cos(b.a) * 0.45, 0.75 + Math.sin(b.a) * 0.5); g.dot(0.55 + Math.cos(b.a) * 0.45, 0.72 + Math.sin(b.a) * 0.5, 0.17, 0.14, '#8d8a80'); } // pebbles knocked in with a stone
+  else if (k === 'gather' && S.aleNight(w, clockNow())) { const up = Math.floor(now / 900 + id * 1.3) % 5 === 0 ? 0.45 : 0; g.arm(0.5, 1.05 + up); g.poly(ALE_CUP_COL, [0.42, 1.35 + up], [0.68, 1.35 + up], [0.65, 1.05 + up], [0.45, 1.05 + up]); g.dot(0.55, 1.36 + up, 0.14, 0.07, ALE_FROTH); }
+  else if (k === 'tale') { const b = beat(2600); g.arm(0.7, 1.35 + b * 0.5); g.arm(-0.6, 1.35 - b * 0.4); } // the teller's hands rise and fall with the tale
+  else if (k === 'fest') { const b = beat(960) * 0.2; g.arm(0.75, 1.75 + b); g.arm(-0.65, 1.75 - b); } // arms up in the ring
+  else if (k === 'spin') isoSpindle(g, now, id);
+  else isoAlways(g, p, k, age, now, false);
+}
+function isoSpindle(g, now, id) { // a drop spindle twirling on its thread
+  const d = ((now / 3600 + id * 0.37) % 1) * 0.6, r = Math.sin(now / 70 + id) * 0.14;
+  g.arm(0.55, 1.45); g.line('#f4efe2', 0.06, [0.55, 1.4], [0.55, 0.95 - d]); g.line('#8a6c4c', 0.12, [0.55 - r, 0.95 - d], [0.55 + r, 0.95 - d]);
+}
+// those who sit or lie at what they do; true once drawn
+function isoSits(p, x, y, sx, sy, u, age, tunic, hair, dye, now) {
+  const t = p.task, k = t && t.k, id = p.id;
+  const sat = (h, o = {}) => { // h: how high they sit; turn of the head, nod forward
+    const look = (o.look || 0) * u * 0.14, nod = (o.nod || 0) * u;
+    if (!h) isoOval(ctx, sx, sy - u * 0.12, u * 0.56, u * 0.2, '#4b4037'); // knees drawn up
+    else { ctx.strokeStyle = '#3b332c'; ctx.lineWidth = Math.max(1, u * 0.22); ctx.beginPath(); for (const d of [-0.18, 0.18]) { ctx.moveTo(sx + d * u, sy - h * u); ctx.lineTo(sx + d * u, sy); } ctx.stroke(); }
+    isoPoly(ctx, [[sx - u * 0.46, sy - u * h], [sx + u * 0.46, sy - u * h], [sx + u * 0.26, sy - u * (h + 0.95)], [sx - u * 0.26, sy - u * (h + 0.95)]], o.col || (age < 14 && dye) || tunic);
+    if (dye && !o.col) isoPoly(ctx, [[sx - u * 0.46, sy - u * h], [sx + u * 0.46, sy - u * h], [sx + u * 0.36, sy - u * (h + 0.42)], [sx - u * 0.36, sy - u * (h + 0.42)]], dye);
+    isoOval(ctx, sx + look, sy - u * (h + 1.22) + nod, u * 0.35, u * 0.35, o.face || ISO_SKIN);
+    ctx.beginPath(); ctx.arc(sx + look * 0.7, sy - u * (h + 1.27) + nod, u * 0.38, Math.PI, 0); ctx.fillStyle = hair; ctx.fill();
+  };
+  const dozes = () => { const r = (now / 2200 + id * 0.37) % 1, q = u * 0.16; ctx.strokeStyle = `rgba(255,255,255,${(0.9 * (1 - r)).toFixed(2)})`; ctx.lineWidth = Math.max(1, u * 0.08); const X = sx + u * (0.5 + r * 0.6), Y = sy - u * (1.9 + r * 1.1); ctx.beginPath(); ctx.moveTo(X - q, Y - q); ctx.lineTo(X + q, Y - q); ctx.lineTo(X - q, Y + q); ctx.lineTo(X + q, Y + q); ctx.stroke(); };
+  const stool = () => isoBox(x, y, 0.1, 0.1, 0, 0.13, MIND_STOOL, '#8a6038');
+  const hands = (a) => { for (const d of [-0.2, 0.2]) isoOval(ctx, sx + d * u + a * u, sy - u * 0.75 - Math.abs(a) * u * 0.3, u * 0.12, u * 0.12, ISO_SKIN); };
+  if (p.ag != null && S.agueFit(w, p, clockNow())) { sx += Math.sin(now / 35 + id) * u * 0.06; sat(0, { col: '#8a7458', face: '#b4c2c8' }); return true; } // an ague fit, shaking under a blanket
+  if (!t && w.cough && S.coughKept(w, p)) { // on the doorstep: a whooping child in a fit, or a parent sat beside one
+    const fit = p.cg ? Math.floor(now / 420 + id * 1.7) % 11 : -1;
+    sat(0, { nod: fit >= 0 && fit < 5 ? 0.12 + (fit % 2) * 0.16 : fit === 5 ? -0.12 : 0, col: p.cg ? COUGH_COL : undefined });
+    return true;
+  }
+  if (k === 'tale' && !(w.tale && w.tale.id === id)) { sat(0, { look: Math.floor(now / 2600 + id * 5) % 6 === 0 ? (id & 1 ? -1 : 1) : 0 }); return true; } // round the fire, listening
+  if (k === 'mind' && !sitsOld(p)) { // on a stool by the door, the hands busy; or nodded off in the warm afternoon
+    const zz = S.dozing(w, p); stool();
+    sat(0.3, { nod: zz ? 0.2 + Math.sin(now / 1400 + id) * 0.05 : 0, look: zz ? 0 : Math.floor(now / 1900 + id * 3) % 4 === 0 ? (id & 1 ? -1 : 1) : 0 });
+    hands(zz ? 0 : Math.sin(now / 260 + id) * 0.1); if (zz) dozes();
+    return true;
+  }
+  if (k === 'eyes') { const look = Math.floor(now / 1500 + id * 5) % 3 === 0; sat(0, { look: look ? 1 : 0, nod: look ? 0 : 0.08 }); hands(look ? 0 : Math.sin(now / 180 + id) * 0.1); return true; } // a big child on the step beside the minder
+  if (k === 'watch' && S.watchDoze(w, p)) { isoOval(ctx, sx, sy - u * 0.24, u * 0.85, u * 0.34, tunic); isoOval(ctx, sx - u * 0.85, sy - u * 0.26, u * 0.3, u * 0.28, ISO_SKIN); dozes(); return true; } // curled up on the sand
+  if (k === 'lost') { sat(0, { nod: Math.floor(now / 900 + id) % 2 ? 0.14 : 0 }); return true; }
+  if (k === 'icefish') { // hunched on a hide over a black hole, jigging a line
+    const r = Math.floor(now / 450 + id * 3) % 12, jig = r % 2 ? 0.14 : 0, a = ISO.a, hx = sx + u * 1.35, hy = sy - u * 0.15;
+    isoOval(ctx, sx, sy, u * 0.75, u * 0.3, '#6e5a44'); isoOval(ctx, hx, hy, a * 0.2, a * 0.1, '#eaf2f6'); isoOval(ctx, hx, hy, a * 0.15, a * 0.07, '#0e1a26');
+    sat(0, { nod: 0.1 });
+    ctx.strokeStyle = ISO_WOOD; ctx.lineWidth = Math.max(1, u * 0.12); ctx.beginPath(); ctx.moveTo(sx + u * 0.35, sy - u * 0.7); ctx.lineTo(hx, sy - u * (0.95 + jig)); ctx.stroke();
+    ctx.strokeStyle = 'rgba(40,50,60,0.6)'; ctx.lineWidth = Math.max(0.6, u * 0.05); ctx.beginPath(); ctx.moveTo(hx, sy - u * (0.95 + jig)); ctx.lineTo(hx, hy); ctx.stroke();
+    if (r === 11) { isoOval(ctx, hx + u * 0.7, hy - u * 0.15, u * 0.26, u * 0.1, '#c8d8e0'); isoPoly(ctx, [[hx + u * 0.9, hy - u * 0.15], [hx + u * 1.1, hy - u * 0.4], [hx + u * 1.1, hy]], '#a9bcc6'); } // a fish flapping on the ice
+    return true;
+  }
+  if (k === 'climb') { // astride a branch, legs swinging, a hand up to the next one
+    const s = Math.sin(now / 420 + id) * u * 0.14, reach = Math.floor(now / 520 + id * 5) % 6;
+    ctx.strokeStyle = '#6e4c2e'; ctx.lineWidth = Math.max(1, u * 0.18); ctx.beginPath(); ctx.moveTo(sx - u * 0.9, sy - u * 0.02); ctx.lineTo(sx + u * 0.9, sy - u * 0.12); ctx.stroke();
+    ctx.strokeStyle = '#3b332c'; ctx.lineWidth = Math.max(1, u * 0.2); ctx.beginPath(); ctx.moveTo(sx - u * 0.18, sy); ctx.lineTo(sx - u * 0.2 + s, sy + u * 0.5); ctx.moveTo(sx + u * 0.18, sy); ctx.lineTo(sx + u * 0.2 - s, sy + u * 0.5); ctx.stroke();
+    sat(0.02, {});
+    if (reach === 2 || reach === 3) isoPen(sx, sy, u, id & 1 ? 1 : -1, 0, isoShade(tunic, 0.84)).arm(0.55, 1.75);
+    return true;
+  }
+  if (k === 'wade') { // knee-deep, a ring of foam, and water thrown at a neighbour
+    const r = Math.floor(now / 330 + id * 3) % 6, g = isoPen(sx, sy, u, id & 1 ? 1 : -1, 0, isoShade(tunic, 0.84));
+    isoPoly(ctx, [[sx - u * 0.44, sy], [sx + u * 0.44, sy], [sx + u * 0.26, sy - u * 1], [sx - u * 0.26, sy - u * 1]], tunic);
+    const nod = r === 4 ? u * 0.25 : 0; isoOval(ctx, sx, sy - u * 1.3 + nod, u * 0.36, u * 0.36, ISO_SKIN); ctx.beginPath(); ctx.arc(sx, sy - u * 1.35 + nod, u * 0.38, Math.PI, 0); ctx.fillStyle = hair; ctx.fill();
+    isoOval(ctx, sx, sy + u * 0.02, u * (0.7 + 0.08 * Math.sin(now / 300 + id)), u * 0.17, 'rgba(238,248,255,0.8)');
+    if (r === 1 || r === 2) { g.arm(0.7, 0.95); for (let i = 0; i < 4; i++) g.dot(0.9 + r * 0.3 + i * 0.18, 1 + (i % 2) * 0.3 + r * 0.1, 0.09, 0.09, 'rgba(225,242,255,0.9)'); }
+    return true;
+  }
+  if (k === 'slide' || k === 'pslide') { // out on the ice, arms wide; now and then a bump onto the backside
+    const r = (now / 1600 + id * 0.37) % 1, fell = Math.floor(now / 1600 + id * 0.37) % 7 === 3 && r > 0.4 && r < 0.62;
+    if (fell) { sat(0, {}); return true; }
+    const g = isoPen(sx, sy, u, 1, 0, isoShade(tunic, 0.84)), tip = Math.sin(now / 260 + id) * 0.14;
+    isoBody(sx, sy, u, u * 0.1, tunic, hair, tip * 0.5); g.arm(0.85, 1.25 + tip); g.arm(-0.85, 1.25 - tip);
+    return true;
+  }
+  return false;
+}
+// where somebody at work or play really is when it is not where they stand: in the crown of a tree, in the surf, on the ice
+function isoOff(p, x, y, now) {
+  const t = p.task, k = t.k, ice = w.ice && w.ice.on, age = S.ageY(w, p);
+  if (k === 'pslide' && w.spring && w.spring.pd) {
+    const r = (now / 1600 + p.id * 0.37) % 1, run = r < 0.5 ? r * 2 : 2 - r * 2, Q = w.spring.pd;
+    return { x: Q.x + S.POND_W / 2 + (run - 0.5) * 1.5 * (p.id & 1 ? 1 : -1), y: Q.y + 0.55 + (p.id % 5) * 0.2, z: 0.001 };
+  }
+  if (t.dx == null) return null;
+  const far = t.dx + t.dy < 0 ? 0.45 : 0; // behind the island's edge they go a little farther out, or the shore would hide their feet
+  if (k === 'climb' && age < 14) {
+    const tx = Math.floor(x + t.dx), ty = Math.floor(y + t.dy);
+    if (tx < 0 || ty < 0 || tx >= N || ty >= N) return null;
+    const [bx, by] = isoTrunk(tx, ty);
+    return { x: bx, y: by, z: 0.4 + 0.35 * (0.4 + 0.45 * Math.min(1, w.wood[ty * N + tx] / 12)) + (p.tm === 'b' ? 0.1 : 0) };
+  }
+  if (k === 'wade' && age < 14) return { x: x + t.dx * (0.75 + far), y: y + t.dy * (0.75 + far), z: -ISO_DEPTH };
+  if (k === 'slide' && ice && age < 14) {
+    const r = (now / 1600 + p.id * 0.37) % 1, run = (r < 0.5 ? r * 2 : 2 - r * 2) - 0.5, s = p.id & 1 ? 1 : -1;
+    return { x: x + t.dx * (0.85 + far) + (t.dx ? 0 : run * s), y: y + t.dy * (0.85 + far) + (t.dy ? 0 : run * s), z: -ISO_DEPTH };
+  }
+  if (k === 'icefish' && ice) { const out = Math.max(0.8, Math.min(w.ice.wd, 2) * 0.75) + far * 1.4; return { x: x + t.dx * out, y: y + t.dy * out, z: -ISO_DEPTH }; }
+  return null;
+}
+// out in the dugout: the paddle dipping on one side and then the other, a line over the side, the sail; or in the water beside it
+function isoAfloat(p, x, y, moving, now) {
+  const a = ISO.a, t = p.task, Q = w.squall && w.squall.cur && w.squall.cur.id === p.id ? w.squall.cur : null;
+  const sx = isoX(x, y), sy = isoY(x, y, -ISO_DEPTH), dir = p.x - p.y >= p.px - p.py ? 1 : -1;
+  if (t.sw) { // a head in the swell, an arm coming over, white water round it
+    const bob = Math.sin(now / 260 + p.id) * a * 0.06, arm = Math.sin(now / 200 + p.id);
+    if (Q && Q.w) { isoOval(ctx, sx + a * 0.9, sy - bob, a * 0.55, a * 0.17, '#5a3a22'); isoOval(ctx, sx + a * 0.9, sy - bob - a * 0.05, a * 0.42, a * 0.08, '#8a5a32'); } // the hull, bottom up
+    isoOval(ctx, sx, sy + a * 0.03, a * 0.32, a * 0.1, 'rgba(238,246,252,0.75)');
+    isoOval(ctx, sx, sy - a * 0.1 + bob, a * 0.13, a * 0.13, ISO_SKIN);
+    if (floatIn()) { isoOval(ctx, sx + a * 0.22, sy - a * 0.06 + bob, a * 0.2, a * 0.12, FLOAT_COL); isoOval(ctx, sx + a * 0.18, sy - a * 0.1 + bob, a * 0.08, a * 0.04, FLOAT_HI); }
+    else { ctx.strokeStyle = ISO_SKIN; ctx.lineWidth = Math.max(1, a * 0.07); ctx.beginPath(); ctx.moveTo(sx, sy - a * 0.05); ctx.lineTo(sx + arm * a * 0.32, sy - a * (0.2 + 0.1 * Math.abs(arm))); ctx.stroke(); }
+    return;
+  }
+  const z = -ISO_DEPTH + (Q ? Math.sin(now / 230) * 0.09 : Math.sin(now / 900 + p.id) * 0.02), by = isoY(x, y, z);
+  if (moving) for (const k of [0.75, 1.05]) isoOval(ctx, sx - dir * a * k, sy + a * 0.06, a * 0.2, a * 0.035, 'rgba(225,240,246,0.45)'); // the wake
+  const K = w.canoe, sail = K && K.sa;
+  if (sail) { ctx.strokeStyle = '#9a7a4e'; ctx.lineWidth = Math.max(1, a * 0.06); ctx.beginPath(); ctx.moveTo(sx + dir * a * 0.3, by); ctx.lineTo(sx + dir * a * 0.3, by - a * 1.05); ctx.stroke(); }
+  isoBoat(x, y, z, 1, '#5f86b5', ISO_SKIN);
+  if (sail && moving && !Q) { // set and drawing
+    const [vx, vy] = windV(), out = (vx - vy >= 0 ? 1 : -1) * a * (0.5 + 0.04 * Math.sin(now / 300)), m = sx + dir * a * 0.3;
+    ctx.beginPath(); ctx.moveTo(m, by - a * 1.05); ctx.quadraticCurveTo(m + out * 1.1, by - a * 0.75, m + out * 0.9, by - a * 0.38); ctx.lineTo(m, by - a * 0.35); ctx.closePath(); ctx.fillStyle = '#c9bda6'; ctx.fill();
+  } else if (sail) { ctx.strokeStyle = '#c9bda6'; ctx.lineWidth = Math.max(1, a * 0.1); ctx.beginPath(); ctx.moveTo(sx + dir * a * 0.12, by - a * 1.02); ctx.lineTo(sx + dir * a * 0.48, by - a * 1.02); ctx.stroke(); }
+  ctx.strokeStyle = '#b49a6a'; ctx.lineWidth = Math.max(1, a * 0.05); ctx.beginPath();
+  if (moving) { const s = Math.sin(now / 320 + p.id), side = Math.sin(now / 1280 + p.id) > 0 ? 1 : -1; ctx.moveTo(sx, by - a * 0.34); ctx.lineTo(sx + s * a * 0.3, by + side * a * 0.14); ctx.stroke(); }
+  else { // a hand line over the side, now and then a tug
+    const tug = Math.floor(now / 700 + p.id) % 5 === 0 ? a * 0.08 : 0, e = sx + dir * a * 0.42;
+    ctx.moveTo(sx + dir * a * 0.1, by - a * 0.18); ctx.lineTo(e, by - a * 0.34 + tug); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = Math.max(0.6, a * 0.02); ctx.beginPath(); ctx.moveTo(e, by - a * 0.34 + tug); ctx.lineTo(e, sy + a * 0.18); ctx.stroke();
+  }
+}
+// a person: legs, a tunic in the colour of the work in hand, a head, and hair; up is true when they are off the ground
+function isoFolk(p, x, y, hop, moving, now, up) {
+  const age = S.ageY(w, p), k = age < 6 ? 0.62 : age < 14 ? 0.78 : 1;
   const sx = isoX(x, y), sy = isoY(x, y, hop);
-  const u = a * 0.5 * k; // half the body's height
+  const u = isoTall() * k; // half the body's height
   const dye = p.sick ? null : dyeCol(p.home), tunic = (age < 14 && dye) || (p.task && ROLE[p.task.k]) || (p.sex === 'f' ? '#d9826f' : '#5f86b5');
-  isoShadow(x, y, 0.16 * k);
+  if (!up) isoShadow(x, y, 0.16 * k);
   if (p.sick && !moving) { // laid up under a blanket
     isoOval(ctx, sx, sy - u * 0.25, u * 0.95, u * 0.36, '#8a7860'); isoOval(ctx, sx - u * 0.85, sy - u * 0.4, u * 0.3, u * 0.3, '#cfd6b0');
     return;
@@ -503,9 +867,14 @@ function isoFolk(p, x, y, hop, moving, now) {
     isoStick(sx + u * 0.62, sy + u * 0.05, u);
     return;
   }
-  const step = moving ? Math.sin(now / 90 + p.id) * u * 0.28 : 0;
-  isoBody(sx, sy, u, step, tunic, age >= S.WHITE_AGE ? '#f2f2ee' : ['#3a2a1c', '#7a4a24', '#1f1a18', '#b58440'][p.id % 4]);
-  if (dye && age >= 14) isoPoly(ctx, [[sx - u * 0.48, sy - u * 0.45], [sx + u * 0.48, sy - u * 0.45], [sx + u * 0.37, sy - u * 0.95], [sx - u * 0.37, sy - u * 0.95]], dye); // the skirt of the tunic in the colour of the house
+  const hair = age >= S.WHITE_AGE ? '#f2f2ee' : ['#3a2a1c', '#7a4a24', '#1f1a18', '#b58440'][p.id % 4];
+  if (!moving && isoSits(p, x, y, sx, sy, u, age, tunic, hair, dye, now)) return;
+  const step = moving ? Math.sin(now / 90 + p.id) * u * 0.28 : 0, k_ = isoTrade(p, moving, age), face = isoFacing(p, x, y, k_, moving);
+  const lean = (moving ? 0 : ISO_STOOP[k_] || 0) * face, pen = k_ ? isoPen(sx, sy, u, face, Math.abs(lean), isoShade(tunic, 0.84)) : null;
+  if (pen) isoBack(pen, p, k_, age, moving, now);
+  isoBody(sx, sy, u, step, tunic, hair, lean);
+  if (dye && age >= 14) isoPoly(ctx, [[sx - u * 0.48, sy - u * 0.45], [sx + u * 0.48, sy - u * 0.45], [sx + u * (0.37 + lean * 0.5), sy - u * 0.95], [sx - u * (0.37 - lean * 0.5), sy - u * 0.95]], dye); // the skirt of the tunic in the colour of the house
+  if (pen) { if (moving) isoCarry(pen, p, k_, age, now); else isoWork(pen, p, k_, x, y, age, now); }
   if (withStick(p, age, moving)) isoStick(sx + u * 0.68 + step * 0.5, sy, u);
   if (redK > 0 && !moving && p.task && p.task.k === 'gather' && w.ecl.fr && p.id % 3) { // beating a pot at the red moon
     const g = Math.sin(now / 90 + p.id) * u * 0.15;
@@ -987,7 +1356,7 @@ function isoBoat(x, y, z, n, tunic, head) { // a dugout with n heads in a row
   }
 }
 function isoVisitor(o, frac, fest, now) {
-  const g = o.g, a = ISO.a, u = a * 0.5 * (g.a < 14 ? 0.78 : 1), dance = fest && g.k === 'fest';
+  const g = o.g, u = isoTall() * (g.a < 14 ? 0.78 : 1), dance = fest && g.k === 'fest';
   const moving = g.x !== g.px || g.y !== g.py, tunic = o.chase ? '#5f86b5' : o.raid ? RAIDER : GUEST, seed = g.nm ? g.nm.length * 3 + (g.a || 0) : 1;
   const sx = isoX(o.x, o.y), sy = isoY(o.x, o.y, dance && !moving ? Math.abs(Math.sin(now / 240 + seed)) * 0.14 : 0);
   isoShadow(o.x, o.y, 0.16);
@@ -1001,7 +1370,7 @@ function isoVisitor(o, frac, fest, now) {
   else if (!o.chase && g.hm !== 1) isoPoly(ctx, [[sx + u * 0.05, sy - u * 2.05], [sx + u * 0.2, sy - u * 2.1], [sx + u * 0.3, sy - u * 2.75]], '#f4ecd8'); // the white feather of the far isle
   if (o.chase) { // a brand from the hearth
     ctx.strokeStyle = '#8a5a32'; ctx.lineWidth = Math.max(1, u * 0.18); ctx.beginPath(); ctx.moveTo(sx + u * 0.45, sy - u); ctx.lineTo(sx + u * 0.65, sy - u * 2); ctx.stroke();
-    isoFlame(o.x + 0.16, o.y - 0.16, 1, 0.45, now, seed);
+    isoFlame(o.x + 0.65 * u / ISO.a / 2, o.y - 0.65 * u / ISO.a / 2, 2 * u / ISO.a, 0.45, now, seed);
   }
 }
 function isoVisitors(frac, now, fest) {
@@ -1169,8 +1538,8 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
     isoStraw(b);
     if (b.progress >= 1 && !b.dmg && S.coopAt(w, b.id)) isoPush(b.x + 0.84, b.y + 1.12, () => isoCoop(b, snow), 0.1);
   }
-  const St = w.street;
-  if (St && St.hx != null) isoPush(St.hx + 1.5, St.hy + 1, () => isoHall(St, snow), 0.4);
+  const St = w.street, hall = drawHall(now), indoors = !!(hall && hall.full); // the pixel map's own function says who is in tonight
+  if (St && St.hx != null) isoPush(St.hx + 1.5, St.hy + 1, () => { isoHall(St, snow); if (hall && (hall.full || hall.bench)) isoHallLit(St, hall.full, now); }, 0.4);
   for (const f of w.fields) if (seen(f.x, f.y)) isoPush(f.x + 0.5, f.y + 0.5, () => isoCrop(f, snowAt(cover, f.x, f.y), now), -0.6);
   isoEdges(c.season, cover, seen);
   for (const e of S.scrubOf(w)) { const x = e[0] % N, y = Math.floor(e[0] / N); if (w.tiles[e[0]] === S.T.GRASS && seen(x, y)) isoPush(x + 0.5, y + 0.5, () => isoScrub(x, y, e[1], c.season, snowAt(cover, x, y))); }
@@ -1201,6 +1570,7 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
   }
 
   const lights = isoFires(c, now);
+  if (hall && (hall.full || hall.bench)) lights.push([St.hx + 1, St.hy + 1.1, 0.2, hall.full ? 2.6 : 1.3, '255,160,70', hall.full ? 0.6 : 0.35]);
   const visitors = isoVisitors(frac, now, fest), rooks = drawRooks(frac, now);
   isoGreen(rooks);
 
@@ -1215,10 +1585,13 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
       const dx = x - hx, dy = y - hy, r = Math.hypot(dx, dy) || 1, an = Math.atan2(dy, dx) + ((p.task.r || 0) % 2 ? -1 : 1) * (now / (2400 * r));
       x = hx + Math.cos(an) * r; y = hy + Math.sin(an) * r; hop = Math.abs(Math.sin(now / 240 + p.id)) * 0.14;
     }
+    if (p.task && (p.task.k === 'tale' || p.task.k === 'wake') && indoors && p.x >= St.hx && p.x <= St.hx + 2 && p.y >= St.hy && p.y <= St.hy + 1) continue; // indoors
+    const off = moving || !p.task ? null : isoOff(p, x, y, now);
+    if (off) { x = off.x; y = off.y; }
     shown.push({ p, x, y });
     if (p.task && p.task.isl === 2) { isoPush(x, y, () => { isoFlame(x, y, 0, 0.5, now, 23); isoSmoke(x, y, 0.2, now, 23, 0.45); }, 0.1); lights.push([x, y, 0.2, 2, '255,140,50', 0.6]); } // their fire on the far shore
-    else if (p.task && p.task.sea) isoPush(x, y, () => isoBoat(x, y, -ISO_DEPTH, 1, '#5f86b5', '#f1c9a5'));
-    else if (seen(x, y)) isoPush(x, y, () => isoFolk(p, x, y, hop, moving, now), 0.05);
+    else if (p.task && p.task.sea) isoPush(x, y, () => isoAfloat(p, x, y, moving, now));
+    else if (seen(x, y)) isoPush(x, y, () => isoFolk(p, x, y, off ? off.z : hop, moving, now, !!off), off ? 0.3 : 0.05);
     const fr = S.friendPlay(w, p); // two friends and a hide ball between them
     if (fr && p.id < fr.id && stands(p, frac) && stands(fr, frac) && seen(x, y)) { const b = ballAt(p, fr, now); isoPush(b.x, b.y, () => isoOval(ctx, isoX(b.x, b.y), isoY(b.x, b.y, b.z), Math.max(1.2, ISO.a * 0.09), Math.max(1.2, ISO.a * 0.09), BALL), 0.06); }
   }

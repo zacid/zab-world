@@ -1815,7 +1815,7 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   for the places, so a new boat only has to be added there. Anything drawn only on sc or tc in render.js is still missing from the diorama. Still missing
   (the beach, hedges, fences, ditches, muck, vane, torn roofs, hauled stone and most hover words came later, see the end of this file):
   - Rats, bees and midges; the rookery's nests and the birds in flight; footprints in the snow; the bear pit's cover; the race stake.
-  - People stand taller than a house door when the village is seen close; 0.8 of the size would sit better beside the houses.
+  - (done, see the end of this file) People stand taller than a house door when the village is seen close; 0.8 of the size would sit better beside the houses.
 - The dog at the grave is done (SIM_VERSION 184; vg/vu/vt/vl/vh on each dog, w.dogs.gv {n, b, nm}, g.dg; DOG_VIGIL/DOG_NIGHTS/DOG_PINE and
   dogMourns/dogWatch/dogFetcher/dogRise/dogBuried in sim.js; dogWatchText/graveDogText in render.js; lying dogs in the diorama). Live probe: 7 watches
   in 14 years, 1 dog buried at an owner's feet. Owners alone gave only 2, because grown dogs mostly belong to people in their prime; that is why the
@@ -1965,6 +1965,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
 - The woodyard, rough ground, hay, rookery, gulls, bees, bear pit, sea ice and snow prints are in the diorama (drawing only; isoWoodyard, isoScrub, isoMown, isoRookery, isoBirds, isoHives, isoPit, isoIce in diorama.js). Both looks now share
   mownGround, beeSpots, eachPrint, gullSpots and rookTrees in render.js, and the hover words lifted out of frame(): rookeryTip, woodyardTip, hiveTip, graveTip, springTip and eleven more. Answers it invites:
   - Put rats, midges over stale water, and the far fishing ground with its gulls into the diorama the same way (give back the spots from the map's function, then draw them).
-  - The hall in the diorama has no firelight in its shutters on the longest night or at a wake, and no smoke from the ridge.
+  - (done, see below) The hall in the diorama has no firelight in its shutters on the longest night or at a wake, and no smoke from the ridge.
   - The jetty, houses and fields look the same after heavy snow as after light snow; drifts against walls and icicles on the eaves would show a hard winter.
-  - Folk splitting wood or chopping have no tool in hand in the diorama: everyone at work only stands there. The pixel map has a small motion for each trade.
+  - (done, see below) Folk splitting wood or chopping have no tool in hand in the diorama: everyone at work only stands there. The pixel map has a small motion for each trade.
+- Work in the diorama is done (drawing only, same world; isoWork, isoCarry, isoBack, isoSits, isoOff and isoAfloat in diorama.js). isoPen draws in body units (x to the side they face, y up from the feet), isoBlow
+  is one blow of a tool, ISO_STOOP says how far a trade bends. isoOff moves climbers, waders, sliders and ice fishers to where they really are. A new task needs a branch in work() for the pixel map and one in isoWork
+  for the diorama. People shrink to 0.78 of their size when seen close (isoTall). Answers it invites:
+  - Still bare in the diorama: wreath and flower crowns at midsummer, wolf-skin cloak, amber and shell beads, bandage, newcomers' bundles, the raiders' game, the horn's rings, a baby or a castaway carried up from a wreck.
+  - Fishers at the near shore stand with their backs to the land and the line behind them; a figure seen from behind (no face) would show which way people look.
+  - The hall is drawn three tiles long but takes up two on the map, so a goat in the street can seem to stand on its roof.
+  - The far-isle guests and raiders have no work poses in the diorama yet (isoVisitor only walks, dances or sleeps).
