@@ -40,7 +40,7 @@ function snowRank(x, y) {
 }
 function snowAt(cover, x, y) { return cover >= 1 || (cover > 0 && snowRank(x, y) < cover); }
 function tilePal(season, cover, x, y) { return snowAt(cover, x, y) ? PAL[3] : season === 3 ? BARE : PAL[season]; }
-const ROLE = { harvest: '#f2cd4c', plant: '#f2cd4c', clear: '#f2cd4c', chop: '#e07b45', build: '#5fb4f0', forage: '#c08ae8', fish: '#5fd0c8', icefish: '#5fd0c8', paddle: '#5fd0c8', dig: '#5fb4f0', hunt: '#d0574a', haul: '#d0574a', seal: '#d0574a', fest: '#e889b8', race: '#f0f0a0', mourn: '#7f86a8', idle: '#d9d9d9', gather: '#d9d9d9', tend: '#8fcf7e', herb: '#8fcf7e', herd: '#e3d6b0', horn: '#e9dcc0', tale: '#c9a77a', rogue: '#e08a2c', muck: '#f2cd4c', cheese: '#e3d6b0', shore: '#5fd0c8', honey: '#f2b52c', clay: '#c08a5a', shape: '#c08a5a', fire: '#c08a5a', blaze: '#ff8a3c', stone: '#b9b4aa', kinfire: '#e0a06a', weave: '#c9bfa8', brew: '#d9a650', learn: '#c9a77a', vigil: '#b9b4aa', mind: '#d9c9a8' };
+const ROLE = { harvest: '#f2cd4c', plant: '#f2cd4c', clear: '#f2cd4c', chop: '#e07b45', build: '#5fb4f0', forage: '#c08ae8', fish: '#5fd0c8', icefish: '#5fd0c8', paddle: '#5fd0c8', dig: '#5fb4f0', hunt: '#d0574a', haul: '#d0574a', seal: '#d0574a', fest: '#e889b8', race: '#f0f0a0', mourn: '#7f86a8', idle: '#d9d9d9', gather: '#d9d9d9', tend: '#8fcf7e', herb: '#8fcf7e', herd: '#e3d6b0', horn: '#e9dcc0', tale: '#c9a77a', rogue: '#e08a2c', muck: '#f2cd4c', cheese: '#e3d6b0', shore: '#5fd0c8', honey: '#f2b52c', clay: '#c08a5a', shape: '#c08a5a', fire: '#c08a5a', blaze: '#ff8a3c', stone: '#b9b4aa', pond: '#a08a62', kinfire: '#e0a06a', weave: '#c9bfa8', brew: '#d9a650', learn: '#c9a77a', vigil: '#b9b4aa', mind: '#d9c9a8' };
 // the plant dyes, fresh and faded (S.DYES: weld, madder, woad, and the three mixed ones)
 const DYE_COL = [null, '#e8c53a', '#c23b34', '#3f6fc4', '#4f9a48', '#e08234', '#8a4fa8'], DYE_OLD = [null, '#c9ba80', '#b07c74', '#7f92b4', '#8aa283', '#c4a07c', '#9a84a6'];
 const dyeCol = (id) => { const d = id != null && w.dye ? S.houseDye(w, id) : null; return d ? (d.faded ? DYE_OLD : DYE_COL)[d.c] : null; };
@@ -192,7 +192,9 @@ function doingNow(p) {
   if (p.task && p.task.k === 'rogue') return p.x === p.px && p.y === p.py ? 'pulling rusted plants out of the grain' : 'going out to pull the rusted grain';
   if (p.task && p.task.k === 'herd') return w.goats && w.goats.at && w.goats.at.l ? 'minding the goats on the clover' : 'minding the goats';
   if (p.task && p.task.k === 'pare') return p.x === p.px && p.y === p.py ? 'paring a lame goat\'s hoof with a flint' : 'going to catch a limping goat';
-  if (p.task && p.task.k === 'water') { const v = w.techs.includes('pottery') ? 'jar' : 'skin'; return p.task.b ? (p.x === p.px && p.y === p.py ? `pouring a ${v} of water out by the dry spring` : `carrying a ${v} of water home from the pool in the woods`) : p.x === p.px && p.y === p.py ? `filling a ${v} at the pool in the woods` : `walking out to the pool in the woods with an empty ${v}`; }
+  if (p.task && p.task.k === 'water') { const v = w.techs.includes('pottery') ? 'jar' : 'skin', P = w.spring.pd;
+    if (P && (p.task.b ? p.task.q === 1 : p.task.x >= P.x && p.task.x < P.x + S.POND_W && p.task.y >= P.y && p.task.y < P.y + S.POND_H)) return p.task.b ? `carrying a ${v} of water from the pond` : p.x === p.px && p.y === p.py ? `filling a ${v} at the pond` : `going to the pond with an empty ${v}`;
+    return p.task.b ? (p.x === p.px && p.y === p.py ? `pouring a ${v} of water out by the dry spring` : `carrying a ${v} of water home from the pool in the woods`) : p.x === p.px && p.y === p.py ? `filling a ${v} at the pool in the woods` : `walking out to the pool in the woods with an empty ${v}`; }
   if (p.task && p.task.k === 'cheese') return p.x === p.px && p.y === p.py ? 'pressing curd in a basket under a stone' : 'carrying a pail of milk to the cheese rack';
   if (p.task && p.task.k === 'hay') return p.x === p.px && p.y === p.py ? 'mowing grass by the goat pen for hay' : 'going out with a sickle to mow hay';
   if (p.task && p.task.k === 'glean') { const o = S.gleanOf(w, p), at = o ? `${esc(o)}'s stubble` : 'the stubble'; return p.x === p.px && p.y === p.py ? `gleaning dropped ears from ${at}` : `going out to glean ${at}`; }
@@ -265,6 +267,8 @@ function doingNow(p) {
     if (!o) return `walking ${C && C.on.length ? C.on.map((q) => (w.people.find((r) => r.id === q.id) || {}).name).filter(Boolean).join(' and ') : 'the young ones'} out to the standing stones`;
     return still ? `sitting the night out alone by the stone for ${o.nm}` : 'walking out to the standing stones for the night, a cloak over one arm';
   }
+  if (p.task && p.task.k === 'pond') return p.x === p.px && p.y === p.py ? (p.task.q ? 'treading wet clay into the bed of the pond' : 'digging out the pond') : p.task.q ? 'going to tread clay in the pond' : 'going to dig at the pond';
+  if (p.task && p.task.k === 'pslide') return p.x === p.px && p.y === p.py ? 'sliding on the frozen pond' : 'running to the frozen pond';
   if (p.task && p.task.k === 'well') return p.x === p.px && p.y === p.py ? (p.task.key === 'wl0' ? 'down in the well shaft with a digging stick' : 'hauling baskets of clay up out of the well') : 'going to dig at the well';
   if (p.task && p.task.k === 'thorn') return p.x === p.px && p.y === p.py ? 'heaping blackthorn against the back of the goat pen' : 'dragging a load of blackthorn to the goat pen';
   if (p.task && p.task.k === 'jetty') return p.x === p.px && p.y === p.py ? (p.task.key === 'lj0' ? 'hammering an oak post into the sand for the jetty' : 'pegging planks along the jetty') : 'carrying planks down to the beach';
@@ -497,6 +501,10 @@ function work(k, id, X, Y, now) {
     px(sc, X + 3, Y + 1 + (f >> 1), '#f1c9a5'); px(sc, X + 4, Y + 2 - (f >> 1), '#f1c9a5');
     px(sc, X + 4, Y + 3, '#cfc3a0', 1, 3 - (f % 3)); // the rope
     px(sc, X + 3, Y + 6 - (f % 3), '#8a6a44', 3, 2); px(sc, X + 4, Y + 6 - (f % 3), '#6b4a2e'); // the basket, clay heaped in it
+  } else if (k === 'pond') { // first a digging stick and clods; then up and down in the wet clay, knees high
+    const t = w.people.find((o) => o.id === id), f = ph(t && t.task && t.task.q ? 260 : 200) % 3;
+    if (t && t.task && t.task.q) { px(sc, X + (f === 1 ? 2 : 0), Y + 3, '#a08a62'); if (f === 2) { px(sc, X - 1, Y + 2, '#b39b70'); px(sc, X + 3, Y + 3, '#b39b70'); } }
+    else { px(sc, X + 3, Y - (f ? 0 : 2), WOOD, 1, 3); px(sc, X + 3, Y + (f ? 3 : 1), IRON); if (f === 2) { px(sc, X + 5, Y + 1, '#6b4a2e'); px(sc, X + 6, Y, '#6b4a2e'); } }
   } else if (k === 'build' || k === 'fence' || k === 'hedge' || k === 'lay' || k === 'dig' || k === 'crowman' || k === 'pit' || k === 'well' || k === 'ditch') { // a mallet (spade, for digging) rising and falling
     const f = ph(200) % 3, spade = k === 'dig' || k === 'pit' || k === 'well' || k === 'ditch';
     if (k === 'ditch') px(sc, X + 1, Y + 7, '#24180f', 6, 1); // the trench at their feet
@@ -915,6 +923,7 @@ function drawTerrain() {
   drawHives(pal);
   drawPit(pal);
   drawSpring(pal);
+  drawPond(pal);
   drawTracks(c, cover);
   drawSnowmen();
   drawWrack();
@@ -2162,14 +2171,60 @@ function drawSpring(pal) {
     if (!ice) { px(tc, PX0 + 3, PY0 + 3, '#2f5a80', 2, 1); px(tc, PX0 + 6, PY0 + 1, '#5f8f3a', 1, 2); px(tc, PX0 + 7, PY0 + 2, '#6fa044', 1, 3); px(tc, PX0, PY0 + 4, '#5f8f3a', 1, 2); }
   }
 }
+// the pond beside it: a bowl of bare earth that grows as it is dug, grey with clay while it is trodden, then water that
+// draws in from the clay rim as it falls, green when it stands low in the warm, white when it freezes
+function pondRows(k, draw) { // an oval filling k of the plot, row by row: (x, y, width)
+  const W = S.POND_W * TILE / 2, H = S.POND_H * TILE / 2;
+  for (let j = 0; j < H * 2; j++) { const v = (j + 0.5 - H) / (H * k); if (Math.abs(v) < 1) { const hw = Math.round(W * k * Math.sqrt(1 - v * v)); if (hw) draw(W - hw, j, hw * 2); } }
+}
+function drawPond(pal) {
+  const P = w.spring && w.spring.pd;
+  if (!P) return;
+  const X = P.x * TILE, Y = P.y * TILE, snow = pal.snow, oval = (k, col) => pondRows(k, (x, y, n) => px(tc, X + x, Y + y, col, n, 1));
+  if (P.s === 0) { // the scratched ring, then the hole widening inside it, spoil thrown up at the rim
+    const k = Math.min(1, S.summary(w).pond.pct / 100);
+    oval(1, '#7a6a48'); oval(0.9, pal.grass[0]);
+    if (k > 0.03) { oval(0.3 + k * 0.62, '#6b4a2e'); oval(0.2 + k * 0.5, '#4a3220'); }
+    for (let i = 0; i < Math.round(k * 9); i++) px(tc, X + Math.floor(S.hash(i, 1, 81) * 22), Y + (i % 2 ? 0 : 15), '#8a6440', 2, 1);
+    return;
+  }
+  const c = clockNow(), r = P.l / S.POND_FULL, stale = S.pondStale(w, c);
+  oval(1, snow ? '#d9dde2' : '#8f7c58'); oval(0.9, P.s === 1 ? '#a08a62' : '#6e5c40');
+  if (P.s === 1) { for (let i = 0; i < 14; i++) px(tc, X + 4 + Math.floor(S.hash(i, 2, 81) * 16), Y + 3 + Math.floor(S.hash(i, 3, 81) * 10), i % 2 ? '#8a7650' : '#b39b70', 2, 1); return; } // footprints in the clay
+  if (r <= 0.01) { for (let i = 0; i < 6; i++) px(tc, X + 6 + Math.floor(S.hash(i, 4, 81) * 11), Y + 4 + Math.floor(S.hash(i, 5, 81) * 8), '#3e2e1e', 2, 1); return; } // cracked mud
+  const k = 0.36 + 0.5 * r;
+  if (P.ic) { oval(k, '#c4d8e2'); oval(k * 0.7, '#d6e6ee'); px(tc, X + 7, Y + 7, '#f4f9fc', 9, 1); px(tc, X + 9, Y + 10, '#eef5f9', 6, 1); return; }
+  oval(k, stale ? '#4a6a3c' : '#2f5a80'); oval(k * 0.68, stale ? '#56783f' : '#3d6f9e');
+  if (!stale) { px(tc, X + 9, Y + 5, '#7fb0d8', 3, 1); px(tc, X + 13, Y + 9, '#6a9cc6', 2, 1); }
+  if (w.t - P.dn > S.TICKS_PER_YEAR / 2 && !snow) for (const [a, b] of [[2, 4], [3, 3], [20, 11], [21, 10], [19, 13]]) px(tc, X + a, Y + b - 1, c.season === 3 || c.season === 2 ? '#a8935a' : '#5f8f3a', 1, 2); // reeds have found it
+}
+// a pair of wild ducks comes to it from its first spring on, with ducklings behind them in early summer
+function drawDucks(hf, now) {
+  const P = w.spring && w.spring.pd, c = clockNow();
+  if (!P || P.s !== 2 || P.ic || P.l < S.POND_FULL * 0.3 || c.doy < 20 || c.doy > 240 || w.t - P.dn < S.TICKS_PER_YEAR / 4 || hf < 5 || hf > 21) return;
+  const a = now / 9000, kids = c.doy >= 70 && c.doy < 130 ? 4 : 0, X = (P.x + S.POND_W / 2) * TILE, Y = (P.y + S.POND_H / 2) * TILE;
+  for (let i = 0; i < 2 + kids; i++) {
+    const q = a - (i < 2 ? i * 0.55 : 0.5 + i * 0.2), x = Math.round(X + Math.cos(q) * 5), y = Math.round(Y + Math.sin(q) * 2.5), dir = Math.sin(q) > 0 ? -1 : 1;
+    if (i > 1) { px(sc, x, y, '#e8cf6a'); continue; }
+    px(sc, x - 1, y, i ? '#8a6a44' : '#b9b4aa', 3, 1); px(sc, x + dir, y - 1, i ? '#7a5a36' : '#2f7a4a'); px(sc, x + dir * 2, y - 1, '#e0a63a');
+  }
+}
+const pondWork = (P) => `<span class="fest">${P.s ? 'treading clay into' : 'digging'} the pond (${P.pct}%)</span>`;
+const pondAt = (mx, my) => { const P = w.spring && w.spring.pd; return !!P && mx >= P.x && mx < P.x + S.POND_W && my >= P.y && my < P.y + S.POND_H; };
+function pondTip() {
+  const s = S.summary(w), P = s.pond, by = P.by ? `thought of by ${esc(P.by)} ${when(P.at)}` : `begun ${when(P.at)}`;
+  if (P.s < 2) return `<b>${P.s ? 'Pond, being lined with clay' : 'Pond, being dug'}</b><br><span class="fest">${P.pct}% ${P.s ? 'trodden' : 'dug'}${P.hands ? ` · ${P.hands} at it` : ''}</span><br><span class="m">${by}</span>`;
+  const now = P.l < 1 && !P.drawn ? 'new clay, waiting for the rain' : P.l < 1 ? '<span class="bad">drawn down to the mud</span>' : P.ice ? `<span class="fest">frozen over${P.sliders ? ` · ${P.sliders} sliding on it` : ''}</span>` : P.stale ? '<span class="bad">low and green, and the midges are in it</span>' : s.springDry ? '<span class="fest">the jars are filled here while the well is dry</span>' : 'rain kept for the dry of the year';
+  return `<b>The pond</b> · ${P.full}% full<br>${now}<br><span class="m">${by} · ${P.drawn.toLocaleString()} ${P.drawn === 1 ? 'load' : 'loads'} drawn in dry spells${P.emptied ? ` · drawn empty ${P.emptied}x` : ''}</span>`;
+}
 // the spring and well in a line: right-now trouble or digging first, then how full it is and its story
 function waterNow(s) {
   const P = w.spring, floor = -s.wellRings * S.WELL_RING;
   const full = Math.max(0, Math.min(100, Math.round(((P.l - floor) / (S.SPRING_FULL - floor)) * 100)));
-  const now = P.dry ? `<span class="bad">${s.wellRings ? 'the well is dry' : 'the spring is dry'}${s.springCarrying ? ` · ${s.springCarrying} carrying from the pool` : ''}</span>${s.eaves && s.eaves.now ? ` · <span class="fest">${s.eaves.now} ${s.eaves.now === 1 ? 'load' : 'loads'} of rain under the eaves</span>` : ''}`
-    : s.wellDigging ? `<span class="fest">${s.wellDigging} digging ring ${s.wellRings + 1} of the well (${s.wellDug}%)</span>` : '';
+  const now = P.dry ? `<span class="bad">${s.wellRings ? 'the well is dry' : 'the spring is dry'}${s.springCarrying ? ` · ${s.springCarrying} carrying from the ${s.pond && s.pond.l >= 1 && s.pond.s === 2 ? 'pond' : 'pool'}` : ''}</span>${s.eaves && s.eaves.now ? ` · <span class="fest">${s.eaves.now} ${s.eaves.now === 1 ? 'load' : 'loads'} of rain under the eaves</span>` : ''}${s.pond && s.pond.s < 2 ? ` · ${pondWork(s.pond)}` : ''}`
+    : s.wellDigging ? `<span class="fest">${s.wellDigging} digging ring ${s.wellRings + 1} of the well (${s.wellDug}%)</span>` : s.pond && s.pond.s < 2 ? pondWork(s.pond) : s.pond && s.pond.sliders ? `<span class="fest">${s.pond.sliders} sliding on the pond</span>` : '';
   const story = `${P.dry ? '' : `${full}% full · `}${s.wellRings ? `well ${s.wellRings} ${s.wellRings === 1 ? 'ring' : 'rings'} deep (${S.WELL_DEPTHS[s.wellRings]})` : s.well ? 'to be dug down into a well' : 'no well'}` +
-    ` · failed ${s.springFailed}x${s.springDryYear ? ` · ${s.springDryYear} dry ${s.springDryYear === 1 ? 'day' : 'days'} this year` : ''}${s.springLoads ? ` · ${s.springLoads.toLocaleString()} loads carried` : ''}${s.eaves ? ` · ${s.eaves.all.toLocaleString()} caught under the eaves since ${esc(s.eaves.nm)} held out a jar` : ''}${s.wellCaves ? ` · ${s.wellCaves} ${s.wellCaves === 1 ? 'cave-in' : 'cave-ins'}` : ''}${s.wellHit ? ` · struck water ${s.wellHit}x in a drought` : ''}`;
+    `${s.pond && s.pond.s === 2 ? ` · pond ${s.pond.full}% full${s.pond.drawn ? `, ${s.pond.drawn.toLocaleString()} loads drawn` : ''}` : ''} · failed ${s.springFailed}x${s.springDryYear ? ` · ${s.springDryYear} dry ${s.springDryYear === 1 ? 'day' : 'days'} this year` : ''}${s.springLoads ? ` · ${s.springLoads.toLocaleString()} loads carried` : ''}${s.eaves ? ` · ${s.eaves.all.toLocaleString()} caught under the eaves since ${esc(s.eaves.nm)} held out a jar` : ''}${s.wellCaves ? ` · ${s.wellCaves} ${s.wellCaves === 1 ? 'cave-in' : 'cave-ins'}` : ''}${s.wellHit ? ` · struck water ${s.wellHit}x in a drought` : ''}`;
   return { now, story };
 }
 function springAt(mx, my) {
@@ -3355,10 +3410,10 @@ function frame() {
       shown.push({ p, x, y });
       continue;
     }
-    if (age < 14 && p.task && p.task.k === 'slide' && !moving && w.ice && w.ice.on) { // out on the shore ice: a run, then a long slide with the arms out, back and forth
+    if (age < 14 && p.task && !moving && ((p.task.k === 'slide' && w.ice && w.ice.on) || p.task.k === 'pslide')) { const pond = p.task.k === 'pslide', tdx = pond ? 0 : p.task.dx, tdy = pond ? 0.01 : p.task.dy; // out on the shore ice, or the pond: a run, then a long slide with the arms out, back and forth
       const g = (now / 1600 + p.id * 0.37) % 1, run = g < 0.5 ? g * 2 : 2 - g * 2; // there and back
       const side = (p.id & 1) ? 1 : -1, along = Math.round((run - 0.5) * 8) * side;
-      const SX = sub((x + p.task.dx * 0.8) * TILE) - 1 + (p.task.dx ? 0 : along), SY = sub((y + p.task.dy * 0.8) * TILE) - 3 + (p.task.dy ? 0 : along);
+      const Q = pond ? w.spring.pd : null, SX = Q ? Math.round((Q.x + S.POND_W / 2) * TILE - 2 + along * 1.5 + S.hash(p.id, 1, 83) * 2) : sub((x + tdx * 0.8) * TILE) - 1 + (tdx ? 0 : along), SY = Q ? Q.y * TILE + 1 + (p.id % 5) * 2 : sub((y + tdy * 0.8) * TILE) - 3 + (tdy ? 0 : along);
       const fallen = Math.floor(now / 1600 + p.id * 0.37) % 7 === 3 && g > 0.45 && g < 0.6; // now and then a bump onto the backside
       if (fallen) { px(sc, SX, SY + 3, col, 3, 1); px(sc, SX + 3, SY + 3, '#f1c9a5'); px(sc, SX - 1, SY + 3, '#555'); }
       else {
@@ -3403,6 +3458,7 @@ function frame() {
         if (g === 2) { px(sc, sx + dir * 2, Y, '#d9c98a', 2, 1); px(sc, sx + dir * 3, Y - 1, '#cdbb72'); }
         else px(sc, sx + dir * 2, Y + 3, '#cdbb72', 2, 1);
       }
+      if (p.task && p.task.k === 'pond' && !moving) { const g = Math.floor(now / 230 + p.id) % 3; px(sc, X + (g === 1 ? 2 : 0), Y + 3, '#a08a62'); if (g === 2) { px(sc, X - 1, Y + 1, '#f1c9a5'); px(sc, X + 3, Y + 1, '#f1c9a5'); px(sc, X + 3, Y + 3, '#b39b70'); } } // stamping in the clay, arms out
       if (p.task && p.task.k === 'glean' && !moving) { // bent to the stubble for a dropped ear, then up with it into the held-out shirt
         const g = Math.floor(now / 380 + p.id) % 4, sx = (p.id & 1) ? X + 3 : X - 1;
         px(sc, X, Y + 3, '#d9c38a', 3, 1);
@@ -3562,6 +3618,7 @@ function frame() {
   const rooks = drawRooks(frac, now);
   drawBees(hf, now);
   drawMidges(hf, now);
+  drawDucks(hf, now);
   drawVatFroth(now);
   const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now), jetty ? [jetty] : [], pan ? [pan] : [], dryKiln ? [dryKiln] : [], market, hall ? [hall] : [], biers);
   const beasts = drawBeasts(frac, now), fox = drawFox(frac, now);
@@ -3864,6 +3921,9 @@ function frame() {
         : best.s === 2 ? `<span class="bad">staked and hidden under rods and turf${B.cur ? ` · ${esc(B.cur.nm)} lies up in the woods` : ''}</span>`
         : `<span class="bad">${esc((B.cur && B.cur.nm) || 'a bear')} is down in it among the stakes</span>`;
       tip.innerHTML = `<b>Bear pit</b><br>${state}<br><span class="m">first sod cut by ${esc(best.nm)} ${when(best.at)}${s.bearsTaken ? ` · ${s.bearsTaken} ${s.bearsTaken === 1 ? 'bear' : 'bears'} taken` : ''}${best.sk ? ` · gone round ${best.sk}x` : ''}${best.ch ? ` · ${best.ch} ${best.ch === 1 ? 'child' : 'children'} fell in` : ''}</span>`;
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if (pondAt(mx, my)) {
+      tip.innerHTML = pondTip();
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if ((best = springAt(mx, my))) {
       const s = S.summary(w), v = waterNow(s), P = w.spring;
@@ -5014,7 +5074,7 @@ function yearText(h, now) {
       h.fire && `${h.fire} with the cold fire${of(h.fire, bad(n(h.fireDied, 'died', 'died')))}`, h.ague && `${h.ague} shaking with the ague${of(h.ague, bad(n(h.agueDied, 'died', 'died')))}`, h.agueSmoke && `${h.agueSmoke} doorway smudges against the midges${h.agueTurned ? `, ${h.agueTurned} bites kept off` : ''}`, g(h.picked, 'grain picked clean of spurs'),
     ]],
     ['weather', [
-      n(h.storms, 'storm day', 'storm days'), n(h.fog, 'fog day', 'fog days'), n(h.dry, 'day the spring ran dry', 'days the spring ran dry') + of(h.dry, n(h.thirst, 'thirsty', 'thirsty')), n(h.eaves, 'load of rain caught under the eaves', 'loads of rain caught under the eaves'),
+      n(h.storms, 'storm day', 'storm days'), n(h.fog, 'fog day', 'fog days'), n(h.dry, 'day the spring ran dry', 'days the spring ran dry') + of(h.dry, n(h.thirst, 'thirsty', 'thirsty')), n(h.eaves, 'load of rain caught under the eaves', 'loads of rain caught under the eaves'), n(h.pond, 'load of water from the pond', 'loads of water from the pond'),
       n(h.squalls, 'squall at sea', 'squalls at sea'), n(h.tides, 'storm tide', 'storm tides') + of(h.tides, n(h.salted, 'field salted', 'fields salted')),
       n(h.held, 'roof held by the storm stones', 'roofs held by the storm stones'), n(h.hallNights, 'bitter night the frail slept in the hall', 'bitter nights the frail slept in the hall'), n(h.iced, 'day the shore was iced', 'days the shore was iced'), n(h.iceFish, 'fish caught through the ice', 'fish caught through the ice'),n(h.burnt, 'acre burnt by wildfire', 'acres burnt by wildfire'), n(h.roofFires, 'roof fire off a hearth', 'roof fires off the hearths') + of(h.roofFires, bad(n(h.roofsBurnt, 'roof lost', 'roofs lost'))), n(h.bows, 'rainbow', 'rainbows'),
     ]],

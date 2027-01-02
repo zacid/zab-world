@@ -591,6 +591,20 @@ function isoProps(pal, snow, now) {
   const Sp = w.spring;
   if (Sp) isoPush(Sp.x + 0.5, Sp.y + 0.5, () => { const sx = isoX(Sp.x + 0.5, Sp.y + 0.5), sy = isoY(Sp.x + 0.5, Sp.y + 0.5); isoOval(ctx, sx, sy, ISO.a * 0.5, ISO.a * 0.28, '#9a978d'); isoOval(ctx, sx, sy - ISO.a * 0.03, ISO.a * 0.34, ISO.a * 0.18, Sp.dry ? '#6e5638' : Sp.l < 0 ? '#1d3346' : snow ? '#d5e6ee' : '#3f7fa0'); // cracked mud when it has failed, dark when the water stands down in the well
     if (Sp.dry) { isoOval(ctx, sx - ISO.a * 0.1, sy - ISO.a * 0.05, ISO.a * 0.14, ISO.a * 0.02, '#3e2e1e'); isoOval(ctx, sx + ISO.a * 0.1, sy + ISO.a * 0.03, ISO.a * 0.12, ISO.a * 0.02, '#3e2e1e'); } });
+  const Pd = Sp && Sp.pd;
+  if (Pd) { // the village pond: a hole, then clay, then water that draws in as it falls
+    const cx = Pd.x + S.POND_W / 2, cy = Pd.y + S.POND_H / 2, r = Pd.l / S.POND_FULL, stale = S.pondStale(w, clockNow()), sx = isoX(cx, cy), sy = isoY(cx, cy);
+    const pool = (k, col) => { ctx.beginPath(); for (let j = 0; j < 24; j++) { const u = j * Math.PI / 12, x = cx + Math.cos(u) * 1.45 * k, y = cy + Math.sin(u) * 0.95 * k; ctx.lineTo(isoX(x, y), isoY(x, y)); } ctx.closePath(); ctx.fillStyle = col; ctx.fill(); };
+    isoPush(Pd.x, Pd.y, () => {
+      pool(1, snow ? '#d9dde2' : Pd.s ? '#a08a62' : '#8a6a46');
+      if (Pd.s === 0) { pool(0.8, '#5a3e28'); return; }
+      pool(0.9, Pd.s === 1 ? '#b39b70' : '#7c6a4a');
+      if (Pd.s === 1) return;
+      if (r <= 0.01) { isoOval(ctx, sx, sy, ISO.a * 0.3, ISO.a * 0.02, '#3e2e1e'); return; }
+      pool(0.36 + 0.5 * r, Pd.ic ? '#d6e6ee' : stale ? '#56783f' : '#3f7fa0');
+      if (!Pd.ic && !stale) isoOval(ctx, sx - ISO.a * 0.2, sy - ISO.a * 0.08, ISO.a * 0.28, ISO.a * 0.03, '#8fc0d8');
+    });
+  }
   const R = w.stones;
   if (R) {
     const ring = new Map(R.s.map((o) => [o.k, o]));
@@ -1143,6 +1157,8 @@ function isoThingTip(near) {
   const K = w.canoe, P = w.pan, D = w.dk, St = w.street, H = isoHeapSpot(), V = isoVaneSpot(), lc = S.clock(Math.max(0, w.t - 1));
   if (K && (K.ok ? K.at == null : K.wk >= 0) && near(K.bx + 0.5, K.by + 0.6, 0, 0.5)) return canoeTip();
   if (V && near(V.x, V.y, 1.3, 0.35)) return vaneTip();
+  const Pd = w.spring && w.spring.pd;
+  if (Pd && near(Pd.x + 1.5, Pd.y + 1, 0, 0.9)) return pondTip();
   if (w.seat && near(w.seat.x + 0.5, w.seat.y + 0.5, 0.3, 0.35)) return seatTip();
   if (w.mkt && w.mkt.st && w.mkt.d === lc.day && lc.hour >= 8 && lc.hour < 16) { const s = w.mkt.st.find((m) => near(m.x + 0.5, m.y + 0.5, 0.5, 0.5)); if (s) return stallTip({ s }); }
   if (P && near(P.x + 0.5, P.y + 0.5, 0, 0.5)) return panTip();

@@ -1937,3 +1937,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Small children could tag on behind the walkers for a stretch, until somebody calls them back.
   - A grave that nobody stood still for could be tended by one person who was sorry about it later.
 - Grown friends still do nothing together, but the first live pair is only grown around Y57, so that idea can wait until then. Probe the ages in w.mind.fr.l first.
+- The village pond is done (SIM_VERSION 197; w.spring.pd, shape noted above POND_W; pondDay/pondSite/pondThought/pondTask/pondKid/pondDrawn/pondSlid in sim.js, pondStale exported; drawPond/drawDucks/pondTip in render.js, the pool in isoProps in
+  diorama.js; tasks 'pond' (q 0 dig, 1 tread) and 'pslide'; a 'water' task with q 1 came from the pond; yearly `pond`). It needs a well at the bedrock and pottery. Live, 12 years: drawn empty in 5 of them, 220 to 375 loads in a dry year. Answers it invites:
+  - People and goats on their way elsewhere walk straight across it. walk() knows only the sea; a tile to go round would fix it for houses too, but costs time in the hottest function.
+  - The ducks are only drawn, and only on the pixel map: a nest in the reeds, eggs for a child who finds it, the fox after the ducklings, one for the pot in a thin year.
+  - Somebody small could fall in (mindTask strays), or go through thin ice; now both only happen at the shore.
+  - It silts up: every ten years or so it could want digging out, with the black mud carried to the fields as muck.
+  - The goats could drink there and foul it, so that a hurdle is set round it; and the weaver could rinse dyed cloth in it and turn it red for a day.
+  - A second, larger one higher up could water the fields nearest to it in a dry spring.
