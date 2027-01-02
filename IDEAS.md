@@ -1859,9 +1859,9 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   edges of closed blocks, isoBeach the seals, whales, wrecks and weed, isoTorn/isoStraw the roofs, isoYardThings the muck heap and vane, isoHaul the stone). The hover words
   of the pixel map were lifted out of frame() into functions (hedgeTip, sealTip, whaleTip, wreckTip, dogTip, goatTip, hallTip and so on) that isoHover and isoThingTip call.
   Add new hover words as such a function, not inline. Still missing from the diorama:
-  - Rats, bees and midges, the rookery and birds in flight, footprints in the snow, scrub and thickets, sand dunes and marram, hay swaths, sea ice, the woodyard,
-    the thorn fold, the sick fold, the bear pit, trade signs, jars under the granaries, the feud's thorn branch, ropes on granaries.
-  - Hover words for graves, stones, scarecrows, snowmen, wildfire, scrub, the cheese rack, haystack, sty, well, kiln, vat and loom; most are still inline in frame().
+  - (the woodyard, scrub, hay swaths, rookery, gulls, bees, bear pit, sea ice and snow prints are done, see the end of this file) Rats and midges, the thorn fold, the sick fold,
+    trade signs, jars under the granaries, the feud's thorn branch, ropes on granaries.
+  - Hover words for the standing stones, the kiln and the thorn and sick folds are still inline in frame().
   - A field in the diorama gives only its stage; the words on soil, muck and rest are in the muckAt branch of frame() and could be lifted out too.
   - Hedges could shelter birds in both looks: a wren or two flitting along a grown hedge in spring.
 - Company at the stones is done (SIM_VERSION 188; w.vigil.sb {n, h frights held, nm, at, l [[sitter, companion, names, year]]}, w companion id on w.vigil.cur.on; BESIDE_* and
@@ -1962,3 +1962,9 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A rich house with a quick temper at its head never does it: children could be heard saying so, or a poor house look hard at the shut door.
   - A fever could go round the board. Dogs and hens could wait under it for crusts, and the ale or a round of cheese come out on a good night.
 - Speed: people who lay asleep and still are now skipped at 22:00 and 23:00 too (not on a night a storm is called). The same trick for those settled by the hearth at 19:00 and 20:00 saved only 1% and changed the world, so it was left out.
+- The woodyard, rough ground, hay, rookery, gulls, bees, bear pit, sea ice and snow prints are in the diorama (drawing only; isoWoodyard, isoScrub, isoMown, isoRookery, isoBirds, isoHives, isoPit, isoIce in diorama.js). Both looks now share
+  mownGround, beeSpots, eachPrint, gullSpots and rookTrees in render.js, and the hover words lifted out of frame(): rookeryTip, woodyardTip, hiveTip, graveTip, springTip and eleven more. Answers it invites:
+  - Put rats, midges over stale water, and the far fishing ground with its gulls into the diorama the same way (give back the spots from the map's function, then draw them).
+  - The hall in the diorama has no firelight in its shutters on the longest night or at a wake, and no smoke from the ridge.
+  - The jetty, houses and fields look the same after heavy snow as after light snow; drifts against walls and icicles on the eaves would show a hard winter.
+  - Folk splitting wood or chopping have no tool in hand in the diorama: everyone at work only stands there. The pixel map has a small motion for each trade.

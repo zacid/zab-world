@@ -67,12 +67,13 @@ function isoBuildGround(res) {
   ISO.a = res; ISO.ox = N * res + 2; ISO.oy = 2;
   const g = isoG, land = (x, y) => x >= 0 && y >= 0 && x < N && y < N && w.tiles[y * N + x] !== S.T.WATER;
   const fieldAt = new Map(w.fields.map((f) => [f.y * N + f.x, f]));
-  const ash = new Set();
-  if (w.blaze) for (const a of w.blaze.ash) ash.add(a[0]);
+  const ash = new Map(); // burnt tiles: black for a season, dark under the new grass for a year, then green again with a little fireweed
+  if (w.blaze) for (const a of w.blaze.ash) ash.set(a[0], { d: (w.t - a[1]) / S.TICKS_PER_DAY, saved: a[2] === 2 });
+  const mown = mownGround(), swaths = new Map(((w.hay && w.hay.w) || []).map((s) => [s.i, s])), I = w.ice && w.ice.on ? w.ice : null, rings = I && iceRings();
   // back to front, so a lower beach tile never paints over the one in front of it
   for (let s = 0; s <= 2 * (N - 1); s++) for (let x = Math.max(0, s - N + 1); x <= Math.min(s, N - 1); x++) {
     const y = s - x, i = y * N + x, t = w.tiles[i];
-    if (t === S.T.WATER) continue;
+    if (t === S.T.WATER) { if (I && rings[i] && rings[i] <= I.wd) isoIce(g, x, y, rings[i], I.wd); continue; }
     const tp = isoPal(c.season, cover, x, y), h = S.hash(x, y, 3);
     const z = t === S.T.SAND ? -ISO_SAND : 0;
     // the cut sides, wherever the neighbour in front is water or lower
@@ -89,11 +90,13 @@ function isoBuildGround(res) {
     }
     let col = t === S.T.SAND ? tp.sand : tp.grass;
     if (t === S.T.FOREST) col = isoShade(tp.grass, 0.86);
-    if (ash.has(i)) col = '#5a5148';
+    const burnt = ash.get(i), snowy = snowAt(cover, x, y);
+    if (burnt && !snowy) { if (burnt.d < (burnt.saved ? 180 : 90)) col = '#5a5148'; else if (!burnt.saved && burnt.d < 360) col = isoShade(tp.grass, 0.7); }
     const o = 0.02; // overlap, so no seams show between tiles
     const top = [isoPt(x - o, y - o, z), isoPt(x + 1 + o, y - o, z), isoPt(x + 1 + o, y + 1 + o, z), isoPt(x - o, y + 1 + o, z)];
     isoPoly(g, top, col);
     if (h < 0.45) isoPoly(g, top, h < 0.22 ? 'rgba(255,255,255,0.045)' : 'rgba(30,40,20,0.045)');
+    if (burnt && !burnt.saved && !snowy && c.season < 2 && burnt.d >= 360 && burnt.d < 720) for (let n = 0; n < 4; n++) { const fx = x + 0.1 + 0.8 * S.hash(x * 4 + n, y, 65), fy = y + 0.1 + 0.8 * S.hash(x, y * 4 + n, 65); isoOval(g, isoX(fx, fy), isoY(fx, fy, 0.08), res * 0.05, res * 0.07, '#cf74b0'); }
     const road = t === S.T.ROAD, worn = t === S.T.GRASS && w.wear && w.wear[i] >= S.WEAR_SEEN;
     if (road || worn) { // a trodden way: a blob in the middle, joined to the ways beside it
       const way = road ? '#b9a07a' : '#a89466', half = road ? 0.3 : 0.16 + Math.min(0.1, w.wear[i] / 400);
@@ -105,6 +108,7 @@ function isoBuildGround(res) {
       if (isWay(x, y + 1)) patch(L, B - 0.01, R, y + 1.01);
       if (isWay(x, y - 1)) patch(L, y - 0.01, R, T + 0.01);
     }
+    if (t === S.T.GRASS && !road && !worn && mown && mown.has(i) && !snowAt(cover, x, y)) isoMown(g, x, y, swaths.get(i));
     const f = fieldAt.get(i);
     if (f) {
       const sn = snowAt(cover, x, y);
@@ -119,7 +123,31 @@ function isoBuildGround(res) {
       isoFieldState(g, f, sn, c.season, quad);
     }
   }
+  eachPrint(cover, (X, Y, ox, oy, side, k, col) => { // prints in the snow, as on the pixel map
+    const x = (X + ox + 0.5) / TILE, y = (Y + oy + 0.5) / TILE, z = w.tiles[Math.floor(y) * N + Math.floor(x)] === S.T.SAND ? -ISO_SAND : 0, r = k === 4 ? 0.13 : k === 1 ? 0.1 : 0.07;
+    isoOval(g, isoX(x, y), isoY(x, y, z), res * r, res * r * 0.55, col);
+  });
   Object.assign(ISO, keep);
+}
+// shore ice on the water: thick and white along the rocks, thinner farther out, cracked, rotten at the edge in mild weather
+function isoIce(g, x, y, ring, wide) {
+  const z = -ISO_DEPTH, h = S.hash(x, y, 141), o = 0.02, mild = wxNow() === 'clear' || wxNow() === 'fog';
+  isoPoly(g, [isoPt(x - o, y - o, z), isoPt(x + 1 + o, y - o, z), isoPt(x + 1 + o, y + 1 + o, z), isoPt(x - o, y + 1 + o, z)], ring === 1 ? '#d3e1ea' : ring === 2 ? '#afc8d6' : '#86a9bc');
+  const at = (u, v) => isoPt(x + u, y + v, z);
+  if (h < 0.6) isoPoly(g, [at(0.15 + h * 0.5, 0.2), at(0.45 + h * 0.5, 0.25), at(0.4 + h * 0.5, 0.4), at(0.1 + h * 0.5, 0.35)], '#f1f7fa');
+  if (h > 0.55) { g.strokeStyle = '#6f8fa3'; g.lineWidth = Math.max(1, ISO.a * 0.05); g.beginPath(); g.moveTo(...at(0.05, h)); g.lineTo(...at(0.45, h - 0.25)); g.lineTo(...at(0.95, h - 0.1)); g.stroke(); }
+  if (mild && ring === wide && h > 0.35) isoOval(g, ...at(0.5, 0.5), ISO.a * 0.34, ISO.a * 0.17, '#2f6478');
+}
+// a mown strip of meadow: pale stubble in the sickle's rows, and the swath lying on it until it is carried home
+function isoMown(g, x, y, sw) {
+  const row = (v, wd, col) => isoPoly(g, [isoPt(x + 0.06, y + v, 0), isoPt(x + 0.94, y + v, 0), isoPt(x + 0.94, y + v + wd, 0), isoPt(x + 0.06, y + v + wd, 0)], col);
+  for (let r = 0; r < 4; r++) row(0.08 + r * 0.24, 0.1, '#bcc77c');
+  if (!sw) return;
+  const col = sw.s && sw.d === 0 ? '#6c7844' : sw.d >= 1 ? '#d9c67c' : '#86ad52', hi = sw.t ? '#efe3ac' : sw.d >= 1 ? '#e8da9c' : '#a3c96a';
+  for (const v of [0.18, 0.62]) for (let k = 0; k < 6; k++) {
+    const u = 0.12 + k * 0.15, lift = sw.t ? 0.1 : 0.05;
+    isoOval(g, isoX(x + u, y + v + 0.08), isoY(x + u, y + v + 0.08, lift), ISO.a * 0.14, ISO.a * (sw.t ? 0.11 : 0.08), k % 2 ? hi : col);
+  }
 }
 
 // what lies on a field: clover on resting ground, muck, frost, fire, boar holes, rain, the sea, and a ditch along its low side
@@ -188,8 +216,9 @@ function isoCone(x, y, r, z0, z1, col) {
   ctx.fillStyle = isoShade(col, 0.74); ctx.fill();
 }
 
+const isoTrunk = (x, y) => [x + 0.35 + 0.3 * S.hash(x * 7, y * 7, 5), y + 0.35 + 0.3 * S.hash(x, y, 9)]; // where in its tile a tree stands
 function isoTree(x, y, size, pal, snow, season, now) {
-  const h = S.hash(x * 7, y * 7, 5), px_ = x + 0.35 + 0.3 * h, py_ = y + 0.35 + 0.3 * S.hash(x, y, 9);
+  const h = S.hash(x * 7, y * 7, 5), [px_, py_] = isoTrunk(x, y);
   const k = 0.4 + 0.45 * Math.min(1, size), a = ISO.a;
   const [wx] = windV(), sway = Math.sin(now / 900 + h * 20) * (wxNow() === 'storm' ? 0.12 : 0.025) * (wx || 1);
   isoShadow(px_, py_, 0.42 * k);
@@ -595,7 +624,6 @@ function isoProps(pal, snow, now) {
   }
   const P = w.pot;
   if (P) isoPush(P.kx + 0.5, P.ky + 0.5, () => { isoShadow(P.kx + 0.5, P.ky + 0.5, 0.45); const sx = isoX(P.kx + 0.5, P.ky + 0.5), sy = isoY(P.kx + 0.5, P.ky + 0.5); ctx.beginPath(); ctx.ellipse(sx, sy, ISO.a * 0.42, ISO.a * 0.5, 0, Math.PI, 0); ctx.fillStyle = '#a0704a'; ctx.fill(); isoOval(ctx, sx, sy - ISO.a * 0.1, ISO.a * 0.12, ISO.a * 0.14, '#2a1a10'); });
-  if (w.bees) for (const h of w.bees.h) isoPush(h.x + 0.5, h.y + 0.5, () => { const sx = isoX(h.x + 0.5, h.y + 0.5), sy = isoY(h.x + 0.5, h.y + 0.5); for (let j = 0; j < 3; j++) isoOval(ctx, sx, sy - ISO.a * (0.08 + j * 0.13), ISO.a * (0.22 - j * 0.05), ISO.a * 0.1, j % 2 ? '#a9824f' : '#8f6c42'); });
   const Sp = w.spring;
   if (Sp) isoPush(Sp.x + 0.5, Sp.y + 0.5, () => { const sx = isoX(Sp.x + 0.5, Sp.y + 0.5), sy = isoY(Sp.x + 0.5, Sp.y + 0.5); isoOval(ctx, sx, sy, ISO.a * 0.5, ISO.a * 0.28, '#9a978d'); isoOval(ctx, sx, sy - ISO.a * 0.03, ISO.a * 0.34, ISO.a * 0.18, Sp.dry ? '#6e5638' : Sp.l < 0 ? '#1d3346' : snow ? '#d5e6ee' : '#3f7fa0'); // cracked mud when it has failed, dark when the water stands down in the well
     if (Sp.dry) { isoOval(ctx, sx - ISO.a * 0.1, sy - ISO.a * 0.05, ISO.a * 0.14, ISO.a * 0.02, '#3e2e1e'); isoOval(ctx, sx + ISO.a * 0.1, sy + ISO.a * 0.03, ISO.a * 0.12, ISO.a * 0.02, '#3e2e1e'); } });
@@ -794,6 +822,160 @@ function isoHaul(frac) {
   });
 }
 
+// ---- rough ground, the woodyard, the bee garden, the bear pit and the birds ----
+// ground going back to the woods: arching bramble, then gorse and thorn, then a young birch up through the thicket
+function isoScrub(x, y, st, season, snow) {
+  const a = ISO.a, dark = snow ? '#6a776a' : season === 2 ? '#5c5730' : season === 3 ? '#4a4c38' : '#35652f', mid = snow ? '#8f9c8e' : season === 2 ? '#857338' : season === 3 ? '#63664a' : '#4c8a3e';
+  const bush = (u, v, r, seed) => {
+    const sx = isoX(x + u, y + v), sy = isoY(x + u, y + v, r * 0.8);
+    isoShadow(x + u, y + v, r);
+    isoOval(ctx, sx, sy, a * r, a * r * 0.85, dark); isoOval(ctx, sx - a * r * 0.2, sy - a * r * 0.22, a * r * 0.72, a * r * 0.58, mid);
+    if (snow) isoOval(ctx, sx, sy - a * r * 0.5, a * r * 0.7, a * r * 0.34, '#f1f5f8');
+    else for (let k = 0; k < 5; k++) { // gorse in flower in spring, a little left in summer; blackberries in autumn
+      const col = st === 1 ? (season === 2 ? '#3a1630' : season === 1 ? '#f0e6ea' : null) : season === 0 || (season === 1 && k < 2) ? '#f0cf3e' : null;
+      if (col) isoOval(ctx, sx + (S.hash(seed, k, 115) - 0.5) * a * r * 1.4, sy + (S.hash(seed, k, 116) - 0.7) * a * r, a * 0.035, a * 0.03, col);
+    }
+  };
+  const h = S.hash(x, y, 113), id = y * N + x;
+  if (st === 1) { for (let k = 0; k < 3; k++) bush(0.2 + 0.28 * k, 0.25 + 0.5 * S.hash(id, k, 114), 0.15, id + k); return; }
+  bush(0.28 + h * 0.1, 0.3, 0.23, id);
+  if (st === 3) { // the birch stands at the back of the thorn
+    const bx = x + 0.55, by = y + 0.45;
+    isoBox(bx, by, 0.025, 0.025, 0, 0.75, '#e2ded2');
+    if (season !== 3) for (const [dx, z, r] of [[-0.1, 0.72, 0.14], [0.1, 0.8, 0.13], [0, 0.98, 0.12]]) isoOval(ctx, isoX(bx, by) + dx * a, isoY(bx, by, z), a * r, a * r * 0.9, season === 2 ? '#dcae42' : '#7cb85a');
+  }
+  bush(0.72, 0.62, 0.22, id + 1);
+  if (st === 3) bush(0.3, 0.8, 0.2, id + 2);
+}
+// the woodyard, the same four bays as on the pixel map: the block and the logs, firewood, green timber, seasoned timber.
+// Every stack is its real size, under one long roof once the shed is up
+const isoStackH = (px_) => 0.06 + (px_ / WY_MAXH) * 0.72;
+function isoWoodyard(snow) {
+  const Y = w.wy, a = ISO.a;
+  if (!Y) return;
+  const y = Y.y + 0.5, burnt = Y.fl != null && Y.fl >= 0 ? (w.t - Y.fl) / S.TICKS_PER_DAY : 1e9, day = Math.floor(w.t / S.TICKS_PER_DAY);
+  const ends = (x, z, wd, r, col) => { const [ex, ey] = isoPt(x, y + wd, z); isoOval(ctx, ex, ey, a * r, a * r, col); }; // the cut ends facing the viewer
+  const stack = [
+    (x) => { // the logs, bark on, heaped in a pyramid, and the oak block with the axe in it
+      const n = Math.min(10, Math.ceil(Y.lg / WY_LOG));
+      for (let k = 0, row = 0, left = n; left > 0; row++) for (let j = 0; j < 4 - row && left > 0; j++, k++, left--) {
+        const lx = x + 0.12 + (j - (3 - row) / 2) * 0.18, z = row * 0.14;
+        isoBox(lx, y - 0.08, 0.075, 0.28, z, z + 0.14, '#6e4a2c', snow && row === 0 && n < 5 ? '#eef3f7' : '#8a5c36'); ends(lx, z + 0.07, 0.205, 0.07, '#d9ac74');
+      }
+      isoBox(x - 0.26, y + 0.36, 0.1, 0.1, 0, 0.17, '#7a5232', '#c09060');
+      ctx.strokeStyle = '#b49a6a'; ctx.lineWidth = Math.max(1, a * 0.05); ctx.beginPath(); ctx.moveTo(...isoPt(x - 0.26, y + 0.36, 0.18)); ctx.lineTo(...isoPt(x - 0.12, y + 0.36, 0.42)); ctx.stroke();
+    },
+    (x) => { // firewood, split and stacked with the pale ends out
+      if (Y.fw < 1) return;
+      const h = isoStackH(Math.min(WY_MAXH, Math.ceil(Y.fw / WY_FW)));
+      isoBox(x, y, 0.42, 0.26, 0, h, '#6e4a2a', '#9a7448');
+      for (let r = 0; r * 0.11 + 0.1 <= h; r++) for (let k = 0; k < 7 - (r & 1); k++) ends(x - 0.35 + k * 0.117 + (r & 1) * 0.058, r * 0.11 + 0.06, 0.262, 0.045, S.hash(k, r, 75) < 0.5 ? '#d8b080' : '#c29562');
+    },
+    (x) => { // green timber, the oldest at the bottom and paling as it seasons
+      let z = 0;
+      for (const [d, n] of Y.gr) {
+        const h = Math.min(0.78 - z, (Math.max(1, Math.ceil(n / WY_TM)) / WY_MAXH) * 0.72 + 0.04), age = Math.min(1, (day - d) / S.SEASON_DAYS);
+        if (h <= 0.01) break;
+        isoBox(x, y, 0.42, 0.24, z, z + h - 0.02, age < 0.33 ? '#8f9c56' : age < 0.66 ? '#aca266' : '#c2ae76', '#c9bd8a');
+        z += h;
+      }
+    },
+    (x) => { // seasoned timber: pale planks, a dark line between the layers
+      if (w.timber < 1) return;
+      const h = isoStackH(Math.min(WY_MAXH, Math.ceil(w.timber / WY_TM)));
+      for (let z = 0; z < h - 0.02; z += 0.1) isoBox(x, y, 0.42, 0.24, z, Math.min(h, z + 0.08), '#dcc898', '#eadcb4');
+    },
+  ];
+  isoPush(Y.x, y, () => { // chips and bark trodden into the ground, black where it has burnt
+    isoPoly(ctx, [isoPt(Y.x - 0.1, y - 0.4, 0), isoPt(Y.x + S.WY_W + 0.1, y - 0.4, 0), isoPt(Y.x + S.WY_W + 0.1, y + 0.5, 0), isoPt(Y.x - 0.1, y + 0.5, 0)], snow ? '#d5d3cc' : Y.fi || burnt < 120 ? '#4a3e34' : '#a58a62');
+  }, -0.5);
+  const roofed = Y.sh == null ? 0 : Math.floor(S.WY_W * Y.sh + 1e-6), post = (px_, py_) => isoBox(px_, py_, 0.035, 0.035, 0, 0.9, '#5e4026');
+  for (let k = 0; k < S.WY_W; k++) {
+    const x = Y.x + k + 0.5;
+    isoPush(x, y, () => {
+      if (Y.sh != null) { if (k === 0) post(x - 0.48, y - 0.36); if (k === S.WY_W - 1) post(x + 0.48, y - 0.36); }
+      stack[k](x);
+      if (Y.sh != null) { if (k === 0) post(x - 0.48, y + 0.36); if (k === S.WY_W - 1) post(x + 0.48, y + 0.36); }
+      if (k < roofed) isoRoof(x, y, 0.52, 0.46, 0.88, 0.26, snow ? '#eef3f7' : '#b89a5a');
+    });
+  }
+  if (Y.fb) isoPush(Y.x - 0.4, y, () => { isoBox(Y.x - 0.4, y, 0.24, 0.13, 0, 0.16, '#5e4026', '#4a3322'); isoPoly(ctx, [isoPt(Y.x - 0.59, y - 0.08, 0.16), isoPt(Y.x - 0.21, y - 0.08, 0.16), isoPt(Y.x - 0.21, y + 0.08, 0.16), isoPt(Y.x - 0.59, y + 0.08, 0.16)], snow ? '#dfe8ee' : '#5d9ab8'); });
+}
+// bee logs stood on end under a flat stone; an empty one has moss on it, one the bear threw down lies split in the grass
+function isoHives(snow, hf, now) {
+  if (!w.bees) return;
+  const a = ISO.a;
+  for (const h of w.bees.h) isoPush(h.x + 0.5, h.y + 0.5, () => {
+    const x = h.x + 0.5, y = h.y + 0.5;
+    isoShadow(x, y, 0.24);
+    if (h.tp != null && !h.a) {
+      isoBox(x, y, 0.3, 0.1, 0, 0.16, '#8a6a44', snow ? '#eef3f7' : '#1a120c'); isoOval(ctx, isoX(x - 0.3, y + 0.25), isoY(x - 0.3, y + 0.25, 0.04), a * 0.16, a * 0.07, '#9a978d');
+      for (const d of [-0.1, 0.12, 0.3]) isoOval(ctx, isoX(x + d, y + 0.24), isoY(x + d, y + 0.24, 0.02), a * 0.05, a * 0.03, '#d9b03e');
+      return;
+    }
+    isoBox(x, y, 0.13, 0.13, 0, 0.46, '#a07a4c');
+    isoBox(x, y, 0.19, 0.19, 0.46, 0.53, '#8a877d', snow ? '#eef3f7' : h.a ? '#aeaba0' : '#7d9460');
+    const [sx, sy] = isoPt(x, y + 0.132, 0.17);
+    isoOval(ctx, sx, sy, a * 0.05, a * 0.03, '#1a120c');
+    if (h.a && !snow) isoOval(ctx, sx + a * 0.06, sy, a * 0.02, a * 0.02, '#f2cd4c');
+  });
+  for (const b of beeSpots(hf, now)) { // each bee keeps the line it flies on the pixel map, a little off the ground
+    const hx = b.h.x + 0.5, hy = b.h.y + 0.5, dx = (b.x - hx * TILE) / TILE, dy = (b.y - hy * TILE) / TILE, z = 0.3;
+    if (b.wisp != null) isoPush(hx + 0.4, hy + 0.1, () => isoOval(ctx, isoX(hx + 0.4, hy), isoY(hx + 0.4, hy, z + b.wisp), a * (0.06 + 0.1 * b.wisp), a * (0.05 + 0.08 * b.wisp), `rgba(225,225,220,${(0.6 * (1 - b.wisp)).toFixed(2)})`));
+    else isoPush(hx + dx, hy + dy, () => isoOval(ctx, isoX(hx + dx, hy + dy), isoY(hx + dx, hy + dy, z), Math.max(0.8, a * 0.032), Math.max(0.8, a * 0.028), b.col), 0.2);
+  }
+}
+function isoPit(snow) {
+  const P = w.bear && w.bear.pit;
+  if (!P) return;
+  const x = P.x + 0.5, y = P.y + 0.5, a = ISO.a, deep = P.s > 0 ? 1 : Math.min(1, P.d / S.PIT_DIG);
+  isoPush(x, y, () => {
+    const q = (m, col) => isoPoly(ctx, [isoPt(P.x + m, P.y + m, 0), isoPt(P.x + 1 - m, P.y + m, 0), isoPt(P.x + 1 - m, P.y + 1 - m, 0), isoPt(P.x + m, P.y + 1 - m, 0)], col);
+    if (P.s === 2) { q(0.1, snow ? '#d4dce1' : '#8f9a55'); return; } // turf over rods, nearly the grass
+    q(0.06, '#7a5636'); q(0.28 - 0.16 * deep, '#1a120c');
+    if (P.s === 0) isoOval(ctx, isoX(x + 0.5, y + 0.2), isoY(x + 0.5, y + 0.2, 0.06), a * 0.24, a * 0.13, '#8a6440');
+    if (P.s !== 1) return;
+    ctx.strokeStyle = snow ? '#dfe5e8' : '#b08a58'; ctx.lineWidth = Math.max(1, a * 0.09); ctx.beginPath(); // the hurdle laid over it
+    for (let k = 0; k < 5; k++) { const d = 0.14 + k * 0.18; ctx.moveTo(...isoPt(P.x + 0.08, P.y + d, 0.05)); ctx.lineTo(...isoPt(P.x + 0.92, P.y + d, 0.05)); if (k % 2 === 0) { ctx.moveTo(...isoPt(P.x + d, P.y + 0.08, 0.05)); ctx.lineTo(...isoPt(P.x + d, P.y + 0.92, 0.05)); } }
+    ctx.stroke();
+  }, -0.3);
+}
+function isoWing(x, y, z, flap, col, k = 1) { // a bird in the air: two strokes, up or level
+  const a = ISO.a * k, sx = isoX(x, y), sy = isoY(x, y, z), up = flap ? -a * 0.13 : a * 0.03;
+  ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, a * 0.07);
+  ctx.beginPath(); ctx.moveTo(sx - a * 0.2, sy + up); ctx.lineTo(sx, sy); ctx.lineTo(sx + a * 0.2, sy + up); ctx.stroke();
+}
+// stick nests high in the trees where the rooks live, and who sits by them
+function isoRookery(season, hf, now) {
+  const trees = rookTrees(), C = w.crow, a = ISO.a;
+  if (!trees) return;
+  const n = Math.min(14, Math.max(2, C.b >> 1)), wx = wxNow(), home = wx !== 'storm' && wx !== 'fog' && !C.cur && hf >= 5.5 && hf < 18, sit = home ? rookSit(n, season) : 0;
+  for (let i = 0; i < n; i++) {
+    const [tx, ty] = trees[i % trees.length], k = 0.4 + 0.45 * Math.min(1, w.wood[ty * N + tx] / 12), [px_, py_] = isoTrunk(tx, ty);
+    const fir = S.hash(tx * 7, ty * 7, 5) < 0.35, more = i >= trees.length, lean = (S.hash(tx, ty, 217) < 0.5 ? -1 : 1) * (more ? -1 : 1); // a second nest in the same tree sits on its other side
+    const side = lean * (fir ? 0.13 : 0.2) * k, z = ((fir ? 0.92 : 1.08) - (more ? 0.24 : 0)) * k;
+    isoPush(tx + 0.5, ty + 0.5, () => {
+      const sx = isoX(px_, py_) + side * a, sy = isoY(px_, py_, z);
+      isoOval(ctx, sx, sy, a * 0.15, a * 0.075, '#3a2a1a'); isoOval(ctx, sx, sy - a * 0.03, a * 0.1, a * 0.035, '#7a6040');
+      if (i >= sit) return;
+      if (Math.floor(now / (1800 + S.hash(i, 9, 219) * 2600) + i) % 7 === 0) isoWing(px_ + side / 2, py_ - side / 2, z + 0.45, Math.floor(now / 110 + i) % 2, ROOK); // one flaps up and settles again
+      else isoRook(sx, sy - a * 0.03, i % 2 ? 1 : -1);
+    }, 0.02);
+  }
+}
+// what is in the air over everything: the rooks wheeling home at dusk, gulls over the shallows
+function isoBirds(c, hf, dark, now) {
+  const trees = rookTrees(), C = w.crow, wx = wxNow();
+  if (trees && !C.cur && hf >= 18 && hf < 21 && wx !== 'storm' && wx !== 'fog') {
+    const k = (hf - 18) / 3, cx = (C.rk % N) + 0.5, cy = Math.floor(C.rk / N) + 0.5;
+    for (let i = 0; i < Math.min(18, Math.ceil(C.b / 2)); i++) {
+      const an = now / (900 + S.hash(i, 1, 223) * 500) + S.hash(i, 2, 223) * 6.28, r = (0.8 + S.hash(i, 3, 223) * 1.8) * (1 - k * 0.6);
+      isoWing(cx + Math.cos(an) * r, cy + Math.sin(an) * r, 2.6 - k * 1.1 + S.hash(i, 4, 223) * 0.6, Math.floor(now / 120 + i) % 2, ROOK);
+    }
+  }
+  for (const g of gullSpots(c, dark, now)) isoWing(g.x / TILE, g.y / TILE, 1.3, g.flap, '#f4f7f8', 1.1);
+}
+
 // ---- boats and people from over the water ----
 const isoWet = (x, y) => { const tx = Math.floor(x), ty = Math.floor(y); return tx < 0 || ty < 0 || tx >= N || ty >= N || w.tiles[ty * N + tx] === S.T.WATER; };
 function isoBoat(x, y, z, n, tunic, head) { // a dugout with n heads in a row
@@ -880,6 +1062,9 @@ function isoFires(c, now) {
   else if (pot) { isoPush(w.pot.kx + 0.5, w.pot.ky + 0.5, () => isoSmoke(w.pot.kx + 0.5, w.pot.ky + 0.5, 0.5, now, 11, 0.3), 0.1); out.push([w.pot.kx + 0.5, w.pot.ky + 0.7, 0.1, 0.8, '255,110,40', 0.3]); }
   if (wat) fire(w.watch.x + 0.9, w.watch.y + 0.6, -ISO_SAND, wat === 1 ? 0.18 : 0.6, wat === 1 ? 0.8 : 2.4, 13, 0.2);
   if (vig) fire(vig.x, vig.y, 0, 0.55, 2.6, 17, 0.2);
+  if (S.yardFire(w)) for (let k = 0; k < S.WY_W; k++) fire(w.wy.x + k + 0.5, w.wy.y + 0.6, 0.45, k === 1 ? 1.5 : 1.1, k === 1 ? 4 : 2.2, 31 + k, 0.6); // the woodyard alight
+  if (S.hayFire(w)) fire(w.hay.s.x + 0.5, w.hay.s.y + 0.6, 0.35, 1.5, 3.6, 37, 0.6);
+  else if (S.hayHeating(w) && w.hay.h >= 1) isoPush(w.hay.s.x + 0.5, w.hay.s.y + 0.5, () => isoSmoke(w.hay.s.x + 0.5, w.hay.s.y + 0.5, 0.8, now, 37, 0.25), 0.1); // steam off a stack put up damp
   const B = S.tableNow(w);
   if (B) { isoBoard(B, now); out.push([B.x + 0.5, B.y + 0.55, 0.4, 2, '255,180,90', 0.5]); }
   if (kin) fire(kin.x, kin.y, 0, 0.6, 2.6, 19, 0.35); // for one of their own over the water
@@ -941,7 +1126,7 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
   }
   // surf round the foot of the island
   const surfA = 0.35 + 0.2 * Math.sin(now / 700);
-  for (const s of surf) {
+  for (const s of w.ice && w.ice.on ? [] : surf) { // no waves break while the shore is iced
     const x = s.X / TILE, y = s.Y / TILE, lx = x + s.a, ly = y + s.b;
     const off = 0.16 + 0.1 * Math.sin(now / 700 + s.h * 6);
     const p0 = s.a ? [s.a > 0 ? lx - off : lx + 1 + off, y] : [x, s.b > 0 ? ly - off : ly + 1 + off];
@@ -988,6 +1173,11 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
   if (St && St.hx != null) isoPush(St.hx + 1.5, St.hy + 1, () => isoHall(St, snow), 0.4);
   for (const f of w.fields) if (seen(f.x, f.y)) isoPush(f.x + 0.5, f.y + 0.5, () => isoCrop(f, snowAt(cover, f.x, f.y), now), -0.6);
   isoEdges(c.season, cover, seen);
+  for (const e of S.scrubOf(w)) { const x = e[0] % N, y = Math.floor(e[0] / N); if (w.tiles[e[0]] === S.T.GRASS && seen(x, y)) isoPush(x + 0.5, y + 0.5, () => isoScrub(x, y, e[1], c.season, snowAt(cover, x, y))); }
+  isoRookery(c.season, hf, now);
+  isoWoodyard(snow);
+  isoHives(snow, hf, now);
+  isoPit(snow);
   isoProps(pal, snow, now);
   isoShore(snow, now, c);
   const seals = drawSeals(hf, now); // the pixel map's own function says where they lie
@@ -1089,6 +1279,7 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
   }
   isoList.sort((p, q) => p.d - q.d);
   for (const o of isoList) o.draw();
+  isoBirds(c, hf, dark, now);
 
   const bow = bowNow(c, hf, dark);
   if (bow) { // a rainbow, one foot where the children run to
@@ -1202,7 +1393,26 @@ function isoThingTip(near) {
   if (wr) return wreckTip(wr);
   const wh = whaleSpots().reverse().find((s) => near(...isoLay(s.o, s.o.dx ? 0.375 : 0.25)(0), 0, 0.75));
   if (wh) return whaleTip(wh);
-  return H && near(H.x, H.y, 0.1, 0.35) ? muckHeapTip() : '';
+  if (H && near(H.x, H.y, 0.1, 0.35)) return muckHeapTip();
+  const Y = w.wy, Hs = w.hay && w.hay.s, Sp = w.spring, P0 = w.bear && w.bear.pit, rk = rookTrees(), mid = (r, wd) => r && near(r.x / TILE + wd / 2, r.y / TILE + wd / 2, 0.25, 0.35);
+  if (Y) for (let k = 0; k < S.WY_W; k++) if (near(Y.x + k + 0.5, Y.y + 0.5, 0.45, 0.6)) return woodyardTip(Y);
+  const hv = w.bees && w.bees.h.find((h) => near(h.x + 0.5, h.y + 0.5, 0.25, 0.35));
+  if (hv) return hiveTip(hv);
+  if (Hs && near(Hs.x + 0.5, Hs.y + 0.5, 0.35, 0.45)) return hayTip();
+  if (w.pigs && near(w.pigs.x + 0.5, w.pigs.sy + 0.5, 0.1, 0.5)) return styTip();
+  if (mid(vatRect(), 0.75)) return vatTip();
+  if (mid(loomRect(), 0.75)) return loomTip();
+  if (mid(rackRect(), 1)) return rackTip();
+  if (Sp && near(Sp.x + 0.5, Sp.y + 0.5, 0, 0.5)) return springTip('spring');
+  if (Sp && Sp.px != null && near(Sp.px + 0.5, Sp.py + 0.5, 0, 0.5)) return springTip('pool');
+  if (P0 && near(P0.x + 0.5, P0.y + 0.5, 0, 0.5)) return pitTip(P0);
+  const sc_ = w.crow && w.crow.m && w.crow.m.find((m) => m.x != null && near(m.x + 0.5, m.y + 0.5, 0.45, 0.45));
+  if (sc_) return scarecrowTip(sc_);
+  const sm = w.snow && w.snow.men && w.snow.men.find((m) => m.s >= 1 && near(m.x + 0.5, m.y + 0.7, 0.35, 0.4));
+  if (sm) return snowmanTip(sm);
+  const gr = w.yard && w.graves.find((g) => { const p = S.gravePos(w.yard, g.s); return near(p.x, p.y, 0.05, 0.2); });
+  if (gr) return graveTip(gr);
+  return rk && rk.some(([x, y]) => near(...isoTrunk(x, y), 0.9, 0.5)) ? rookeryTip() : '';
 }
 function isoHover({ beasts, visitors, rooks, goats, dogs, seals, biers, hf }) { // returns the house whose ground is pointed at, if any
   if (!mouse) return null;
@@ -1233,6 +1443,9 @@ function isoHover({ beasts, visitors, rooks, goats, dogs, seals, biers, hf }) { 
     const f = w.fields.find((o) => o.x === tx && o.y === ty);
     let q = null;
     if ((q = wrackAt(mx, my))) html = wrackTip(q);
+    else if ((q = blazeAt(mx, my))) html = blazeTip(q);
+    else if ((q = scrubTip(mx, my))) html = scrubWords(q);
+    else if ((q = stoolAt(mx, my)) != null) html = stoolTip(q);
     else if ((q = hedgeAt(mx, my))) html = hedgeTip(q);
     else if ((q = rustAt(mx, my))) html = rustTip(q);
     else if ((q = saltAt(mx, my))) html = saltTip(q);
