@@ -2969,17 +2969,21 @@ function visitorTip(guest) {
   }
   if (guest.raid) {
     const g = guest.g, C = w.raid.cur;
+    if (C && C.bt) return guest.own ? `<b>Dugout</b><br><span class="bad">${esc(w.name)}'s own, going out to sea on a rope</span>`
+      : guest.boat ? `<b>Strange dugout</b><br><span class="m">${C.tow ? 'paddling off into the dark' : 'come by night, without a light'}${guest.n ? ` · ${guest.n} aboard` : ''}</span>`
+      : '<b>Somebody in the dark</b><br>crouched beside the dugout, whispering<br><span class="m">not very tall</span>';
     const what = guest.chase ? 'running after the raiders with a brand' : g.k === 'run' ? 'running for the boat' : g.k === 'back' ? 'creeping back to the boat with a sack of grain'
       : g.k === 'wait' ? 'crouched at the granary door' : 'creeping up from the beach';
     return guest.boat ? `<b>Dugout</b><br><span class="m">from the far isle · come by night${guest.n ? ` · ${guest.n} aboard` : ' · pulled up on the beach'}${C && C.take ? ` · ${C.take} grain` : ''}</span>`
       : guest.chase ? `<b>${esc(g.nm)}</b><br>${what}` : `<b>Raider</b><br>${what}<br><span class="m">from the far isle</span>`;
   }
   const g = guest.g;
+  if (guest.own) return `<b>Dugout</b><br><span class="fest">${esc(w.name)}'s own, coming home on a rope</span>`;
   const what = g.isl ? 'leaving for the far isle' : g.hm === 1 && g.k !== 'boat' ? `home from the far isle to see ${esc(g.kn)}` : g.k === 'boat' ? 'at the paddle' : g.k === 'fest' ? 'dancing at the midsummer fire'
     : g.k === 'sleep' ? 'asleep by the embers' : g.k === 'wait' ? 'waiting by the hearth for the fire' : 'walking';
   return guest.boat ? `<b>Dugout</b><br><span class="m">from the far isle · ${guest.n ? `${guest.n} aboard` : 'pulled up on the beach'}</span>`
     : `<b>${esc(g.nm)}</b><br>${g.a} yrs · ${what}${g.isl ? '' : g.hm === 1 ? `<br><span class="m">born on ${esc(w.name)}, wed on the far isle</span>`
-      : g.hm === 2 ? `<br><span class="m">came over with ${esc(g.kn)}</span>` : '<br><span class="m">guest from the far isle</span>'}`;
+      : g.hm === 2 ? `<br><span class="m">came over with ${esc(g.kn)}</span>` : g.tk ? `<br><span class="m">one of the three who took the dugout</span>` : '<br><span class="m">guest from the far isle</span>'}`;
 }
 function beastTip(beast) {
   if (beast.k === 'fox') return foxTip(beast);
@@ -3010,8 +3014,9 @@ function watchFire() { // the beach watch: 2 burning, 1 down to an ember because
 
 // ---- hover words that both looks share ----
 function canoeTip() {
-  const K = w.canoe;
-  return K.ok ? `<b>Dugout</b><br>pulled up on the landing beach<br><span class="m">hollowed by ${esc(K.nm)} · ${K.t} ${K.t === 1 ? 'trip' : 'trips'} · ${K.f.toLocaleString()} fish from the deep</span>`
+  const K = w.canoe, H = S.boatTaken(w), Wh = w.watch && w.watch.th;
+  if (H) return `<b>Empty landing</b><br><span class="bad">the dugout was taken in the night, in year ${H.y}</span><br><span class="m">a groove down the sand, and the prints of small feet · the far isle will be asked at midsummer</span>`;
+  return K.ok ? `<b>Dugout</b><br>pulled up on the landing beach<br><span class="m">hollowed by ${esc(K.nm)} · ${K.t} ${K.t === 1 ? 'trip' : 'trips'} · ${K.f.toLocaleString()} fish from the deep${Wh && Wh.n ? ` · taken in the night in year ${Wh.y}${Wh.b === Wh.n ? ' and brought back' : ''}` : ''}</span>`
     : `<b>Dugout</b><br>an oak log being burnt hollow · ${Math.round((K.wk / 40) * 100)}% done<br><span class="m">a little each dry day${K.lost ? ` · ${K.lost} ${K.lost === 1 ? 'boat' : 'boats'} lost before it` : ''}</span>`;
 }
 function dogTip(dog) {
@@ -4166,6 +4171,16 @@ function drawSail(X, Y, set, now) {
 function drawCanoe(now) {
   const K = w.canoe;
   if (!K || (K.at != null && K.ok)) return null;
+  if (S.boatTaken(w)) { // gone: the groove it left, small prints beside it, and the paddle nobody picked up
+    const X = K.bx * TILE, Y = K.by * TILE, ox = K.lx - K.bx, oy = K.ly - K.by;
+    for (let k = 0; k < 9; k++) {
+      const gx = X + 5 + ox * (k - 3), gy = Y + 5 + oy * (k - 3);
+      px(sc, gx, gy, 'rgba(70,52,34,0.6)', oy ? 3 : 1, ox ? 3 : 1);
+      if (k % 2 === 0) px(sc, gx + (oy ? (k % 4 ? 5 : 6) : 0), gy + (ox ? (k % 4 ? 5 : 6) : 0), 'rgba(70,52,34,0.75)');
+    }
+    px(sc, X + 1, Y + 8, '#b49a6a', 3, 1);
+    return { x: K.bx + 0.5, y: K.by + 0.6 };
+  }
   if (!K.ok && K.wk < 0) return null;
   const X = K.bx * TILE - 1, Y = K.by * TILE + 3;
   if (K.ok) {
@@ -4245,6 +4260,15 @@ function drawSeals(hf, now) {
   }
   return out;
 }
+// the island's own dugout on a rope behind a boat B at (bx, by): going out it trails toward the beach, coming in toward the sea
+function towed(out, B, bx, by, n) {
+  const d = B.st === 'in' ? -1 : 1, x = bx + (B.bx - B.lx) * d * 1.1, y = by + (B.by - B.ly) * d * 1.1;
+  const X = sub(x * TILE) - 4, Y = sub(y * TILE) - 1;
+  for (let k = 1; k < 4; k++) px(sc, sub((bx + (x - bx) * k / 4) * TILE), sub((by + (y - by) * k / 4) * TILE), '#b8a88a'); // the rope
+  sprite(sc, DUGOUT, X, Y, OWN_DCOLS);
+  if (n) { px(sc, X + 4, Y - 2, RAIDER_HI); px(sc, X + 4, Y - 1, RAIDER); } // one of them steering
+  out.push({ g: {}, boat: true, own: true, raid: !!n, n, x, y });
+}
 function drawIsle(frac, now, fest) {
   const out = [], B = w.isle && w.isle.boat;
   if (!B) return out;
@@ -4253,6 +4277,7 @@ function drawIsle(frac, now, fest) {
   if (going) px(sc, X - 2, Y + 1, 'rgba(200,220,240,0.35)', 1, 1); // a little wake
   sprite(sc, DUGOUT, X, Y, DCOLS);
   const aboard = B.gs.filter((g) => g.k === 'boat');
+  if (B.tow) towed(out, B, bx, by, 0);
   aboard.forEach((g, i) => { // heads and shoulders in a row, paddles dipping
     const gx = X + 1 + i * 2;
     px(sc, gx, Y - 2, '#f1c9a5'); px(sc, gx, Y - 1, g.isl || g.hm === 1 ? '#d9d9d9' : GUEST);
@@ -4299,7 +4324,8 @@ function drawRaid(frac, now) {
   const bx = C.px + (C.x - C.px) * frac, by = C.py + (C.y - C.py) * frac, going = C.x !== C.px || C.y !== C.py;
   const X = sub(bx * TILE) - 4, Y = sub(by * TILE) - 1;
   sprite(sc, DUGOUT, X, Y, DCOLS);
-  const aboard = C.rs.filter((r) => r.k === 'boat');
+  if (C.tow) towed(out, C, bx, by, 1);
+  const aboard = C.rs.filter((r, i) => r.k === 'boat' && !(C.tow && i === 2)); // the third steers the stolen one
   aboard.forEach((r, i) => {
     const gx = X + 1 + i * 2;
     px(sc, gx, Y - 2, RAIDER_HI); px(sc, gx, Y - 1, RAIDER);
@@ -5157,7 +5183,7 @@ function updatePanels() {
     ...(s.cheese ? [['cheese', 'Cheese', `${s.cheeseFed ? '<span class="fest">shared out by the fire</span> · ' : s.cheeseMaking ? '<span class="fest">curd in the press</span> · ' : ''}${s.cheeseRack} <span class="m">${s.cheeseRack === 1 ? 'round' : 'rounds'} on the rack · ${s.cheeseYear} pressed this year · eaten on ${s.cheeseDays} bitter ${s.cheeseDays === 1 ? 'day' : 'days'}</span>`]] : []),
     ...(s.hens ? [['hen', 'Hens', `${s.hens.fox ? `<span class="bad">a fox is about${s.hens.fox.k ? `, ${s.hens.fox.k} taken` : ''}</span> · ` : ''}${s.hens.n} <span class="m">at ${s.hens.doors} ${s.hens.doors === 1 ? 'door' : 'doors'}${s.hens.eggs ? ` · ${s.hens.eggs} food in eggs this year` : ''}${s.hens.chicks ? ` · ${s.hens.chicks} chicks` : ''}${s.hens.coops ? ` · ${s.hens.coops} ${s.hens.coops === 1 ? 'henhouse' : 'henhouses'}` : ''}${s.hens.shut ? ` · fox at a shut hatch ${s.hens.shut}x` : ''}${s.hens.left ? ` · left open ${s.hens.left}x` : ''}${s.hens.driven ? ` · fox driven off ${s.hens.driven}x` : ''}${s.hens.last && !s.hens.fox ? ` · the fox ${s.hens.last.how === 'dog' ? `caught by ${esc(s.hens.last.nm)}` : s.hens.last.how === 'ice' ? 'went back over the ice' : 'died old'} in year ${s.hens.last.y}` : ''}</span>`]] : []),
     ...(s.dogsCame ? [['dog', 'Dogs', s.dogs ? `${s.dogs} <span class="m">· ${w.dogs.d.filter((d) => w.t - d.b >= S.TICKS_PER_YEAR).map((d) => { const o = w.people.find((q) => q.id === d.own); const g = d.vg != null && w.graves.find((q) => q.id === d.vg); return esc(d.nm) + (g ? ` keeps watch for ${esc(g.n)}` : o ? ' with ' + esc(o.name) : ''); }).join(' · ') || 'all pups'}${s.dogsBuried ? ` · ${s.dogsBuried} buried at an owner's feet` : ''}${s.dogsTurned ? ` · ${s.dogsTurned} ${s.dogsTurned === 1 ? 'wolf' : 'wolves'} turned` : ''}${s.dogsFound ? ` · ${s.dogsFound} lost found` : ''}${s.dogsRats ? ` · ${s.dogsRats} rats` : ''}</span>` : '<span class="m">none left</span>']] : []),
-    ...(s.canoe ? [['canoe', 'Dugout', `${s.crossing ? '<span class="m">over at the far isle</span> · ' : s.canoeOut ? `<span class="fest">${esc(s.canoeOut)} out on the ${s.canoeFar ? 'far ground' : 'deep water'}${s.sailUp ? ` under sail, wind ${s.windSea}` : ''}</span> · ` : s.canoeOk ? `<span class="m">on the beach${s.sailKnown ? (s.sailUp ? ', sail furled' : ', no sail') : ''}</span> · ` : `<span class="bad">${s.canoeDug != null ? `being hollowed, ${s.canoeDug}%` : 'none, waiting for timber'}</span> · `}<span class="m">${s.canoeYear.toLocaleString()} fish this year${s.farYear ? ` (${s.farYear.toLocaleString()} from the far ground)` : ''} · ${s.canoeTrips} ${s.canoeTrips === 1 ? 'trip' : 'trips'}${s.farTrips ? `, ${s.farTrips} by the bold to the far ground` : ''}${s.farLeft != null ? ` · far ground ${s.farRest != null ? `<span class="fest">left to rest, ${s.farLeft} fish</span>` : s.farLeft < 12 ? 'fished down' : s.farLeft < 49 ? 'thin' : s.farLeft < 98 ? 'fair' : 'thick'}` : ''}${s.sailYear ? ` · ${s.sailYear} under sail this year, +${s.sailFishYear} fish` : ''}${s.canoeLost ? ` · ${s.canoeLost} ${s.canoeLost === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
+    ...(s.canoe ? [['canoe', 'Dugout', `${s.crossing ? '<span class="m">over at the far isle</span> · ' : s.canoeOut ? `<span class="fest">${esc(s.canoeOut)} out on the ${s.canoeFar ? 'far ground' : 'deep water'}${s.sailUp ? ` under sail, wind ${s.windSea}` : ''}</span> · ` : s.canoeOk ? `<span class="m">on the beach${s.sailKnown ? (s.sailUp ? ', sail furled' : ', no sail') : ''}</span> · ` : `<span class="bad">${s.canoeTaken ? 'taken in the night, the landing is empty' : s.canoeDug != null ? `being hollowed, ${s.canoeDug}%` : 'none, waiting for timber'}</span> · `}<span class="m">${s.canoeYear.toLocaleString()} fish this year${s.farYear ? ` (${s.farYear.toLocaleString()} from the far ground)` : ''} · ${s.canoeTrips} ${s.canoeTrips === 1 ? 'trip' : 'trips'}${s.farTrips ? `, ${s.farTrips} by the bold to the far ground` : ''}${s.farLeft != null ? ` · far ground ${s.farRest != null ? `<span class="fest">left to rest, ${s.farLeft} fish</span>` : s.farLeft < 12 ? 'fished down' : s.farLeft < 49 ? 'thin' : s.farLeft < 98 ? 'fair' : 'thick'}` : ''}${s.sailYear ? ` · ${s.sailYear} under sail this year, +${s.sailFishYear} fish` : ''}${s.canoeLost ? ` · ${s.canoeLost} ${s.canoeLost === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
     ...(s.squalls ? [['squall', 'Squalls', `${s.squall ? `<span class="bad">${esc(s.squall)} ${s.squallSwim ? 'is in the water' : 'is caught out in a squall'} · ${s.squallWatch} on the beach</span> · ` : ''}<span class="m">${s.squalls} ${s.squalls === 1 ? 'squall' : 'squalls'} · ${s.squallIn} came in through it · ${s.squallSwam} swam ashore${s.squallDrowned ? ` · ${s.squallDrowned} drowned` : ''}${s.squallBoats ? ` · ${s.squallBoats} ${s.squallBoats === 1 ? 'boat' : 'boats'} lost` : ''}</span>`]] : []),
     ...(s.sealsCame ? [['seal', 'Seals', `${s.sealer ? `<span class="fest">${esc(s.sealer)} creeping up on them with a club</span> · ` : ''}${s.seals}${s.sealPups ? ` <span class="m">(${s.sealPups} white ${s.sealPups === 1 ? 'pup' : 'pups'})</span>` : ''} <span class="m">· ${s.sealFishYear.toLocaleString()} deep-water fish eaten this year · ${s.sealing ? `${s.sealsTaken} taken${s.sealBites ? ` · ${s.sealBites} ${s.sealBites === 1 ? 'bite' : 'bites'}` : ''} · ${s.sealFloat ? `a sealskin float in the dugout${s.floatSaves ? ` (${s.floatSaves} kept afloat)` : ''}` : 'no float in the dugout'}` : 'nobody has gone after them yet'}</span>`]] : []),
     ...(s.horn ? [['horn', 'Horn', `<span class="m">${esc(s.horn)} blows it at the hearth${s.hornFound ? ` · ${s.hornFound} lost ${s.hornFound === 1 ? 'one' : 'ones'} walked home to it` : ''}</span>`]] : []),

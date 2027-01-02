@@ -1975,3 +1975,13 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Fishers at the near shore stand with their backs to the land and the line behind them; a figure seen from behind (no face) would show which way people look.
   - The hall is drawn three tiles long but takes up two on the map, so a goat in the street can seem to stand on its roof.
   - The far-isle guests and raiders have no work poses in the diorama yet (isoVisitor only walks, dances or sleeps).
+- The dugout taken in the night is done (SIM_VERSION 200; w.watch.th, shape noted above thiefShape; THIEF_*, thiefNight/thiefSets/thiefHour/thiefTold/thiefBack/thiefLost in sim.js, boatTaken exported; w.raid.cur with bt 1 is their boat,
+  tow 1 once they have the dugout; w.isle.boat.tow at midsummer, its guests with tk 1 are the three; towed() in render.js serves both looks; yearly boatTaken). Only while the watch is given up and the far isle is friendly. Once it has happened, the
+  watch sits at the landing beach instead of below the granary, unless the far isle is hungry and unfriendly. Live, 5 runs of 14 years: 7 times, always brought back. Answers it invites:
+  - Nothing but the watch stops it: a dog sleeping by the boat, a rope to a post with a clapper on it, or the dugout hauled up to the dunes for the winter.
+  - Children of Hais could dare each other to do the same back, and the eldest would have to row over with them and say sorry.
+  - One of the three could stay the summer to work it off, and make a friend or a match; now one can only be pledged at the dance like any guest.
+  - Somebody could be blamed first: a hot-tempered house whose son was out that night, until midsummer clears it.
+  - The tale of the raiders could gain this night as a second, funnier one.
+- Speed, open: seed 20261114 takes 6,000 to 8,300 ms a year (CPU) between Y80 and Y100 at about 340 people, against 1,500 from Y60 to Y80 at nearly the same number. It was there before v200. Forest is down to
+  80 tiles and timber is 0 by then, so look first at searches for wood or free ground that fail and are tried again. Seeds 777 and 4242 average 2,300 and 3,200 ms a year (wall time). Profile Y85 to Y90 before Hais gets that big.

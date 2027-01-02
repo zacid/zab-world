@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 199;
+export const SIM_VERSION = 200;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -640,6 +640,9 @@ const WATCH_HEARD = 0.5;     // x this for one who only had the raids told to th
 const WATCH_FRESH = 0.1;     // and x this instead the first autumn after the telling
 const RAID_TALE_GAP = 12;    // years before the tale of the raiders is told again, to children who have not heard it
 const RAID_PLAY = 40;        // days after it that the children play at raiders
+const THIEF_NIGHT = 0.02;   // chance per dark or foggy night of the raiders' season, with the watch given up, that the young ones row over
+const THIEF_NO = 3;          // of them
+const THIEF_NOTICE = 20;     // (days) the first nights after the watch is given up, nobody over there knows it yet
 const WATCH_CHILD = 6;      // a child this old in the year of a raid remembers it for life
 export const MOON_DAYS = 30;    // new moon to new moon; day 0 of the world was a new moon
 export const MOON_DARK = 6;     // a night with this much light or less (0 new .. 15 full) is dark enough to row in unseen
@@ -1207,7 +1210,7 @@ export const GL_OUT = ['e', 'r', 't', 'a', 'x', 'g', 's', 'd', 'b'];
 // One year's line in the History: written at New Year for the year just gone, and asked for by the History panel
 // (read-only) for the year still running, so its strips can show a column that fills in as the days pass.
 export function yearRow(w, y) {
-  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, ...(w.lore && w.lore.dy ? { doubtTorn: w.lore.dy } : {}), ...(w.dye && w.dye.y ? { dyed: w.dye.y } : {}), ...(w.mind && w.mind.fr && w.mind.fr.y ? { friends: w.mind.fr.y } : {}), births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, ...(w.lee && w.lee.y ? { lee: w.lee.y } : {}), ...(w.mind && w.mind.y ? { minded: w.mind.y } : {}), ...(w.mind && w.mind.ys ? { mindShared: w.mind.ys } : {}), ...(w.mind && w.mind.dz.y ? { strays: w.mind.dz.y } : {}),wolves: w.stats.yw || 0, raids: w.stats.yr || 0, ...(w.fauna && w.fauna.my === y ? { boarLitter: w.fauna.mn } : {}),...(w.fauna && w.fauna.mq && w.fauna.mq[0] === y ? { youngBoars: w.fauna.mq[1] } : {}),...(w.fauna && w.fauna.wy === y ? { wolfYoung: w.fauna.wq } : {}),...(w.fauna && w.fauna.cy === y ? { fedCubs: w.fauna.cn } : {}),hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.hens ? { hens: henSum(w.hens), eggs: Math.round(w.hens.e), ...(w.hens.yk ? { foxTook: w.hens.yk } : {}) } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}), ...(w.canoe.sy ? { sailed: w.canoe.sy, sailFish: w.canoe.syx } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wet && (w.wet.k || w.wet.g) ? { drowned: w.wet.yd, soaked: w.wet.yy } : {}), ...(w.wet && w.wet.dat >= 0 ? { ditched: w.wet.dy, ditchHeld: w.wet.hy } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.dk ? { parched: Math.round(w.dk.yy), parchSaved: Math.round(w.dk.s) } : {}),...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}), ...(w.crow.ry ? { robbed: w.crow.ry } : {}), ...(w.crow.py ? { grubbed: w.crow.py } : {}) } : {}), ...(w.spring && w.spring.pd && w.spring.pd.du.yf ? { ducks: w.spring.pd.du.yf } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc, ...(w.spring.ry ? { eaves: w.spring.ry } : {}), ...(w.spring.pd && w.spring.pd.yn ? { pond: w.spring.pd.yn } : {}) } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.cough && w.cough.wy ? { coughHall: w.cough.wy } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ice && w.ice.yr === y && w.ice.y ? { iced: w.ice.y, slid: w.ice.ys, ...(w.ice.fy ? { iceFish: w.ice.fy } : {}) } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.hf && w.hf.yr === y && w.hf.y ? { roofFires: w.hf.y, roofsBurnt: w.hf.yb } : {}), ...(w.ague && w.ague.y ? { ague: w.ague.y, agueDied: w.ague.yd } : {}), ...(w.ague && w.ague.sy ? { agueSmoke: w.ague.sy, agueTurned: w.ague.sty } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}), ...(w.land.dgy ? { dearSold: w.land.dgy } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}), ...(w.pigs.yrn ? { ringed: w.pigs.yrn } : {}), ...(w.pigs.yrh ? { ringHeld: w.pigs.yrh } : {}), ...(w.pigs.ypd ? { pannage: w.pigs.ypd, mast: w.pigs.ms } : {}), ...(w.pigs.ypx ? { pigWoods: w.pigs.ypx } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.hh ? { tithe: Math.round(w.hh.t), bareHouses: w.hh.yb.length, ...(w.hh.dl ? hhYearRow(w.hh, y) : {}), ...(w.hh.oc ? hhSpread(w) : {}) } : {}), ...(w.glean && w.glean.y ? { gleaned: Math.round(w.glean.y) } : {}), ...(w.terra ? terraRow(w) : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
+  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, ...(w.lore && w.lore.dy ? { doubtTorn: w.lore.dy } : {}), ...(w.dye && w.dye.y ? { dyed: w.dye.y } : {}), ...(w.mind && w.mind.fr && w.mind.fr.y ? { friends: w.mind.fr.y } : {}), births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, ...(w.lee && w.lee.y ? { lee: w.lee.y } : {}), ...(w.mind && w.mind.y ? { minded: w.mind.y } : {}), ...(w.mind && w.mind.ys ? { mindShared: w.mind.ys } : {}), ...(w.mind && w.mind.dz.y ? { strays: w.mind.dz.y } : {}),wolves: w.stats.yw || 0, raids: w.stats.yr || 0, ...(w.fauna && w.fauna.my === y ? { boarLitter: w.fauna.mn } : {}),...(w.fauna && w.fauna.mq && w.fauna.mq[0] === y ? { youngBoars: w.fauna.mq[1] } : {}),...(w.fauna && w.fauna.wy === y ? { wolfYoung: w.fauna.wq } : {}),...(w.fauna && w.fauna.cy === y ? { fedCubs: w.fauna.cn } : {}),hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.hens ? { hens: henSum(w.hens), eggs: Math.round(w.hens.e), ...(w.hens.yk ? { foxTook: w.hens.yk } : {}) } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.watch && w.watch.th.n && w.watch.th.y === y ? { boatTaken: 1 } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}), ...(w.canoe.sy ? { sailed: w.canoe.sy, sailFish: w.canoe.syx } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wet && (w.wet.k || w.wet.g) ? { drowned: w.wet.yd, soaked: w.wet.yy } : {}), ...(w.wet && w.wet.dat >= 0 ? { ditched: w.wet.dy, ditchHeld: w.wet.hy } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.dk ? { parched: Math.round(w.dk.yy), parchSaved: Math.round(w.dk.s) } : {}),...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}), ...(w.crow.ry ? { robbed: w.crow.ry } : {}), ...(w.crow.py ? { grubbed: w.crow.py } : {}) } : {}), ...(w.spring && w.spring.pd && w.spring.pd.du.yf ? { ducks: w.spring.pd.du.yf } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc, ...(w.spring.ry ? { eaves: w.spring.ry } : {}), ...(w.spring.pd && w.spring.pd.yn ? { pond: w.spring.pd.yn } : {}) } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.cough && w.cough.wy ? { coughHall: w.cough.wy } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ice && w.ice.yr === y && w.ice.y ? { iced: w.ice.y, slid: w.ice.ys, ...(w.ice.fy ? { iceFish: w.ice.fy } : {}) } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.hf && w.hf.yr === y && w.hf.y ? { roofFires: w.hf.y, roofsBurnt: w.hf.yb } : {}), ...(w.ague && w.ague.y ? { ague: w.ague.y, agueDied: w.ague.yd } : {}), ...(w.ague && w.ague.sy ? { agueSmoke: w.ague.sy, agueTurned: w.ague.sty } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}), ...(w.land.dgy ? { dearSold: w.land.dgy } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}), ...(w.pigs.yrn ? { ringed: w.pigs.yrn } : {}), ...(w.pigs.yrh ? { ringHeld: w.pigs.yrh } : {}), ...(w.pigs.ypd ? { pannage: w.pigs.ypd, mast: w.pigs.ms } : {}), ...(w.pigs.ypx ? { pigWoods: w.pigs.ypx } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.hh ? { tithe: Math.round(w.hh.t), bareHouses: w.hh.yb.length, ...(w.hh.dl ? hhYearRow(w.hh, y) : {}), ...(w.hh.oc ? hhSpread(w) : {}) } : {}), ...(w.glean && w.glean.y ? { gleaned: Math.round(w.glean.y) } : {}), ...(w.terra ? terraRow(w) : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
 }
 function gl(w, k, n) {
   const L = w.stats.gl;
@@ -2945,6 +2948,7 @@ function daily(w, c, fx) {
   if (w.wet) wetDay(w, c, wx);
   if (w.wet) agueDay(w, c, fx);
   if (w.raid) raidNight(w, c, wx);
+  if (w.raid && w.watch && w.watch.off != null) thiefNight(w, c, wx);
   if (w.raid && !w.watch && w.raid.n >= WATCH_RAIDS && raidSeason(c)) learnWatch(w);
   if (w.watch && !w.moon && w.watch.n >= MOON_WATCH && raidSeason(c) && moonLight(c.day) === 15) learnMoon(w, c);
   // crops rot at the first frost
@@ -7093,7 +7097,8 @@ function boatComes(w, c) {
   if (c.year < ISLE_YEAR || Math.min(FEST_WOOD, Math.floor(fuelOf(w) / 4)) < 6 || (w.isle && w.isle.boat)) return; // only a towering fire is seen
   if (w.isle && w.isle.feud >= c.year) return; // the summer after a raid, nobody from the far isle dares show their face
   const F = w.isle && w.isle.fo, peace = !!(F && F.pf === c.year);
-  const come = !w.isle ? ISLE_SEEN : peace ? 1 : ISLE_COME * (w.raid && w.raid.lean === c.year ? ISLE_HUNGRY : F ? FO_COME[F.q] : 1) * (F && F.m < 0 ? 0.7 : 1) * (awayOf(w).some((a) => tokenOut(a) && a.tk >= c.year - 1) ? KW_COME : 1);
+  const owed = w.watch && w.watch.th.st ? w.watch.th : null; // they have a dugout to bring back
+  const come = !w.isle ? ISLE_SEEN : peace || owed ? 1 : ISLE_COME * (w.raid && w.raid.lean === c.year ? ISLE_HUNGRY : F ? FO_COME[F.q] : 1) * (F && F.m < 0 ? 0.7 : 1) * (awayOf(w).some((a) => tokenOut(a) && a.tk >= c.year - 1) ? KW_COME : 1);
   if (rnd(w) >= come) return;
   const L = landing(w);
   if (!L) return;
@@ -7103,6 +7108,10 @@ function boatComes(w, c) {
     gs.push({ nm: makeName(w), sex: rnd(w) < 0.5 ? 'f' : 'm', a: 18 + ri(w, 20), x: L.sx + 0.5, y: L.sy + 0.5, px: L.sx + 0.5, py: L.sy + 0.5, k: 'boat' });
   }
   w.isle.boat = { ...L, x: L.sx + 0.5, y: L.sy + 0.5, px: L.sx + 0.5, py: L.sy + 0.5, st: 'in', d: c.day, gs };
+  if (owed) {
+    w.isle.boat.tow = 1;
+    for (const nm of owed.nm) gs.push({ nm, sex: rnd(w) < 0.5 ? 'f' : 'm', a: 16 + ri(w, 3), x: L.sx + 0.5, y: L.sy + 0.5, px: L.sx + 0.5, py: L.sy + 0.5, k: 'boat', tk: 1 });
+  }
 }
 // nobody on the island they could marry
 function alone(w, p) {
@@ -7185,6 +7194,7 @@ function isleGift(w, B, R, y) {
 function boatLands(w, B) {
   const I = w.isle;
   I.n++;
+  if (B.tow) { B.tow = 0; thiefBack(w, B); }
   if (w.quarrel && w.quarrel.el) loveBack(w, B);
   if (I.aw && I.aw.length) awayWord(w, B);
   B.gs.forEach((g, k) => { // up the beach to wait by the hearth until the fire is lit
@@ -8390,6 +8400,7 @@ function raidHour(w, c) {
   if (!R.cur) {
     if (h !== RAID_SAIL) return;
     R.on = null;
+    if (w.watch && w.watch.th.on === c.day) { thiefSets(w); return; }
     const g = raidTarget(w), L = g && landAt(w, g.x, g.y, RAID_OUT);
     if (!L) return;
     const rs = [], n = 3 + ri(w, 3);
@@ -8401,6 +8412,7 @@ function raidHour(w, c) {
   C.px = C.x; C.py = C.y;
   for (const r of C.rs) { r.px = r.x; r.py = r.y; }
   for (const o of C.ch) { o.px = o.x; o.py = o.y; }
+  if (C.bt) { thiefHour(w, C, h); return; }
   if (C.st === 'in') {
     if (watchSees(w, C)) return;
     if (moveToward(C, C.lx + 0.5, C.ly + 0.5, RAID_ROW)) {
@@ -8504,6 +8516,88 @@ function raidTold(w, C) {
   else foMood(w, C.hurt != null ? -3 : -2, C.hurt != null ? 'the night their raiders were driven off with brands and blood was spilt' : 'the night their raiders were driven off from the granary with brands');
 }
 
+// ---------- the dugout taken in the night ----------
+// Once the beach watch is given up, the traders see the cold ring of stones and talk of it at home. On some dark night of
+// the raiders' season three young ones of a friendly far isle row over for a dare, creep up the landing beach and tow the
+// dugout away. Nobody sees it: it is found at first light. ${w.name} has no boat to go and ask in, and fells no oak until the
+// far isle can be asked at the midsummer fire. Their elders tow it back then, with the three at the paddles; how they are met
+// is up to the temper of the eldest. If no boat comes that midsummer, the dugout is counted lost. The beach watch is kept
+// again from that evening on, at the landing beach now.
+// w.watch.th { st 1 while the dugout is gone, n times taken, b times brought back, y year last taken, on day chosen,
+//   nm names of the three, sa the sail went with it }; w.raid.cur with bt 1 is their boat, tow 1 once they have the dugout
+const thiefShape = () => ({ st: 0, n: 0, b: 0, y: 0, on: -1, nm: [], sa: 0 });
+export const boatTaken = (w) => (w.watch && w.watch.th.st ? w.watch.th : null);
+function thiefNight(w, c, wx) {
+  const R = w.raid, H = w.watch.th, K = w.canoe, I = w.isle;
+  if (H.st || R.cur || R.on != null || !K || !K.ok || K.at != null || !raidSeason(c) || wx === 'storm' || wx === 'snow') return;
+  if (wx !== 'fog' && !moonDark(c.day)) return;
+  if (w.watch.off === c.year && c.doy < DAYS_PER_SEASON * 2 + THIEF_NOTICE) return;
+  if (!I || I.boat || I.feud >= c.year || !I.fo || I.fo.m <= FO_RAID) return; // a far isle that is no friend sends raiders, not children
+  if (rnd(w) < THIEF_NIGHT) { R.on = c.day; H.on = c.day; }
+}
+function thiefSets(w) {
+  const H = w.watch.th, K = w.canoe, L = K && K.ok && K.at == null && w.watch.off != null ? landAt(w, K.bx, K.by, RAID_OUT) : null;
+  H.on = -1;
+  if (!L) return;
+  const rs = [];
+  for (let i = 0, nm; i < THIEF_NO; i++) {
+    nm = makeName(w);
+    for (let k = 0; k < 5 && rs.some((r) => r.nm === nm); k++) nm = makeName(w);
+    rs.push({ nm, x: L.sx + 0.5, y: L.sy + 0.5, px: L.sx + 0.5, py: L.sy + 0.5, k: 'boat', s: 0 });
+  }
+  w.raid.cur = { ...L, gx: K.bx, gy: K.by, x: L.sx + 0.5, y: L.sy + 0.5, px: L.sx + 0.5, py: L.sy + 0.5, st: 'in', rs, ch: [], take: 0, drop: 0, woke: null, hurt: null, dog: null, bt: 1, tow: 0 };
+}
+function thiefHour(w, C, h) {
+  const R = w.raid, H = w.watch.th, K = w.canoe;
+  if (C.st === 'in') {
+    if (moveToward(C, C.lx + 0.5, C.ly + 0.5, RAID_ROW)) {
+      C.st = 'ashore';
+      C.rs.forEach((r, k) => { r.x = C.bx + 0.2 + k * 0.35; r.y = C.by + 0.3 + (k & 1) * 0.15; r.k = 'wait'; }); // crouched round the dugout
+    } else for (const r of C.rs) { r.x = C.x; r.y = C.y; }
+  } else if (C.st === 'ashore') { // and down the sand with it
+    if (K.ok && K.at == null) {
+      C.tow = 1; H.st = 1; H.n++; H.y = clock(w.t).year; H.nm = C.rs.map((r) => r.nm); H.sa = K.sa;
+      K.ok = 0; K.wk = -1; K.sa = 0;
+    }
+    C.st = 'out';
+    for (const r of C.rs) { r.k = 'boat'; r.x = C.x; r.y = C.y; }
+  } else if (C.st === 'out') {
+    if (moveToward(C, C.sx + 0.5, C.sy + 0.5, BOAT_SPEED)) C.st = 'gone';
+    for (const r of C.rs) { r.x = C.x; r.y = C.y; }
+  } else if (h >= 6 && h < RAID_SAIL) { R.cur = null; if (C.tow) thiefTold(w); }
+}
+function thiefTold(w) {
+  const W = w.watch, H = W.th, who = canoeMaker(w) || elder(w), el = elder(w), old = watchElder(w);
+  const nm = who ? who.name : 'The first fisher', sail = H.sa ? ', sail and all' : '', from = W.off;
+  W.off = null; W.nod = 0;
+  const found = `${nm} comes down to the landing beach at first light and stands still. The dugout is gone${sail}. A long groove runs down the sand into the water, and beside it are the prints of ${THIEF_NO} pairs of feet, none of them big.`;
+  const lit = `No fire has burned on the beach since year ${from}${old ? `, and ${old.name}, who remembers the raiders, does not need to say it` : ''}. Before dark there is driftwood piled up at the landing, and somebody sits down beside it.`;
+  if (H.n === 1) milestone(w, `${found} Not a grain is missing from the stores, and nobody heard a thing. ${w.name} cannot even row over and ask, for want of a boat to do it in. ${el ? `${el.name} says no oak is to be felled` : 'No oak is to be felled'} until the far isle has been asked to its face at the midsummer fire. ${lit}`);
+  else log(w, `${found} It has happened before. ${lit}`, 'bad');
+}
+// midsummer: the far isle's boat comes in with the dugout on a rope behind it
+function thiefBack(w, B) {
+  const H = w.watch.th, K = w.canoe, el = elder(w), hot = !!el && el.tm === 'h', names = andJoin(H.nm.join('; '));
+  if (!H.st || !K) return;
+  H.st = 0; H.b++;
+  K.ok = 1; K.wk = CANOE_WORK; K.sa = H.sa; H.sa = 0;
+  w.hides = (w.hides || 0) + H.nm.length;
+  const came = `The far isle's boat comes in low and slow, with ${w.name}'s own dugout on a rope behind it. At the paddles, looking at their feet, sit ${names}, who heard from the traders that the beach fire was out and took it one dark night for a dare. Their mothers have sent a hide from each of them.`;
+  const met = !el ? '' : hot ? ` ${el.name}, quick to anger, takes the hides, turns round without a word and walks back up the beach, and it is a quiet landing.`
+    : el.tm === 't' ? ` ${el.name} looks at the three of them for a long time, and asks only whether they were not afraid, out there in the dark.`
+      : el.tm === 'b' ? ` ${el.name} tries to look stern, and then wants to know how long it took them to row it. There is laughing on the beach before the rope is untied.`
+        : ` ${el.name} makes them drag it up the sand to its old place by themselves, and then sends them up to the fire to eat.`;
+  foMood(w, hot ? -1 : 1, 'the landing when nobody would speak to their young ones');
+  if (H.b === 1) milestone(w, `${came}${met} ${w.name} can fish the deep water again.`);
+  else log(w, `${came}${met}`, 'good');
+}
+// midsummer has gone by and nobody came: it is given up for lost
+function thiefLost(w) {
+  const H = w.watch.th, el = elder(w);
+  H.st = 0; H.sa = 0; w.canoe.lost++;
+  log(w, `Midsummer has come and gone without a boat from the far isle, and nobody has brought the dugout back. ${el ? `${el.name} says` : 'They say'} it is time to look for a good oak.`, 'bad');
+}
+
 // ---------- the beach watch ----------
 // Robbed twice, the village stops trusting to luck. On autumn and early-winter nights, the season the raiders
 // come in, one islander in turn sits up by a driftwood fire on the beach below the granary nearest the sea.
@@ -8515,8 +8609,8 @@ function raidTold(w, C) {
 // watch up (off the year). If the far isle turns hungry and sour later, only somebody who remembers the raids thinks to
 // light the fire again; with nobody left who does, the next boat lands on an empty beach. ck year this was last weighed,
 // go the hour today's watcher sets out.
-const watchLaxShape = (W) => Object.assign(W, { dz: 0, nod: 0, off: null, ck: 0, go: WATCH_THERE, tl: raidTaleShape() });
-export const watchQuiet = (w) => (w.raid ? clock(w.t).year - w.raid.y : 0);
+const watchLaxShape = (W) => Object.assign(W, { dz: 0, nod: 0, off: null, ck: 0, go: WATCH_THERE, tl: raidTaleShape(), th: thiefShape() });
+export const watchQuiet = (w) => (w.raid ? clock(w.t).year - Math.max(w.raid.y, w.watch ? w.watch.th.y : 0) : 0);
 // were they on the island, and old enough, the year the last raiders came?
 const watchKnew = (w, p) => (p.fi != null ? p.fi < w.raid.y : p.mother != null || p.id <= 8)
   && (w.raid.y - 0.5) * TICKS_PER_YEAR - p.born >= WATCH_CHILD * TICKS_PER_YEAR;
@@ -8556,7 +8650,7 @@ function watchWeigh(w, c) {
   }
   if (q < WATCH_QUIET || W.nod < WATCH_NODS || foe || !el) return;
   W.off = c.year;
-  milestone(w, `The harvest season is here, and somebody should go down at dusk and light the beach fire. But it is ${q} years since a raider's boat came to ${w.name}. ${W.n.toLocaleString('en-US')} nights have been sat out by that fire, and ${W.nod} times now the watcher has been found asleep beside it. ` +
+  milestone(w, `The harvest season is here, and somebody should go down at dusk and light the beach fire. But it is ${q} years since a boat came to ${w.name} by night. ${W.n.toLocaleString('en-US')} nights have been sat out by that fire, and ${W.nod} times now the watcher has been found asleep beside it. ` +
     `The far isle comes by day${w.land ? ', to dance and to trade' : ', to dance'}. ${el.name}${old === el ? ", who still remembers the raids," : ""} looks round the hearth, and nobody gets up. ` +
     `${old && old !== el ? `Only ${old.name}, who remembers the raids, walks down alone and stands a while by the cold stones. ` : ''}${w.name} gives up the beach watch.`);
 }
@@ -8586,7 +8680,7 @@ function watchHour(w, c) {
     if (p && watchDoze(w, p)) { // slept the night through: no lying in this morning
       if (++W.nod === 1) {
         const old = watchElder(w);
-        log(w, `The first one down to the beach this morning finds ${p.name} asleep by the ashes of the watch fire, with the tide nearly at ${poss(p)} feet. No raider has come for ${watchQuiet(w)} years. "What was I watching for?" says ${p.name}, and everybody laughs${old && old !== p ? ` except ${old.name}, who remembers` : ''}.`, 'info');
+        log(w, `The first one down to the beach this morning finds ${p.name} asleep by the ashes of the watch fire, with the tide nearly at ${poss(p)} feet. No boat has come by night for ${watchQuiet(w)} years. "What was I watching for?" says ${p.name}, and everybody laughs${old && old !== p ? ` except ${old.name}, who remembers` : ''}.`, 'info');
       }
     } else W.last = W.hid;
     W.hid = null; W.dz = 0;
@@ -8604,7 +8698,9 @@ function watchHour(w, c) {
   if (W.off != null || W.hid != null || h !== W.go) return;
   const wx = w.wx && w.wx.k;
   if (wx === 'storm' || wx === 'snow' || fuelOf(w) < WATCH_WOOD || (w.tale && w.tale.on === c.day)) return;
-  const g = raidTarget(w), L = g && landAt(w, g.x, g.y, RAID_OUT);
+  // below the granary, or at the landing beach once the dugout has been taken from it (but not with hungry raiders about)
+  const atBoat = W.th.n > 0 && w.canoe && !(watchFoe(w) && watchHungry(w, c.year));
+  const g = raidTarget(w), L = atBoat ? landAt(w, w.canoe.bx, w.canoe.by, RAID_OUT) : g && landAt(w, g.x, g.y, RAID_OUT);
   if (!L) return;
   if (w.moon && wx !== 'fog' && !moonDark(c.day)) { w.moon.s++; return; } // a bright moon keeps the watch: everyone sleeps
   const can = w.people.filter((p) => p.id !== W.last && watchable(w, p));
@@ -16619,7 +16715,8 @@ function canoeDay(w, c) {
     }
   }
   if (K.ok && !K.sa && w.loom) sailDay(w, c);
-  if (!K.ok && K.wk < 0 && c.season <= 1 && w.timber >= CANOE_WOOD + HOUSE_COST * 2 && !needHouse(w)) {
+  if (boatTaken(w) && c.year > w.watch.th.y && c.doy > FEST_LAST && !(w.isle && w.isle.boat)) thiefLost(w);
+  if (!K.ok && K.wk < 0 && !boatTaken(w) && c.season <= 1 && w.timber >= CANOE_WOOD + HOUSE_COST * 2 && !needHouse(w)) {
     w.timber = Math.round((w.timber - CANOE_WOOD) * 100) / 100;
     K.wk = 0;
     log(w, 'An oak is felled above the landing beach for a new dugout.', 'info');
@@ -20833,6 +20930,8 @@ const MIGRATIONS = {
   // v198 -> v199: a house whose bin is so deep that the bottom rots sets a table out for its neighbours (ot on w.hh). Told the
   // first time.
   198: (w) => { if (w.hh) hhTableShape(w.hh); },
+  // v199 -> v200: with the beach watch given up, the dugout can be taken in the night (th on w.watch). Told at the first light after.
+  199: (w) => { if (w.watch && w.watch.th === undefined) w.watch.th = thiefShape(); },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -20980,7 +21079,7 @@ export function summary(w) {
     canoeOut: (w.canoe && w.canoe.at != null && (aliveId(w, w.canoe.at) || {}).name) || null, canoeTrips: w.canoe ? w.canoe.t : 0,
     canoeFar: !!(w.canoe && w.canoe.at != null && ((aliveId(w, w.canoe.at) || {}).task || {}).far), farLeft: w.canoe && w.canoe.fn != null ? Math.round(w.canoe.fd) : null, farFish: w.canoe ? w.canoe.ff || 0 : 0, farYear: w.canoe ? w.canoe.fy || 0 : 0, farTrips: w.canoe ? w.canoe.ft || 0 : 0, farFirst: (w.canoe && w.canoe.fn) || null, farRest: w.canoe && w.canoe.fr >= 0 ? Math.max(0, Math.floor((w.t - w.canoe.fr) / TICKS_PER_DAY)) : null, farRests: (w.canoe && w.canoe.rn) || 0,
     sailKnown: !!(w.canoe && w.canoe.sl >= 0), sailUp: sailUp(w), sailBy: (w.canoe && w.canoe.snm) || null, sailTrips: w.canoe ? w.canoe.sn || 0 : 0, sailYear: w.canoe ? w.canoe.sy || 0 : 0, sailFish: w.canoe ? w.canoe.sx || 0 : 0, sailFishYear: w.canoe ? w.canoe.syx || 0 : 0, windSea: w.canoe && w.wx ? ['off the land', 'along the shore', 'onto the beach'][1 - windSea(w, w.canoe)] : null,
-    canoeFish: w.canoe ? w.canoe.f : 0, canoeYear: w.canoe ? w.canoe.y : 0, canoeDeep: w.canoe ? w.canoe.d : 0, canoeLost: w.canoe ? w.canoe.lost : 0,
+    canoeFish: w.canoe ? w.canoe.f : 0, canoeYear: w.canoe ? w.canoe.y : 0, canoeDeep: w.canoe ? w.canoe.d : 0, canoeLost: w.canoe ? w.canoe.lost : 0, canoeTaken: !!boatTaken(w), canoeTakenAll: w.watch ? w.watch.th.n : 0,
     squall: (w.squall && w.squall.cur && w.squall.cur.nm) || null, squallSwim: !!(w.squall && w.squall.cur && w.squall.cur.sw),
     squallWatch: w.squall && w.squall.cur ? w.people.filter((p) => !p.dead && p.task && p.task.k === 'shore').length : 0,
     squalls: w.squall ? w.squall.n : 0, squallYear: w.squall ? w.squall.y : 0, squallIn: w.squall ? w.squall.h : 0,

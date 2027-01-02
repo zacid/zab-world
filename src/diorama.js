@@ -943,7 +943,17 @@ function isoShore(snow, now, c) {
     }
   }
   const K = w.canoe;
-  if (K && (K.ok ? K.at == null : K.wk >= 0)) {
+  if (S.boatTaken(w)) { // the groove the stolen dugout left in the sand, and small prints beside it
+    const ox = K.lx - K.bx, oy = K.ly - K.by, a = ISO.a;
+    isoPush(K.bx + 0.5, K.by + 0.5, () => {
+      for (let k = -3; k <= 5; k++) {
+        const x = K.bx + 0.5 + ox * k * 0.09, y = K.by + 0.5 + oy * k * 0.09;
+        isoOval(ctx, isoX(x, y), isoY(x, y, -ISO_SAND), a * 0.13, a * 0.07, 'rgba(80,58,36,0.5)');
+        const s = k & 1 ? 0.24 : 0.32;
+        if (k < 4) isoOval(ctx, isoX(x + oy * s, y + ox * s), isoY(x + oy * s, y + ox * s, -ISO_SAND), a * 0.04, a * 0.025, 'rgba(60,42,26,0.8)');
+      }
+    }, -0.4);
+  } else if (K && (K.ok ? K.at == null : K.wk >= 0)) {
     const x = K.bx + 0.5, y = K.by + 0.6;
     isoPush(x, y, () => {
       const sx = isoX(x, y), sy = isoY(x, y, -ISO_SAND), a = ISO.a;
@@ -1749,7 +1759,7 @@ function isoPick(sx, sy, reach = 1) {
 // the words for what stands or lies about: the same as on the pixel map
 function isoThingTip(near) {
   const K = w.canoe, P = w.pan, D = w.dk, St = w.street, H = isoHeapSpot(), V = isoVaneSpot(), lc = S.clock(Math.max(0, w.t - 1));
-  if (K && (K.ok ? K.at == null : K.wk >= 0) && near(K.bx + 0.5, K.by + 0.6, 0, 0.5)) return canoeTip();
+  if (K && (S.boatTaken(w) || (K.ok ? K.at == null : K.wk >= 0)) && near(K.bx + 0.5, K.by + 0.6, 0, 0.5)) return canoeTip();
   if (V && near(V.x, V.y, 1.3, 0.35)) return vaneTip();
   const Pd = w.spring && w.spring.pd, du = S.ducksAt(w);
   if (du && du.st === 'walk' && near(du.x, du.y, 0, 0.9)) return duckWalkTip();
