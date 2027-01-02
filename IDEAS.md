@@ -1954,3 +1954,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - Eggs could be set under a broody hen (w.hens), and the ducklings then follow the hen to a door and alarm her by swimming.
   - The day the ducks leave could be a sign for the sky reader: early ducks, hard winter.
 - Speed: balkDay looked at every pair of fields through Maps once a year (about 3% of all time); it now rules pairs out from one table. tread() and lineOfLand() use whole numbers when both ends are on the map.
+- The open table is done (SIM_VERSION 199; w.hh.ot, shape noted above TABLE_GAP; tableDay/tableSpot/tableHour/tableServe/tableAct in sim.js, tableNow/tableOf exported; drawBoard/boardTip/tableTip in render.js,
+  isoBoard in diorama.js; task 'table' with q the seat; yearly tables, tableGrain). Only a bin HOARD_DAYS deep and more sets one out, mostly in summer after the harvest. Live, 2 runs of 12 years: 2 to 18 tables a year. Answers it invites:
+  - A guest house that does well a few years later could ask its old host back, and a host who falls on hard times be fed in turn.
+  - Single people from two houses on one log: a match could start there, as at midsummer.
+  - The house that sets most tables could be known for it (a byname, or hands at the choosing beyond the grain given).
+  - A rich house with a quick temper at its head never does it: children could be heard saying so, or a poor house look hard at the shut door.
+  - A fever could go round the board. Dogs and hens could wait under it for crusts, and the ale or a round of cheese come out on a good night.
+- Speed: people who lay asleep and still are now skipped at 22:00 and 23:00 too (not on a night a storm is called). The same trick for those settled by the hearth at 19:00 and 20:00 saved only 1% and changed the world, so it was left out.

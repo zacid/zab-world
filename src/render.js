@@ -270,6 +270,12 @@ function doingNow(p) {
   if (p.task && p.task.k === 'pond') return p.x === p.px && p.y === p.py ? (p.task.q ? 'treading wet clay into the bed of the pond' : 'digging out the pond') : p.task.q ? 'going to tread clay in the pond' : 'going to dig at the pond';
   if (p.task && p.task.k === 'dwalk') return 'walking the ducklings to the pool in the woods, arms held out';
   if (p.task && p.task.k === 'ducks') { const o = S.ducksAt(w), at = p.x === p.px && p.y === p.py; return !at ? 'off to the pond to see the ducks' : o && o.k ? 'throwing crusts to the ducklings' : o && o.st === 'nest' ? 'looking for the duck\'s nest in the reeds' : 'watching the ducks on the pond'; }
+  if (p.task && p.task.k === 'table') {
+    const C = w.hh.ot.cur, here = p.x === p.px && p.y === p.py;
+    if (!C) return 'on the way home from a neighbour\'s table';
+    if (p.home === C.h) return p.id === C.hd ? (here ? (C.e ? 'cutting bread for the neighbours at the head of the board' : 'baking, and setting a board out for the neighbours') : 'going home to set a board out for the neighbours') : here ? 'at the board before their own door, among the neighbours' : 'going home to the board set out for the neighbours';
+    return here ? (C.e ? `eating at ${C.nm}'s table` : `waiting for the bread at ${C.nm}'s table`) : `going over to eat at ${C.nm}'s table`;
+  }
   if (p.task && p.task.k === 'pslide') return p.x === p.px && p.y === p.py ? 'sliding on the frozen pond' : 'running to the frozen pond';
   if (p.task && p.task.k === 'well') return p.x === p.px && p.y === p.py ? (p.task.key === 'wl0' ? 'down in the well shaft with a digging stick' : 'hauling baskets of clay up out of the well') : 'going to dig at the well';
   if (p.task && p.task.k === 'thorn') return p.x === p.px && p.y === p.py ? 'heaping blackthorn against the back of the goat pen' : 'dragging a load of blackthorn to the goat pen';
@@ -3256,6 +3262,7 @@ function frame() {
   const haul = drawHaul(frac);
   const biers = drawBier(frac);
   if (w.seat) drawSeat(snowAt(snowCover(), w.seat.x, w.seat.y));
+  const board = drawBoard(now);
   // people
   const shown = [];
   let horner = null;
@@ -3399,6 +3406,13 @@ function frame() {
     if (p.task && (p.task.k === 'vigil' || p.task.k === 'kinfire') && !moving && !p.task.ld) { // sat hunched by a stone with a cloak round the shoulders; now and then a look over the shoulder
       const look = Math.floor(now / 2300 + p.id * 7) % 5 === 0 ? (p.id & 1 ? -1 : 1) : 0;
       px(sc, X + 1 + look, Y + 1, '#f1c9a5'); px(sc, X, Y + 2, '#6e5a44', 3, 1); px(sc, X, Y + 3, '#4e4034', 3, 1);
+      shown.push({ p, x, y });
+      continue;
+    }
+    if (p.task && p.task.k === 'table' && !moving && p.task.q >= 0 && p.task.q < 10) { // sat on a log at a neighbour's board, a hand going up to the mouth
+      const y0 = Y + (age < 14 ? 1 : 0), back = p.task.q & 1, bite = Math.floor(now / 520 + p.id * 1.7) % 5, dy = dyeOf.get(p.home);
+      px(sc, X + 1, y0, back ? '#4a3424' : '#f1c9a5'); px(sc, X, y0 + 1, age < 14 && dy ? dy : col, 3, 1); px(sc, X, y0 + 2, dy || col, 3, 1);
+      if (bite === 0) px(sc, X + 2, y0, BREAD); else px(sc, X + (bite & 1 ? 2 : 0), y0 + (back ? 0 : 2), '#f1c9a5');
       shown.push({ p, x, y });
       continue;
     }
@@ -3662,7 +3676,7 @@ function frame() {
   drawMidges(hf, now);
   drawDucks(frac, hf, now);
   drawVatFroth(now);
-  const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now), jetty ? [jetty] : [], pan ? [pan] : [], dryKiln ? [dryKiln] : [], market, hall ? [hall] : [], biers);
+  const guests = drawIsle(frac, now, fest).concat(drawRaid(frac, now), drawInc(frac, now), drawLandBoat(frac, now), jetty ? [jetty] : [], pan ? [pan] : [], dryKiln ? [dryKiln] : [], market, board ? [board] : [], hall ? [hall] : [], biers);
   const beasts = drawBeasts(frac, now), fox = drawFox(frac, now);
   if (fox) beasts.push(fox);
   const goats = drawGoats(frac, now);
@@ -3700,6 +3714,7 @@ function frame() {
     for (let k = 0, st = Math.ceil(flames.length / 60); k < flames.length; k += st) { const o = flames[k]; glow(sc, o.x, o.y, (o.big ? 12 : 7) + Math.sin(now / 150 + o.x) * 1.2, `rgba(255,110,40,${(dark * (o.big ? 0.5 : 0.35)).toFixed(3)})`); }
     if (wat) glow(sc, wat.x + 1, wat.y + 2, watLow ? 5 : 13 + Math.sin(now / 230) * 1.2, `rgba(255,140,50,${(dark * 0.55).toFixed(3)})`);
     if (kin) glow(sc, kin.x + 1, kin.y + 1, 15 + Math.sin(now / 240) * 1.3, `rgba(255,140,50,${(dark * 0.55).toFixed(3)})`);
+    if (board) glow(sc, board.x * TILE, board.y * TILE - 1, 13 + Math.sin(now / 260), `rgba(255,180,90,${(dark * 0.5).toFixed(3)})`); // the lamp on the board
     if (vig) glow(sc, vig.x + 1, vig.y + 1, 16 + Math.sin(now / 250) * 1.4, `rgba(255,140,50,${(dark * 0.5).toFixed(3)})`); // just reaches the stones
     for (const o of smudges) glow(sc, o.x + 1, o.y + 1, 6 + Math.sin(now / 260 + o.id) * 0.8, `rgba(255,120,40,${(dark * 0.4).toFixed(3)})`);
     // wolf eyes catch the firelight at the treeline
@@ -3774,6 +3789,9 @@ function frame() {
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (dog) {
       tip.innerHTML = dogTip(dog);
+      tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
+    } else if (guest && guest.board) {
+      tip.innerHTML = boardTip(guest.board);
       tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 10 + 'px'; tip.hidden = false;
     } else if (guest && guest.mkt) {
       tip.innerHTML = stallTip(guest);
@@ -4023,7 +4041,7 @@ function frame() {
       const roof = b.dmg ? '' : thatcher ? ` · <span class="fest">${esc(thatcher.name)} ${b.tp ? 'pegging new thatch on' : 'stripping the old thatch off'} the roof</span>` : b.th != null ? ` · ${S.thatchFresh(w, b) ? 'new thatch' : 'thatched'} in year ${b.th}` : '';
       const shame = b.dmg ? null : S.roofShame(w, b.id);
       const doubt = b.dmg ? '' : S.roofBare(w, b.id) ? `<br><span class="bad">no stones on the thatch: this house does not believe ${esc(w.lore.rd)}'s call</span>` : b.tie ? `<br><span class="fest">roped and weighted with stones against the storm</span>` : shame ? `<br><span class="m">would not rope the roof in year ${shame} and lost it</span>` : '';
-      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : b.sw != null && b.progress < 1 ? 'a house going up' : b.sw != null ? 'nobody lives here yet' : 'nobody lives here now'}${b.dmg ? ` · <span class="bad">${b.dmg >= 2 && !b.burnt ? `roof torn off by a ${WIND_FROM[b.dmg - 2]} gale` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? 'the roof is burning' : b.burnt === 2 ? 'thatch dragged off with the fire hook; the rafters stand' : b.burnt ? 'roof burnt' : 'roof down'}</span>` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? ' · <span class="bad">the thatch is alight</span>' : S.hfOn(w) && w.hf.cur.wt.some((e) => e[0] === b.id) ? ' · <span class="fest">the thatch is soaked against the sparks</span>' : ''}${roof}${doubt}${b.dmg || b.progress < 1 || !in_.length ? '' : eavesTip(S.eavesNow(w))}${henTip(b.id)}${firstLine}${bin}${stand}${debt}` +
+      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : b.sw != null && b.progress < 1 ? 'a house going up' : b.sw != null ? 'nobody lives here yet' : 'nobody lives here now'}${b.dmg ? ` · <span class="bad">${b.dmg >= 2 && !b.burnt ? `roof torn off by a ${WIND_FROM[b.dmg - 2]} gale` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? 'the roof is burning' : b.burnt === 2 ? 'thatch dragged off with the fire hook; the rafters stand' : b.burnt ? 'roof burnt' : 'roof down'}</span>` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? ' · <span class="bad">the thatch is alight</span>' : S.hfOn(w) && w.hf.cur.wt.some((e) => e[0] === b.id) ? ' · <span class="fest">the thatch is soaked against the sparks</span>' : ''}${roof}${doubt}${b.dmg || b.progress < 1 || !in_.length ? '' : eavesTip(S.eavesNow(w))}${henTip(b.id)}${firstLine}${bin}${stand}${debt}${in_.length && w.hh ? tableTip(b.id) : ''}` +
         swornTip(b) + (has.length && in_.length ? `<br><span class="m">${has.join(' · ')}</span>` : '') +
         (in_.length && w.dye && S.houseDye(w, b.id) ? ((d) => `<br><span style="color:${dyeCol(b.id)}">■</span> <span class="m">goes about in ${d.faded ? 'faded ' : ''}${d.n} · ${d.of}, dyed in year ${d.y}</span>`)(S.houseDye(w, b.id)) : '') +
         (ht ? `<br><span class="m">${cr ? `${esc(cr.nm)} is the ${ht.T.who}, ${cr.word}${cr.ap ? ` · ${esc(cr.ap)} learning beside them` : ''} · ` : ''}${ht.n >= 2 ? `${ht.n} ${ht.T.who}s in the family line${ht.now ? '' : ', who worked from here once'}` : ht.now ? `the trade came to this house with ${cr ? esc(cr.nm) : 'the last master'}` : ''}</span>` : '');
@@ -4434,6 +4452,43 @@ function drawMarket(now) {
     out.push({ mkt: true, s, x: s.x + 0.5, y: s.y + 0.4 });
   }
   return out;
+}
+// ---------- the open table ----------
+// a plank across two logs before the door of a house with too much grain: loaves and bowls along it, a lamp of seal oil in
+// the middle, and a log to sit on at either side. The loaves go down once they have begun to eat.
+const BREAD = '#d9a441', CRUST = '#a8702a';
+const boardLoaves = (B) => (B.e ? Math.max(1, 21 - B.hr) * 2 : 5);
+function drawBoard(now) {
+  const B = S.tableNow(w);
+  if (!B) return null;
+  const n = boardLoaves(B), at = { board: B, x: B.x + 0.5, y: B.y + 0.55 };
+  if (B.v) { // down the side of the house
+    const X = B.x * TILE + 3, Y = B.y * TILE - 4;
+    px(sc, X - 2, Y, '#5e4026', 1, 16); px(sc, X + 3, Y, '#5e4026', 1, 16);
+    px(sc, X, Y, PLANK, 2, 16); px(sc, X, Y + 16, 'rgba(0,0,0,0.35)', 2, 1);
+    for (let i = 0; i < n; i++) { const y = Y + 1 + i * 3 + (i > 2 ? 1 : 0); if (y < Y + 15) { px(sc, X, y, BREAD, 2, 1); px(sc, X, y + 1, CRUST, 2, 1); } }
+    px(sc, X + 1, Y + 7, Math.floor(now / 190) % 3 ? '#ffc23d' : '#ffe48a'); px(sc, X + 1, Y + 8, '#8f8f8a');
+    return at;
+  }
+  const X = B.x * TILE - 4, Y = B.y * TILE + 3;
+  px(sc, X, Y - 2, '#5e4026', 16, 1); px(sc, X, Y + 5, '#5e4026', 16, 1); // the logs to sit on
+  px(sc, X, Y, PLANK, 16, 2); px(sc, X, Y + 2, 'rgba(0,0,0,0.35)', 16, 1); px(sc, X + 2, Y + 2, POST); px(sc, X + 13, Y + 2, POST);
+  for (let i = 0; i < n; i++) { const x = X + 1 + i * 3 + (i > 2 ? 1 : 0); if (x < X + 15) { px(sc, x, Y, BREAD, 2, 1); px(sc, x, Y + 1, CRUST, 2, 1); } }
+  px(sc, X + 8, Y - 1, Math.floor(now / 190) % 3 ? '#ffc23d' : '#ffe48a'); px(sc, X + 8, Y, '#8f8f8a');
+  return at;
+}
+function boardTip(B) {
+  const at = w.people.filter((p) => p.task && p.task.k === 'table' && p.home !== B.h && p.x === p.px && p.y === p.py).length, t = S.tableOf(w, B.h);
+  const from = B.g.map((id) => w.buildings.find((b) => b.id === id)).filter(Boolean).map((b) => esc(houseTitle(b)));
+  return `<b>${esc(B.nm)}'s table</b><br><span class="fest">${B.e ? `${at} ${at === 1 ? 'neighbour' : 'neighbours'} eating` : 'bread going out on the board'}</span>${from.length ? ` · asked tonight: ${from.join(', ')}` : ''}<br>` +
+    `<span class="m">out of a bin too deep to keep${t ? ` · ${t.n === 1 && B.e ? 'the first this house has set out' : `set out ${t.n} ${t.n === 1 ? 'time' : 'times'} by this house`}` : ''}</span>`;
+}
+// for the words on a house
+function tableTip(id) {
+  const B = S.tableNow(w), t = S.tableOf(w, id);
+  if (B && B.h === id) return '<br><span class="fest">a board set out before the door for the neighbours</span>';
+  if (B && B.g.includes(id)) return `<br><span class="fest">asked to ${esc(B.nm)}'s table tonight</span>`;
+  return t ? `<br><span class="m">has fed the neighbours at its own table ${t.n === 1 ? 'once' : `${t.n} times`}, last in year ${t.y}</span>` : '';
 }
 // ---------- midsummer ----------
 const CROWN =['#f28ab0', '#f7d34a', '#ffffff', '#b98af0', '#f28ab0'];
@@ -4953,6 +5008,7 @@ function updatePanels() {
       const hg = s.houseGrain, own = hg ? ` · ${hg.common.toLocaleString()} in the common granary, the rest in ${hg.houses} houses' bins` +
         (hg.debts ? ` · ${hg.debts} ${hg.debts === 1 ? 'debt' : 'debts'} between houses, ${hg.owed.toLocaleString()} owed` : '') +
         (hg.lent || hg.given ? ` · this year ${[hg.lent ? `${hg.lent} lent` : '', hg.given ? `${hg.given} given` : '', hg.paid ? `${hg.paid} paid back` : '', hg.stolen ? `${hg.stolen} stolen` : ''].filter(Boolean).join(', ')}` : '') +
+        (hg.tables ? ` · ${hg.tables} open ${hg.tables === 1 ? 'table' : 'tables'} this year, ${hg.tableGrain.toLocaleString()} grain from the deep bins to the neighbours` : '') +
         (hg.sheaves || hg.reapedOff ? ` · ${(hg.sheaves || 0).toLocaleString()} grain in reapers' sheaves to ${hg.sheafHouses} short ${hg.sheafHouses === 1 ? 'house' : 'houses'}${hg.reapedOff ? `, ${hg.reapedOff.toLocaleString()} of debts reaped off` : ''}` : '') +
         (hg.gleaned ? ` · ${hg.gleaned.toLocaleString()} gleaned from the stubble by ${hg.gleaners} of the young and old` : '') +
         (hg.fieldSwaps ? ` · ${hg.fieldSwaps} ${hg.fieldSwaps === 1 ? 'pair' : 'pairs'} of fields swapped between houses this autumn` : '') +
@@ -4964,6 +5020,7 @@ function updatePanels() {
       const sheafing = hg && hg.sheaves != null ? w.people.filter((p) => S.sheafFor(w, p)).length : 0;
       return ` <span class="m">· ${days} days a head${left === 0 ? ' · harvest coming in' : left <= S.HARVEST_DOY ? ` · harvest in ~${left} days` : ''}${own}${rot}</span>` +
         (sheafing ? ` <span class="fest">${sheafing === 1 ? 'a hand from a short house is' : `${sheafing} hands from short houses are`} reaping fuller fields for the tenth sheaf</span>` : '') +
+        ((B) => (B ? ` <span class="fest">${esc(B.nm)} feeds the neighbours tonight</span>` : ''))(S.tableNow(w)) +
         (gleaning ? ` <span class="fest">${gleaning} gleaning the cut fields</span>` : '') +
         (hg && hg.bare ? ` <span class="bad">${hg.bare === 1 ? 'a house has' : `${hg.bare} houses have`} scraped the bin bare: ${hg.kids ? `${hg.kids} little ${hg.kids === 1 ? 'one eats' : 'ones eat'} at the common granary, ` : ''}the grown on the eldest's scoop</span>` : '') +
         (s.dampNow ? ' <span class="bad">damp: the loose grain sweats</span>' : '') +
@@ -5236,7 +5293,7 @@ const HARD = [
   ['fields', (h) => (h.flattened || 0) + (h.frosted || 0) + (h.drowned || 0) + (h.rusted || 0) + (h.salted || 0) + (h.burnt ? 1 : 0), (h) => [h.frosted && pl(h.frosted, 'field killed by frost', 'fields killed by frost'), h.drowned && pl(h.drowned, 'field drowned in standing water', 'fields drowned in standing water'), h.salted && pl(h.salted, 'field drowned by the sea', 'fields drowned by the sea'), h.rusted && pl(h.rusted, 'field rusted', 'fields rusted'), h.burnt && pl(h.burnt, 'acre burnt', 'acres burnt')]],
   ['grain', (h) => (h.rats || 0) + (h.stolen || 0) + (h.rooks || 0), (h) => [h.rats && `${h.rats} grain to rats`, h.stolen && `${h.stolen} grain stolen`, h.rooks && `${h.rooks} grain to rooks`]],
   // rich and poor: how far the richest fifth of houses holds more than its even fifth of the grain and ground
-  ['wealth', (h) => Math.max(0, (h.spread || 20) - 20), (h) => [h.spread && `the richest fifth of houses held ${h.spread}% of the grain and ground`, h.topFields && `the biggest holding was ${pl(h.topFields, 'field', 'fields')}`, h.bareHouses && pl(h.bareHouses, 'house scraped its bin bare', 'houses scraped their bins bare'), h.inherited && `${pl(h.inherited, 'house', 'houses')} passed to heirs${h.heirFields ? ` with ${pl(h.heirFields, 'field', 'fields')}` : ''}`, h.portions && `${h.portions.toLocaleString()} grain carried to new roofs`]],
+  ['wealth', (h) => Math.max(0, (h.spread || 20) - 20), (h) => [h.spread && `the richest fifth of houses held ${h.spread}% of the grain and ground`, h.topFields && `the biggest holding was ${pl(h.topFields, 'field', 'fields')}`, h.bareHouses && pl(h.bareHouses, 'house scraped its bin bare', 'houses scraped their bins bare'), h.tables && `${pl(h.tables, 'open table', 'open tables')} gave ${(h.tableGrain || 0).toLocaleString()} grain from the deep bins`, h.inherited && `${pl(h.inherited, 'house', 'houses')} passed to heirs${h.heirFields ? ` with ${pl(h.heirFields, 'field', 'fields')}` : ''}`, h.portions && `${h.portions.toLocaleString()} grain carried to new roofs`]],
   ['feuds', (h) => (h.spats || 0) + (h.fights || 0) * 2, (h) => [h.spats && pl(h.spats, 'spat between feuding houses', 'spats between feuding houses'), h.fights && pl(h.fights, 'fight', 'fights')]],
   ['deaths', (h) => h.deaths || 0, (h) => [h.deaths && pl(h.deaths, 'death', 'deaths'), h.infants && pl(h.infants, 'of them a baby under two', 'of them babies under two'), h.old && pl(h.old, 'of old age', 'of old age'), h.childbed && pl(h.childbed, 'mother lost in childbed', 'mothers lost in childbed'), h.mishaps && pl(h.mishaps, 'grown one taken by sickness or a mishap', 'grown ones taken by sickness or a mishap'),h.mwSeen && pl(h.mwSeen, 'morning the midwife looked in on a newborn', 'mornings the midwife looked in on a newborn')]],
 ];

@@ -458,6 +458,14 @@ function isoFolk(p, x, y, hop, moving, now) {
     if (age >= 14 && p.task && S.JOB_OF[p.task.k]) { ctx.strokeStyle = WOOD; ctx.lineWidth = Math.max(1, u * 0.14); ctx.beginPath(); ctx.moveTo(sx + u * 0.6, sy + u * 0.1); ctx.lineTo(sx + u * 1.5, sy - u * 0.1); ctx.stroke(); }
     return;
   }
+  if (p.task && p.task.k === 'table' && !moving && p.task.q >= 0 && p.task.q < 10) { // sat on a log at a neighbour's board, a bite of bread now and then
+    const bite = Math.floor(now / 520 + p.id * 1.7) % 5 === 0;
+    isoPoly(ctx, [[sx - u * 0.46, sy - u * 0.25], [sx + u * 0.46, sy - u * 0.25], [sx + u * 0.26, sy - u * 1.15], [sx - u * 0.26, sy - u * 1.15]], dye || tunic);
+    isoOval(ctx, sx, sy - u * 1.45, u * 0.36, u * 0.36, '#f1c9a5');
+    ctx.beginPath(); ctx.arc(sx, sy - u * 1.5, u * 0.38, Math.PI, 0); ctx.fillStyle = age >= S.WHITE_AGE ? '#f2f2ee' : ['#3a2a1c', '#7a4a24', '#1f1a18', '#b58440'][p.id % 4]; ctx.fill();
+    if (bite) isoOval(ctx, sx + u * 0.2, sy - u * 1.3, u * 0.16, u * 0.12, '#d9a441');
+    return;
+  }
   if (sitsOld(p)) { // the oldest, in the seat by the hearth, a stick in hand
     isoPoly(ctx, [[sx - u * 0.46, sy - u * 0.4], [sx + u * 0.46, sy - u * 0.4], [sx + u * 0.26, sy - u * 1.3], [sx - u * 0.26, sy - u * 1.3]], dye || tunic);
     ctx.strokeStyle = '#3b332c'; ctx.lineWidth = Math.max(1, u * 0.24); ctx.beginPath(); ctx.moveTo(sx - u * 0.2, sy - u * 0.4); ctx.lineTo(sx - u * 0.2, sy + u * 0.05); ctx.moveTo(sx + u * 0.2, sy - u * 0.4); ctx.lineTo(sx + u * 0.2, sy + u * 0.05); ctx.stroke();
@@ -843,6 +851,19 @@ function isoGreen(rooks) {
   });
   for (const r of rooks) isoPush(r.x, r.y, () => isoRook(isoX(r.x, r.y), isoY(r.x, r.y), S.hash(Math.round(r.x * 8), Math.round(r.y * 8), 79) < 0.5 ? -1 : 1));
 }
+// the board before a door with too much grain behind it, loaves along it and a lamp in the middle
+function isoBoard(B, now) {
+  const x = B.x + 0.5, y = B.y + 0.55, n = boardLoaves(B);
+  // u along the board, v across it: along the front of the house, or down its side
+  const box = (u, v, hu, hv, z0, z1, col, lid) => (B.v ? isoBox(x + v, y + u, hv, hu, z0, z1, col, lid) : isoBox(x + u, y + v, hu, hv, z0, z1, col, lid));
+  for (const [v, bias] of [[-0.42, -0.3], [0.42, -0.1]]) isoPush(x, y + v, () => box(0, v, 1, 0.06, 0, 0.12, '#6e4a2c', '#8a6038'), bias); // the logs to sit on
+  isoPush(x, y, () => {
+    for (const u of [-0.75, 0.75]) box(u, 0, 0.08, 0.14, 0, 0.26, '#6e4a2c');
+    box(0, 0, 1, 0.17, 0.26, 0.32, '#a07c52', '#c29a68');
+    for (let i = 0; i < n; i++) { const u = -0.85 + i * 0.36 + (i > 2 ? 0.1 : 0), lx = B.v ? x : x + u, ly = B.v ? y + u : y; if (u < 0.95) isoOval(ctx, isoX(lx, ly), isoY(lx, ly, 0.37), ISO.a * 0.11, ISO.a * 0.07, '#d9a441'); }
+    isoFlame(x + 0.05, y, 0.36, 0.25, now, 29);
+  });
+}
 function isoRook(sx, sy, face) {
   const a = ISO.a;
   isoOval(ctx, sx, sy - a * 0.07, a * 0.12, a * 0.07, ROOK); isoOval(ctx, sx + face * a * 0.11, sy - a * 0.13, a * 0.05, a * 0.05, ROOK_HI);
@@ -859,6 +880,8 @@ function isoFires(c, now) {
   else if (pot) { isoPush(w.pot.kx + 0.5, w.pot.ky + 0.5, () => isoSmoke(w.pot.kx + 0.5, w.pot.ky + 0.5, 0.5, now, 11, 0.3), 0.1); out.push([w.pot.kx + 0.5, w.pot.ky + 0.7, 0.1, 0.8, '255,110,40', 0.3]); }
   if (wat) fire(w.watch.x + 0.9, w.watch.y + 0.6, -ISO_SAND, wat === 1 ? 0.18 : 0.6, wat === 1 ? 0.8 : 2.4, 13, 0.2);
   if (vig) fire(vig.x, vig.y, 0, 0.55, 2.6, 17, 0.2);
+  const B = S.tableNow(w);
+  if (B) { isoBoard(B, now); out.push([B.x + 0.5, B.y + 0.55, 0.4, 2, '255,180,90', 0.5]); }
   if (kin) fire(kin.x, kin.y, 0, 0.6, 2.6, 19, 0.35); // for one of their own over the water
   if (S.smudgeOn(w)) for (const o of w.smudge.on) fire(o.x + 0.5, o.y + 0.7, 0, 0.25, 1, o.id, 0.45); // damp straw: more smoke than flame
   return out;
@@ -1169,6 +1192,8 @@ function isoThingTip(near) {
   if (du && du.st === 'pool' && near(du.x, du.y, 0, 0.6)) return `<b>Pool in the woods</b><br>${duckWords()}`;
   if (Pd && near(Pd.x + 1.5, Pd.y + 1, 0, 0.9)) return pondTip();
   if (w.seat && near(w.seat.x + 0.5, w.seat.y + 0.5, 0.3, 0.35)) return seatTip();
+  const Bd = S.tableNow(w);
+  if (Bd && near(Bd.x + 0.5, Bd.y + 0.55, 0.3, 0.6)) return boardTip(Bd);
   if (w.mkt && w.mkt.st && w.mkt.d === lc.day && lc.hour >= 8 && lc.hour < 16) { const s = w.mkt.st.find((m) => near(m.x + 0.5, m.y + 0.5, 0.5, 0.5)); if (s) return stallTip({ s }); }
   if (P && near(P.x + 0.5, P.y + 0.5, 0, 0.5)) return panTip();
   if (D && near(D.x + 0.5, D.y + 0.5, 0.2, 0.45)) return parchTip();

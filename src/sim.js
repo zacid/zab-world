@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 198;
+export const SIM_VERSION = 199;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -1132,7 +1132,9 @@ function addField(w, at) {
 // ---------- the step ----------
 export function step(w, fx) {
   const c = clock(w.t);
-  const lay = c.hour >= 1 && c.hour < 6 && !stirring(w) ? w.people.map((p) => p.asleep && !p.task && p.ag == null && p.px === p.x && p.py === p.y) : null; // asleep, and did not stir last hour (a fire that dies this hour may have left them without a roof: then all are asked)
+  // asleep, and did not stir last hour (a fire that dies this hour may have left them without a roof: then all are asked). On a night
+  // a storm is called they go to bed at odd hours, and some are still to be called to the benches in the hall
+  const lay = ((c.hour >= 1 && c.hour < 6) || (c.hour >= 22 && !(w.lore && w.lore.on === c.day + 1))) && !stirring(w) ? w.people.map((p) => p.asleep && !p.task && p.ag == null && p.px === p.x && p.py === p.y) : null;
   for (const p of w.people) { p.px = p.x; p.py = p.y; }
   if (c.hour === 0) daily(w, c, fx);
   if (w.spirit && w.spirit.due === w.t) spiritTalk(w);
@@ -1140,6 +1142,7 @@ export function step(w, fx) {
   if (w.mkt !== undefined && (c.hour === MKT_PLAN || c.hour === MKT_TO)) mktHour(w, c);
   if (w.watch) watchHour(w, c);
   if (w.smudge) smudgeHour(w, c);
+  if (w.hh && w.hh.ot && w.hh.ot.cur && (c.hour === TABLE_FROM || c.hour === 19)) tableHour(w, c);
   if (c.hour === 19) supper(w);
   if (w.lore && c.hour === LORE_READ) { loreRead(w, c); if (w.hay && w.hay.w.length) hayRush(w, c); }
   if (w.fest && w.fest.on === c.day) midsummer(w, c, fx);
@@ -1342,7 +1345,7 @@ const DOLE = 0.6;          // bowl the eldest measures out to a grown body whose
 const HH_COMMON = 0.2;     // share of the stores kept in common when the grain was first split between the houses
 const HH_OVER = 1.5;       // a house holding more than this times its fair share of fields gives the rest back
 const HH_LOW = 0.5;        // a house with less than this share of its fair fields is given more at the New Year
-const newHh = (t) => hhSheafShape(hhHeirShape({ m: t, t: 0, tt: 0, y: 0, yc: 0, yd: 0, yb: [], ly: 0, lo: null, lt: -9, f: 0 }));
+const newHh = (t) => hhTableShape(hhSheafShape(hhHeirShape({ m: t, t: 0, tt: 0, y: 0, yc: 0, yd: 0, yb: [], ly: 0, lo: null, lt: -9, f: 0 })));
 // the lending between houses (see 'a short house goes to a fuller door')
 function hhLendShape(H) {
   if (H.dl === undefined) Object.assign(H, { dl: [], ak: [], nt: [], yl: 0, yg: 0, yr: 0, ys: 0, yp: 0, yk: 0, yh: 0, ll: 0, lg: 0, ls: 0, lk: 0, fl: null, fy: -1, pf: 0 });
@@ -1978,6 +1981,7 @@ function hhSummary(w) {
   return { common: Math.floor(commonGrain(w)), houses, bare, kids, tithe: Math.round(H.t), titheAll: Math.round(H.tt), bareYear: H.yb.length, bareLast: H.ly,
     kidBowls: H.yc, dole: H.yd, first: H.lo, reshared: H.f,
     ...(H.dl ? { debts: H.dl.length, owed: Math.round(H.dl.reduce((n, D) => n + D.n, 0)), lent: H.yl, given: H.yg, turnedAway: H.yr, stolen: H.ys, paid: H.yp, fieldsForDebt: H.yk,
+      ...(H.ot ? { tables: H.ot.y, tablesAll: H.ot.n, tableGrain: Math.round(H.ot.yg), tableGrainAll: Math.round(H.ot.g) } : {}),
       hoardRot: Math.round(H.yh), lentAll: H.ll, givenAll: H.lg, stolenAll: H.ls, fieldsAll: H.lk } : {}),
     ...(H.oc ? { inherited: H.yi, inheritedAll: H.li, heirFields: H.lf, portions: Math.round(H.yw), ...hhSpread(w) } : {}),
     ...(H.bq ? { binWait: H.bq.length, binWaitLast: H.lq, fullBirths: H.br, fullBirthsLast: H.lr } : {}),
@@ -2039,6 +2043,7 @@ function hhDay(w, c) {
     H.yb = []; H.y = 0; H.yc = 0; H.yd = 0; H.lo = null;
   }
   if (H.dl) hhLend(w, c);
+  if (H.ot) tableDay(w, c, lived);
   if (H.zk !== undefined) balkDay(w, c);
   if (H.cr) ownDay(w, c, lived);
 }
@@ -2414,6 +2419,157 @@ function lendDue(w, c, hs) {
   }
   H.dl = H.dl.filter((D) => D.n > 0);
 }
+// ---------- the open table ----------
+// A bin holding more than HOARD_DAYS for its mouths goes grey at the bottom, and until now the house watched it happen while
+// a crowded house two doors down scraped its own bin bare. On a dry evening from spring to autumn the head of such a house may
+// lay a board across two logs before the door and call the neighbours in, the thinnest bins first. They leave the work
+// early and come there instead of to the hearth. Their supper comes out of the host's bin with TABLE_FEAST bowls a head over it, and a house with little left
+// goes home with a sack. Even tempers and the bold do it readily, the timid now and then, a quick temper hardly ever. A house
+// with bad blood is mostly left out; one that is asked all the same comes away cooler. A quick temper next door who is not asked
+// may take it ill.
+// w.hh.ot { n tables ever, y this year, g grain given away at them ever, yg this year, ld day of the last, at tick of the first,
+//   hl [[house, times, day of the last, year of the last]],
+//   cur { d day, h host house, hd id of its head, nm the head's name, g [guest houses], x, y the tile of the board, v 0 along the front or -1 | 1 down that side, k seats
+//     taken, e 1 once they have eaten, m [houses with bad blood asked], sn house left out that minds | null } | null }
+const TABLE_GAP = 8;         // days from one table to the next, anywhere on the island
+const TABLE_REST = 40;       // days before the same house does it again
+const TABLE_OVER = 120;      // grain past HOARD_DAYS a bin must hold
+const TABLE_ODDS = { c: 0.5, b: 0.4, t: 0.15, h: 0.05 }; // chance a day, by the head's temper (none 0.3)
+const TABLE_GUESTS = 14, TABLE_HOUSES = 4; // most guests, and the houses they come from
+const TABLE_FEAST = 2;       // bowls a head eaten over an ordinary supper
+const TABLE_POOR = 120;      // days of grain in the bin under which a guest house is sent home with a sack
+const TABLE_SACK = 25;       // days of grain in that sack
+const TABLE_MIND = 0.3;      // chance a quick temper next door minds being left out
+const TABLE_SET = 13;        // the host goes home at this hour to set it out
+const TABLE_FROM = 16, TABLE_TO = 21; // they leave the work at 16:00 (the far fields are hours away) and sit until dark
+function hhTableShape(H) {
+  if (H.ot === undefined) H.ot = { n: 0, y: 0, g: 0, yg: 0, ld: -999, at: null, hl: [], cur: null };
+  return H;
+}
+// where the board goes: open ground right by the door, the front first
+function tableSpot(w, b) {
+  for (const [a, d] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+    const x = b.x + a, y = b.y + d, t = inMap(x, y) ? tile(w, x, y) : T.WATER;
+    if (t === T.GRASS || t === T.ROAD || t === T.SAND) return { x, y, v: a };
+  }
+  return null;
+}
+// in the morning: does anybody set a table out tonight, and who is asked?
+function tableDay(w, c, lived) {
+  const H = w.hh, O = H.ot, k = w.wx ? w.wx.k : 'clear';
+  O.cur = null;
+  if (c.doy === 0) { O.y = 0; O.yg = 0; O.hl = O.hl.filter((e) => lived.has(e[0])); }
+  if (c.day - O.ld < TABLE_GAP || c.season === 3 || (k !== 'clear' && k !== 'heat') || (w.wx && w.wx.nx === 'storm')) return;
+  if (c.doy >= HARVEST_DOY - 5 && c.doy < HARVEST_DOY + 20) return; // everybody is out reaping until dark
+  if ((w.fest && w.fest.on === c.day) || moonRed(c.day) || (w.ale && w.ale.hd === c.day) || (w.fauna && w.fauna.fear > w.t) || (w.ration && w.ration.s < 1)) return;
+  const by = bldById(w), ps = new Map();
+  for (const p of w.people) if (p.home != null) { const a = ps.get(p.home); if (a) a.push(p); else ps.set(p.home, [p]); }
+  const hs = [];
+  for (const [id, a] of ps) { const b = by.get(id); if (b && b.progress >= 1 && isHouse(b)) hs.push({ id, b, n: a.length, over: (b.gp || 0) - a.length * HOARD_DAYS, d: (b.gp || 0) / a.length }); }
+  hs.sort((p, q) => q.over - p.over || p.id - q.id);
+  for (const h of hs) {
+    if (h.over < TABLE_OVER) return;
+    const e = O.hl.find((o) => o[0] === h.id), hd = houseHead(w, h.id);
+    if (!hd || hd.sick || hd.hurt || hd.mourn || h.b.dmg || (e && c.day - e[2] < TABLE_REST)) continue;
+    const odds = TABLE_ODDS[hd.tm];
+    if (rnd(w) >= (odds === undefined ? 0.3 : odds)) continue;
+    const at = tableSpot(w, h.b);
+    if (!at) continue;
+    const g = [], mended = [], left = [];
+    let n = 0;
+    for (const o of hs.slice().sort((p, q) => p.d - q.d || p.id - q.id)) {
+      if (o === h || o.over > 0) continue;
+      const bad = badBlood(w, h.id, o.id);
+      if (apart(w, hd, { home: o.id }) || (bad && rnd(w) >= (hd.tm === 'c' ? 0.5 : 0.1)) || g.length >= TABLE_HOUSES || n + o.n > TABLE_GUESTS) { left.push(o); continue; }
+      g.push(o.id); n += o.n;
+      if (bad) mended.push(o.id);
+    }
+    if (n < 3) continue;
+    let sn = null, sd = 17; // the nearest quick temper within four tiles who smells the bread and was not asked
+    for (const o of left) {
+      const d = d2(o.b.x, o.b.y, h.b.x, h.b.y), q = d < sd ? houseHead(w, o.id) : null;
+      if (q && q.tm === 'h') { sn = o.id; sd = d; }
+    }
+    if (sn != null && rnd(w) >= TABLE_MIND) sn = null;
+    O.cur = { d: c.day, h: h.id, hd: hd.id, nm: hd.name, g, x: at.x, y: at.y, v: at.v, k: 0, e: 0, m: mended, sn };
+    return;
+  }
+}
+// 16:00: is anything in the way after all? 19:00: they eat, just before the village's supper is counted
+function tableHour(w, c) {
+  const O = w.hh.ot, C = O.cur, by = bldById(w), hd = aliveId(w, C.hd), b = by.get(C.h);
+  if (C.d !== c.day || !b || !hd || hd.home !== C.h || hd.sick || hd.hurt || (w.wx && w.wx.k === 'storm') || (w.street && (w.street.wk || w.street.bi)) ||
+    (w.lost && w.lost.cur) || (w.blaze && w.blaze.cur) || (w.raid && w.raid.cur) || (w.hf && w.hf.cur)) { O.cur = null; return; }
+  if (c.hour === 19 && !C.e) tableServe(w, c, C, b, hd);
+}
+function tableServe(w, c, C, b, hd) {
+  const H = w.hh, O = H.ot, by = bldById(w), heads = new Map();
+  for (const p of w.people) if (p.home === C.h || C.g.includes(p.home)) heads.set(p.home, (heads.get(p.home) || 0) + 1);
+  C.g = C.g.filter((id) => heads.has(id) && by.get(id));
+  const own = heads.get(C.h);
+  let spare = Math.floor((b.gp || 0) - own * HOARD_DAYS), all = own, given = 0, sacks = 0;
+  for (const id of C.g) all += heads.get(id);
+  if (spare < all * (TABLE_FEAST + 1) || !C.g.length) { O.cur = null; return; }
+  const sent = [];
+  for (const id of C.g) { hhMove(b, by.get(id), heads.get(id)); given += heads.get(id); } // tonight's bowls
+  const feast = all * TABLE_FEAST; // and as much again and more, because it is there
+  b.gp = Math.round((b.gp - feast) * 100) / 100;
+  w.food = Math.round((w.food - feast) * 100) / 100;
+  gl(w, 'x', feast);
+  spare -= given + feast;
+  for (const id of C.g) {
+    const o = by.get(id), m = heads.get(id), n = Math.min(spare, m * TABLE_SACK), q = houseHead(w, id);
+    if (o.gp / m < TABLE_POOR && n >= m * 5) {
+      hhMove(b, o, n); spare -= n; given += n; sacks++; sent.push(q ? q.name : null);
+      hhNote(w, q, `ate at ${hd.name}'s table and carried ${n} grain home`);
+    }
+    rvHeat(w, C.h, id, C.m.includes(id) ? -2 : -1);
+  }
+  C.e = 1;
+  deed(w, hd, 'gv', given);
+  hhNote(w, hd, `set a table out for ${plural(all - own, 'neighbour', 'neighbours')}${sacks ? ` and sent ${plural(sacks, 'sack', 'sacks')} home with them` : ''}`);
+  O.n++; O.y++; O.ld = c.day;
+  O.g = Math.round((O.g + given + feast) * 100) / 100; O.yg = Math.round((O.yg + given + feast) * 100) / 100;
+  const e = O.hl.find((o) => o[0] === C.h);
+  if (e) { e[1]++; e[2] = c.day; e[3] = c.year; } else O.hl.push([C.h, 1, c.day, c.year]);
+  const mad = C.sn != null ? houseHead(w, C.sn) : null, names = sent.filter(Boolean), to = names.length ? andJoin(names.join('; ')) : '';
+  const sack = to ? ` ${to} ${names.length === 1 ? 'goes' : 'go'} home with a sack on the shoulder.` : '';
+  if (mad) rvHeat(w, C.h, C.sn, 1);
+  const snub = mad ? ` ${mad.name}, two steps away behind a shut door, was not asked, and does not forget it.` : '';
+  const old = C.m.length ? houseHead(w, C.m[0]) : null;
+  const cool = old ? ` ${old.name} sits down at it too, for all the bad blood between the two houses, and gets the same bread as anyone.` : '';
+  if (O.n === 1) {
+    O.at = w.t;
+    milestone(w, `${hd.name} digs down in the bin for the supper grain and comes up with a handful of grey mould. There is more in there than ${own === 1 ? 'one mouth' : `${own} mouths`} can eat in two years${sacks ? ', and a few doors off the boards show at the bottom of the bins' : ''}.${Cap(pron(hd))} lays a plank across two logs in front of the house, bakes until the flour runs out, and calls the neighbours over. ${Cap(plural(all - own, 'neighbour comes', 'neighbours come'))}, and nobody gets up until it is dark.${sack}${cool} On ${w.name} a house with too much sets a table out for those with too little.`);
+  } else if (O.y === 1 || mad || old) log(w, `${[`${hd.name}'s bin is too deep to keep. ${Cap(pron(hd))} sets a board out before the door`, `There is a smell of bread all down the houses: ${hd.name} has laid the board across its two logs again`, `${hd.name} would sooner see grain eaten than see it go grey, and sets a table out before the door`][O.n % 3]}, and ${plural(all - own, 'neighbour eats', 'neighbours eat')} at it until dark.${sack}${cool}${snub}`, mad ? 'info' : 'good');
+}
+// the evening itself: the host at the head of the board, ten on the logs either side, the rest standing round with a bowl
+function tableAct(w, p, c) {
+  const C = w.hh.ot.cur;
+  if (C.d !== c.day || p.home == null || (p.home !== C.h && !C.g.includes(p.home)) || (c.hour < TABLE_FROM && p.id !== C.hd)) return false;
+  p.asleep = false;
+  if (!p.task || p.task.k !== 'table') {
+    release(w, p);
+    p.task = newTask('table', C.x, C.y, 99, p.id === C.hd ? -1 : C.k++); // q is the seat: -1 the host, up to 9 on the logs, the rest standing
+  }
+  const i = p.task.q, j = i - 10; // how far along the board, and how far off it
+  const u = i < 0 ? -1.35 : i < 10 ? ((i >> 1) - 2) * 0.42 : ((j % 6) - 2.5) * 0.45, a = i < 0 ? 0 : i < 10 ? (i & 1 ? 0.4 : -0.4) : 0.9 + Math.floor(j / 6) * 0.45;
+  if (C.v) walk(w, p, C.x + 0.5 + a * C.v, C.y + 0.55 + u);
+  else walk(w, p, C.x + 0.5 + u, C.y + 0.55 + a);
+  return true;
+}
+// for the map: the board while it stands out (from an hour before they come), with hr the hour shown; else null
+export function tableNow(w) {
+  const C = w.hh && w.hh.ot && w.hh.ot.cur;
+  if (!C) return null;
+  const c = clock(Math.max(0, w.t - 1));
+  return C.d === c.day && c.hour >= TABLE_FROM - 1 && c.hour < TABLE_TO ? { h: C.h, nm: C.nm, x: C.x, y: C.y, v: C.v, e: C.e, hr: c.hour, g: C.g } : null;
+}
+// how often a house has done it: { n, y the last year } or null
+export function tableOf(w, id) {
+  const e = w.hh && w.hh.ot ? w.hh.ot.hl.find((o) => o[0] === id) : null;
+  return e ? { n: e[1], y: e[3] } : null;
+}
 function hhYearRow(H, y) {
   const o = {};
   if (H.yl) o.lent = H.yl;
@@ -2422,6 +2578,7 @@ function hhYearRow(H, y) {
   if (H.ys) o.stolen = H.ys;
   if (H.yk) o.fieldsForDebt = H.yk;
   if (H.yh >= 1) o.hoardRot = Math.round(H.yh);
+  if (H.ot && H.ot.y) { o.tables = H.ot.y; o.tableGrain = Math.round(H.ot.yg); }
   if (H.bq && H.bq.length) o.binWait = H.bq.length;
   if (H.br) o.fullBirths = H.br;
   if (H.sv >= 1) o.sheaves = Math.round(H.sv);
@@ -17156,7 +17313,7 @@ function moveToward(p, tx, ty, sp = SPEED) {
 }
 
 // night, gathering and alarm tasks dropped (without a reservation) when the day's work resumes
-const DAY_DROP = new Set(['shore', 'gather', 'home', 'fest', 'race', 'tale', 'wake', 'mourn', 'search', 'lost', 'horn', 'watch', 'smudge', 'blaze', 'yfire', 'hfire', 'hwet', 'stone', 'vigil', 'wreck', 'kinword', 'bier', 'kinfire', 'dwalk']);
+const DAY_DROP = new Set(['shore', 'gather', 'home', 'fest', 'race', 'tale', 'wake', 'mourn', 'search', 'lost', 'horn', 'watch', 'smudge', 'blaze', 'yfire', 'hfire', 'hwet', 'stone', 'vigil', 'wreck', 'kinword', 'bier', 'kinfire', 'dwalk', 'table']);
 // the rare things that call an islander away from everything else. true if p is spoken for
 function calledOut(w, p, c, a, h) {
   if (w.lost && w.lost.cur && lostAct(w, p, a)) return true; // someone is out in the fog: they wander, and everyone able goes looking
@@ -17229,6 +17386,7 @@ function act(w, p, c, fx, stir) {
   }
   if (warned && warnedAct(w, p, c, fx, h)) return;
   if (w.land && w.land.cur && w.land.cur.ask && w.land.cur.ask.id === p.id && !w.land.cur.ask.st && kinWordAct(w, p, c)) return; // word of their own at the jetty
+  if (h >= TABLE_SET && h < TABLE_TO && w.hh && w.hh.ot && w.hh.ot.cur && tableAct(w, p, c)) return; // asked to a neighbour's board tonight
   if (evening) {
     if (p.task && p.task.k !== 'gather') release(w, p);
     if (!p.task) {
@@ -20672,6 +20830,9 @@ const MIGRATIONS = {
   196: (w) => { if (w.spring && w.spring.pd === undefined) w.spring.pd = null; },
   // v197 -> v198: the ducks on the pond (du on w.spring.pd). The first pair comes down in the pond's first spring.
   197: (w) => { if (w.spring && w.spring.pd && !w.spring.pd.du) w.spring.pd.du = duckShape(); },
+  // v198 -> v199: a house whose bin is so deep that the bottom rots sets a table out for its neighbours (ot on w.hh). Told the
+  // first time.
+  198: (w) => { if (w.hh) hhTableShape(w.hh); },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
