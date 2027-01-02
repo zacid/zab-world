@@ -1046,6 +1046,13 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
       isoBeast(fx.x, fx.y, 0.7, '#d9682a', '#e07a38', fx.face, fx.moving, fx.b.id, now, null, lie);
     }, 0.04);
   }
+  if (ducksOut(hf)) for (const o of duckSpots(frac, now)) isoPush(o.x, o.y, () => { // the ducks on the pond, and the line of them on the way to the pool
+    const sx = isoX(o.x, o.y), sy = isoY(o.x, o.y), u = a * (o.k === 2 ? 0.45 : 1), d = o.dir, up = o.walk ? u * 0.05 : 0;
+    if (o.nest) isoOval(ctx, sx, sy + u * 0.03, u * 0.26, u * 0.1, '#a8935a');
+    isoOval(ctx, sx, sy - u * 0.07 - up, u * 0.17, u * 0.09, o.k === 2 ? '#e8cf6a' : o.k ? '#8a6a44' : '#b9b4aa');
+    isoOval(ctx, sx + d * u * 0.24, sy - u * 0.18 - up, u * 0.06, u * 0.03, '#e0a63a');
+    isoOval(ctx, sx + d * u * 0.15, sy - u * 0.19 - up, u * 0.075, u * 0.075, o.k === 2 ? '#efd983' : o.k ? '#7a5a36' : '#2f7a4a');
+  }, 0.1);
   const goats = [], dogs = [];
   for (const g of (w.goats && w.goats.herd) || []) {
     const kid = w.t - g.b < S.TICKS_PER_YEAR, m = moved(g), coat = kid ? '#efe9da' : ['#efe9da', '#9a7856', '#4a443e'][g.id % 3];
@@ -1157,7 +1164,9 @@ function isoThingTip(near) {
   const K = w.canoe, P = w.pan, D = w.dk, St = w.street, H = isoHeapSpot(), V = isoVaneSpot(), lc = S.clock(Math.max(0, w.t - 1));
   if (K && (K.ok ? K.at == null : K.wk >= 0) && near(K.bx + 0.5, K.by + 0.6, 0, 0.5)) return canoeTip();
   if (V && near(V.x, V.y, 1.3, 0.35)) return vaneTip();
-  const Pd = w.spring && w.spring.pd;
+  const Pd = w.spring && w.spring.pd, du = S.ducksAt(w);
+  if (du && du.st === 'walk' && near(du.x, du.y, 0, 0.9)) return duckWalkTip();
+  if (du && du.st === 'pool' && near(du.x, du.y, 0, 0.6)) return `<b>Pool in the woods</b><br>${duckWords()}`;
   if (Pd && near(Pd.x + 1.5, Pd.y + 1, 0, 0.9)) return pondTip();
   if (w.seat && near(w.seat.x + 0.5, w.seat.y + 0.5, 0.3, 0.35)) return seatTip();
   if (w.mkt && w.mkt.st && w.mkt.d === lc.day && lc.hour >= 8 && lc.hour < 16) { const s = w.mkt.st.find((m) => near(m.x + 0.5, m.y + 0.5, 0.5, 0.5)); if (s) return stallTip({ s }); }

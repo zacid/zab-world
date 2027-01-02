@@ -2,7 +2,7 @@
 // Rules: no Math.random, no Date, no trig/exp in the step path; all state lives in
 // the JSON-serialisable world object so save -> load -> continue == continue.
 
-export const SIM_VERSION = 197;
+export const SIM_VERSION = 198;
 export const TICK_MS = 10000;            // 1 game hour = 10 real seconds
 export const HOURS_PER_DAY = 24;
 export const DAYS_PER_SEASON = 90;
@@ -808,6 +808,17 @@ function lineOfLand(w, x0, y0, x1, y1) {
   const dx = x1 - x0, dy = y1 - y0;
   const n = Math.ceil(Math.sqrt(dx * dx + dy * dy) / 0.4), m = n || 1, L = w.tiles, sea = T.WATER;
   let last = -1;
+  if (x0 >= 0 && y0 >= 0 && x1 >= 0 && y1 >= 0) { // the same walk with whole numbers made the quick way
+    for (let i = 0; i <= n; i++) {
+      const x = (x0 + (dx * i) / m) | 0, y = (y0 + (dy * i) / m) | 0;
+      if (x >= MAP || y >= MAP) return false;
+      const at = y * MAP + x;
+      if (at === last) continue;
+      if (L[at] === sea) return false;
+      last = at;
+    }
+    return true;
+  }
   for (let i = 0; i <= n; i++) { // two or three samples fall on each tile: it is looked up once
     const x = Math.floor(x0 + (dx * i) / m), y = Math.floor(y0 + (dy * i) / m);
     if (x < 0 || y < 0 || x >= MAP || y >= MAP) return false; // past the edge is all water
@@ -1148,6 +1159,7 @@ export function step(w, fx) {
   if (w.hf && w.hf.cur) hfHour(w, c);
   if (w.cross && (w.cross.at != null || w.cross.kn.length)) crossHour(w, c);
   if (c.hour === 6 && w.cross) crossDawn(w, c);
+  if (w.spring && w.spring.pd && (w.spring.pd.du.go || w.spring.pd.du.cur)) duckHour(w, c);
   const stir = stirring(w); // asked once for everybody, not once a head
   // the dead of the night, and nothing going on: whoever lay asleep in bed an hour ago lies there still
   const still = !stir && lay !== null && !(w.fest && w.fest.on === c.day) && !(w.tale && w.tale.on === c.day) && !(w.street && (w.street.wk || w.street.bi));
@@ -1192,7 +1204,7 @@ export const GL_OUT = ['e', 'r', 't', 'a', 'x', 'g', 's', 'd', 'b'];
 // One year's line in the History: written at New Year for the year just gone, and asked for by the History panel
 // (read-only) for the year still running, so its strips can show a column that fills in as the days pass.
 export function yearRow(w, y) {
-  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, ...(w.lore && w.lore.dy ? { doubtTorn: w.lore.dy } : {}), ...(w.dye && w.dye.y ? { dyed: w.dye.y } : {}), ...(w.mind && w.mind.fr && w.mind.fr.y ? { friends: w.mind.fr.y } : {}), births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, ...(w.lee && w.lee.y ? { lee: w.lee.y } : {}), ...(w.mind && w.mind.y ? { minded: w.mind.y } : {}), ...(w.mind && w.mind.ys ? { mindShared: w.mind.ys } : {}), ...(w.mind && w.mind.dz.y ? { strays: w.mind.dz.y } : {}),wolves: w.stats.yw || 0, raids: w.stats.yr || 0, ...(w.fauna && w.fauna.my === y ? { boarLitter: w.fauna.mn } : {}),...(w.fauna && w.fauna.mq && w.fauna.mq[0] === y ? { youngBoars: w.fauna.mq[1] } : {}),...(w.fauna && w.fauna.wy === y ? { wolfYoung: w.fauna.wq } : {}),...(w.fauna && w.fauna.cy === y ? { fedCubs: w.fauna.cn } : {}),hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.hens ? { hens: henSum(w.hens), eggs: Math.round(w.hens.e), ...(w.hens.yk ? { foxTook: w.hens.yk } : {}) } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}), ...(w.canoe.sy ? { sailed: w.canoe.sy, sailFish: w.canoe.syx } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wet && (w.wet.k || w.wet.g) ? { drowned: w.wet.yd, soaked: w.wet.yy } : {}), ...(w.wet && w.wet.dat >= 0 ? { ditched: w.wet.dy, ditchHeld: w.wet.hy } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.dk ? { parched: Math.round(w.dk.yy), parchSaved: Math.round(w.dk.s) } : {}),...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}), ...(w.crow.ry ? { robbed: w.crow.ry } : {}), ...(w.crow.py ? { grubbed: w.crow.py } : {}) } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc, ...(w.spring.ry ? { eaves: w.spring.ry } : {}), ...(w.spring.pd && w.spring.pd.yn ? { pond: w.spring.pd.yn } : {}) } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.cough && w.cough.wy ? { coughHall: w.cough.wy } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ice && w.ice.yr === y && w.ice.y ? { iced: w.ice.y, slid: w.ice.ys, ...(w.ice.fy ? { iceFish: w.ice.fy } : {}) } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.hf && w.hf.yr === y && w.hf.y ? { roofFires: w.hf.y, roofsBurnt: w.hf.yb } : {}), ...(w.ague && w.ague.y ? { ague: w.ague.y, agueDied: w.ague.yd } : {}), ...(w.ague && w.ague.sy ? { agueSmoke: w.ague.sy, agueTurned: w.ague.sty } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}), ...(w.land.dgy ? { dearSold: w.land.dgy } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}), ...(w.pigs.yrn ? { ringed: w.pigs.yrn } : {}), ...(w.pigs.yrh ? { ringHeld: w.pigs.yrh } : {}), ...(w.pigs.ypd ? { pannage: w.pigs.ypd, mast: w.pigs.ms } : {}), ...(w.pigs.ypx ? { pigWoods: w.pigs.ypx } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.hh ? { tithe: Math.round(w.hh.t), bareHouses: w.hh.yb.length, ...(w.hh.dl ? hhYearRow(w.hh, y) : {}), ...(w.hh.oc ? hhSpread(w) : {}) } : {}), ...(w.glean && w.glean.y ? { gleaned: Math.round(w.glean.y) } : {}), ...(w.terra ? terraRow(w) : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
+  return { y, ...(w.clim && w.clim.k !== 'usual' ? { sp: w.clim.k } : {}), pop: w.people.length, ...(w.lore && w.lore.dy ? { doubtTorn: w.lore.dy } : {}), ...(w.dye && w.dye.y ? { dyed: w.dye.y } : {}), ...(w.mind && w.mind.fr && w.mind.fr.y ? { friends: w.mind.fr.y } : {}), births: w.stats.yb, deaths: w.stats.yd, leftHome: w.stats.ylv || 0, joined: w.stats.yjn || 0, ...(w.stats.yfo ? { fostered: w.stats.yfo } : {}),harvest: w.stats.yh, food: Math.round(w.food), timber: Math.round(w.timber), storms: w.stats.ys || 0, flattened: w.stats.yf || 0, ...(w.lee && w.lee.y ? { lee: w.lee.y } : {}), ...(w.mind && w.mind.y ? { minded: w.mind.y } : {}), ...(w.mind && w.mind.ys ? { mindShared: w.mind.ys } : {}), ...(w.mind && w.mind.dz.y ? { strays: w.mind.dz.y } : {}),wolves: w.stats.yw || 0, raids: w.stats.yr || 0, ...(w.fauna && w.fauna.my === y ? { boarLitter: w.fauna.mn } : {}),...(w.fauna && w.fauna.mq && w.fauna.mq[0] === y ? { youngBoars: w.fauna.mq[1] } : {}),...(w.fauna && w.fauna.wy === y ? { wolfYoung: w.fauna.wq } : {}),...(w.fauna && w.fauna.cy === y ? { fedCubs: w.fauna.cn } : {}),hunted: w.stats.yk || 0, fences: w.fields.filter((f) => f.fence).length, sick: w.stats.yi || 0, fog: w.stats.yg || 0, rats: w.rats ? Math.round(w.rats.y) : 0, ...(w.goats ? { goats: w.goats.herd.length, goatsLost: w.goats.yl, pens: w.goats.yp || 0, ...(w.goats.df != null ? { dogHerd: w.goats.yd } : {}) } : {}), ...(w.lost ? { lost: w.lost.y } : {}), ...(w.hens ? { hens: henSum(w.hens), eggs: Math.round(w.hens.e), ...(w.hens.yk ? { foxTook: w.hens.yk } : {}) } : {}), ...(w.dogs ? { dogs: w.dogs.d.length } : {}), ...(w.raid ? { stolen: w.raid.yg, given: w.raid.yv || 0 } : {}), ...(w.isle && w.isle.fo ? { isleQ: w.isle.fo.q, isleMood: w.isle.fo.m, isleP: w.isle.fo.p } : {}), ...(w.pot ? { jars: w.pot.j } : {}), ...(w.snow ? { snowmen: w.snow.y } : {}), ...(w.blaze ? { burnt: w.blaze.y, ...(w.blaze.ay ? { ashGrain: w.blaze.ay } : {}) } : {}), ...(w.canoe ? { deep: w.canoe.y, ...(w.canoe.fy ? { far: w.canoe.fy } : {}), ...(w.canoe.ry ? { farRest: w.canoe.ry } : {}), ...(w.canoe.sy ? { sailed: w.canoe.sy, sailFish: w.canoe.syx } : {}) } : {}), ...(w.copse ? { copse: Math.round(w.copse.y) } : {}), ...(w.hedge ? { hedges: w.fields.filter((f) => f.hg != null).length, hedgesNew: w.hedge.y, ...(w.hedge.gp ? { gappy: w.fields.filter(gappy).length, gapRaids: w.hedge.gy || 0 } : {}), ...(w.hedge.ly ? { laid: w.hedge.ly } : {}) } : {}), ...(w.whale ? { whales: w.whale.n } : {}), ...(w.frost ? { frosted: w.stats.yfr || 0 } : {}), ...(w.wet && (w.wet.k || w.wet.g) ? { drowned: w.wet.yd, soaked: w.wet.yy } : {}), ...(w.wet && w.wet.dat >= 0 ? { ditched: w.wet.dy, ditchHeld: w.wet.hy } : {}), ...(w.wade ? { cockles: w.wade.y } : {}), ...(w.climb && w.climb.y === y && w.climb.yf ? { fell: w.climb.yf, ...(w.climb.yb ? { broke: w.climb.yb } : {}) } : {}),...(w.smudge ? { smudged: w.smudge.y } : {}), ...(w.rust ? { rusted: w.rust.y } : {}), ...(w.rogue ? { rogued: w.rogue.y } : {}), ...(w.bees ? { honey: w.bees.y, hives: beesAlive(w) } : {}), ...(w.lone ? { lone: w.lone.yh || 0 } : {}), ...(w.bear ? { bear: w.bear.yr || 0 } : {}),...(w.bow ? { bows: w.bow.y || 0 } : {}), ...(w.lore ? { held: w.lore.y } : {}), ...(w.muck ? { mucked: w.muck.y, muckGrain: w.muck.yg, ...(w.muck.wr ? { weed: w.muck.wr.y } : {}) } : {}), ...(w.rot ? { lame: w.rot.y, rotDied: w.rot.yd } : {}), ...(w.pare ? { pared: w.pare.y } : {}), ...(w.squall ? { squalls: w.squall.y } : {}), ...(w.seal ? { seals: w.seal.n, sealsTaken: w.seal.yk, sealFish: w.seal.ye } : {}), ...(w.cheese ? { cheese: w.cheese.y, cheeseEaten: w.cheese.ye } : {}), ...(w.dk ? { parched: Math.round(w.dk.yy), parchSaved: Math.round(w.dk.s) } : {}),...(w.hay ? { hay: w.hay.y, hayFed: w.hay.yf, ...(w.hay.ys ? { haySoaked: Math.round(w.hay.ys) } : {}), ...(w.hay.yb ? { hayBurnt: Math.round(w.hay.yb) } : {}), ...(w.hay.ty ? { hayTurned: w.hay.ty } : {}), ...(w.hay.ay ? { hayAfter: w.hay.ay } : {}), ...(w.hay.sy ? { haySalt: Math.round(w.hay.sy * 10) / 10 } : {}) } : {}), ...(w.pan && w.pan.yy ? { saltMade: w.pan.yy } : {}), ...(w.lea && w.lea.gy ? { clover: w.lea.gy } : {}), ...(w.lea && w.lea.gsy === y ? { cloverKept: w.lea.gs } : {}), ...(w.crow ? { rooks: Math.round(w.crow.y), scared: w.crow.ys, ...(w.crow.m ? { crowTurned: w.crow.my } : {}), ...(w.crow.ry ? { robbed: w.crow.ry } : {}), ...(w.crow.py ? { grubbed: w.crow.py } : {}) } : {}), ...(w.spring && w.spring.pd && w.spring.pd.du.yf ? { ducks: w.spring.pd.du.yf } : {}), ...(w.spring && w.spring.yd ? { dry: w.spring.yd, thirst: w.spring.yt, carried: w.spring.yc, ...(w.spring.ry ? { eaves: w.spring.ry } : {}), ...(w.spring.pd && w.spring.pd.yn ? { pond: w.spring.pd.yn } : {}) } : {}), ...(w.cough && w.cough.y ? { coughs: w.cough.y, coughDied: w.cough.yd } : {}), ...(w.cough && (w.cough.yh || w.cough.yt) ? { coughHoney: w.cough.yh, coughThyme: w.cough.yt } : {}), ...(w.cough && w.cough.wy ? { coughHall: w.cough.wy } : {}), ...(w.lodge && w.lodge.y ? { lodged: w.lodge.y, lodgedWell: w.lodge.yk } : {}), ...(w.bench && w.bench.yr === y && w.bench.y ? { hallNights: w.bench.y, hallSlept: w.bench.yk } : {}), ...(w.ice && w.ice.yr === y && w.ice.y ? { iced: w.ice.y, slid: w.ice.ys, ...(w.ice.fy ? { iceFish: w.ice.fy } : {}) } : {}), ...(w.ergot && w.ergot.y ? { fire: w.ergot.y, fireDied: w.ergot.yd } : {}), ...(w.hf && w.hf.yr === y && w.hf.y ? { roofFires: w.hf.y, roofsBurnt: w.hf.yb } : {}), ...(w.ague && w.ague.y ? { ague: w.ague.y, agueDied: w.ague.yd } : {}), ...(w.ague && w.ague.sy ? { agueSmoke: w.ague.sy, agueTurned: w.ague.sty } : {}), ...(w.ergot && w.ergot.py ? { picked: Math.round(w.ergot.py) } : {}), ...(w.quarrel && (w.quarrel.y || w.quarrel.yf) ? { spats: w.quarrel.y, fights: w.quarrel.yf } : {}), ...(w.inc && w.inc.y === y && w.inc.last ? { came: w.inc.last.n } : {}), ...(w.loom ? { woven: w.loom.yb } : {}), ...(w.surge && w.surge.yt ? { tides: w.surge.yt, ...(w.surge.y ? { salted: w.surge.y } : {}) } : {}), ...(w.ale ? { brewed: w.ale.yg, drunk: Math.round(w.ale.yd) } : {}), ...(w.swap && w.swap.y ? { swaps: w.swap.y, swapGrain: w.swap.yg } : {}), ...(w.land && w.land.y ? { boats: w.land.y, traded: w.land.yg, ...(w.land.ys ? { haggled: Math.round(w.land.ys) } : {}), ...(w.land.yh ? { heapSold: w.land.yh } : {}), ...(w.land.dgy ? { dearSold: w.land.dgy } : {}) } : {}), ...(w.mkt && w.mkt.y ? { markets: w.mkt.y, mswaps: w.mkt.ys } : {}), infants: w.stats.ybd || 0, old: w.stats.yold || 0, mishaps: w.stats.ymis || 0,...(w.heal && w.heal.mw ? { mwSeen: w.heal.mw.y } : {}), ...(w.wy ? { firewood: Math.round(w.wy.fw), green: Math.round(wyGreen(w.wy)), split: Math.round(w.wy.ys), rotted: Math.round(w.wy.yw) } : {}), ...(w.damp && w.damp.lys ? { keptDry: w.damp.lys } : {}), ...(w.ration && w.ration.d ? { rationed: w.ration.d } : {}), ...(w.lea && w.lea.y ? { rested: w.lea.y } : {}), ...(w.pigs ? { pigs: w.pigs.s.length + w.pigs.y, pork: Math.round(w.pigs.ym), swill: Math.round(w.pigs.ye), ...(w.pigs.yr ? { pigRoot: w.pigs.yr } : {}), ...(w.pigs.by === y ? { boarSty: 1 } : {}), ...(w.pigs.w + w.pigs.ws ? { pigWild: w.pigs.w + w.pigs.ws } : {}), ...(w.pigs.yrn ? { ringed: w.pigs.yrn } : {}), ...(w.pigs.yrh ? { ringHeld: w.pigs.yrh } : {}), ...(w.pigs.ypd ? { pannage: w.pigs.ypd, mast: w.pigs.ms } : {}), ...(w.pigs.ypx ? { pigWoods: w.pigs.ypx } : {}) } : {}),...(w.stats.ysv ? { starved: w.stats.ysv } : {}), ...(w.temper && w.temper.y ? { tempers: w.temper.y } : {}), ...(w.laid && (w.laid.yg || w.laid.yr) ? { laidGrain: w.laid.yg, ...(w.laid.yr ? { laidRot: w.laid.yr } : {}) } : {}),...(w.cb && (w.cb.y || w.cb.yd) ? { hardBirths: w.cb.y, ...(w.cb.yd ? { childbed: w.cb.yd } : {}) } : {}),...(w.hh ? { tithe: Math.round(w.hh.t), bareHouses: w.hh.yb.length, ...(w.hh.dl ? hhYearRow(w.hh, y) : {}), ...(w.hh.oc ? hhSpread(w) : {}) } : {}), ...(w.glean && w.glean.y ? { gleaned: Math.round(w.glean.y) } : {}), ...(w.terra ? terraRow(w) : {}), ...(w.stats.gl && !w.stats.gl.p ? { led: glClose(w) } : {}) };
 }
 function gl(w, k, n) {
   const L = w.stats.gl;
@@ -1651,7 +1663,7 @@ function balkDay(w, c) {
   const H = w.hh;
   if (c.doy === 0) { H.zs = 0; H.zg = 0; return; }
   if (c.doy !== DAYS_PER_SEASON * 2) return;
-  const doors = bldById(w), heads = new Map(), dealt = new Map(), shy = new Map(), now = new Map(), fs = [];
+  const doors = bldById(w), heads = new Map(), dealt = new Map(), shy = new Map(), fs = [];
   const own = new Int32Array(MAP * MAP).fill(-1); // whose ground each tile is: read for every pair of fields
   for (const f of w.fields) {
     if (f.ho == null) continue;
@@ -1668,18 +1680,24 @@ function balkDay(w, c) {
   };
   const most = Math.max(2, Math.ceil(heads.size / 3));
   let told = null;
+  // what every field would be worth to every house, as it lies: a swap can only bring less than that (the field given up no
+  // longer touches), so nearly every pair is ruled out by two looks at this table
+  const N = fs.length, hs = [...heads.keys()].filter((id) => heads.get(id)), at = new Map(hs.map((id, k) => [id, k])), tab = new Float64Array(hs.length * N), of = new Int32Array(N), full = new Uint8Array(hs.length);
   for (let n = 0; n < most; n++) { // the best swap on the island first, then the next
     let best = null, bv = BALK_MIN - 1;
-    for (const f of fs) now.set(f.id, worth(f.ho, f, -1));
-    for (let i = 0; i < fs.length; i++) {
-      const f = fs[i], a = f.ho, fi = f.y * MAP + f.x, fw = now.get(f.id);
-      if ((dealt.get(a) || 0) >= BALK_EACH) continue;
-      for (let j = i + 1; j < fs.length; j++) {
-        const g = fs[j], b = g.ho;
-        if (a === b || (dealt.get(b) || 0) >= BALK_EACH) continue;
-        const ga = worth(a, g, fi) - fw;
+    for (let k = 0; k < hs.length; k++) { full[k] = (dealt.get(hs[k]) || 0) >= BALK_EACH ? 1 : 0; for (let j = 0; j < N; j++) tab[k * N + j] = worth(hs[k], fs[j], -1); }
+    for (let j = 0; j < N; j++) of[j] = at.get(fs[j].ho);
+    for (let i = 0; i < N; i++) {
+      const f = fs[i], a = f.ho, fi = f.y * MAP + f.x, ka = of[i], fw = tab[ka * N + i];
+      if (full[ka]) continue;
+      for (let j = i + 1; j < N; j++) {
+        const kb = of[j];
+        if (ka === kb || full[kb]) continue;
+        const ua = tab[ka * N + j] - fw, gw = tab[kb * N + j], ub = tab[kb * N + i] - gw;
+        if (ua < 0 || ub < 0 || ua + ub <= bv) continue;
+        const g = fs[j], b = g.ho, ga = worth(a, g, fi) - fw;
         if (ga < 0) continue;
-        const gb = worth(b, f, g.y * MAP + g.x) - now.get(g.id);
+        const gb = worth(b, f, g.y * MAP + g.x) - gw;
         if (gb < 0 || ga + gb <= bv) continue;
         const ds = soilOf(f) - soilOf(g); // the strength a gives up, and b the other way
         if (ds > picky(a) || -ds > picky(b) || !deals(a, b)) continue;
@@ -2742,7 +2760,7 @@ function daily(w, c, fx) {
     if (w.muck) { w.muck.y = 0; w.muck.yg = 0; if (w.muck.wr) w.muck.wr.y = 0; }
     if (w.pare) w.pare.y = 0;
     if (w.cheese) { w.cheese.y = 0; w.cheese.ye = 0; }
-    if (w.spring) { w.spring.yd = 0; w.spring.yt = 0; w.spring.yc = 0; w.spring.ry = 0; if (w.spring.pd) w.spring.pd.yn = 0; }
+    if (w.spring) { w.spring.yd = 0; w.spring.yt = 0; w.spring.yc = 0; w.spring.ry = 0; if (w.spring.pd) { w.spring.pd.yn = 0; w.spring.pd.du.yf = 0; } }
     crowYear(w);
     if (w.terra) terraYear(w, c);
     raidYear(w, c);
@@ -3592,10 +3610,14 @@ function agueDay(w, c, fx) {
   }
   if (A && !ill && A.n) agueEnds(w, c);
   if (A && A.on.length) A.on = [];
-  const green = w.ague && pondStale(w, c); // the pond, low and warm
+  let green = w.ague && pondStale(w, c); // the pond, low and warm
   if (!agueSeason(c) || (!w.wet.on && !green)) return;
   const wx = w.wx ? w.wx.k : 'clear';
   if (wx === 'cold' || wx === 'snow' || wx === 'storm') return;
+  if (green && ducksEat(w, c)) {
+    green = false;
+    if (w.spring.pd.du.mt++ === 0) log(w, `The pond stands low and green, and everyone waits for the midges. But the ducks go up and down it from first light with their bills in the scum, sieving, and at dusk the air over the water is nearly empty. ${(elder(w) || { name: 'The eldest' }).name} says they can have all the crusts they want.`, 'good');
+  }
   const breed = [];
   for (const f of w.fields) if (f.wl != null && f.wl >= AGUE_BREED) breed.push(f);
   if (green) breed.push({ x: w.spring.pd.x + 1, y: w.spring.pd.y });
@@ -5873,6 +5895,17 @@ function tread(w, x0, y0, x1, y1) {
   const ax = Math.floor(x0), ay = Math.floor(y0);
   if (ax === Math.floor(x1) && ay === Math.floor(y1)) { // a step within one tile
     if (n > 0 && ax >= 0 && ay >= 0 && ax < MAP && ay < MAP) { const i = ay * MAP + ax; if (L[i] === G && W[i] < WEAR_MAX) W[i]++; }
+    return;
+  }
+  if (x0 >= 0 && y0 >= 0 && x1 >= 0 && y1 >= 0) { // on the map side of both edges, as nearly always: whole numbers the quick way
+    for (let k = 1; k <= n; k++) {
+      const x = (x0 + (dx * k) / n) | 0, y = (y0 + (dy * k) / n) | 0;
+      if (x >= MAP || y >= MAP) continue;
+      const i = y * MAP + x;
+      if (i === last) continue;
+      last = i;
+      if (L[i] === G && W[i] < WEAR_MAX) W[i]++;
+    }
     return;
   }
   for (let k = 1; k <= n; k++) {
@@ -11986,7 +12019,7 @@ function wellDone(w, p, t, pop) {
 // w.spring.pd { x, y its top left tile, s 0 being dug | 1 being trodden with clay | 2 holds water, h hours into that stage,
 //   l loads of water in it (0..POND_FULL), nm who thought of it, at when, dn tick it was finished (-1), ic 1 frozen over,
 //   n loads drawn ever, yn this year, e times drawn down to the mud, ef the failure (w.spring.f) it was last told for,
-//   g sliding spells ever }
+//   g sliding spells ever, du the ducks (see below) }
 export const POND_W = 3; // tiles
 export const POND_H = 2;
 export const POND_FULL = 320; // loads it holds
@@ -12001,6 +12034,14 @@ const POND_SUN = -2;         // on a clear summer day
 const POND_LOW = 0.25;       // below this share of full, in warm weather, it goes green
 const POND_ICE = 2;          // days of cold before it bears
 const pondHolds = (w) => !!(w.spring && w.spring.pd && w.spring.pd.s === 2 && w.spring.pd.l >= 1);
+// the grown ducks and the brood, for the map: where they are as a group, or null
+export function ducksAt(w) {
+  const P = w.spring && w.spring.pd, D = P && P.du;
+  if (!D || !D.s || P.ic) return null;
+  if (D.cur) return { st: 'walk', x: D.cur.x, y: D.cur.y, px: D.cur.px, py: D.cur.py, d: D.d, k: D.k };
+  const x = D.s === 4 ? w.spring.px + 0.5 : P.x + POND_W / 2, y = D.s === 4 ? w.spring.py + 0.5 : P.y + POND_H / 2;
+  return { st: D.s === 4 ? 'pool' : D.s === 2 ? 'nest' : 'pond', x, y, px: x, py: y, d: D.d, k: D.k };
+}
 export const pondStale = (w, c) => pondHolds(w) && w.spring.pd.l < POND_FULL * POND_LOW && agueSeason(c);
 function pondSite(w) {
   const S = w.spring, lm = w.loom ? loomAt(w) : null, vt = w.ale ? aleAt(w) : null;
@@ -12032,6 +12073,7 @@ function pondDay(w, c, wx) {
   const hard = wx === 'cold' || wx === 'snow';
   if (!P.ic && hard && w.wx.n >= POND_ICE && P.l >= POND_FULL * POND_LOW) P.ic = 1;
   else if (P.ic && !hard && (wx !== 'clear' || c.season !== 3)) P.ic = 0; // a clear winter day does not thaw it
+  duckDay(w, c, wx, P);
 }
 function pondThought(w) {
   const S = w.spring, at = pondSite(w);
@@ -12043,7 +12085,7 @@ function pondThought(w) {
     logsIn(w, w.wood[i]); w.wood[i] = 0; setTile(w, i, T.BUILD);
   }
   const pt = w.pot ? aliveId(w, w.pot.id) : null, who = pt || elder(w), nm = who ? who.name : 'The eldest';
-  S.pd = { x: at.x, y: at.y, s: 0, h: 0, l: 0, nm: who ? who.name : null, at: w.t, dn: -1, ic: 0, n: 0, yn: 0, e: 0, ef: -1, g: 0 };
+  S.pd = { x: at.x, y: at.y, s: 0, h: 0, l: 0, nm: who ? who.name : null, at: w.t, dn: -1, ic: 0, n: 0, yn: 0, e: 0, ef: -1, g: 0, du: duckShape() };
   log(w, `The well is dry to the rock again, and the line of people with jars is going out to the woods. ${nm} ${pt ? 'turns a new jar over and over, looks at the dent rain has left in the clay floor of the yard, still wet,' : 'looks at a puddle still standing on a patch of clay'} and says a jar need not be small. ` +
     `Beside the spring ${who ? pron(who) : 'the eldest'} scratches a ring in the turf that six people could lie down in. "We cannot dig down to more water. We can keep what falls."${stumps ? ` ${stumps === 1 ? 'An old hazel stump has' : `${stumps} old hazel stumps have`} to come out of the ground first.` : ''}`, 'major');
 }
@@ -12061,6 +12103,7 @@ function pondTask(w, p, c) {
 // the children: feet in the wet clay while it is trodden, and out on the ice when it has frozen
 function pondKid(w, p, c, h) {
   const P = w.spring.pd, wx = w.wx ? w.wx.k : 'clear', dry = wx !== 'storm' && wx !== 'rain';
+  if (P.du.s) return duckTask(w, p, c, h);
   if (P.s === 0 || (P.s === 2 && !P.ic) || h < 9 || h > 15 || !dry || (p.id + c.day) % 3 !== 1) return null;
   if (P.s === 1 && (c.season === 3 || wx === 'cold' || wx === 'snow')) return null;
   return { k: P.s === 1 ? 'pond' : 'pslide', x: P.x + (p.id % POND_W), y: P.y + ((p.id >> 2) % POND_H), h: 2, q: 1 };
@@ -12099,6 +12142,145 @@ function pondDrawn(w, p, t) {
 function pondSlid(w, p) {
   const P = w.spring && w.spring.pd;
   if (P && P.g++ === 0) log(w, `The pond has frozen from edge to edge. ${p.name} puts one foot on it, then the other, and by noon the children have polished a slide across the middle. Their mothers can see them from the doors, which cannot be said of the ice on the shore.`, 'good');
+}
+// ---------- the ducks on the pond ----------
+// Wild ducks find the pond in its first spring: a pair, or two once young ones raised here come back. They nest
+// in the reeds. A child may find the nest, and leaves it or takes the eggs home (from a house with a bare bin, nearly
+// always); then the ducks lay once more. The brood stays until it can fly. Ducks on the pond eat the midges out of it when it stands low
+// and green (ducksEat). When it is drawn down to the mud with ducklings on it, the duck walks them out to the pool in the
+// woods, with children beside them to keep the dogs and crows off. They all fly south in autumn.
+// w.spring.pd.du { s 0 away | 1 on the pond | 2 sitting on eggs | 3 ducklings | 4 with the brood at the pool, d grown ducks,
+//   k ducklings, e eggs, hd day the eggs hatch, or the young can fly, n springs they came, dn day they came this year, nm who
+//   saw them first, at when, nf 1 once this nest was found, rl nests this year, t nests taken ever, h hatched ever, fl raised
+//   ever, yf raised this year, b raised last year, mt midge nights kept off, wk walks to the pool ever, lo lost ever,
+//   go 1 when they mean to walk, cur the walk { x, y, px, py, ids, k at the start, sp tiles an hour } | null }
+const DUCK_FROM = 20, DUCK_TILL = 70; // days of the year they come down on a pond
+const DUCK_AFTER = 90;       // days old the pond must be
+const DUCK_COMES = 0.2;      // daily chance
+const DUCK_WATER = 0.3;      // share of full they want
+const DUCK_MUD = 25;         // loads: below this they cannot stay
+const DUCK_LAY = 50;         // day of the year of the first nest
+const DUCK_LAYS = 0.12;      // daily chance from then on
+const DUCK_HOME = 4;         // young raised last year, before a second pair may come with the first
+const DUCK_SIT = 28, DUCK_GROW = 58; // days on the eggs, and until the young fly
+const DUCK_LOSE = 0.008;     // daily chance for each duckling that a crow or a gull gets it
+const DUCK_SOUTH = 235;
+const DUCK_FIND = 0.25;      // chance a child by the pond finds the nest
+const DUCK_WARD = 3;         // children walking beside the ducklings
+const duckShape = () => ({ s: 0, d: 0, k: 0, e: 0, hd: -1, n: 0, dn: -1, nm: null, at: -1, nf: 0, rl: 0, t: 0, h: 0, fl: 0, yf: 0, b: 0, mt: 0, wk: 0, lo: 0, go: 0, cur: null });
+const ducksWalk = (w) => !!(w.spring && w.spring.pd && w.spring.pd.du && w.spring.pd.du.cur);
+// three midge nights in four, while there are ducks on it
+const ducksEat = (w, c) => { const D = w.spring.pd.du; return D.s > 0 && D.s < 4 && !D.cur && c.day % 4 !== 0; };
+const duckKid = (w, c) => { // a child awake and about who might see it first
+  const l = w.people.filter((p) => { const a = ageY(w, p); return !p.dead && !p.sick && !p.hurt && a >= 5 && a < 14; });
+  return l.length ? l[c.day % l.length] : elder(w);
+};
+function duckDay(w, c, wx, P) {
+  const D = P.du;
+  if (D.cur) return;
+  if (D.s === 0) {
+    if (c.doy < DUCK_FROM || c.doy > DUCK_TILL || P.ic || P.l < POND_FULL * DUCK_WATER || w.t - P.dn < DUCK_AFTER * TICKS_PER_DAY || D.dn >= c.day - c.doy || (wx !== 'clear' && wx !== 'rain') || rnd(w) >= DUCK_COMES) return;
+    const back = D.b;
+    D.s = 1; D.d = back >= DUCK_HOME && rnd(w) < 0.5 ? 4 : 2; D.k = D.e = D.rl = D.go = 0; D.dn = c.day; D.n++; D.b = 0;
+    const p = duckKid(w, c);
+    if (D.n === 1) {
+      D.nm = p ? p.name : null; D.at = w.t;
+      milestone(w, `${p ? p.name : 'Somebody'} goes down to the pond at first light and comes back walking on tiptoe with a finger held up. Two wild ducks are on the water, the drake with a head as green as wet moss, turning round and round as if they had paid for it. Nobody brought them. ` +
+        `${w.name} dug the pond for its own jars, and something has come down out of the sky and thinks it was dug for ducks. Nobody is to throw stones, and the dogs are called in.`);
+    } else log(w, D.d > 2 ? `${D.d} ducks come down on the pond in the morning with a long splash. ${plural(back, 'duckling was', 'ducklings were')} raised here last summer, and these know where the reeds are.` : `The ducks are back on the pond.`, 'good');
+    return;
+  }
+  if (c.doy >= DUCK_SOUTH) { // with the geese, when the nights grow cold
+    const all = D.d + D.k;
+    if (D.n < 3 || all > 10) log(w, `The ducks get up off the ${D.s === 4 ? 'pool in the woods' : 'pond'} at dusk, ${all} of them, go once round the smoke of the village and away south over the sea.${D.yf ? ` ${D.yf} of them had never seen it before.` : ''}`, 'info');
+    D.b = D.yf; D.s = D.d = D.k = D.e = D.go = 0;
+    return;
+  }
+  if (D.s < 4 && P.l < DUCK_MUD) { // down to the mud
+    if (D.s === 3) { D.go = w.spring.px != null && (wx === 'clear' || wx === 'heat') ? 1 : 0; if (D.go) return; }
+    else {
+      if (D.n < 4 || D.s === 2) log(w, `There is more mud than water in the pond. The ducks walk about on it for a day${D.s === 2 ? ', leave the nest in the dry reeds,' : ''} and are gone in the morning.`, 'info');
+      D.b = D.yf; D.s = D.d = D.e = 0;
+      return;
+    }
+  }
+  if (D.s === 1) {
+    if (c.doy >= DUCK_LAY && c.day >= D.dn + 12 && D.hd < c.day && c.doy < 130 && D.rl < 2 && !D.yf && rnd(w) < DUCK_LAYS) { D.s = 2; D.rl++; D.nf = 0; D.e = (D.d >> 1) * (6 + ri(w, 4)); D.hd = c.day + DUCK_SIT; }
+  } else if (D.s === 2) {
+    if (c.day < D.hd) return;
+    D.s = 3; D.k = Math.max(1, D.e - ri(w, 1 + Math.ceil(D.e / 3))); D.e = 0; D.h += D.k; D.hd = c.day + DUCK_GROW;
+    log(w, `${plural(D.k, 'duckling is', 'ducklings are')} out on the pond behind the duck this morning, yellow as weld. ${D.n === 1 ? 'No work gets done near the spring before noon.' : 'The children are there before breakfast.'}`, 'good');
+  } else if (D.k) {
+    if (D.s === 3 && rnd(w) < DUCK_LOSE * D.k) {
+      D.k--; D.lo++;
+      if (D.lo === 1 || !D.k) log(w, D.k ? `A crow drops on the pond and goes off with a duckling. The duck counts the others into the reeds, and ${D.k === 1 ? 'there is 1' : `there are ${D.k}`}.` : 'The last duckling on the pond is gone. The duck calls along the reeds all evening.', 'bad');
+      if (!D.k) { D.s = 1; D.hd = c.day; return; }
+    }
+    if (c.day < D.hd) return;
+    const k = D.k;
+    D.fl += k; D.yf += k; D.d += k; D.k = 0; if (D.s === 3) D.s = 1;
+    if (D.n > 2) log(w, `${k === 1 ? 'The one young duck' : `The ${k} young ducks`} on the ${D.s === 4 ? 'pool in the woods' : 'pond'} can fly.`, 'info');
+    else log(w, `The young ducks beat the whole length of the ${D.s === 4 ? 'pool' : 'pond'} with their wings, and today ${k === 1 ? 'the one' : `all ${k}`} that grew up there ${k === 1 ? 'leaves' : 'leave'} the water, ${k === 1 ? 'clears' : 'clear'} the thatch by a hand and ${k === 1 ? 'looks' : 'look'} as surprised as the children.`, 'good');
+  }
+}
+// the walk to the pool, hour by hour: the ducks first, the children round them (duckWard)
+function duckHour(w, c) {
+  const S = w.spring, P = S.pd, D = P.du, C = D.cur;
+  if (!C) {
+    if (c.hour !== 8) return;
+    D.go = 0;
+    if (D.s !== 3 || S.px == null || (w.wx && w.wx.k === 'storm')) return;
+    const x = P.x + POND_W / 2, y = P.y + POND_H / 2, far = Math.sqrt(d2(x, y, S.px + 0.5, S.py + 0.5));
+    const kids = w.people.filter((p) => { const a = ageY(w, p); return a >= 6 && a < 14 && !p.dead && !p.sick && !p.hurt && !p.asleep && !(p.task && (p.task.sea || p.task.key)) && !isLost(w, p) && d2(p.x, p.y, x, y) < 400; })
+      .map((p) => [d2(p.x, p.y, x, y), p]).sort((a, b) => a[0] - b[0] || a[1].id - b[1].id).slice(0, DUCK_WARD).map((o) => o[1]);
+    for (const p of kids) release(w, p);
+    D.cur = { x, y, px: x, py: y, ids: kids.map((p) => p.id), k: D.k, sp: Math.min(SPEED, Math.max(1.5, r2(far / 8))) };
+    return;
+  }
+  C.px = C.x; C.py = C.y;
+  if (!moveToward(C, S.px + 0.5, S.py + 0.5, C.sp)) return;
+  const ward = C.ids.map((id) => aliveId(w, id)).filter(Boolean);
+  for (const p of ward) if (p.task && p.task.k === 'dwalk') p.task = null;
+  let lost = 0;
+  for (let i = 0; i < C.k; i++) if (rnd(w) < (ward.length ? 0.04 : 0.3)) lost++;
+  lost = Math.min(lost, D.k - 1);
+  D.k -= lost; D.lo += lost; D.s = 4; D.cur = null; D.wk++;
+  const who = andJoin(ward.map((p) => p.name).join('; ')), left = `${D.k} of ${C.k} ${C.k === 1 ? 'duckling' : 'ducklings'}`;
+  if (D.wk === 1) {
+    milestone(w, `The pond is down to the mud, and the duck stands on the edge of it and looks at ${w.name}. Then she climbs out and sets off between the houses with ${plural(C.k, 'duckling', 'ducklings')} in a line behind her, along the path the people with the jars have worn. ` +
+      `${who ? `${who} ${ward.length > 1 ? 'walk' : 'walks'} beside them the whole way with arms held out, and every dog on the street is held by the scruff.` : 'People with full jars stand aside to let them by.'} ` +
+      `By the time they slide into the pool under the trees ${lost ? `there are ${left} left` : 'not one is missing'}. She has known all along where the water is. From now on, when the pond fails ${w.name}, the ducks go where the people go.`);
+  } else log(w, `The pond is down to the mud again, and the duck walks her brood out to the pool in the woods${who ? ` with ${who} beside them` : ''}. ${Cap(left)} ${D.k === 1 ? 'gets' : 'get'} there.`, lost > 1 ? 'bad' : 'good');
+}
+function duckWard(w, p) {
+  const C = w.spring.pd.du.cur, i = C.ids.indexOf(p.id);
+  if (i < 0 || p.sick || p.hurt) return false;
+  p.asleep = false;
+  if (!p.task || p.task.k !== 'dwalk') { release(w, p); p.task = newTask('dwalk', w.spring.px, w.spring.py, 99); }
+  moveToward(p, r2(C.x + (i === 1 ? -0.9 : 0.9)), r2(C.y + (i === 2 ? -0.8 : 0.6)), SPEED);
+  return true;
+}
+// a child with crusts on the edge of the pond, and perhaps among the reeds
+function duckTask(w, p, c, h) {
+  const P = w.spring.pd, D = P.du, wx = w.wx ? w.wx.k : 'clear';
+  if (!D.s || D.s > 3 || D.cur || P.ic || h < 8 || h > 16 || wx === 'storm' || wx === 'cold' || wx === 'snow' || (p.id * 5 + c.day) % 9 >= (D.s === 3 ? 2 : 1)) return null;
+  const side = p.id & 1, x = side ? P.x - 1 : P.x + (p.id % POND_W), y = side ? P.y + ((p.id >> 1) % POND_H) : P.y + POND_H, t = tile(w, x, y);
+  return t === T.WATER || t === T.BUILD ? null : newTask('ducks', x, y, 2);
+}
+function duckSeen(w, p, c, pop) {
+  const P = w.spring && w.spring.pd, D = P && P.du;
+  if (!D || D.s !== 2 || D.nf || rnd(w) >= DUCK_FIND) return;
+  D.nf = 1;
+  const b = homeOf(w, p), bare = !!w.hh && (b.gp || 0) < 20, n = D.d > 2 ? D.e >> 1 : D.e; // of two nests, one
+  if (rnd(w) >= (bare ? 0.8 : p.tm === 'b' ? 0.35 : p.tm === 't' ? 0.05 : 0.15)) {
+    if (D.n < 3) log(w, `${p.name}, ${Math.floor(ageY(w, p))}, parts the reeds by the pond and looks straight into the eye of a duck sitting on her eggs. Neither of them moves for a long time. Then ${pron(p)} lets the reeds close again, and tells nobody until supper.`, 'good');
+    return;
+  }
+  D.t++; D.e -= n;
+  if (!D.e) { D.s = 1; D.hd = c.day + 10; }
+  w.food += n; gl(w, 'w', n);
+  pop('+' + n + ' eggs', 'food');
+  log(w, `${p.name}, ${Math.floor(ageY(w, p))}, comes home from the pond with ${n} green eggs in ${poss(p)} shirt. ${bare ? 'The bin in that house is bare, and nobody there asks where they came from.' : `${Cap(pron(p))} is told what was in them, and does not finish ${poss(p)} supper.`}${D.e ? ' The other nest is left alone.' : D.rl < 2 ? ' The duck goes round the empty nest twice, and starts to look for a better place.' : ''}`, bare ? 'info' : 'bad');
 }
 // half of each day's milk goes into the pails, as far as they hold; returns what was kept back
 function cheeseMilk(w, milk) {
@@ -16974,7 +17156,7 @@ function moveToward(p, tx, ty, sp = SPEED) {
 }
 
 // night, gathering and alarm tasks dropped (without a reservation) when the day's work resumes
-const DAY_DROP = new Set(['shore', 'gather', 'home', 'fest', 'race', 'tale', 'wake', 'mourn', 'search', 'lost', 'horn', 'watch', 'smudge', 'blaze', 'yfire', 'hfire', 'hwet', 'stone', 'vigil', 'wreck', 'kinword', 'bier', 'kinfire']);
+const DAY_DROP = new Set(['shore', 'gather', 'home', 'fest', 'race', 'tale', 'wake', 'mourn', 'search', 'lost', 'horn', 'watch', 'smudge', 'blaze', 'yfire', 'hfire', 'hwet', 'stone', 'vigil', 'wreck', 'kinword', 'bier', 'kinfire', 'dwalk']);
 // the rare things that call an islander away from everything else. true if p is spoken for
 function calledOut(w, p, c, a, h) {
   if (w.lost && w.lost.cur && lostAct(w, p, a)) return true; // someone is out in the fog: they wander, and everyone able goes looking
@@ -17003,12 +17185,13 @@ function calledOut(w, p, c, a, h) {
   if (w.blaze && w.blaze.cur && w.t - w.blaze.cur.at >= BLAZE_SEEN && a >= 14 && a < 65 && !p.sick && !p.hurt && h >= 5 && h < 23 && blazeFight(w, p, c)) return true; // even in a storm
   if (w.wreck && w.wreck.cur && wreckAct(w, p)) return true; // down on the beach for a castaway, or carrying one up, by night if need be
   if (w.cross && w.cross.kn.length && kinFireAct(w, p)) return true; // by a fire on the landing beach, for one of their own across the water
+  if (ducksWalk(w) && duckWard(w, p)) return true; // beside the ducklings, on the way to the pool
   return false;
 }
 // is anything going on that can call people out of the day (or out of bed)? If not, act() goes straight to the day's work
 function stirring(w) {
   return !!((w.lost && w.lost.cur) || (w.mind && w.mind.dz.cur) || (w.horn && w.horn.hid != null) || (w.watch && w.watch.hid != null) || (w.vigil && w.vigil.cur) ||
-    (w.smudge && w.smudge.on.length) || (w.wy && w.wy.fi) || (w.hf && w.hf.cur) || (w.blaze && w.blaze.cur) || (w.wreck && w.wreck.cur) || (w.cross && w.cross.kn.length));
+    (w.smudge && w.smudge.on.length) || (w.wy && w.wy.fi) || (w.hf && w.hf.cur) || (w.blaze && w.blaze.cur) || (w.wreck && w.wreck.cur) || (w.cross && w.cross.kn.length) || ducksWalk(w));
 }
 function act(w, p, c, fx, stir) {
   const a = ageY(w, p), h = c.hour;
@@ -17955,6 +18138,8 @@ function finishMore(w, p, t, c, pop) {
     pondDone(w, p, t, pop);
   } else if (t.k === 'pslide') {
     pondSlid(w, p);
+  } else if (t.k === 'ducks') {
+    duckSeen(w, p, c, pop);
   } else if (t.k === 'icefish') {
     iceFishDone(w, p, c, pop);
   } else if (t.k === 'oaks') {
@@ -20485,6 +20670,8 @@ const MIGRATIONS = {
   },
   // v196 -> v197: the village pond (pd on w.spring). Somebody thinks of it the next time the deepest well is dry.
   196: (w) => { if (w.spring && w.spring.pd === undefined) w.spring.pd = null; },
+  // v197 -> v198: the ducks on the pond (du on w.spring.pd). The first pair comes down in the pond's first spring.
+  197: (w) => { if (w.spring && w.spring.pd && !w.spring.pd.du) w.spring.pd.du = duckShape(); },
 };
 export function migrate(w) {
   while (w.v < SIM_VERSION) {
@@ -20509,7 +20696,7 @@ export function migrate(w) {
 function pondSummary(w, P) {
   const at = (k) => w.people.filter((p) => !p.dead && p.task && p.task.k === k && p.x === p.px && p.y === p.py).length;
   return { s: P.s, pct: Math.round((P.h / (P.s ? POND_CLAY : POND_DIG)) * 100), full: Math.round((P.l / POND_FULL) * 100), l: Math.floor(P.l), ice: !!P.ic, by: P.nm, at: P.at, done: P.dn,
-    drawn: P.n, year: P.yn, emptied: P.e, hands: P.s < 2 ? at('pond') : 0, sliders: P.ic ? at('pslide') : 0, stale: pondStale(w, clock(w.t)) };
+    drawn: P.n, year: P.yn, emptied: P.e, hands: P.s < 2 ? at('pond') : 0, sliders: P.ic ? at('pslide') : 0, ducks: P.du, stale: pondStale(w, clock(w.t)) };
 }
 export function summary(w) {
   const c = clock(w.t);

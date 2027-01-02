@@ -1940,8 +1940,17 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
 - The village pond is done (SIM_VERSION 197; w.spring.pd, shape noted above POND_W; pondDay/pondSite/pondThought/pondTask/pondKid/pondDrawn/pondSlid in sim.js, pondStale exported; drawPond/drawDucks/pondTip in render.js, the pool in isoProps in
   diorama.js; tasks 'pond' (q 0 dig, 1 tread) and 'pslide'; a 'water' task with q 1 came from the pond; yearly `pond`). It needs a well at the bedrock and pottery. Live, 12 years: drawn empty in 5 of them, 220 to 375 loads in a dry year. Answers it invites:
   - People and goats on their way elsewhere walk straight across it. walk() knows only the sea; a tile to go round would fix it for houses too, but costs time in the hottest function.
-  - The ducks are only drawn, and only on the pixel map: a nest in the reeds, eggs for a child who finds it, the fox after the ducklings, one for the pot in a thin year.
+  - (done in v198, see below) The ducks were only drawn, and only on the pixel map.
   - Somebody small could fall in (mindTask strays), or go through thin ice; now both only happen at the shore.
   - It silts up: every ten years or so it could want digging out, with the black mud carried to the fields as muck.
   - The goats could drink there and foul it, so that a hurdle is set round it; and the weaver could rinse dyed cloth in it and turn it red for a day.
   - A second, larger one higher up could water the fields nearest to it in a dry spring.
+- The ducks on the pond are done (SIM_VERSION 198; w.spring.pd.du, shape noted above DUCK_FROM; duckDay/duckHour/duckWard/duckTask/duckSeen/ducksEat in sim.js, ducksAt exported; duckSpots/drawDucks/duckWords/
+  duckWalkTip in render.js, drawn in diorama.js from the same duckSpots; tasks 'ducks' (a child on the edge) and 'dwalk' (beside the ducklings); yearly `ducks`). Live, 2 runs of 12-13 years: 4 nests taken in one,
+  54 young raised, 3 walks to the pool, 13 midge nights kept off. Answers it invites:
+  - Nobody eats a duck yet: one for the pot in a thin autumn, a snare in the reeds, and a quarrel with the children about it.
+  - The child who left the nest alone could be known for it, or the one who took the eggs could stand guard over the next nest.
+  - A dog off its rope could run into the line on the way to the pool; now the walk is nearly always safe with a child beside it.
+  - Eggs could be set under a broody hen (w.hens), and the ducklings then follow the hen to a door and alarm her by swimming.
+  - The day the ducks leave could be a sign for the sky reader: early ducks, hard winter.
+- Speed: balkDay looked at every pair of fields through Maps once a year (about 3% of all time); it now rules pairs out from one table. tread() and lineOfLand() use whole numbers when both ends are on the map.
