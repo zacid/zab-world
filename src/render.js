@@ -39,6 +39,45 @@ function snowRank(x, y) {
   return Math.min(0.999, Math.max(0, v));
 }
 function snowAt(cover, x, y) { return cover >= 1 || (cover > 0 && snowRank(x, y) < cover); }
+// Past the first white cover the snow piles up. on: the scene is white; deep 0..1 from a full cover to the deepest it gets;
+// drift 0..1 how high it lies against the walls (the last of it stays there in a thaw); ice 0..1 the icicles, a little
+// longer every day a cold spell lasts. Worked out at the start of each drawing, for both looks.
+let pile = { on: false, deep: 0, drift: 0, ice: 0 };
+function snowPile() {
+  const L = w.lie, on = snowCover() >= 0.5;
+  if (!L || !L.d) return { on, deep: 0, drift: 0, ice: 0 };
+  const deep = Math.max(0, (L.d - S.LIE_FULL) / (S.LIE_MAX - S.LIE_FULL));
+  const drift = L.d >= S.LIE_FULL ? 0.45 + 0.55 * deep : L.t >= S.LIE_FULL ? 0.2 + 0.25 * L.d / S.LIE_FULL : 0;
+  return { on, deep, drift, ice: on && wxNow() === 'cold' ? Math.min(1, 0.2 + 0.1 * w.wx.n) : 0 };
+}
+function snowMix(a, b, k) { // colour a going over to colour b
+  const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), f = (s) => Math.round(((p >> s) & 255) + (((q >> s) & 255) - ((p >> s) & 255)) * k);
+  return '#' + ((1 << 24) | (f(16) << 16) | (f(8) << 8) | f(0)).toString(16).slice(1);
+}
+const SNOW_COL = '#eef3f7', SNOW_SHADE = '#cfdbe6', ICICLE = '#bfe3f7';
+// snow on a house or granary roof of the pixel map: a white ridge at first, then over the whole thatch but the ends of the eaves
+function snowCap(X, Y) {
+  px(tc, X + 2, Y + 1, SNOW_COL, 4, 1);
+  if (pile.deep > 0 || wxNow() === 'snow') { px(tc, X + 3, Y, SNOW_COL, 2, 1); px(tc, X + 1, Y + 2, SNOW_COL, 6, 1); }
+  if (pile.deep >= 0.5) px(tc, X + 1, Y + 3, SNOW_SHADE, 6, 1);
+}
+// drifts against the walls; where nobody lives, nobody digs out the door
+function houseDrift(X, Y, lived) {
+  if (!pile.drift) return;
+  const col = pile.on ? SNOW_COL : SNOW_SHADE, high = pile.drift > 0.6;
+  px(tc, X, Y + (high ? 5 : 6), col, 1, high ? 3 : 2); px(tc, X + 1, Y + (high ? 6 : 7), col, 1, high ? 2 : 1);
+  px(tc, X + 7, Y + 6, col, 1, 2); if (high) px(tc, X + 6, Y + 7, col);
+  if (!lived) { px(tc, X + 1, Y + 7, col, 6, 1); if (high) px(tc, X + 3, Y + 6, col, 3, 1); }
+}
+function snowTip(b, lived) {
+  const P = snowPile(), out = [];
+  if (b.dmg || b.progress < 1 || !P.drift) return '';
+  if (!P.on) out.push('the last of the snow lies along the walls');
+  else if (!lived) out.push('snow has drifted across the door, and nobody has dug it out');
+  else if (P.deep >= 0.5) out.push('snow up to the shutters, the door dug clear');
+  if (lived && P.ice) out.push(P.ice > 0.7 ? 'icicles as long as an arm hang from the eaves' : 'icicles on the eaves');
+  return out.length ? `<br><span class="m">${out.join(' · ')}</span>` : '';
+}
 function tilePal(season, cover, x, y) { return snowAt(cover, x, y) ? PAL[3] : season === 3 ? BARE : PAL[season]; }
 const ROLE = { harvest: '#f2cd4c', plant: '#f2cd4c', clear: '#f2cd4c', chop: '#e07b45', build: '#5fb4f0', forage: '#c08ae8', fish: '#5fd0c8', icefish: '#5fd0c8', paddle: '#5fd0c8', dig: '#5fb4f0', hunt: '#d0574a', haul: '#d0574a', seal: '#d0574a', fest: '#e889b8', race: '#f0f0a0', mourn: '#7f86a8', idle: '#d9d9d9', gather: '#d9d9d9', tend: '#8fcf7e', herb: '#8fcf7e', herd: '#e3d6b0', horn: '#e9dcc0', tale: '#c9a77a', rogue: '#e08a2c', muck: '#f2cd4c', cheese: '#e3d6b0', shore: '#5fd0c8', honey: '#f2b52c', clay: '#c08a5a', shape: '#c08a5a', fire: '#c08a5a', blaze: '#ff8a3c', stone: '#b9b4aa', pond: '#a08a62', kinfire: '#e0a06a', weave: '#c9bfa8', brew: '#d9a650', learn: '#c9a77a', vigil: '#b9b4aa', mind: '#d9c9a8' };
 // the plant dyes, fresh and faded (S.DYES: weld, madder, woad, and the three mixed ones)
@@ -581,7 +620,7 @@ function drawTree(c, x, y, size, pal, h) {
   px(c, x + 3, y + 6, '#4a3020', 1, 2);
   px(c, x + 1, y + 2, d2, 6, 4); px(c, x + 2, y + 1, m2, 4, 5); px(c, x + 1, y + 3, m2, 6, 2);
   px(c, x + 2, y + 1, l2, 2, 1); px(c, x + 1, y + 2, l2, 1, 1); px(c, x + 3, y + 2, l2, 1, 1);
-  if (pal.snow) { px(c, x + 2, y + 1, '#eef3f7', 3, 1); px(c, x + 1, y + 2, '#eef3f7', 1, 1); }
+  if (pal.snow) { px(c, x + 2, y + 1, '#eef3f7', 3, 1); px(c, x + 1, y + 2, '#eef3f7', 1, 1); if (pile.deep > 0.3) { px(c, x + 4, y + 2, SNOW_COL, 2, 1); px(c, x + 1, y + 3, SNOW_COL, 2, 1); } }
 }
 // a coppice stool: a low stump cut flat, with a fan of straight hazel poles that grow taller and thicker
 // until they are cut back to the stump again; leaves at the tips (bare in winter), a rail of dead hedge
@@ -630,6 +669,8 @@ function drawHallBase(pal) {
   if (f >= 1) {
     sprite(tc, HALL, X, Y, HALL_COL);
     if (pal.snow) { px(tc, X + 2, Y, '#eef3f7', 12, 1); px(tc, X + 1, Y + 1, '#eef3f7', 6, 1); px(tc, X + 8, Y + 1, '#eef3f7', 6, 1); }
+    if (pal.snow && pile.deep > 0) { px(tc, X, Y + 2, SNOW_COL, 16, 1); if (pile.deep >= 0.5) px(tc, X + 1, Y + 3, SNOW_SHADE, 14, 1); }
+    if (pile.ice) for (const k of [3, 6, 9, 12]) px(tc, X + k, Y + 4, ICICLE);
     return;
   }
   for (const [cx, cy] of [[0, 1], [15, 1], [0, 6], [15, 6]]) px(tc, X + cx, Y + cy, POST, 1, 2); // the plot staked out at the corners
@@ -771,7 +812,8 @@ function mownGround() { // stubble: cut in the last month, or cut a second time;
 }
 function drawTerrain() {
   const c = clockNow(), cover = snowCover();
-  const pal = scenePal(c.season, cover);
+  const pal = scenePal(c.season, cover), lived = new Set(w.people.map((p) => p.home));
+  pile = snowPile();
   tc.clearRect(0, 0, PX, PX);
   surf = [];
   ashAt = new Map();
@@ -825,8 +867,8 @@ function drawTerrain() {
   const ears = new Map(w.glean ? w.glean.l.map((e) => [e[0], e[3]]) : []); // grain lying in the stubble
   for (const f of w.fields) {
     const X = f.x * TILE, Y = f.y * TILE, fp = tilePal(c.season, cover, f.x, f.y);
-    px(tc, X, Y, fp.snow ? '#8a7f74' : '#5a3d24', 8, 8);
-    for (let r = 0; r < 4; r++) px(tc, X, Y + r * 2 + 1, fp.snow ? '#b9b2a8' : '#6e4b2c', 8, 1);
+    px(tc, X, Y, fp.snow ? snowMix('#8a7f74', fp.grass[2], pile.deep) : '#5a3d24', 8, 8); // deep snow buries the furrows
+    for (let r = 0; r < 4; r++) px(tc, X, Y + r * 2 + 1, fp.snow ? snowMix('#b9b2a8', fp.grass[1], pile.deep) : '#6e4b2c', 8, 1);
     // tired soil: the grain stands thin, gaps in the rows and shorter, paler ears (more gaps the more worn)
     const sl = S.soilOf(f), gap = sl < S.SOIL_TIRED ? (S.SOIL_TIRED + 5 - sl) / 40 : 0;
     const thin = (r, k) => gap > 0 && S.hash(f.x * 4 + k, f.y * 4 + r, 59) < gap;
@@ -848,7 +890,7 @@ function drawTerrain() {
       const sp = S.ergotShare(f); // ergot after a wet summer: black spurs poking out of the ears, more the worse it is
       for (let k = 0; sp > 0 && k < 2 + Math.round(sp * 20); k++) { const hh = S.hash(f.x * 13 + k, f.y * 13 + k, 71); px(tc, X + ((hh * 4) | 0) * 2 + 1, Y + ((((hh * 64) | 0) % 4) * 2), '#1c1418', 1, 2); }
     } else if (f.stage === 'harvested') {
-      for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) px(tc, X + k * 2, Y + r * 2 + 1, '#b59b5c');
+      for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) if (!fp.snow || S.hash(f.x * 4 + k, f.y * 4 + r, 137) >= pile.deep * 0.8) px(tc, X + k * 2, Y + r * 2 + 1, '#b59b5c');
       const lie = fp.snow ? 0 : Math.min(7, Math.ceil((ears.get(f.id) || 0) / 2)); // dropped ears, bright in the rows until they are gleaned
       for (let k = 0; k < lie; k++) { const hh = S.hash(f.x * 9 + k, f.y * 7 + k, 101); px(tc, X + ((hh * 7) | 0), Y + ((hh * 61) | 0) % 4 * 2, '#f2cd4c', 2, 1); }
     } else if (f.flat) { // storm-flattened grain lying in the mud
@@ -1009,7 +1051,7 @@ function drawTerrain() {
     if (b.kind === 'granary') {
       const rows = b.progress >= 1 ? GRANARY : b.progress > 0.5 ? GRANARY.slice(3) : GRANARY.slice(6);
       sprite(tc, rows, b.x * TILE, b.y * TILE + 8 - rows.length, GCOL);
-      if (pal.snow && b.progress >= 1) px(tc, b.x * TILE + 2, b.y * TILE + 1, '#eef3f7', 4, 1);
+      if (pal.snow && b.progress >= 1) snowCap(b.x * TILE, b.y * TILE);
       if (b.tie && b.progress >= 1) roped(b.x * TILE, b.y * TILE);
       if (b.progress >= 1 && jarsLeft > 0) { // sealed jars stand in the shade under the raised floor
         for (let k = 0; k < 2 && jarsLeft > 0; k++, jarsLeft -= 10) {
@@ -1046,14 +1088,14 @@ function drawTerrain() {
       }
       continue;
     }
-    if (b.progress >= 1) { sprite(tc, HOUSE, b.x * TILE, b.y * TILE, HCOL); if (wealth) houseWealth(b, wealth.get(b.id), pal); houseHens(b, pal); }
+    if (b.progress >= 1) { sprite(tc, HOUSE, b.x * TILE, b.y * TILE, HCOL); houseDrift(b.x * TILE, b.y * TILE, lived.has(b.id)); if (wealth) houseWealth(b, wealth.get(b.id), pal); houseHens(b, pal); }
     else {
       sprite(tc, FRAME, b.x * TILE, b.y * TILE, HCOL);
       if (b.progress > 0.5) sprite(tc, HOUSE.slice(0, 4), b.x * TILE, b.y * TILE, HCOL);
     }
     if (pal.snow && b.progress >= 1) {
-      px(tc, b.x * TILE + 2, b.y * TILE + 1, '#eef3f7', 4, 1);
-      if (wxNow() === 'snow') { px(tc, b.x * TILE + 1, b.y * TILE + 2, '#eef3f7', 6, 1); px(tc, b.x * TILE + 3, b.y * TILE, '#eef3f7', 2, 1); }
+      snowCap(b.x * TILE, b.y * TILE);
+      if (pile.ice && lived.has(b.id)) for (const k of pile.ice > 0.5 ? [2, 3, 5, 6] : [2, 5]) px(tc, b.x * TILE + k, b.y * TILE + 4, ICICLE, 1, k === 3 && pile.ice > 0.7 ? 2 : 1); // the hearth melts the snow on the thatch, and it freezes again at the eaves
     }
     if (b.tie && b.progress >= 1) roped(b.x * TILE, b.y * TILE);
     if (feudAt && feudAt.includes(b.id) && b.progress >= 1) thorn(b.x * TILE, b.y * TILE, pal);
@@ -4116,7 +4158,7 @@ function frame() {
       const roof = b.dmg ? '' : thatcher ? ` · <span class="fest">${esc(thatcher.name)} ${b.tp ? 'pegging new thatch on' : 'stripping the old thatch off'} the roof</span>` : b.th != null ? ` · ${S.thatchFresh(w, b) ? 'new thatch' : 'thatched'} in year ${b.th}` : '';
       const shame = b.dmg ? null : S.roofShame(w, b.id);
       const doubt = b.dmg ? '' : S.roofBare(w, b.id) ? `<br><span class="bad">no stones on the thatch: this house does not believe ${esc(w.lore.rd)}'s call</span>` : b.tie ? `<br><span class="fest">roped and weighted with stones against the storm</span>` : shame ? `<br><span class="m">would not rope the roof in year ${shame} and lost it</span>` : '';
-      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : b.sw != null && b.progress < 1 ? 'a house going up' : b.sw != null ? 'nobody lives here yet' : 'nobody lives here now'}${b.dmg ? ` · <span class="bad">${b.dmg >= 2 && !b.burnt ? `roof torn off by a ${WIND_FROM[b.dmg - 2]} gale` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? 'the roof is burning' : b.burnt === 2 ? 'thatch dragged off with the fire hook; the rafters stand' : b.burnt ? 'roof burnt' : 'roof down'}</span>` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? ' · <span class="bad">the thatch is alight</span>' : S.hfOn(w) && w.hf.cur.wt.some((e) => e[0] === b.id) ? ' · <span class="fest">the thatch is soaked against the sparks</span>' : ''}${roof}${doubt}${b.dmg || b.progress < 1 || !in_.length ? '' : eavesTip(S.eavesNow(w))}${henTip(b.id)}${firstLine}${bin}${stand}${debt}${in_.length && w.hh ? tableTip(b.id) : ''}` +
+      tip.innerHTML = `<b>${name}</b><br>${in_.length ? `${in_.length} under this roof: ${in_.slice(0, 6).map((p) => esc(p.name)).join(', ')}${in_.length > 6 ? '…' : ''}` : b.sw != null && b.progress < 1 ? 'a house going up' : b.sw != null ? 'nobody lives here yet' : 'nobody lives here now'}${b.dmg ? ` · <span class="bad">${b.dmg >= 2 && !b.burnt ? `roof torn off by a ${WIND_FROM[b.dmg - 2]} gale` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? 'the roof is burning' : b.burnt === 2 ? 'thatch dragged off with the fire hook; the rafters stand' : b.burnt ? 'roof burnt' : 'roof down'}</span>` : S.hfOn(w) && w.hf.cur.b.some((e) => e[0] === b.id) ? ' · <span class="bad">the thatch is alight</span>' : S.hfOn(w) && w.hf.cur.wt.some((e) => e[0] === b.id) ? ' · <span class="fest">the thatch is soaked against the sparks</span>' : ''}${roof}${doubt}${b.dmg || b.progress < 1 || !in_.length ? '' : eavesTip(S.eavesNow(w))}${snowTip(b, in_.length > 0)}${henTip(b.id)}${firstLine}${bin}${stand}${debt}${in_.length && w.hh ? tableTip(b.id) : ''}` +
         swornTip(b) + (has.length && in_.length ? `<br><span class="m">${has.join(' · ')}</span>` : '') +
         (in_.length && w.dye && S.houseDye(w, b.id) ? ((d) => `<br><span style="color:${dyeCol(b.id)}">■</span> <span class="m">goes about in ${d.faded ? 'faded ' : ''}${d.n} · ${d.of}, dyed in year ${d.y}</span>`)(S.houseDye(w, b.id)) : '') +
         (ht ? `<br><span class="m">${cr ? `${esc(cr.nm)} is the ${ht.T.who}, ${cr.word}${cr.ap ? ` · ${esc(cr.ap)} learning beside them` : ''} · ` : ''}${ht.n >= 2 ? `${ht.n} ${ht.T.who}s in the family line${ht.now ? '' : ', who worked from here once'}` : ht.now ? `the trade came to this house with ${cr ? esc(cr.nm) : 'the last master'}` : ''}</span>` : '');

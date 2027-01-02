@@ -99,7 +99,8 @@ function isoBuildGround(res) {
     if (burnt && !burnt.saved && !snowy && c.season < 2 && burnt.d >= 360 && burnt.d < 720) for (let n = 0; n < 4; n++) { const fx = x + 0.1 + 0.8 * S.hash(x * 4 + n, y, 65), fy = y + 0.1 + 0.8 * S.hash(x, y * 4 + n, 65); isoOval(g, isoX(fx, fy), isoY(fx, fy, 0.08), res * 0.05, res * 0.07, '#cf74b0'); }
     const road = t === S.T.ROAD, worn = t === S.T.GRASS && w.wear && w.wear[i] >= S.WEAR_SEEN;
     if (road || worn) { // a trodden way: a blob in the middle, joined to the ways beside it
-      const way = road ? '#b9a07a' : '#a89466', half = road ? 0.3 : 0.16 + Math.min(0.1, w.wear[i] / 400);
+      const way = snowy ? (road ? '#b4ada2' : '#beb8ae') : road ? '#b9a07a' : '#a89466', // under snow: churned grey slush
+         half = road ? 0.3 : 0.16 + Math.min(0.1, w.wear[i] / 400);
       const patch = (x0, y0, x1, y1) => isoPoly(g, [isoPt(x0, y0, 0), isoPt(x1, y0, 0), isoPt(x1, y1, 0), isoPt(x0, y1, 0)], way);
       const L = x + 0.5 - half, R = x + 0.5 + half, T = y + 0.5 - half, B = y + 0.5 + half;
       patch(L, T, R, B);
@@ -117,9 +118,10 @@ function isoBuildGround(res) {
       // a balk of turf is left round each field, but not between two fields of one house: there the earth runs on
       const mine = (j) => { const o = fieldAt.get(j); return !!o && f.ho != null && o.ho === f.ho; };
       const lx = x > 0 && mine(i - 1) ? -0.06 : 0.06, ly = y > 0 && mine(i - N) ? -0.06 : 0.06;
-      quad(x + lx, y + 0.06, x + 0.94, y + 0.94, sn ? '#b7b0a6' : bare ? '#a98c5e' : '#96704a');
-      if (ly < 0) quad(x + 0.06, y + ly, x + 0.94, y + 0.08, sn ? '#b7b0a6' : bare ? '#a98c5e' : '#96704a');
-      for (let r = 0; r < 4; r++) quad(x + (lx < 0 ? -0.1 : 0.1), y + 0.12 + r * 0.21, x + 0.9, y + 0.2 + r * 0.21, sn ? '#d9d6cf' : f.stage === 'harvested' ? '#dcc27c' : bare ? '#96784e' : '#7c5636');
+      const sheet = snowMix('#b7b0a6', '#dfe7ed', pile.deep), rows = snowMix('#d9d6cf', '#ebf1f5', pile.deep); // deep snow buries the furrows
+      quad(x + lx, y + 0.06, x + 0.94, y + 0.94, sn ? sheet : bare ? '#a98c5e' : '#96704a');
+      if (ly < 0) quad(x + 0.06, y + ly, x + 0.94, y + 0.08, sn ? sheet : bare ? '#a98c5e' : '#96704a');
+      for (let r = 0; r < 4; r++) quad(x + (lx < 0 ? -0.1 : 0.1), y + 0.12 + r * 0.21, x + 0.9, y + 0.2 + r * 0.21, sn ? rows : f.stage === 'harvested' ? '#dcc27c' : bare ? '#96784e' : '#7c5636');
       isoFieldState(g, f, sn, c.season, quad);
     }
   }
@@ -208,6 +210,40 @@ function isoRoof(x, y, hw, hd, z, rise, col) {
   ctx.strokeStyle = isoShade(col, 0.66); ctx.lineWidth = Math.max(1, ISO.a * 0.07);
   ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
 }
+// a thatched roof, with the snow lying on it: a thin sheet that leaves the eaves bare, then a slab hanging out over them
+function isoThatch(x, y, hw, hd, z, rise, col, snow) {
+  isoRoof(x, y, hw, hd, z, rise, col);
+  if (!snow) return;
+  const f = 0.78 + 0.3 * pile.deep, th = 0.03 + 0.11 * pile.deep, x0 = x - hw, x1 = x + hw + 0.03 * pile.deep, top = z + rise, ez = z + rise * (1 - f);
+  isoPoly(ctx, [isoPt(x0, y - hd * f, ez + th), isoPt(x1, y - hd * f, ez + th), isoPt(x1, y, top + th), isoPt(x0, y, top + th)], '#fafcfd');
+  for (const s of [-1, 1]) isoPoly(ctx, [isoPt(x1, y, top), isoPt(x1, y, top + th), isoPt(x1, y + s * hd * f, ez + th), isoPt(x1, y + s * hd * f, ez)], '#b9c8d6');
+  isoPoly(ctx, [isoPt(x0, y, top + th), isoPt(x1, y, top + th), isoPt(x1, y + hd * f, ez + th), isoPt(x0, y + hd * f, ez + th)], SNOW_COL);
+  isoPoly(ctx, [isoPt(x0, y + hd * f, ez + th), isoPt(x1, y + hd * f, ez + th), isoPt(x1, y + hd * f, ez), isoPt(x0, y + hd * f, ez)], SNOW_SHADE);
+}
+// icicles along the front eave, longer every day the cold lasts
+function isoIcicles(id, x, y, hw, hd, z) {
+  const n = Math.round(hw * 20), a = ISO.a;
+  for (let k = 0; k < n; k++) {
+    const h = S.hash(id, k, 139), len = pile.ice * (0.06 + 0.2 * h * h);
+    if (h < 0.3) continue;
+    const [sx, sy] = isoPt(x - hw + (k + 0.5) * (2 * hw / n), y + hd, z + 0.01);
+    isoPoly(ctx, [[sx - a * 0.025, sy], [sx + a * 0.025, sy], [sx, sy + a * len]], '#d3ecf9');
+  }
+}
+// a drift against a wall: shaded underneath, rounded on top
+function isoDrift(x, y, r, h) {
+  const sx = isoX(x, y), sy = isoY(x, y), a = ISO.a;
+  ctx.beginPath(); ctx.moveTo(sx - r * a, sy); ctx.quadraticCurveTo(sx - r * a * 0.6, sy - h * 1.1 * a, sx - r * a * 0.1, sy - h * a); ctx.quadraticCurveTo(sx + r * a * 0.4, sy - h * 0.8 * a, sx + r * a, sy);
+  ctx.quadraticCurveTo(sx, sy + r * a * 0.5, sx - r * a, sy); ctx.fillStyle = SNOW_SHADE; ctx.fill();
+  isoOval(ctx, sx - r * a * 0.12, sy - h * a * 0.45, r * a * 0.72, h * a * 0.42, pile.on ? '#f8fbfd' : '#e2e9ee');
+}
+function isoHouseDrifts(b, x, y, lived) {
+  const k = (n) => pile.drift * (0.75 + 0.45 * S.hash(b.id, n, 149));
+  isoDrift(x + 0.44, y - 0.08, 0.28 + 0.14 * k(1), 0.2 * k(1));
+  isoDrift(x - 0.26, y + 0.38, 0.24 + 0.14 * k(2), 0.19 * k(2));
+  if (lived) isoDrift(x + 0.31, y + 0.37, 0.16 + 0.08 * k(3), 0.12 * k(3));
+  else isoDrift(x + 0.06, y + 0.38, 0.34 + 0.14 * k(3), 0.26 * k(3)); // nobody lives here: across the door
+}
 function isoCone(x, y, r, z0, z1, col) {
   const cx = isoX(x, y), by = isoY(x, y, z0), ty = isoY(x, y, z1), rx = r * ISO.a;
   ctx.beginPath(); ctx.moveTo(cx - rx, by); ctx.lineTo(cx, ty); ctx.lineTo(cx, by + rx * 0.45); ctx.quadraticCurveTo(cx - rx * 0.7, by + rx * 0.4, cx - rx, by);
@@ -227,6 +263,7 @@ function isoTree(x, y, size, pal, snow, season, now) {
   if (h < 0.35) { // fir
     for (let j = 0; j < 3; j++) isoCone(px_ + sway * j, py_ - sway * j, (0.44 - j * 0.1) * k, (0.22 + j * 0.34) * k, (0.85 + j * 0.34) * k, col);
     if (snow) isoCone(px_ + sway * 2, py_ - sway * 2, 0.15 * k, 1.22 * k, 1.53 * k, '#f4f8fb');
+    if (snow && pile.deep > 0.2) for (const [u, v] of [[-0.24, 0.34], [0.12, 0.3], [-0.14, 0.68], [0.16, 0.66]]) isoOval(ctx, isoX(px_, py_) + u * k * a, isoY(px_, py_, v * k + 0.02), 0.13 * k * a, (0.03 + 0.04 * pile.deep) * k * a, '#f4f8fb'); // the boughs bent under it
   } else { // round crown; bare in winter
     const cx = isoX(px_ + sway, py_ - sway), cy = isoY(px_, py_, 0.75 * k), r = a * 0.42 * k;
     if (season === 3) {
@@ -234,6 +271,11 @@ function isoTree(x, y, size, pal, snow, season, now) {
       ctx.beginPath();
       for (const [dx, dy] of [[-0.9, -0.5], [0.9, -0.6], [0, -1.1]]) { ctx.moveTo(isoX(px_, py_), isoY(px_, py_, 0.3 * k)); ctx.lineTo(cx + dx * r, cy + dy * r); }
       ctx.stroke();
+      if (snow) { // a white line along the top of every branch
+        ctx.strokeStyle = '#f4f8fb'; ctx.lineWidth = Math.max(0.6, a * (0.035 + 0.04 * pile.deep)); ctx.beginPath();
+        for (const [dx, dy] of [[-0.9, -0.5], [0.9, -0.6]]) { const bx = isoX(px_, py_), by = isoY(px_, py_, 0.3 * k), up = a * 0.05; ctx.moveTo(bx + (cx + dx * r - bx) * 0.3, by + (cy + dy * r - by) * 0.3 - up); ctx.lineTo(cx + dx * r, cy + dy * r - up); }
+        ctx.stroke();
+      }
       return;
     }
     isoOval(ctx, cx, cy, r, r * 0.95, isoShade(col, 0.76));
@@ -242,7 +284,7 @@ function isoTree(x, y, size, pal, snow, season, now) {
   }
 }
 
-function isoHouse(b, pal, snow, burning) {
+function isoHouse(b, pal, snow, burning, lived) {
   const x = b.x + 0.5, y = b.y + 0.5, p = Math.min(1, b.progress == null ? 1 : b.progress);
   const tall = S.hash(b.id, 1, 41), walls = ['#eadbb8', '#e3c9a4', '#d9d3bd', '#e8cfa9'][b.id % 4];
   isoShadow(x, y, 0.72);
@@ -258,11 +300,13 @@ function isoHouse(b, pal, snow, burning) {
   wall(x - 0.06, x + 0.1, 0, 0.32, '#6a4427');
   wall(x - 0.28, x - 0.16, 0.18, 0.34, '#4a4438');
   wall(x + 0.2, x + 0.32, 0.18, 0.34, '#4a4438');
-  const roof = snow ? '#eef3f7' : ['#c2553c', '#b98a3e', '#a8473a', '#c9a24e'][(b.id >> 1) % 4];
-  isoRoof(x, y, 0.47, 0.42, z, 0.4 + tall * 0.1, burning ? '#3a2a22' : roof);
+  const roof = ['#c2553c', '#b98a3e', '#a8473a', '#c9a24e'][(b.id >> 1) % 4];
+  isoThatch(x, y, 0.47, 0.42, z, 0.4 + tall * 0.1, burning ? '#3a2a22' : roof, snow && !burning);
   isoBox(x + 0.2, y - 0.14, 0.06, 0.06, z + 0.1, z + 0.55, '#8d8478', '#5a534b');
   const dye = dyeCol(b.id);
   if (dye && !burning) wall(x - 0.36, x - 0.3, 0.08, 0.42, dye); // a strip of dyed cloth on the wall
+  if (pile.ice && lived && !burning) isoIcicles(b.id, x, y, 0.45, 0.42, z); // the hearth melts the snow on the thatch, and it freezes again at the eaves
+  if (pile.drift) isoHouseDrifts(b, x, y, lived);
   if (b.tie) isoRoped(b, 0.47, 0.42, z, 0.4 + tall * 0.1);
 }
 
@@ -360,7 +404,8 @@ function isoGranary(b, snow) {
   isoShadow(x, y, 0.66);
   for (const [dx, dy] of [[-0.24, -0.24], [0.24, -0.24], [-0.24, 0.24], [0.24, 0.24]]) isoBox(x + dx, y + dy, 0.045, 0.045, 0, 0.24, '#6e4c30');
   isoBox(x, y, 0.33, 0.33, 0.22, 0.66, '#b0804c');
-  isoCone(x, y, 0.56, 0.62, 1.3, snow ? '#eef3f7' : '#d5ae55');
+  isoCone(x, y, 0.56, 0.62, 1.3, '#d5ae55');
+  if (snow) { const f = 0.74 + 0.3 * pile.deep; isoCone(x, y, 0.56 * f, 1.3 - 0.68 * f + 0.02, 1.32 + 0.1 * pile.deep, SNOW_COL); }
 }
 
 function isoHall(St, snow) {
@@ -370,7 +415,8 @@ function isoHall(St, snow) {
   isoBox(x, y, 1.38, 0.78, 0, 0.7, '#dcc08c');
   for (const dx of [-1, -0.55, 0.55, 1]) isoPoly(ctx, [isoPt(x + dx - 0.1, y + 0.785, 0.22), isoPt(x + dx + 0.1, y + 0.785, 0.22), isoPt(x + dx + 0.1, y + 0.785, 0.48), isoPt(x + dx - 0.1, y + 0.785, 0.48)], '#4a4438');
   isoPoly(ctx, [isoPt(x - 0.18, y + 0.787, 0), isoPt(x + 0.18, y + 0.787, 0), isoPt(x + 0.18, y + 0.787, 0.5), isoPt(x - 0.18, y + 0.787, 0.5)], '#6a4427');
-  isoRoof(x, y, 1.55, 0.94, 0.7, 0.85, snow ? '#eef3f7' : '#a8863f');
+  isoThatch(x, y, 1.55, 0.94, 0.7, 0.85, '#a8863f', snow);
+  if (pile.ice) isoIcicles(3, x, y, 1.5, 0.94, 0.7);
 }
 // the long fire inside: bright in the shutters and the door on the longest night or at a wake, banked and red on a bitter night
 function isoHallLit(St, full, now) {
@@ -415,6 +461,7 @@ function isoRail(x1, y1, x2, y2, h, bias) {
     ctx.beginPath(); ctx.moveTo(isoX(x1, y1), isoY(x1, y1)); ctx.lineTo(isoX(x1, y1), isoY(x1, y1, h));
     for (const z of [h * 0.47, h * 0.85]) { ctx.moveTo(isoX(x1, y1), isoY(x1, y1, z)); ctx.lineTo(isoX(x2, y2), isoY(x2, y2, z)); }
     ctx.stroke();
+    if (pile.on) { ctx.strokeStyle = SNOW_COL; ctx.beginPath(); ctx.moveTo(isoX(x1, y1), isoY(x1, y1, h * 0.85 + 0.05)); ctx.lineTo(isoX(x2, y2), isoY(x2, y2, h * 0.85 + 0.05)); ctx.stroke(); } // a white line along the top rail
   }, bias);
 }
 // hawthorn hedges and wattle fences on the outer edges of each closed block of fields
@@ -939,7 +986,7 @@ function isoShore(snow, now, c) {
       const t = 0.3 + k / 3, x = L.bx + 0.5 + L.dx * t, y = L.by + 0.5 + L.dy * t;
       isoPush(x, y, () => {
         if (k % 3 === 1) isoBox(x, y, 0.06, 0.06, -ISO_DEPTH, 0, '#4e3622');
-        isoBox(x, y, L.dx ? 0.17 : 0.3, L.dx ? 0.3 : 0.17, -0.06, 0.02, '#7a5a36', k % 2 ? '#b08a58' : '#9a7448');
+        isoBox(x, y, L.dx ? 0.17 : 0.3, L.dx ? 0.3 : 0.17, -0.06, 0.02, '#7a5a36', snow && k % 4 ? '#e6edf2' : k % 2 ? '#b08a58' : '#9a7448');
       }, -0.3);
     }
   }
@@ -988,7 +1035,7 @@ function isoShore(snow, now, c) {
         if (hen) { const c = i % 2 ? HEN_BROWN : HEN; isoOval(ctx, sx, sy, a * 0.045, a * 0.06, c); isoOval(ctx, sx, sy - a * 0.06, a * 0.025, a * 0.02, '#d8433a'); }
         else isoOval(ctx, sx, sy, a * (m.k === 'a' ? 0.035 : 0.06), a * (m.k === 'j' || m.k === 'a' ? 0.07 : 0.035), { j: '#b87444', c: LOOM_CLOTH[i % 2], a: '#a4532e', q: '#e8dcae', f: ['#8a6a48', '#f0ece0', '#8d9094'][i] }[m.k]);
       }
-      isoRoof(x, y, 0.46, 0.3, 0.75, 0.2, snow ? '#eef3f7' : col);
+      isoThatch(x, y, 0.46, 0.3, 0.75, 0.2, col, snow);
     });
   }
 }
@@ -996,7 +1043,7 @@ function isoShore(snow, now, c) {
 // small things from the sim that have a place on the map
 function isoProps(pal, snow, now) {
   const at = (r, draw, wd = 1) => { if (r) isoPush(r.x / TILE + wd / 2, r.y / TILE + wd / 2, () => draw(r.x / TILE + wd / 2, r.y / TILE + wd / 2)); };
-  at(shedRect(), (x, y) => { for (const dx of [-0.3, 0.3]) isoBox(x + dx, y, 0.04, 0.04, 0, 0.4, '#6e4a2a'); isoRoof(x, y, 0.45, 0.35, 0.4, 0.22, snow ? '#eef3f7' : '#b08a4a'); });
+  at(shedRect(), (x, y) => { for (const dx of [-0.3, 0.3]) isoBox(x + dx, y, 0.04, 0.04, 0, 0.4, '#6e4a2a'); isoThatch(x, y, 0.45, 0.35, 0.4, 0.22, '#b08a4a', snow); });
   at(vatRect(), (x, y) => isoBox(x, y, 0.2, 0.2, 0, 0.3, '#8a6a44', '#efe6cc'), 0.75);
   at(loomRect(), (x, y) => { for (const dx of [-0.28, 0.28]) isoBox(x + dx, y, 0.04, 0.04, 0, 0.62, '#8a5a32'); isoBox(x, y, 0.3, 0.02, 0.14, 0.5, '#d8d0bc'); }, 0.75);
   at(rackRect(), (x, y) => { for (const dx of [-0.3, 0.3]) isoBox(x + dx, y, 0.04, 0.04, 0, 0.42, '#6e4a2a'); isoBox(x, y, 0.36, 0.08, 0.4, 0.46, '#8a6a3a', '#e8dcae'); });
@@ -1283,7 +1330,7 @@ function isoWoodyard(snow) {
       if (Y.sh != null) { if (k === 0) post(x - 0.48, y - 0.36); if (k === S.WY_W - 1) post(x + 0.48, y - 0.36); }
       stack[k](x);
       if (Y.sh != null) { if (k === 0) post(x - 0.48, y + 0.36); if (k === S.WY_W - 1) post(x + 0.48, y + 0.36); }
-      if (k < roofed) isoRoof(x, y, 0.52, 0.46, 0.88, 0.26, snow ? '#eef3f7' : '#b89a5a');
+      if (k < roofed) isoThatch(x, y, 0.52, 0.46, 0.88, 0.26, '#b89a5a', snow);
     });
   }
   if (Y.fb) isoPush(Y.x - 0.4, y, () => { isoBox(Y.x - 0.4, y, 0.24, 0.13, 0, 0.16, '#5e4026', '#4a3322'); isoPoly(ctx, [isoPt(Y.x - 0.59, y - 0.08, 0.16), isoPt(Y.x - 0.21, y - 0.08, 0.16), isoPt(Y.x - 0.21, y + 0.08, 0.16), isoPt(Y.x - 0.59, y + 0.08, 0.16)], snow ? '#dfe8ee' : '#5d9ab8'); });
@@ -1486,6 +1533,7 @@ function isoFog(now, dark) {
 
 function drawDiorama(now, c, frac, hf, dark, moonL) {
   isoCamera();
+  pile = snowPile();
   const cover = snowCover(), snow = cover > 0.5, a = ISO.a, wx = wxNow();
   const pal = snow ? ISO_GROUND[3] : c.season === 3 ? ISO_BARE : ISO_GROUND[c.season];
   const W = cv.width, H = cv.height;
@@ -1536,7 +1584,7 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = y * N + x;
     if (w.tiles[i] !== S.T.FOREST || taken.has(i) || !seen(x, y)) continue;
-    if (S.isStool(w, i)) isoPush(x + 0.5, y + 0.5, () => isoBox(x + 0.5, y + 0.5, 0.14, 0.14, 0, 0.16, '#8a6038', '#d0a870'));
+    if (S.isStool(w, i)) isoPush(x + 0.5, y + 0.5, () => isoBox(x + 0.5, y + 0.5, 0.14, 0.14, 0, 0.16, '#8a6038', snowAt(cover, x, y) ? SNOW_COL : '#d0a870'));
     else isoPush(x + 0.5, y + 0.5, () => isoTree(x, y, w.wood[i] / 12, isoPal(c.season, cover, x, y), snowAt(cover, x, y), c.season, now));
   }
   const burning = new Set(S.hfOn(w) ? w.hf.cur.b.map((e) => e[0]) : []);
@@ -1545,7 +1593,7 @@ function drawDiorama(now, c, frac, hf, dark, moonL) {
     const x = b.x + 0.5, y = b.y + 0.5;
     if (b.kind === 'granary') { isoPush(x, y, () => isoGranary(b, snow)); continue; }
     isoPush(x, y, () => {
-      isoHouse(b, pal, snow, burning.has(b.id));
+      isoHouse(b, pal, snow, burning.has(b.id), homes.has(b.id));
       if (first && first.h === b.id && b.progress >= 1 && !b.dmg) isoSheaf(b);
       if (b.sw != null && !b.dmg) isoSworn(b);
       if (b.progress >= 1 && !b.dmg) isoHens(b, snow);
@@ -1826,7 +1874,7 @@ function isoHover({ beasts, visitors, rooks, goats, dogs, seals, biers, hf }) { 
     const b = w.buildings.find((o) => near(o.x + 0.5, o.y + 0.5, 0.45, 0.7));
     if (b) {
       const folk = w.people.filter((q) => q.home === b.id);
-      html = b.kind === 'granary' ? '<b>Granary</b>' : `<b>${esc(houseTitle(b))}</b>${folk.length ? `<br>${folk.map((q) => esc(q.name)).join(', ')}` : b.sw != null ? '' : '<br><span class="m">empty</span>'}${swornTip(b)}${b.progress >= 1 ? henTip(b.id) : ''}${b.dmg ? `<br><span class="bad">${b.burnt ? 'the roof burnt off' : 'the roof torn off by a gale'}, waiting to be thatched again</span>` : ''}${S.roofBare(w, b.id) ? `<br><span class="bad">no stones on the thatch: this house does not believe the storm call</span>` : ''}`;
+      html = b.kind === 'granary' ? '<b>Granary</b>' : `<b>${esc(houseTitle(b))}</b>${folk.length ? `<br>${folk.map((q) => esc(q.name)).join(', ')}` : b.sw != null ? '' : '<br><span class="m">empty</span>'}${swornTip(b)}${b.kind === 'granary' ? '' : snowTip(b, folk.length > 0)}${b.progress >= 1 ? henTip(b.id) : ''}${b.dmg ? `<br><span class="bad">${b.burnt ? 'the roof burnt off' : 'the roof torn off by a gale'}, waiting to be thatched again</span>` : ''}${S.roofBare(w, b.id) ? `<br><span class="bad">no stones on the thatch: this house does not believe the storm call</span>` : ''}`;
     }
   }
   if (!html) {

@@ -1966,7 +1966,7 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   mownGround, beeSpots, eachPrint, gullSpots and rookTrees in render.js, and the hover words lifted out of frame(): rookeryTip, woodyardTip, hiveTip, graveTip, springTip and eleven more. Answers it invites:
   - Put rats, midges over stale water, and the far fishing ground with its gulls into the diorama the same way (give back the spots from the map's function, then draw them).
   - (done, see below) The hall in the diorama has no firelight in its shutters on the longest night or at a wake, and no smoke from the ridge.
-  - The jetty, houses and fields look the same after heavy snow as after light snow; drifts against walls and icicles on the eaves would show a hard winter.
+  - (done, see the end of this file) The jetty, houses and fields look the same after heavy snow as after light snow; drifts against walls and icicles on the eaves would show a hard winter.
   - (done, see below) Folk splitting wood or chopping have no tool in hand in the diorama: everyone at work only stands there. The pixel map has a small motion for each trade.
 - Work in the diorama is done (drawing only, same world; isoWork, isoCarry, isoBack, isoSits, isoOff and isoAfloat in diorama.js). isoPen draws in body units (x to the side they face, y up from the feet), isoBlow
   is one blow of a tool, ISO_STOOP says how far a trade bends. isoOff moves climbers, waders, sliders and ice fishers to where they really are. A new task needs a branch in work() for the pixel map and one in isoWork
@@ -1983,7 +1983,7 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - One of the three could stay the summer to work it off, and make a friend or a match; now one can only be pledged at the dance like any guest.
   - Somebody could be blamed first: a hot-tempered house whose son was out that night, until midsummer clears it.
   - The tale of the raiders could gain this night as a second, funnier one.
-- Speed, open: seed 20261114 takes 6,000 to 8,300 ms a year (CPU) between Y80 and Y100 at about 340 people, against 1,500 from Y60 to Y80 at nearly the same number. It was there before v200. Forest is down to
+- Speed, not seen again at v201 (seed 20261114: 1,000 ms CPU at Y60 with 166 people, 1,440 at Y80 with 260, 2,030 at Y90 with 344, rising evenly; no failed searches, houses and fields still find ground). Earlier note: seed 20261114 takes 6,000 to 8,300 ms a year (CPU) between Y80 and Y100 at about 340 people, against 1,500 from Y60 to Y80 at nearly the same number. It was there before v200. Forest is down to
   80 tiles and timber is 0 by then, so look first at searches for wood or free ground that fail and are tried again. Seeds 777 and 4242 average 2,300 and 3,200 ms a year (wall time). Profile Y85 to Y90 before Hais gets that big.
 - The hen trestle is done (SIM_VERSION 201; stall kind 'h'; sn sold ever, sy this year, gn pairs given on w.hens; h on w.mkt.tk and w.swap.yk; HEN_SPARE, HEN_POOR, henWant/henSeller/henKeeper/henIn in sim.js; yearly `hensSold`).
   A hen comes from the house with the most of them, and the grain goes there, whoever stands at the trestle. Once hens are sold, the spring pair goes only to a house too poor to buy. Live, 12 years: about 95 sold, 12 pairs given,
@@ -1993,3 +1993,10 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - A basket of eggs on the trestle for a house with somebody sick or in childbed.
   - A house that was given a pair could give one back, or on to the next poor house, a few years later.
   - Hens in a year of a hen plague, or a hawk by day now that the henhouses keep the fox out at night.
+- Deep snow is done (drawing only, same world; pile = snowPile() in render.js gives on, deep, drift and ice for both looks, set at the start of each drawing; snowCap/houseDrift/snowTip in render.js, isoThatch/isoIcicles/isoDrift in
+  diorama.js). A new thatched roof in the diorama should use isoThatch, not isoRoof, so that snow lies on it. Answers it invites:
+  - The sim does not know the drifts: somebody could dig out the door in the morning (a short task), and an old one living alone be snowed in until a neighbour comes.
+  - A heavy slab could slide off or break an old roof in a thaw; then a house that swept its roof in time would be glad of it.
+  - Icicles could fall when a cold spell breaks, or children snap them off to suck or to fence with.
+  - The hall, the granaries and the hedges have no drifts against them, and the sand stays bare however deep the snow lies.
+- Small text fault: the first open table's chronicle entry (tableDay, sim.js) lacks a space between two sentences ("the bottom of the bins.He lays"). Fix it on the next visit that changes sim.js.
