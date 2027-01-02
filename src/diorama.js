@@ -563,6 +563,7 @@ function isoCarry(g, p, k, age, now) {
   else if (k === 'swap') {
     const q = t.q;
     if (t.b && q === 'c') g.poly(LOOM_CLOTH[0], [0.25, 1.15], [0.85, 1.15], [0.85, 0.75], [0.25, 0.75]);
+    else if (t.b && q === 'h') { const c = p.id & 1 ? HEN_BROWN : HEN, up = isoBeat(now, p.id, 260) * 0.05; g.dot(0.5, 0.95, 0.34, 0.22, c); g.line(c, 0.14, [0.74, 1], [0.84, 1.26 + up]); g.dot(0.86, 1.32 + up, 0.1, 0.1, c); g.dot(0.86, 1.44 + up, 0.07, 0.05, '#d8433a'); }
     else if (t.b) { g.dot(0.55, 0.9, 0.26, 0.3, '#a4532e'); g.line('#d4c4aa', 0.1, [0.45, 1.18], [0.65, 1.18]); }
     else { g.poly('#8a5a32', [0.28, 1.1], [0.85, 1.1], [0.76, 0.72], [0.37, 0.72]); g.dot(0.56, 1.1, 0.28, 0.1, '#d9c38a'); }
     g.arm(0.5, 1);
@@ -980,6 +981,13 @@ function isoShore(snow, now, c) {
       isoShadow(x, y, 0.55);
       for (const dx of [-0.34, 0.34]) isoBox(x + dx, y, 0.035, 0.035, 0, 0.75, '#4e3622');
       isoBox(x, y + 0.12, 0.34, 0.12, 0.2, 0.3, '#7a5a36', '#c0975f');
+      const a = ISO.a, n = 3 - Math.min(2, (M.tk && M.tk[m.k]) || 0), hen = m.k === 'h'; // the goods along the board; it thins as the day goes on
+      if (hen) isoBox(x, y + 0.12, 0.28, 0.09, 0.3, 0.4, '#a87840', '#6e4a26');
+      for (let i = 0; i < n; i++) {
+        const [sx, sy] = isoPt(x - 0.2 + i * 0.2, y + 0.14, hen ? 0.42 : 0.33);
+        if (hen) { const c = i % 2 ? HEN_BROWN : HEN; isoOval(ctx, sx, sy, a * 0.045, a * 0.06, c); isoOval(ctx, sx, sy - a * 0.06, a * 0.025, a * 0.02, '#d8433a'); }
+        else isoOval(ctx, sx, sy, a * (m.k === 'a' ? 0.035 : 0.06), a * (m.k === 'j' || m.k === 'a' ? 0.07 : 0.035), { j: '#b87444', c: LOOM_CLOTH[i % 2], a: '#a4532e', q: '#e8dcae', f: ['#8a6a48', '#f0ece0', '#8d9094'][i] }[m.k]);
+      }
       isoRoof(x, y, 0.46, 0.3, 0.75, 0.2, snow ? '#eef3f7' : col);
     });
   }

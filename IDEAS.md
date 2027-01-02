@@ -1181,7 +1181,7 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
 - Heap grain to the boats is done (SIM_VERSION 112; w.land.hp/yh, LAND_MUSTY, yearly `heapSold`; `scripts/_heapprobe.mjs [years]`).
   Only ~300 of a 2-5k heap goes over a year, because the island only buys what it wants (hides, salt, axes, amber). Answers it invites:
   - The far isle could take more musty grain in a thin year over there (feed for their pigs), or the island could send it as a peace gift.
-  - The market on the green often ends "nobody needed anything" with 13-16 houses there; house wants may be too easily met.
+  - (done in v201, hens are sold there now) The market on the green often ends "nobody needed anything" with 13-16 houses there; house wants may be too easily met.
   - The open heap still rots ~50% a year: a seasonal threshing-floor cover (hides, thatch) or pigs fed straight off the heap would cut it.
 - Gappy hedges are done, as a problem only (SIM_VERSION 113; f.gp tick found gappy, gappy(f) exported, HEDGE_OLD exported; w.hedge gp found
   ever, gt/gf told flags, gb fields rooted through holes ever, gy this year, gn tonight; hedgeDay/hedgeWatcher in sim.js; yearly `gappy`,
@@ -1901,8 +1901,8 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   Live probe, 15 years: hens 9 to 110 at 3 to 30 doors, eggs up to about 1,060 food a year, the first fox in the winter of Y49, 2 to 11 hens taken a year, caught by a dog in Y51, another in Y55. Answers it invites:
   - A snare or pit at the gap the fox uses, found by following the prints in snow (w.trk has the pit already). Its skin could be a collar for the one who caught it.
   - Houses that lost hens have no dog: a neighbour's dog could be lent for the night, or a pup asked for.
-  - A hen as a gift to a poor house (now pairs only go to a house that can feed them), at a wedding, or to end bad blood.
-  - Eggs on the market trestle or for the traders; feathers for a warm bed in winter; the old sheaf to the hens in spring.
+  - (done in v201, see the end of this file) A hen as a gift to a poor house (now pairs only go to a house that can feed them), at a wedding, or to end bad blood.
+  - (hens are sold since v201, eggs are not) Eggs on the market trestle or for the traders; feathers for a warm bed in winter; the old sheaf to the hens in spring.
   - A vixen with kits in spring, when two foxes cross in one winter; then hens could really run out.
 - Speed notes from the same visit. Cost swings by about 10% between histories of the same code, so compare over several (add a number to w.rng after migrating) before blaming a change.
   A building's progress is now counted once: call upTouch(w) wherever b.progress changes in the step path, or housesUp and storeCap go stale.
@@ -1985,3 +1985,11 @@ Loose, unordered. Take whatever the island needs most; add new ideas at the bott
   - The tale of the raiders could gain this night as a second, funnier one.
 - Speed, open: seed 20261114 takes 6,000 to 8,300 ms a year (CPU) between Y80 and Y100 at about 340 people, against 1,500 from Y60 to Y80 at nearly the same number. It was there before v200. Forest is down to
   80 tiles and timber is 0 by then, so look first at searches for wood or free ground that fail and are tried again. Seeds 777 and 4242 average 2,300 and 3,200 ms a year (wall time). Profile Y85 to Y90 before Hais gets that big.
+- The hen trestle is done (SIM_VERSION 201; stall kind 'h'; sn sold ever, sy this year, gn pairs given on w.hens; h on w.mkt.tk and w.swap.yk; HEN_SPARE, HEN_POOR, henWant/henSeller/henKeeper/henIn in sim.js; yearly `hensSold`).
+  A hen comes from the house with the most of them, and the grain goes there, whoever stands at the trestle. Once hens are sold, the spring pair goes only to a house too poor to buy. Live, 12 years: about 95 sold, 12 pairs given,
+  2 of 97 market days with nothing sold at all. Hens reach about 145 at 36 doors in Y57, then the fox brings them down to about 60. The diorama now shows the goods on every trestle. Answers it invites:
+  - A hen could get loose out of the crate and run across the green with the children after it.
+  - A cock: no chicks at a door where no cock is kept, one lent between houses, and the crowing at dawn as a cause for bad blood.
+  - A basket of eggs on the trestle for a house with somebody sick or in childbed.
+  - A house that was given a pair could give one back, or on to the next poor house, a few years later.
+  - Hens in a year of a hen plague, or a hawk by day now that the henhouses keep the fox out at night.
